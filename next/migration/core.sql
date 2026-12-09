@@ -1,6 +1,7 @@
 -- Apply once after a fresh v0.14.5 export, on a dedicated demo database.
 BEGIN;
-SET LOCAL search_path TO saures_pilot, public;
+SET LOCAL search_path TO saures_pilot, pg_catalog;
+SET CONSTRAINTS ALL IMMEDIATE;
 DO $$ BEGIN IF (SELECT value FROM meta WHERE key='mode') IS DISTINCT FROM 'demo' THEN RAISE EXCEPTION 'Demo only'; END IF; END $$;
 DO $$ DECLARE t text; mx bigint; seq text; BEGIN
   FOREACH t IN ARRAY ARRAY['clients','products','orders','order_items','tasks','leads','deals','quotes','quote_items','sales_drafts','dealers','partner_users','partner_requests','partner_assignments','partner_history','partner_reports','service_objects','service_devices','service_tickets','service_history','service_rma','service_rma_history','service_knowledge','calls','call_drafts'] LOOP

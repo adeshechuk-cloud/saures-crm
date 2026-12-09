@@ -1,7 +1,7 @@
 import os, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from build_gate import demo_database,check_fresh,GateError,Gate,SUITES,preflight,NEXT
+from build_gate import demo_database,check_fresh,GateError,Gate,SUITES,preflight,NEXT,prepare_atomic_import
 
 class BuildGate(unittest.TestCase):
     def test_database_allowlist(self):
@@ -13,6 +13,17 @@ class BuildGate(unittest.TestCase):
         check_fresh('saures_demo|saures_demo|f\n')
         for bad in ['saures_demo|saures_demo|t','production|saures_demo|f','saures_demo|admin|f','']:
             with self.assertRaises(GateError):check_fresh(bad)
+    def test_atomic_import_keeps_sql_and_requires_transaction_boundaries(self):
+        with tempfile.TemporaryDirectory() as d:
+            base, profile, combined = (Path(d)/name for name in ('base.sql','profile.sql','combined.sql'))
+            base.write_text('BEGIN;\nCREATE SCHEMA saures_pilot;\nCOMMIT;\n')
+            profile.write_text('-- profile\nBEGIN;\nSELECT 1;\nCOMMIT;\n')
+            prepare_atomic_import(combined,base,profile)
+            self.assertEqual(combined.read_text(),'CREATE SCHEMA saures_pilot;\nSELECT 1;\n')
+            profile.write_text('SELECT 1;\n')
+            with self.assertRaises(GateError):
+                prepare_atomic_import(Path(d)/'invalid.sql',base,profile)
+
     def test_stage_logs_and_failure(self):
         with tempfile.TemporaryDirectory() as d:
             gate=Gate({**os.environ,'PILOT_ADMIN_PASSWORD':'synthetic-secret-123'},Path(d)/'evidence')

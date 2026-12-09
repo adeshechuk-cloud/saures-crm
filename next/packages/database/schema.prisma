@@ -29,6 +29,9 @@ model Product {
   dealer BigInt
   stock BigInt
   active BigInt
+  description String @default("")
+  created String @default("")
+  updated String @default("")
   @@map("products")
 }
 model Order {
@@ -45,6 +48,10 @@ model Order {
   created String
   request_hash String?
   @@unique([source, external_id])
+  address String @default("")
+  delivery_method String @default("")
+  notes String @default("")
+  updated String @default("")
   @@map("orders")
 }
 
@@ -64,6 +71,7 @@ model Task {
   status String
   created String
   updated String
+  notes String @default("")
   @@map("tasks")
 }
 model OrderItem {

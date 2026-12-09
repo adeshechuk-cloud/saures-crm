@@ -5,6 +5,14 @@ await call('summary',null,'GET',undefined,401);assert.equal((await fetch(base+'s
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
 const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');
 const s=await call('summary',admin);assert.equal(s.mode,'demo');assert.equal(s.clients,'80');assert.equal(s.products,'8');assert.equal(s.orders,'24');assert.equal((await call('tasks',admin)).length,40);assert((await call('tasks',manager)).every(t=>t.owner_id==='2'));
+const imported=(await call('orders/1',admin)).order;
+assert.equal(imported.delivery_method,'Самовывоз');
+assert.equal(imported.notes,'Синтетический заказ');
+for(const restricted of [manager,viewer]){
+  const {order}=await call('orders/1',restricted);
+  for(const field of ['address','delivery_method','notes','updated'])assert(!(field in order));
+}
+assert.match((await call('products',admin))[0].description,/демонстрационная позиция/);
 const payload={name:'Демо Smoke',kind:'ИП',city:'Москва',status:'Потенциальный'};
 await call('clients',viewer,'POST',payload,403);const client=await call('clients',manager,'POST',payload,201);await call('clients/'+client.id,manager,'PATCH',{...payload,status:'Активный'});assert.equal((await call('clients/'+client.id+'/360',manager)).client.status,'Активный');
 const p={sku:'DEMO-SMOKE',name:'Тестовый товар',category:'Тест',retail:'12345',dealer:'10000',stock:'50',active:'1'};await call('products',manager,'POST',p,403);const product=await call('products',admin,'POST',p,201);

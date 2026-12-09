@@ -46,6 +46,20 @@ def check_fresh(output):
     if output.strip() != 'saures_demo|saures_demo|f':
         raise GateError('Database identity differs or saures_pilot schema already exists. Use a fresh disposable database; nothing is dropped.')
 
+def prepare_atomic_import(output, *scripts):
+    """Keep the standalone exports, but let psql own the combined transaction."""
+    bodies = []
+    for script in scripts:
+        lines = script.read_text(encoding='utf-8').strip().splitlines()
+        while lines and lines[0].startswith('--'):
+            lines.pop(0)
+        if len(lines) < 3 or lines[0] != 'BEGIN;' or lines[-1] != 'COMMIT;':
+            raise GateError('Unexpected migration transaction boundaries')
+        bodies.extend(lines[1:-1])
+    fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write('\n'.join(bodies) + '\n')
+
 def ensure_free_port():
     with socket.socket() as sock:
         sock.settimeout(.5)
@@ -143,11 +157,11 @@ def execute(mode,install):
                 g.command('seed-profile-fixture',[sys.executable,'-c',"import sqlite3,sys; from contextlib import closing; c=sqlite3.connect(sys.argv[1]); c.execute(\"INSERT INTO contacts(id,client_id,name,position,phone,email,notes,created,updated) VALUES(987654,1,'DEMO MIGRATION CONTACT','DEMO role','','demo-migration@example.invalid','DEMO note','2026-01-01T10:00:00+00:00','2026-01-02T10:00:00+00:00')\"); c.execute(\"UPDATE clients SET inn='0000000000',kpp='000000000' WHERE id=1\"); c.commit(); c.close()",str(source)])
             g.command('migration-coverage',[sys.executable,'migration/migration_coverage.py',str(source)])
             g.command('export-demo',[sys.executable,'migration/export_demo.py',str(source),str(sql)])
-            g.command('import-demo',psql+['-f',str(sql)],env=pg_env)
-            g.command('create-core',psql+['-f',str(NEXT/'migration/core.sql')],env=pg_env)
             profile_sql=Path(tmp)/'profiles.sql'
             g.command('export-profiles',[sys.executable,'migration/export_profiles.py',str(source),str(profile_sql)])
-            g.command('import-profiles',psql+['-f',str(profile_sql)],env=pg_env)
+            import_sql=Path(tmp)/'atomic-import.sql'
+            prepare_atomic_import(import_sql,sql,NEXT/'migration/core.sql',profile_sql)
+            g.command('import-demo-atomically',psql+['--single-transaction','-f',str(import_sql)],env=pg_env)
             if mode=='full':
                 verify="SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='DEMO MIGRATION CONTACT' AND c.email='demo-migration@example.invalid' AND r.inn='0000000000' AND r.kpp='000000000';"
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
@@ -164,6 +178,7 @@ def execute(mode,install):
         for suite in SUITES:
             with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
         with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)
+        with g.api('load'):g.command('load-readonly',[sys.executable,'tests/load_readonly.py'],timeout=180)
         g.command('verify-integrations',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
         g.record('FULL_GATE','PASSED','Synthetic local database only; no external provider or production security verification')
         return 0

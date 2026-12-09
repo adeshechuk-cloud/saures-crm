@@ -39,13 +39,25 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run full gate (includes workspace-smoke and all other API suites)
         run: python next/tools/build_gate.py --run --install
-      - name: Collect resolved dependency lock (candidate, not committed)
+      - name: Verify the committed dependency graph against npm advisories
         if: always()
+        working-directory: next
+        run: |
+          mkdir -p .build-gate
+          npm audit --audit-level=moderate --json > .build-gate/npm-audit.json
+      - name: Save tested web build and server code
         uses: actions/upload-artifact@v4
         with:
-          name: saures-resolved-npm-lock
-          path: next/package-lock.json
-          if-no-files-found: warn
+          name: saures-postgresql-pilot-build
+          path: |
+            next/dist/web/
+            next/dist/api/
+            next/package.json
+            next/package-lock.json
+            next/packages/database/schema.prisma
+            next/migration/*.sql
+            next/migration/updates/*.sql
+          if-no-files-found: error
       - name: Collect redacted stage evidence
         if: always()
         uses: actions/upload-artifact@v4
