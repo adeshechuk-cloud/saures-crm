@@ -1,4 +1,4 @@
-"""Inventory of data not represented by the deliberately partial demo exporter.
+"""Inventory of the combined base and profile demo migration mappings.
 
 Read-only, no row contents, no file paths, no credentials. It is not a migration.
 """
@@ -17,6 +17,11 @@ SECURITY_TABLES = frozenset({'sessions', 'partner_sessions', 'client_sessions',
     'mfa_recovery_codes', 'employee_recovery'})
 SECURITY_FIELDS = {'users': {'login', 'password'}, 'partner_users': {'login', 'password'},
     'client_accounts': {'login', 'password'}}
+# export_profiles.py runs after export_demo.py and core.sql.
+PROFILE_COLUMNS = {'contacts': {'id', 'client_id', 'name', 'position', 'phone', 'email', 'notes', 'created', 'updated'}}
+PROFILE_CONDITIONAL_COLUMNS = {'clients': {'inn', 'kpp', 'updated'}}
+PROFILE_ROW_FILTER = "kind IN ('Организация','ИП') AND (inn<>'' OR kpp<>'')"
+
 
 
 def quote_identifier(name: str) -> str:
@@ -34,29 +39,36 @@ def inventory(db: sqlite3.Connection) -> dict:
         q = quote_identifier(table)
         cols = [r[1] for r in db.execute('PRAGMA table_info('+q+')')]
         count = db.execute('SELECT count(*) FROM '+q).fetchone()[0]
-        exported = set(TABLES.get(table, ()))
-        missing = sorted(set(cols)-exported)
+        base = set(TABLES.get(table, ()))
+        profile = PROFILE_COLUMNS.get(table, set())
+        conditional = PROFILE_CONDITIONAL_COLUMNS.get(table, set())
+        exported = base | profile
+        missing = sorted(set(cols)-exported-conditional)
         # All columns of excluded tables are metadata, not record contents.
         disposition = ('security_recreate' if table in SECURITY_TABLES else
-                       'not_exported' if table not in TABLES else
-                       'partial_columns' if missing else 'exported')
-        if table in TABLES and not exported.issubset(cols):
+                       'not_exported' if not (exported or conditional) else
+                       'partial_columns' if missing or conditional else 'exported')
+        if not (exported | conditional).issubset(cols):
             raise ValueError('Unexpected source schema for '+table)
         result.append({'table':table, 'rows':count, 'disposition':disposition,
                        'exported_columns':sorted(exported), 'excluded_columns':missing,
+                       'base_exported_columns':sorted(base), 'profile_exported_columns':sorted(profile),
+                       'profile_conditional_columns':sorted(conditional),
+                       'profile_row_filter':PROFILE_ROW_FILTER if conditional else None,
                        'row_filter':"key='mode'" if table=='meta' else None,
                        'security_fields_to_recreate':sorted(SECURITY_FIELDS.get(table,set()) & set(cols))})
-    missing_tables = sorted(set(TABLES)-set(tables))
+    missing_tables = sorted((set(TABLES) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS))-set(tables))
     if missing_tables:
         raise ValueError('Missing source tables: '+', '.join(missing_tables))
     # Even an empty omitted business table indicates an incomplete schema mapping.
     return {'mode':'demo', 'source_table_count':len(result), 'exporter_table_count':len(TABLES),
+            'combined_mapped_table_count':len(set(TABLES) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS)),
             'unmapped_table_count':sum(r['disposition']=='not_exported' for r in result),
             'partial_table_count':sum(r['disposition']=='partial_columns' for r in result),
             'unmapped_tables_with_rows':[{'table':r['table'],'rows':r['rows']} for r in result if r['disposition']=='not_exported' and r['rows']],
             'tables':result,
             'production_migration_allowed':False,
-            'note':'Synthetic inventory; credentials, historical data, unrepresented columns and tables require explicit mapping and acceptance. No records exported by this command.'}
+            'note':'Synthetic mapping inventory (base plus profile); conditional fields are not full coverage. Validation and successful import are separate gates. Credentials, historical data and omitted fields require explicit mapping and acceptance. No records exported by this command.'}
 
 
 def inspect(source: Path) -> dict:
