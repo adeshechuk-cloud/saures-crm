@@ -23,6 +23,17 @@ class LiveBrowser(unittest.TestCase):
         p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible()
         p.get_by_label('Поиск по всей базе').fill('DEMO-NO-MATCH-XYZ');expect(p.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
         p.get_by_role('button',name='Выйти',exact=True).click();expect(p.get_by_role('heading',name='Вход в CRM')).to_be_visible()
+    def test_migrated_call_audio_loads(self):
+        page=self.page('manager')
+        page.locator('[data-section=communication]').click()
+        # Match the first column, since the ID can recur in other columns.
+        row=page.locator('tbody tr').filter(has=page.locator('td:first-child').get_by_text('1',exact=True))
+        row.get_by_role('button',name='Открыть').click()
+        page.get_by_role('button',name='Загрузить аудиозапись').click()
+        audio=page.locator('audio')
+        expect(audio).to_be_visible()
+        page.wait_for_function("document.querySelector('audio')?.readyState >= 1")
+        self.assertGreater(audio.evaluate('element => element.duration'),0)
     def test_viewer_mobile(self):
         p=self.page('viewer',390,844);p.get_by_role('button',name='Меню',exact=True).click();expect(p.locator('[data-section=communication]')).to_have_count(0);expect(p.locator('[data-section=integrations]')).to_have_count(0)
         p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible();self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))

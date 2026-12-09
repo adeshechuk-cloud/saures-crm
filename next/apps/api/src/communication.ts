@@ -1,4 +1,4 @@
-import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,Post,Query,Req,UseGuards} from '@nestjs/common';
+import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,Post,Query,Req,StreamableFile,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database} from './db';
 import {AuthGuard,Request} from './auth';
@@ -14,7 +14,30 @@ async function audit(t:Prisma.TransactionClient,r:Request,i:bigint,action:string
 export class CommunicationController{
  constructor(private db:Database){}
  @Get('calls') async list(@Req() r:Request,@Query('page') p?:string){staff(r);return transport(await this.db.call.findMany({where:r.actor.role==='admin'?{}:{owner_id:r.actor.id},select:{id:true,client_id:true,owner_id:true,direction:true,outcome:true,occurred:true,duration:true,status:true,revision:true,provider:true},orderBy:{id:'desc'},skip:val(()=>(pageNumber(p,1,100000)-1)*50),take:50}))}
- @Get('calls/:id') async detail(@Req() r:Request,@Param('id') raw:string){staff(r);const i=val(()=>id(raw));const call=await get(this.db,r,i);return transport({call,result:await this.db.pilotCallResult.findUnique({where:{call_id:i}}),drafts:await this.db.callDraft.findMany({where:{call_id:i},orderBy:{id:'asc'}})})}
+ @Get('calls/:id') async detail(@Req() r:Request,@Param('id') raw:string){
+  staff(r);
+  const i=val(()=>id(raw));
+  const call=await get(this.db,r,i);
+  const [origin,recording,result,drafts]=await Promise.all([
+   this.db.legacyCallDetail.findUnique({where:{id:i},select:{phone:true}}),
+   this.db.callAudio.findUnique({where:{call_id:i},select:{mime:true}}),
+   this.db.pilotCallResult.findUnique({where:{call_id:i}}),
+   this.db.callDraft.findMany({where:{call_id:i},orderBy:{id:'asc'}}),
+  ]);
+  return transport({call:origin?.phone?{...call,phone:origin.phone}:call,hasAudio:!!recording,result,drafts});
+ }
+ @Get('calls/:id/audio') async audio(@Req() r:Request,@Param('id') raw:string){
+  staff(r);
+  const i=val(()=>id(raw));
+  const recording=await this.db.$transaction(async t=>{
+   await get(t,r,i);
+   const item=await t.callAudio.findUnique({where:{call_id:i}});
+   if(!item)throw new NotFoundException('Аудиозапись отсутствует');
+   await audit(t,r,i,'listen');
+   return item;
+  });
+  return new StreamableFile(Buffer.from(recording.content),{type:recording.mime});
+ }
  @Post('calls') async create(@Req() r:Request,@Body() body:unknown){staff(r);const x=val(()=>callInput(body));return tx(this.db,async t=>{const key=String(r.actor.id)+'-'+x.external_id;const old=await t.call.findFirst({where:{provider:'manual-pilot',external_id:key}});if(old){if(old.client_id!==x.client_id||old.direction!==x.direction||old.outcome!==x.outcome||old.duration!==x.duration||old.transcript!==x.transcript)throw new ConflictException('Ключ звонка уже использован');return old}if(x.client_id!==null&&!await t.client.findFirst({where:{id:x.client_id,merged_into:null}}))throw new BadRequestException('Клиент не найден');const a=await t.call.create({data:{...x,external_id:key,provider:'manual-pilot',owner_id:r.actor.id,occurred:now(),created:now(),updated:now(),transcript_source:x.transcript?'manual':'',status:'Новый',revision:0n}});await audit(t,r,a.id,'create');return a})}
  @Post('calls/:id/transcript') async transcript(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){staff(r);const i=val(()=>id(raw)),x=val(()=>{const v=obj(body,['revision','transcript']);return{revision:num(v.revision,0n,1000000000n),transcript:txt(v.transcript,30000)}});return tx(this.db,async t=>{const a=await get(t,r,i);if(a.status==='Принят'||a.outcome==='missed'||a.revision!==x.revision)throw new ConflictException('Звонок принят, пропущен или изменён');const row=await t.call.update({where:{id:i},data:{transcript:x.transcript,transcript_source:'manual',revision:{increment:1},status:'Расшифрован',updated:now()}});await audit(t,r,i,'transcript');return row})}
  @Post('calls/:id/client') async client(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){staff(r);const i=val(()=>id(raw)),x=val(()=>{const v=obj(body,['revision','client_id']);return{revision:num(v.revision,0n,1000000000n),client_id:id(v.client_id)}});return tx(this.db,async t=>{const a=await get(t,r,i);if(a.status==='Принят'||a.revision!==x.revision)throw new ConflictException('Звонок принят или изменён');if(a.provider==='telephony-pilot'&&a.client_id!==x.client_id)throw new ConflictException('Клиент импортированного звонка фиксирован; требуется сверка');if(!await t.client.findFirst({where:{id:x.client_id,merged_into:null}}))throw new BadRequestException('Клиент не найден');if(await t.serviceTicket.findFirst({where:{call_id:i,client_id:{not:x.client_id}}}))throw new ConflictException('Звонок связан с другим клиентом');const row=await t.call.update({where:{id:i},data:{client_id:x.client_id,revision:{increment:1},updated:now()}});await audit(t,r,i,'client');return row})}

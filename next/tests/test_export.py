@@ -67,7 +67,7 @@ class Migration(unittest.TestCase):
    c.commit()
   out=self.base/'voice.sql';result=export(source,out);sql=out.read_text()
   for table,n in [('calls',3),('call_drafts',1),('analytics_plans',1)]:self.assertEqual(result['counts'][table],n)
-  self.assertEqual(result['counts']['call_audio'],1);self.assertIn(media.hex(),sql);self.assertNotIn('phone_key',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql)
+  self.assertEqual(result['counts']['call_audio'],1);self.assertIn(media.hex(),sql);self.assertIn('INSERT INTO saures_pilot.legacy_call_details',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql)
  def test_audio_checksum_mismatch_leaves_no_export(self):
   source=self.base/'corrupt-audio.sqlite3'
   with closing(sqlite3.connect(self.source)) as src, closing(sqlite3.connect(source)) as c:

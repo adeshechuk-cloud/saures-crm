@@ -52,8 +52,8 @@ BEGIN
    SELECT 1 FROM saures_pilot.partner_photos WHERE id=987654 AND report_id=987654
      AND mime='image/png' AND encode(content,'hex')='89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efa37f690000000049454e44ae426082'
  ) OR NOT EXISTS (
-   SELECT 1 FROM saures_pilot.call_audio WHERE call_id=1 AND mime='audio/mpeg'
-     AND sha256='364c131c17af7ed4512160a1a04b955300d50d1da18aab0e343b3b2f0192e379' AND encode(content,'hex')='49443304000000000000'
+   SELECT 1 FROM saures_pilot.call_audio WHERE call_id=1 AND mime='audio/wav'
+     AND sha256='c4450004957cf0b9d54e9c3483278c699502bd8ade43327dd68fb29789e9b2ab' AND encode(pg_catalog.sha256(content),'hex')=sha256
  ) THEN RAISE EXCEPTION 'Migrated attachment bytes or metadata differ from the synthetic source'; END IF;
 END $$;
 
@@ -84,4 +84,19 @@ BEGIN
      JOIN saures_pilot.service_tickets t ON t.id=r.ticket_id AND t.client_id=a.client_id
      WHERE r.request_key='DEMO receipt' AND r.payload_hash='DEMO payload hash' AND a.active=1
  ) THEN RAISE EXCEPTION 'Migrated exchange or customer history differs from the synthetic source'; END IF;
+END $$;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (
+   SELECT 1 FROM saures_pilot.legacy_client_details WHERE id=1 AND phone='+70000000001'
+     AND email='legacy-profile@example.invalid' AND address='DEMO адрес' AND region='DEMO регион'
+     AND source='DEMO источник' AND notes='DEMO примечание' AND inn='0000000000' AND kpp='000000000'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.legacy_dealer_details WHERE id=1 AND messenger='demo-dealer'
+     AND website='https://example.invalid/dealer'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.legacy_call_details WHERE id=1 AND phone='+70000000002'
+     AND phone_key='70000000002' AND proposal='{"тип":"DEMO"}' AND result='{"результат":"DEMO"}'
+ ) THEN RAISE EXCEPTION 'Migrated contacts or call details differ from the synthetic source'; END IF;
 END $$;

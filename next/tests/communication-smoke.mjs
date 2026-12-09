@@ -4,6 +4,17 @@ const base='http://127.0.0.1:8790/api/pilot/';
 async function call(path,token,method='GET',body,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.equal(r.status,expected,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
 const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');
+const recorded=await call('communication/calls/1',manager);
+assert.equal(recorded.hasAudio,true);
+assert.equal(recorded.call.phone,'+70000000002');
+assert(!('phone_key' in recorded.call));
+const audioPath=base+'communication/calls/1/audio';
+assert.equal((await fetch(audioPath)).status,401);
+assert.equal((await fetch(audioPath,{headers:{Authorization:'Bearer '+viewer}})).status,403);
+const audio=await fetch(audioPath,{headers:{Authorization:'Bearer '+manager}});
+assert.equal(audio.status,200);assert.equal(audio.headers.get('content-type'),'audio/wav');
+assert.equal(audio.headers.get('cache-control'),'no-store');
+assert.equal(Buffer.from(await audio.arrayBuffer()).subarray(0,4).toString(),'RIFF');
 await call('communication/calls',viewer,'GET',undefined,403);await call('analytics/segments',manager,'GET',undefined,403);
 const client=await call('clients',manager,'POST',{name:'Демо Voice Smoke',kind:'ИП',city:'Москва',status:'Активный'},201);
 const payload={external_id:'voice-smoke-00000001',client_id:client.id,direction:'incoming',outcome:'answered',duration:'60',transcript:'Пришлите КП на R5'};

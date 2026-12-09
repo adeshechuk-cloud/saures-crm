@@ -980,3 +980,37 @@ model LegacyCustomerTicketReceipt {
   @@id([account_id, request_key])
   @@map("customer_ticket_receipts")
 }
+
+model LegacyClientDetail {
+  id BigInt @id
+  country String
+  region String
+  address String
+  phone String
+  email String
+  inn String
+  kpp String
+  messenger String
+  website String
+  source String
+  notes String
+  created String
+  updated String
+  @@map("legacy_client_details")
+}
+
+model LegacyDealerDetail {
+  id BigInt @id
+  messenger String
+  website String
+  @@map("legacy_dealer_details")
+}
+
+model LegacyCallDetail {
+  id BigInt @id
+  phone String
+  phone_key String
+  proposal String
+  result String
+  @@map("legacy_call_details")
+}

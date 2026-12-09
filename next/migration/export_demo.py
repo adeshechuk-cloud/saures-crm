@@ -57,7 +57,22 @@ TABLES = {
  'local_quote_revisions': ('source_id', 'new_id', 'request_hash', 'created'),
  'client_accounts': ('id', 'client_id', 'active'),
  'customer_ticket_receipts': ('account_id', 'request_key', 'payload_hash', 'ticket_id', 'created'),
+ 'legacy_client_details': ('id', 'country', 'region', 'address', 'phone', 'email', 'inn', 'kpp', 'messenger', 'website', 'source', 'notes', 'created', 'updated'),
+ 'legacy_dealer_details': ('id', 'messenger', 'website'),
+ 'legacy_call_details': ('id', 'phone', 'phone_key', 'proposal', 'result'),
 }
+ARCHIVE_SOURCES = {
+ 'legacy_client_details': 'clients',
+ 'legacy_dealer_details': 'dealers',
+ 'legacy_call_details': 'calls',
+}
+
+def source_columns():
+    columns={}
+    for target,fields in TABLES.items():
+        columns.setdefault(ARCHIVE_SOURCES.get(target,target),set()).update(fields)
+    return columns
+
 ORDER_KEYS = {
  'deal_tasks': 'deal_id,task_id',
  'service_visits': 'ticket_id',
@@ -125,7 +140,7 @@ def export(source, output):
         counts={}
         for table,cols in TABLES.items():
             fields=','.join(cols)
-            query=f'SELECT {fields} FROM {table}' + (" WHERE key='mode'" if table=='meta' else ' ORDER BY '+ORDER_KEYS.get(table, 'id'))
+            query=f'SELECT {fields} FROM {ARCHIVE_SOURCES.get(table,table)}' + (" WHERE key='mode'" if table=='meta' else ' ORDER BY '+ORDER_KEYS.get(table, 'id'))
             counts[table]=0
             for record in c.execute(query):
                 if table in ('partner_photos','call_audio'):

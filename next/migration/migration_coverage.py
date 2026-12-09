@@ -8,7 +8,7 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from export_demo import TABLES
+from export_demo import source_columns
 
 # Authentication material must never be copied into the pilot. Fresh identities
 # and credentials are established by the target application's bootstrap.
@@ -34,12 +34,13 @@ def inventory(db: sqlite3.Connection) -> dict:
     if not mode or mode[0] != 'demo':
         raise ValueError('Only a synthetic demo database is supported')
     tables = [r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+    mapping = source_columns()
     result = []
     for table in tables:
         q = quote_identifier(table)
         cols = [r[1] for r in db.execute('PRAGMA table_info('+q+')')]
         count = db.execute('SELECT count(*) FROM '+q).fetchone()[0]
-        base = set(TABLES.get(table, ()))
+        base = mapping.get(table, set())
         profile = PROFILE_COLUMNS.get(table, set())
         conditional = PROFILE_CONDITIONAL_COLUMNS.get(table, set())
         exported = base | profile
@@ -47,7 +48,7 @@ def inventory(db: sqlite3.Connection) -> dict:
         # All columns of excluded tables are metadata, not record contents.
         disposition = ('security_recreate' if table in SECURITY_TABLES else
                        'not_exported' if not (exported or conditional) else
-                       'partial_columns' if missing or conditional else 'exported')
+                       'partial_columns' if missing or (conditional - base) else 'exported')
         if not (exported | conditional).issubset(cols):
             raise ValueError('Unexpected source schema for '+table)
         result.append({'table':table, 'rows':count, 'disposition':disposition,
@@ -57,12 +58,12 @@ def inventory(db: sqlite3.Connection) -> dict:
                        'profile_row_filter':PROFILE_ROW_FILTER if conditional else None,
                        'row_filter':"key='mode'" if table=='meta' else None,
                        'security_fields_to_recreate':sorted(SECURITY_FIELDS.get(table,set()) & set(cols))})
-    missing_tables = sorted((set(TABLES) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS))-set(tables))
+    missing_tables = sorted((set(mapping) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS))-set(tables))
     if missing_tables:
         raise ValueError('Missing source tables: '+', '.join(missing_tables))
     # Even an empty omitted business table indicates an incomplete schema mapping.
-    return {'mode':'demo', 'source_table_count':len(result), 'exporter_table_count':len(TABLES),
-            'combined_mapped_table_count':len(set(TABLES) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS)),
+    return {'mode':'demo', 'source_table_count':len(result), 'exporter_table_count':len(mapping),
+            'combined_mapped_table_count':len(set(mapping) | set(PROFILE_COLUMNS) | set(PROFILE_CONDITIONAL_COLUMNS)),
             'unmapped_table_count':sum(r['disposition']=='not_exported' for r in result),
             'partial_table_count':sum(r['disposition']=='partial_columns' for r in result),
             'unmapped_tables_with_rows':[{'table':r['table'],'rows':r['rows']} for r in result if r['disposition']=='not_exported' and r['rows']],

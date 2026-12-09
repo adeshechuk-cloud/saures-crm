@@ -111,3 +111,7 @@ CREATE TABLE saures_pilot.local_quote_revisions(source_id bigint PRIMARY KEY REF
 
 CREATE TABLE saures_pilot.client_accounts (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), active bigint NOT NULL CHECK(active IN (0,1)));
 CREATE TABLE saures_pilot.customer_ticket_receipts (account_id bigint NOT NULL REFERENCES saures_pilot.client_accounts(id), request_key text NOT NULL, payload_hash text NOT NULL, ticket_id bigint NOT NULL UNIQUE REFERENCES saures_pilot.service_tickets(id), created text NOT NULL, PRIMARY KEY(account_id,request_key));
+
+CREATE TABLE saures_pilot.legacy_client_details (id bigint PRIMARY KEY REFERENCES saures_pilot.clients(id), country text NOT NULL, region text NOT NULL, address text NOT NULL, phone text NOT NULL, email text NOT NULL, inn text NOT NULL, kpp text NOT NULL, messenger text NOT NULL, website text NOT NULL, source text NOT NULL, notes text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.legacy_dealer_details (id bigint PRIMARY KEY REFERENCES saures_pilot.dealers(id), messenger text NOT NULL, website text NOT NULL);
+CREATE TABLE saures_pilot.legacy_call_details (id bigint PRIMARY KEY REFERENCES saures_pilot.calls(id), phone text NOT NULL, phone_key text NOT NULL, proposal text NOT NULL, result text NOT NULL);

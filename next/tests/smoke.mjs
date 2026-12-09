@@ -5,6 +5,11 @@ await call('summary',null,'GET',undefined,401);assert.equal((await fetch(base+'s
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
 const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');
 const s=await call('summary',admin);assert.equal(s.mode,'demo');assert.equal(s.clients,'80');assert.equal(s.products,'8');assert.equal(s.orders,'24');assert.equal((await call('tasks',admin)).length,40);assert((await call('tasks',manager)).every(t=>t.owner_id==='2'));
+const profile=await call('clients/1/profile',manager);
+assert.equal(profile.details.phone,'+70000000001');
+assert.equal(profile.dealerDetails.website,'https://example.invalid/dealer');
+assert(!('phone' in (await call('clients/1/360',viewer)).client));
+await call('clients/1/profile',viewer,'GET',undefined,403);
 const migratedPhoto=await call('dispatch/photos/987654',admin);
 assert.equal(migratedPhoto.mime,'image/png');
 assert.equal(migratedPhoto.base64,'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=');
