@@ -1,0 +1,45 @@
+name: Import verified SAURES CRM source archive
+on:
+  push:
+    branches: [main]
+    paths: ['SAURES-CRM-Qualification-Package.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: saures-source-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Import verified archive into a new candidate branch
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin release-candidate; then
+            echo "release-candidate already exists; refusing to overwrite it"
+            exit 1
+          else
+            code=$?
+            test "$code" -eq 2
+          fi
+          git switch -c release-candidate
+          python .github/scripts/import_candidate.py
+          git rm -- SAURES-CRM-Qualification-Package.zip
+          git add -A -f
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import verified SAURES CRM candidate (478 files)"
+          git push origin HEAD:refs/heads/release-candidate
+      - name: Start qualification explicitly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-validation.yml --ref release-candidate

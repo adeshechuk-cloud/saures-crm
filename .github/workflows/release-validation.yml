@@ -1,0 +1,76 @@
+# Synthetic candidate qualification only. No publication or production deployment.
+name: SAURES CRM — unified candidate qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [release-candidate]
+permissions:
+  contents: read
+concurrency:
+  group: saures-qualification-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  local-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx openssl ffmpeg
+          python -m pip install -r requirements-test-local.txt
+          python -m playwright install --with-deps chromium
+      - name: Run local CRM and reference tests
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          python -m unittest discover -s tests -v 2>&1 | tee evidence/local-regression.txt
+          python -m unittest discover -s tests/reference -v 2>&1 | tee evidence/reference-tests.txt
+      - name: Save regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saures-local-regression-evidence
+          path: evidence/
+          if-no-files-found: warn
+  target:
+    uses: ./.github/workflows/target-core-pilot.yml
+  postgres-recovery:
+    uses: ./.github/workflows/pilot-backup-restore.yml
+  windows-local:
+    uses: ./.github/workflows/windows-desktop.yml
+  windows-target-shell:
+    uses: ./.github/workflows/tauri-pilot-windows.yml
+  qualification:
+    if: always()
+    needs: [local-regression, target, postgres-recovery, windows-local, windows-target-shell]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Record actual CI job results
+        env:
+          JOBS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python - <<'PY'
+          import os, json
+          jobs = json.loads(os.environ['JOBS_JSON'])
+          result = {k:v['result'] for k,v in jobs.items()}
+          passed = all(v == 'success' for v in result.values())
+          report = {'source_commit': os.environ['GITHUB_SHA'], 'synthetic_jobs':result,
+                    'synthetic_qualification_passed':passed, 'production_release':False,
+                    'remaining_external_acceptance':['full scope and parity', 'signed installers and OS acceptance', 'authorized provider integrations', 'live migration', 'independent security and user acceptance']}
+          with open('qualification.json','w',encoding='utf-8') as f: json.dump(report,f,indent=2)
+          print(json.dumps(report,indent=2))
+          if not passed: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: saures-qualification-result
+          path: qualification.json
+          if-no-files-found: error

@@ -1,0 +1,56 @@
+name: Full SAURES CRM build and integration gate (synthetic only)
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: saures_demo
+          POSTGRES_PASSWORD: ci-ephemeral-db-only
+          POSTGRES_DB: saures_demo
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd 'pg_isready -U saures_demo -d saures_demo'
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://saures_demo:ci-ephemeral-db-only@127.0.0.1:55432/saures_demo?schema=saures_pilot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client and real browser test runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-16 ffmpeg
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+      - name: Run full gate (includes workspace-smoke and all other API suites)
+        run: python next/tools/build_gate.py --run --install
+      - name: Collect resolved dependency lock (candidate, not committed)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saures-resolved-npm-lock
+          path: next/package-lock.json
+          if-no-files-found: warn
+      - name: Collect redacted stage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: saures-build-gate-evidence
+          path: next/.build-gate/
+          include-hidden-files: true
+          if-no-files-found: warn
