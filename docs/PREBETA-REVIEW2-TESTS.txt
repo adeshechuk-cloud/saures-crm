@@ -1,0 +1,45 @@
+SAURES CRM Pre-Beta Review 2
+157 локальных + 135 Node.js = 292 успешных тестовых выполнения (не уникальные тесты).
+7 новых API и 1 браузерный тест включены в общую регрессию.
+
+=== Новые API-тесты (повтор, не суммируется) ===
+test_approved_corruption_cannot_create_order (__main__.Revisions.test_approved_corruption_cannot_create_order) ... ok
+test_converted_cannot_revive (__main__.Revisions.test_converted_cannot_revive) ... ok
+test_corruption_blocks_approval_and_revision (__main__.Revisions.test_corruption_blocks_approval_and_revision) ... ok
+test_old_version_and_invalid_date (__main__.Revisions.test_old_version_and_invalid_date) ... ok
+test_retry_concurrent_and_conflict (__main__.Revisions.test_retry_concurrent_and_conflict) ... ok
+test_revision_preserves_snapshot_and_requires_approval (__main__.Revisions.test_revision_preserves_snapshot_and_requires_approval) ... ok
+test_scope_and_csrf (__main__.Revisions.test_scope_and_csrf) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.481s
+
+OK
+
+=== Новый браузерный сценарий (повтор) ===
+test_quote_revision_ui (__main__.FinalDemo.test_quote_revision_ui) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 2.804s
+
+OK
+
+=== Полная локальная регрессия ===
+.......................................................................................
+----------------------------------------------------------------------
+Ran 157 tests in 61.130s
+
+OK
+
+=== Node.js ===
+1..135
+# tests 135
+# suites 0
+# pass 135
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1966.764455
+
+Первые попытки компиляции независимого core не нашли локальный @types/node (TS2688). Повтор выполнен с --typeRoots глобального ts-node; core и contracts скомпилированы, все 135 тестов прошли. Это не полная сборка React/NestJS.

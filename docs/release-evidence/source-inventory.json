@@ -1,0 +1,24 @@
+{
+  "previous_archive": "SAURES-CRM-Delivery-Extensions.zip",
+  "previous_file_count": 446,
+  "unchanged_previous_files": 432,
+  "changed_previous_files": [
+    ".github/workflows/pilot-backup-restore.yml",
+    ".github/workflows/target-core-pilot.yml",
+    ".github/workflows/tauri-pilot-windows.yml",
+    ".github/workflows/windows-desktop.yml",
+    "BUILD-WINDOWS.ps1",
+    "CHANGELOG.md",
+    "README.md",
+    "START-HERE.md",
+    "next/package.json",
+    "next/tests/test_build_gate.py",
+    "next/tools/build_gate.py",
+    "tests/test_final_demo.py",
+    "tests/test_print_preview.py",
+    "tests/test_v12.py"
+  ],
+  "file_count": 462,
+  "successful_test_executions": 387,
+  "production_release": false
+}

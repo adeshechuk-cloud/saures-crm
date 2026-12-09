@@ -1,0 +1,15 @@
+{
+  "mode": "synthetic-demo",
+  "clients": 1,
+  "products": 1,
+  "orders": 2,
+  "positions": 2,
+  "bitrix_refs": 2,
+  "unf_refs": 1,
+  "bitrix_awaiting_unf_mapping": 1,
+  "total_kopecks": "1790000",
+  "safe_to_import": false,
+  "database_writes": 0,
+  "note": "Structural rehearsal only; no actual import or provider verification.",
+  "input_sha256": "da313aa016447a88a0d4f8f760da54c473712da60f89f1cdcb471bd335bb541e"
+}

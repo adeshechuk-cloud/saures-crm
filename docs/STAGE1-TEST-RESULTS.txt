@@ -1,0 +1,11 @@
+SAURES CRM v0.16.17 — Stage 1 verification
+Executed locally:
+- Node.js test runner: 124/124 passed, including 5 new client-profile and 3 new order estimator tests.
+- SQLite export: 9/9 passed; SQL/Prisma static field comparison: 2/2; speech WAV/segments: 2/2; build gate: 4/4.
+- Legacy API: 7/7 passed.
+- Chromium autonomous HTML: 11/11 passed (2 design, 4 dashboard, 3 workspace including profile view, 2 quote). Workspace 3/3 re-run after contrast fix.
+- Total distinct automated test cases executed: 159 passed.
+- TypeScript: dependency-free core and contracts compiled; syntax transpilation for 68 TS/TSX files. This is not a full app typecheck.
+- Build gate: failed (missing direct dependencies). Offline install: ENOTCACHED @nestjs/common. No package-lock. No psql/Docker/Cargo detected. Full build, Prisma client generation, DB import, new real API and real React browser tests not executed. New client-profile smoke is in the build gate, not executed.
+- No production data or external systems used.
+- Original legacy files unchanged: 68. All byte-identical old files: 307.

@@ -1,0 +1,11 @@
+[Unit]
+Description=SAURES CRM staging backup
+[Service]
+Type=oneshot
+User=saures-crm
+Group=saures-crm
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/saures-crm/deploy/scheduled_backup.py /var/lib/saures-crm/staging.sqlite3 /var/lib/saures-crm/backups
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/saures-crm

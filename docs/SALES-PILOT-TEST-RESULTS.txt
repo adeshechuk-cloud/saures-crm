@@ -1,0 +1,12 @@
+SAURES CRM v0.14.2 — Sales Migration Pilot
+Local verification (Linux / Node.js 22 / TypeScript / Python)
+PASS 8 core unit tests (6 prior + 2 new sales test methods)
+PASS 2 contract tests
+PASS 4 Python export tests (3 prior + 1 new populated sales fixture)
+PASS 7 legacy API regression tests (test_api.py)
+TOTAL: 21 executed automated tests, 0 failures
+PASS syntax transpilation diagnostics: 10 TS/TSX files (not framework type checking)
+PASS node --check next/tests/smoke.mjs
+Export fixture: 4 leads, 4 deals, 4 deal-task links, 1 quote, 1 quote item, 1 sales draft. Quote and item totals 9000 kopecks each.
+PostgreSQL, Prisma generation, NestJS runtime, React build, integrated smoke, UI visual review: NOT RUN. PostgreSQL/docker absent; npm dependencies absent. CI recipe included, not executed. No production readiness claim.
+PASS legacy file equality: 65 files, excluding README, CHANGELOG, docs, CI and next.

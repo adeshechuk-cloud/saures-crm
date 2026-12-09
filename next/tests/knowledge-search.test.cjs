@@ -1,0 +1,4 @@
+const {test}=require('node:test');const a=require('node:assert/strict');const {queryTokens,knowledgeEvidence}=require('../dist/core/knowledge-search.js');
+const d={id:1n,title:'R5 подключение',category:'Контроллеры',body:'Инструкция по настройке R5. Синтетический текст.',published:1n,updated:'2026-12-09'};
+test('search is lexical and yields verbatim article fragments, never invented answers',()=>{const t=queryTokens('R5 r5 подключение');a.deepEqual(t,['r5','подключение']);const out=knowledgeEvidence([d,{...d,id:2n,title:'Другое',body:'R5'}],t);a.equal(out[0].id,'1');a.ok(d.body.includes(out[0].quote));a.equal(out[0].updated,d.updated)});
+test('unpublished and unmatched content never returned',()=>{a.deepEqual(knowledgeEvidence([{...d,published:0n}],['r5']),[]);a.deepEqual(knowledgeEvidence([d],['неизвестно']),[]);a.throws(()=>queryTokens(' '));a.throws(()=>queryTokens('x'));});

@@ -1,0 +1,267 @@
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_automation_preview_and_concurrency (test_delivery_extensions.DeliveryExtensions.test_automation_preview_and_concurrency) ... ok
+test_excel_formula_and_precision (test_delivery_extensions.DeliveryExtensions.test_excel_formula_and_precision) ... ok
+test_excel_real_http_scope (test_delivery_extensions.DeliveryExtensions.test_excel_real_http_scope) ... ok
+test_partner_past_and_installer (test_delivery_extensions.DeliveryExtensions.test_partner_past_and_installer) ... ok
+test_partner_price_isolation (test_delivery_extensions.DeliveryExtensions.test_partner_price_isolation) ... ok
+test_partner_training_capacity_and_replay (test_delivery_extensions.DeliveryExtensions.test_partner_training_capacity_and_replay) ... ok
+test_partner_workspace (test_delivery_extensions_ui.DeliveryExtensionsUI.test_partner_workspace) ... ok
+test_xlsx_download (test_delivery_extensions_ui.DeliveryExtensionsUI.test_xlsx_download) ... ok
+test_client_create_persists (test_final_demo.FinalDemo.test_client_create_persists) ... ok
+test_client_owner_ui (test_final_demo.FinalDemo.test_client_owner_ui) ... ok
+test_control_centre (test_final_demo.FinalDemo.test_control_centre) ... ok
+test_dashboard_live (test_final_demo.FinalDemo.test_dashboard_live) ... ok
+test_global_search_opens_record (test_final_demo.FinalDemo.test_global_search_opens_record) ... ok
+test_host_origin_and_guard (test_final_demo.FinalDemo.test_host_origin_and_guard) ... ok
+test_personal_notifications (test_final_demo.FinalDemo.test_personal_notifications) ... ok
+test_quote_revision_ui (test_final_demo.FinalDemo.test_quote_revision_ui) ... ok
+test_viewer_manager_scope (test_final_demo.FinalDemo.test_viewer_manager_scope) ... ok
+test_call_link_bypass (test_local_access.LocalAccess.test_call_link_bypass) ... ok
+test_client_assignment_and_duplicate (test_local_access.LocalAccess.test_client_assignment_and_duplicate) ... ok
+test_clients_contacts_and_dashboard (test_local_access.LocalAccess.test_clients_contacts_and_dashboard) ... ok
+test_dealers_and_orders (test_local_access.LocalAccess.test_dealers_and_orders) ... ok
+test_photo_scope (test_local_access.LocalAccess.test_photo_scope) ... ok
+test_sales_and_quote_scope (test_local_access.LocalAccess.test_sales_and_quote_scope) ... ok
+test_service_and_dispatch (test_local_access.LocalAccess.test_service_and_dispatch) ... ok
+test_tasks_and_nested_scope (test_local_access.LocalAccess.test_tasks_and_nested_scope) ... ok
+test_auth_and_scope (test_local_control.ControlTests.test_auth_and_scope) ... ok
+test_complete_replay_and_audit (test_local_control.ControlTests.test_complete_replay_and_audit) ... ok
+test_deal_stale_and_scope (test_local_control.ControlTests.test_deal_stale_and_scope) ... ok
+test_followup_concurrent_and_completed (test_local_control.ControlTests.test_followup_concurrent_and_completed) ... ok
+test_sla_and_pagination (test_local_control.ControlTests.test_sla_and_pagination) ... ok
+test_stale_and_future_task (test_local_control.ControlTests.test_stale_and_future_task) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_catalog_reprice_invalidates_new_quotes (test_local_pricing.Pricing.test_catalog_reprice_invalidates_new_quotes) ... ok
+test_column_and_snapshot (test_local_pricing.Pricing.test_column_and_snapshot) ... ok
+test_inactive_and_unconfigured (test_local_pricing.Pricing.test_inactive_and_unconfigured) ... ok
+test_no_stacking_and_stale_price (test_local_pricing.Pricing.test_no_stacking_and_stale_price) ... ok
+test_override_and_clear (test_local_pricing.Pricing.test_override_and_clear) ... ok
+test_scope_and_write_policy (test_local_pricing.Pricing.test_scope_and_write_policy) ... ok
+test_validation_and_concurrent_revision (test_local_pricing.Pricing.test_validation_and_concurrent_revision) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_batch_atomic_replay (test_local_projects.Projects.test_batch_atomic_replay) ... ok
+test_batch_concurrent (test_local_projects.Projects.test_batch_concurrent) ... ok
+test_create_update_link (test_local_projects.Projects.test_create_update_link) ... ok
+test_merge_project (test_local_projects.Projects.test_merge_project) ... ok
+test_report_and_dates (test_local_projects.Projects.test_report_and_dates) ... ok
+test_scope_and_links (test_local_projects.Projects.test_scope_and_links) ... ok
+test_validation_closing_unique (test_local_projects.Projects.test_validation_closing_unique) ... ok
+test_backup_restore_preserves_data_and_revokes_sessions (test_local_review.OpsTests.test_backup_restore_preserves_data_and_revokes_sessions) ... ok
+test_lock_and_target_guard (test_local_review.OpsTests.test_lock_and_target_guard) ... ok
+test_non_demo_is_refused (test_local_review.OpsTests.test_non_demo_is_refused) ... ok
+test_auth_validation_and_literal (test_local_review.SearchTests.test_auth_validation_and_literal) ... ok
+test_exact_id_and_role_scope (test_local_review.SearchTests.test_exact_id_and_role_scope) ... ok
+test_products_and_no_private_fields (test_local_review.SearchTests.test_products_and_no_private_fields) ... ok
+test_russian_case_and_limit (test_local_review.SearchTests.test_russian_case_and_limit) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_notifications_own_and_csrf (test_prebeta.PreBeta.test_notifications_own_and_csrf) ... ok
+test_notifications_pagination (test_prebeta.PreBeta.test_notifications_pagination) ... ok
+test_notifications_replay_and_stale (test_prebeta.PreBeta.test_notifications_replay_and_stale) ... ok
+test_print_access_and_corrupt_total (test_prebeta.PreBeta.test_print_access_and_corrupt_total) ... ok
+test_print_own_manager_and_expired (test_prebeta.PreBeta.test_print_own_manager_and_expired) ... ok
+test_print_snapshot_and_escape (test_prebeta.PreBeta.test_print_snapshot_and_escape) ... ok
+test_price_agreement_ui (test_pricing_ui.PricingUI.test_price_agreement_ui) ... ok
+test_a4 (test_print_preview.PrintPreview.test_a4) ... ok
+test_projects_report_and_batch (test_projects_ui.ProjectUI.test_projects_report_and_batch) ... ok
+test_approved_corruption_cannot_create_order (test_quote_revisions.Revisions.test_approved_corruption_cannot_create_order) ... ok
+test_converted_cannot_revive (test_quote_revisions.Revisions.test_converted_cannot_revive) ... ok
+test_corruption_blocks_approval_and_revision (test_quote_revisions.Revisions.test_corruption_blocks_approval_and_revision) ... ok
+test_old_version_and_invalid_date (test_quote_revisions.Revisions.test_old_version_and_invalid_date) ... ok
+test_retry_concurrent_and_conflict (test_quote_revisions.Revisions.test_retry_concurrent_and_conflict) ... ok
+test_revision_preserves_snapshot_and_requires_approval (test_quote_revisions.Revisions.test_revision_preserves_snapshot_and_requires_approval) ... ok
+test_scope_and_csrf (test_quote_revisions.Revisions.test_scope_and_csrf) ... ok
+test_explicit_browser_and_invalid_path (test_release_pipeline.ReleasePipeline.test_explicit_browser_and_invalid_path) ... ok
+test_packaged_browser_fallback (test_release_pipeline.ReleasePipeline.test_packaged_browser_fallback) ... ok
+test_workflow_inventory_and_no_auto_publication (test_release_pipeline.ReleasePipeline.test_workflow_inventory_and_no_auto_publication) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_customer_intake_and_scope (test_training_customer.TrainingCustomer.test_customer_intake_and_scope) ... ok
+test_customer_rate_and_replay (test_training_customer.TrainingCustomer.test_customer_rate_and_replay) ... ok
+test_training_capacity_concurrent (test_training_customer.TrainingCustomer.test_training_capacity_concurrent) ... ok
+test_training_lifecycle (test_training_customer.TrainingCustomer.test_training_lifecycle) ... ok
+test_customer_intake_ui (test_training_customer_ui.TrainingCustomerUI.test_customer_intake_ui) ... ok
+test_training_ui (test_training_customer_ui.TrainingCustomerUI.test_training_ui) ... ok
+test_backup_restore_and_revoke (test_v10.Infrastructure.test_backup_restore_and_revoke) ... ok
+test_diagnostics_permissions (test_v10.Infrastructure.test_diagnostics_permissions) ... ok
+test_tampered_archive_and_extra_members (test_v10.Infrastructure.test_tampered_archive_and_extra_members) ... ok
+test_backup_restore (test_v11.DesktopCore.test_backup_restore) ... ok
+test_local_server_and_modes (test_v11.DesktopCore.test_local_server_and_modes) ... 127.0.0.1 "GET /api/v1/health HTTP/1.1" 200 -
+127.0.0.1 "GET / HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/health HTTP/1.1" 403 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 403 -
+ok
+test_settings_and_address (test_v11.DesktopCore.test_settings_and_address) ... ok
+test_single_instance (test_v11.DesktopCore.test_single_instance) ... ok
+test_smoke_cli (test_v11.DesktopCore.test_smoke_cli) ... ok
+test_customer_portal_local_and_revocation (test_v12.Online.test_customer_portal_local_and_revocation) ... 127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/clients HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/partner/requests HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/customer/orders?client_id=999 HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/orders HTTP/1.1" 403 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/me HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/logout HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+ok
+test_origin_host_validation (test_v12.Online.test_origin_host_validation) ... ok
+test_real_https_proxy_multiuser (test_v12.Online.test_real_https_proxy_multiuser) ... ok
+test_encrypted_backup (test_v13.Security.test_encrypted_backup) ... ok
+test_mfa_sessions (test_v13.Security.test_mfa_sessions) ... 127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 403 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 429 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+ok
+test_signed_release (test_v13.Security.test_signed_release) ... ok
+test_totp_vector (test_v13.Security.test_totp_vector) ... ok
+test_old_schema (test_v2.Migration.test_old_schema) ... ok
+test_360 (test_v2.V2.test_360) ... ok
+test_import_atomic (test_v2.V2.test_import_atomic) ... ok
+test_merge (test_v2.V2.test_merge) ... ok
+test_merge_conflicts (test_v2.V2.test_merge_conflicts) ... ok
+test_pagination (test_v2.V2.test_pagination) ... ok
+test_users (test_v2.V2.test_users) ... ok
+test_xlsx (test_v2.V2.test_xlsx) ... ok
+test_catalog_order (test_v3.Commerce.test_catalog_order) ... ok
+test_events (test_v3.Commerce.test_events) ... ok
+test_failed_event (test_v3.Commerce.test_failed_event) ... ok
+test_invalid_order (test_v3.Commerce.test_invalid_order) ... ok
+test_permissions_and_merge (test_v3.Commerce.test_permissions_and_merge) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_error_retry (test_v4.UNF.test_error_retry) ... ok
+test_export_invoice_payment (test_v4.UNF.test_export_invoice_payment) ... ok
+test_reconcile_and_permissions (test_v4.UNF.test_reconcile_and_permissions) ... ok
+test_snapshot_versions (test_v4.UNF.test_snapshot_versions) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_comment_draft_merge_permissions (test_v5.Sales.test_comment_draft_merge_permissions) ... ok
+test_deal_next_and_close (test_v5.Sales.test_deal_next_and_close) ... ok
+test_lead_convert (test_v5.Sales.test_lead_convert) ... ok
+test_quote_order_approval_snapshot (test_v5.Sales.test_quote_order_approval_snapshot) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_employee_revoke (test_v6.Partner.test_employee_revoke) ... ok
+test_isolation (test_v6.Partner.test_isolation) ... ok
+test_report_review (test_v6.Partner.test_report_review) ... ok
+test_viewer_sla (test_v6.Partner.test_viewer_sla) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_audio (test_v7.Voice.test_audio) ... ok
+test_contextual_drafts_and_timestamps (test_v7.Voice.test_contextual_drafts_and_timestamps) ... ok
+test_dedup_and_permissions (test_v7.Voice.test_dedup_and_permissions) ... ok
+test_existing_deal_and_missing_ai (test_v7.Voice.test_existing_deal_and_missing_ai) ... ok
+test_full_cycle (test_v7.Voice.test_full_cycle) ... ok
+test_installation (test_v7.Voice.test_installation) ... ok
+test_missed_and_support (test_v7.Voice.test_missed_and_support) ... ok
+test_rules (test_v7.Voice.test_rules) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_call_creates_ticket_once (test_v8.Service.test_call_creates_ticket_once) ... ok
+test_identity_and_access (test_v8.Service.test_identity_and_access) ... ok
+test_knowledge_and_merge (test_v8.Service.test_knowledge_and_merge) ... ok
+test_lifecycle_and_visit (test_v8.Service.test_lifecycle_and_visit) ... ok
+test_rma_replacement (test_v8.Service.test_rma_replacement) ... ok
+test_assistant_no_fabricated_finance (test_v9.Analytics.test_assistant_no_fabricated_finance) ... ok
+test_plan_and_auth (test_v9.Analytics.test_plan_and_auth) ... ok
+test_reactivation (test_v9.Analytics.test_reactivation) ... ok
+test_summary_reconciles (test_v9.Analytics.test_summary_reconciles) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 211 tests in 89.624s
+
+OK

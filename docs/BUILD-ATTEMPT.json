@@ -1,0 +1,17 @@
+[
+  {
+    "stage": "npm-install",
+    "status": "RUNNING",
+    "detail": ""
+  },
+  {
+    "stage": "npm-install",
+    "status": "FAILED",
+    "detail": "npm-install returned exit code 1; see npm-install.log"
+  },
+  {
+    "stage": "BUILD_GATE",
+    "status": "FAILED",
+    "detail": "npm-install failed"
+  }
+]

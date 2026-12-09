@@ -1,0 +1,30 @@
+{
+  "tools": {
+    "node": true,
+    "npm": true,
+    "psql": false,
+    "docker": false,
+    "python_3_10_or_newer": true,
+    "node_22_or_newer": true
+  },
+  "missing_direct_dependencies": [
+    "@nestjs/common",
+    "@nestjs/core",
+    "@nestjs/platform-express",
+    "@prisma/client",
+    "reflect-metadata",
+    "rxjs",
+    "react",
+    "react-dom",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "@vitejs/plugin-react",
+    "prisma",
+    "typescript",
+    "vite",
+    "tailwindcss"
+  ],
+  "ready_for_build": false,
+  "note": "No DB connection, DNS check or package installation performed. PostgreSQL service, schema, npm transitive dependencies and integration tests must be verified separately."
+}

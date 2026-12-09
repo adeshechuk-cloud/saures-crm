@@ -1,0 +1,90 @@
+--- test_export.py
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.453s
+
+OK
+--- test_schema.py
+test_export_fields_present (__main__.Schema.test_export_fields_present) ... ok
+test_sql_prisma_tables_and_fields (__main__.Schema.test_sql_prisma_tables_and_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.009s
+
+OK
+--- test_transcribe_demo.py
+test_mp3_local_decode (__main__.Speech.test_mp3_local_decode) ... ok
+test_segments (__main__.Speech.test_segments) ... ok
+test_wav_validation (__main__.Speech.test_wav_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.298s
+
+OK
+--- test_build_gate.py
+test_api_token_redaction (__main__.BuildGate.test_api_token_redaction) ... ok
+test_database_allowlist (__main__.BuildGate.test_database_allowlist) ... ok
+test_fresh_database (__main__.BuildGate.test_fresh_database) ... ok
+test_prepare_requires_interactive_terminal (__main__.BuildGate.test_prepare_requires_interactive_terminal) ... ok
+test_stage_logs_and_failure (__main__.BuildGate.test_stage_logs_and_failure) ... RUNNING: ok
+PASSED: ok
+RUNNING: fail
+FAILED: fail
+ok
+test_suite_inventory (__main__.BuildGate.test_suite_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.700s
+
+OK
+--- test_plan_import.py
+test_duplicates_and_cross_system_identity (__main__.MigrationPlan.test_duplicates_and_cross_system_identity) ... ok
+test_invalid_money_and_links (__main__.MigrationPlan.test_invalid_money_and_links) ... ok
+test_production_and_duplicate_json_key_rejected (__main__.MigrationPlan.test_production_and_duplicate_json_key_rejected) ... ok
+test_valid_readonly_rehearsal (__main__.MigrationPlan.test_valid_readonly_rehearsal) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+--- test_migration_coverage.py
+test_inventory_omissions_and_no_sensitive_row_values (__main__.Coverage.test_inventory_omissions_and_no_sensitive_row_values) ... ok
+test_working_database_refused (__main__.Coverage.test_working_database_refused) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.787s
+
+OK
+--- test_pilot_launch.py
+test_environment_forces_safe_demo_mode (__main__.LaunchTests.test_environment_forces_safe_demo_mode) ... ok
+test_missing_build_blocks_start (__main__.LaunchTests.test_missing_build_blocks_start) ... ok
+test_password_encoding (__main__.LaunchTests.test_password_encoding) ... ok
+test_prepare_no_shell_or_password_args (__main__.LaunchTests.test_prepare_no_shell_or_password_args) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+--- test_pilot_backup.py
+test_backup_command_and_no_sessions (__main__.BackupTests.test_backup_command_and_no_sessions) ... ok
+test_bad_password_cannot_touch_database (__main__.BackupTests.test_bad_password_cannot_touch_database) ... ok
+test_database_allowlist_and_pg_env (__main__.BackupTests.test_database_allowlist_and_pg_env) ... ok
+test_exclusive_destination (__main__.BackupTests.test_exclusive_destination) ... ok
+test_format_and_limits (__main__.BackupTests.test_format_and_limits) ... ok
+test_restore_empty_guard_and_atomic_commands (__main__.BackupTests.test_restore_empty_guard_and_atomic_commands) ... ok
+test_roundtrip_random_and_authentication (__main__.BackupTests.test_roundtrip_random_and_authentication) ... ok
+test_same_major_tools_and_inventory (__main__.BackupTests.test_same_major_tools_and_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.134s
+
+OK

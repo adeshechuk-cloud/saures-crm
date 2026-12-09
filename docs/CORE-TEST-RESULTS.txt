@@ -1,0 +1,18 @@
+SAURES CRM v0.14.1 — Core Migration Pilot
+
+Executed in Linux, Node 22.16.0, global TypeScript, Python. npm registry lookup failed EAI_AGAIN. PostgreSQL/psql/Docker not installed.
+
+PASS 6/6 new core unit tests:
+- role checks
+- salted scrypt passwords, bearer token digest, invalid token/password
+- client validation and overposting
+- integer IDs and calendar dates
+- order request hash, quantities, exact money arithmetic and bounds
+- product/task field validation
+PASS 2/2 existing TS contract tests (bigint money, pagination)
+PASS 3/3 demo exporter tests (80 clients, 8 products, 24 orders, 40 tasks; source unchanged; reject non-demo; encoding; aggregate and count checks in generated SQL)
+PASS 7/7 legacy API regression tests (auth, clients, dealers, tasks, permissions, dashboard, audit/integrations)
+TOTAL 18/18 executed tests; 6 new test methods. Export tests rerun after task count assertion; not double counted.
+PASS transpileModule syntax diagnostics for 6 API/web/config TypeScript/TSX files, node --check smoke.mjs; YAML parse compose/workflow. This is not a full framework type check/build.
+PASS legacy root files comparison against v0.14.0 archive: existing root executable code unchanged; changed only README, CHANGELOG, 2 historical documentation files. New CI file is added.
+NOT RUN: PostgreSQL DDL/import, Prisma generation, NestJS build/runtime, React build/UI, integrated API smoke, GitHub Actions, actual Windows installation. The SQL, API, React and CI are candidates pending these tests. No production data or live integration.

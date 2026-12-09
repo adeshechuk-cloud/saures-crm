@@ -1,0 +1,492 @@
+SAURES CRM v0.15.6 — Messenger Connector Pilot
+LOCAL VERIFICATION (synthetic only)
+Node tests: 73/73 (including 2 contract tests; 8 new Messenger tests: 4 core, 4 adapter doubles).
+Python export: 9/9; static schema: 2/2; legacy API: 7/7. Total: 91/91.
+Core and contract TypeScript compile passed using installed global tsc and node types.
+TS/TSX syntax transpilation: 38 files, zero syntax diagnostics. Not full API/UI typecheck.
+Static SQL/Prisma count: 57 tables. CI shell syntax and messenger smoke JS syntax passed.
+185 previous archive files checked: 173 unchanged, 12 intentionally modified, zero missing.
+Full NestJS/React/Prisma build, actual PostgreSQL import and CI smoke suites NOT executed; preflight shows psql, Docker and 15 npm dependencies absent.
+No external Telegram/MAX or other system connections made. No production security verification.
+
+TAP version 13
+# Subtest: adapter creates one order, one task, snapshot prices and owner; later events update statuses only
+ok 1 - adapter creates one order, one task, snapshot prices and owner; later events update statuses only
+  ---
+  duration_ms: 7.824232
+  type: 'test'
+  ...
+# Subtest: adapter rejects missing mappings and existing legacy website orders without side effects
+ok 2 - adapter rejects missing mappings and existing legacy website orders without side effects
+  ---
+  duration_ms: 0.952054
+  type: 'test'
+  ...
+# Subtest: adapter reconciliation keeps 1C finance separate and cancellation cannot reopen
+ok 3 - adapter reconciliation keeps 1C finance separate and cancellation cannot reopen
+  ---
+  duration_ms: 1.248412
+  type: 'test'
+  ...
+# Subtest: synthetic mapping: client and product only, strict payload and direction
+ok 4 - synthetic mapping: client and product only, strict payload and direction
+  ---
+  duration_ms: 2.286275
+  type: 'test'
+  ...
+# Subtest: exact sums, original site prices and discounts; reject total mismatch, repeated item and bad date
+ok 5 - exact sums, original site prices and discounts; reject total mismatch, repeated item and bad date
+  ---
+  duration_ms: 1.133829
+  type: 'test'
+  ...
+# Subtest: canonical item order and numeric strings avoid false event conflicts
+ok 6 - canonical item order and numeric strings avoid false event conflicts
+  ---
+  duration_ms: 0.318019
+  type: 'test'
+  ...
+# Subtest: composition immutable while site statuses and revision can change
+ok 7 - composition immutable while site statuses and revision can change
+  ---
+  duration_ms: 1.038125
+  type: 'test'
+  ...
+# Subtest: revision ordering, conflicts and cancellation are explicit
+ok 8 - revision ordering, conflicts and cancellation are explicit
+  ---
+  duration_ms: 0.149795
+  type: 'test'
+  ...
+# Subtest: reconciliation always read-only and website orders never create UNF document
+ok 9 - reconciliation always read-only and website orders never create UNF document
+  ---
+  duration_ms: 0.322867
+  type: 'test'
+  ...
+# Subtest: adapter rejects wrong serial and mapping conflicts; duplicate mapping unchanged
+ok 10 - adapter rejects wrong serial and mapping conflicts; duplicate mapping unchanged
+  ---
+  duration_ms: 2.907992
+  type: 'test'
+  ...
+# Subtest: adapter telemetry never overwrites newer or conflicting observations or device passport
+ok 11 - adapter telemetry never overwrites newer or conflicting observations or device passport
+  ---
+  duration_ms: 2.444955
+  type: 'test'
+  ...
+# Subtest: adapter events are immutable, isolated by device; diagnostics separate freshness from state
+ok 12 - adapter events are immutable, isolated by device; diagnostics separate freshness from state
+  ---
+  duration_ms: 1.785391
+  type: 'test'
+  ...
+# Subtest: Cloud mapping strict synthetic ID, serial canonicalization
+ok 13 - Cloud mapping strict synthetic ID, serial canonicalization
+  ---
+  duration_ms: 1.417085
+  type: 'test'
+  ...
+# Subtest: telemetry units, nullable measurements and calendar validation
+ok 14 - telemetry units, nullable measurements and calendar validation
+  ---
+  duration_ms: 0.868158
+  type: 'test'
+  ...
+# Subtest: only inbound Cloud provider; canonical hash independent of property order and event key
+ok 15 - only inbound Cloud provider; canonical hash independent of property order and event key
+  ---
+  duration_ms: 0.80941
+  type: 'test'
+  ...
+# Subtest: revision ordering and observation regression
+ok 16 - revision ordering and observation regression
+  ---
+  duration_ms: 0.203607
+  type: 'test'
+  ...
+# Subtest: freshness independent from reported state, boundary and future
+ok 17 - freshness independent from reported state, boundary and future
+  ---
+  duration_ms: 0.169085
+  type: 'test'
+  ...
+# Subtest: event taxonomy and strict synthetic event ID
+ok 18 - event taxonomy and strict synthetic event ID
+  ---
+  duration_ms: 0.216787
+  type: 'test'
+  ...
+# Subtest: money and ID retain arbitrary precision
+ok 19 - money and ID retain arbitrary precision
+  ---
+  duration_ms: 12.77253
+  type: 'test'
+  ...
+# Subtest: pagination bounds and malformed values
+ok 20 - pagination bounds and malformed values
+  ---
+  duration_ms: 0.282446
+  type: 'test'
+  ...
+# Subtest: roles deny unknown, viewers cannot mutate, catalog admin only
+ok 21 - roles deny unknown, viewers cannot mutate, catalog admin only
+  ---
+  duration_ms: 1.906463
+  type: 'test'
+  ...
+# Subtest: password salted and verified; token not stored raw
+ok 22 - password salted and verified; token not stored raw
+  ---
+  duration_ms: 289.620258
+  type: 'test'
+  ...
+# Subtest: client validation and rejected extra fields
+ok 23 - client validation and rejected extra fields
+  ---
+  duration_ms: 0.434004
+  type: 'test'
+  ...
+# Subtest: strict integer strings and real date
+ok 24 - strict integer strings and real date
+  ---
+  duration_ms: 1.41957
+  type: 'test'
+  ...
+# Subtest: order quantities, request hash, money bounds
+ok 25 - order quantities, request hash, money bounds
+  ---
+  duration_ms: 1.643547
+  type: 'test'
+  ...
+# Subtest: product and task reject invalid status, quantities, ownership fields
+ok 26 - product and task reject invalid status, quantities, ownership fields
+  ---
+  duration_ms: 0.339662
+  type: 'test'
+  ...
+# Subtest: lead and deal qualification and terminal invariants
+ok 27 - lead and deal qualification and terminal invariants
+  ---
+  duration_ms: 0.67669
+  type: 'test'
+  ...
+# Subtest: quote validation and immutable-price calculation rules
+ok 28 - quote validation and immutable-price calculation rules
+  ---
+  duration_ms: 2.130791
+  type: 'test'
+  ...
+# Subtest: partner scope denies other dealer, reassigned and unassigned installer
+ok 29 - partner scope denies other dealer, reassigned and unassigned installer
+  ---
+  duration_ms: 0.417198
+  type: 'test'
+  ...
+# Subtest: partner transitions, reasons, deadlines
+ok 30 - partner transitions, reasons, deadlines
+  ---
+  duration_ms: 0.556619
+  type: 'test'
+  ...
+# Subtest: report validation and photo signature, limits and money
+ok 31 - report validation and photo signature, limits and money
+  ---
+  duration_ms: 2.772969
+  type: 'test'
+  ...
+# Subtest: SLA and assignment conversion count historical failures
+ok 32 - SLA and assignment conversion count historical failures
+  ---
+  duration_ms: 0.31192
+  type: 'test'
+  ...
+# Subtest: service SLA and valid transitions
+ok 33 - service SLA and valid transitions
+  ---
+  duration_ms: 0.184358
+  type: 'test'
+  ...
+# Subtest: service device validation and ownership
+ok 34 - service device validation and ownership
+  ---
+  duration_ms: 0.459963
+  type: 'test'
+  ...
+# Subtest: service ticket rejects forged status and invalid category
+ok 35 - service ticket rejects forged status and invalid category
+  ---
+  duration_ms: 0.588196
+  type: 'test'
+  ...
+# Subtest: call scope and validation deny viewers, other owners, malformed missed calls
+ok 36 - call scope and validation deny viewers, other owners, malformed missed calls
+  ---
+  duration_ms: 0.566514
+  type: 'test'
+  ...
+# Subtest: call classification and manual review preserve literal evidence and no invented prices
+ok 37 - call classification and manual review preserve literal evidence and no invented prices
+  ---
+  duration_ms: 0.784743
+  type: 'test'
+  ...
+# Subtest: analytics range, RFM boundaries and monthly plan
+ok 38 - analytics range, RFM boundaries and monthly plan
+  ---
+  duration_ms: 0.6439
+  type: 'test'
+  ...
+# Subtest: customer identity cannot access another client or merged/disabled client
+ok 39 - customer identity cannot access another client or merged/disabled client
+  ---
+  duration_ms: 0.278289
+  type: 'test'
+  ...
+# Subtest: session handles are separate from bearer digests and limited by role
+ok 40 - session handles are separate from bearer digests and limited by role
+  ---
+  duration_ms: 0.323318
+  type: 'test'
+  ...
+# Subtest: strict synthetic envelopes; no arbitrary payloads, providers or URLs
+ok 41 - strict synthetic envelopes; no arbitrary payloads, providers or URLs
+  ---
+  duration_ms: 1.423976
+  type: 'test'
+  ...
+# Subtest: canonical hashes distinguish conflicting duplicate events
+ok 42 - canonical hashes distinguish conflicting duplicate events
+  ---
+  duration_ms: 0.217068
+  type: 'test'
+  ...
+# Subtest: retry timing and terminal outcomes
+ok 43 - retry timing and terminal outcomes
+  ---
+  duration_ms: 0.29864
+  type: 'test'
+  ...
+# Subtest: ping deterministic and order checks never write external documents
+ok 44 - ping deterministic and order checks never write external documents
+  ---
+  duration_ms: 0.704462
+  type: 'test'
+  ...
+# Subtest: unknown and disabled mapping rejected
+ok 45 - unknown and disabled mapping rejected
+  ---
+  duration_ms: 3.687978
+  type: 'test'
+  ...
+# Subtest: single task and message; immutable delivery and thread ownership
+ok 46 - single task and message; immutable delivery and thread ownership
+  ---
+  duration_ms: 1.645961
+  type: 'test'
+  ...
+# Subtest: same external ID in another mailbox stays separate
+ok 47 - same external ID in another mailbox stays separate
+  ---
+  duration_ms: 1.095731
+  type: 'test'
+  ...
+# Subtest: strict mail event validates aliases, UTC, size, fields and provider
+ok 48 - strict mail event validates aliases, UTC, size, fields and provider
+  ---
+  duration_ms: 2.222099
+  type: 'test'
+  ...
+# Subtest: mapping and canonical hash stable
+ok 49 - mapping and canonical hash stable
+  ---
+  duration_ms: 0.434906
+  type: 'test'
+  ...
+# Subtest: mail access and rule suggestions do not promise sales or sending
+ok 50 - mail access and rule suggestions do not promise sales or sending
+  ---
+  duration_ms: 1.05555
+  type: 'test'
+  ...
+# Subtest: draft revisions protect edits; identical retry is safe
+ok 51 - draft revisions protect edits; identical retry is safe
+  ---
+  duration_ms: 0.242295
+  type: 'test'
+  ...
+# Subtest: SQL queue CHECK admits every integration kind, including older adapters
+ok 52 - SQL queue CHECK admits every integration kind, including older adapters
+  ---
+  duration_ms: 0.466783
+  type: 'test'
+  ...
+# Subtest: mapping required, blocked targets and conflicting chat mapping
+ok 53 - mapping required, blocked targets and conflicting chat mapping
+  ---
+  duration_ms: 3.984035
+  type: 'test'
+  ...
+# Subtest: one message and task, immutable delivery, subsequent messages remain distinct
+ok 54 - one message and task, immutable delivery, subsequent messages remain distinct
+  ---
+  duration_ms: 1.408623
+  type: 'test'
+  ...
+# Subtest: same IDs across channels, accounts and chats stay separate
+ok 55 - same IDs across channels, accounts and chats stay separate
+  ---
+  duration_ms: 2.914663
+  type: 'test'
+  ...
+# Subtest: historical chat ownership conflict does not create task
+ok 56 - historical chat ownership conflict does not create task
+  ---
+  duration_ms: 0.782549
+  type: 'test'
+  ...
+# Subtest: strict private message validation and provider/direction restriction
+ok 57 - strict private message validation and provider/direction restriction
+  ---
+  duration_ms: 2.105943
+  type: 'test'
+  ...
+# Subtest: mapping requires account/chat scope, normalizes ids
+ok 58 - mapping requires account/chat scope, normalizes ids
+  ---
+  duration_ms: 0.454234
+  type: 'test'
+  ...
+# Subtest: owner-only scope and rules remain suggestions
+ok 59 - owner-only scope and rules remain suggestions
+  ---
+  duration_ms: 1.030914
+  type: 'test'
+  ...
+# Subtest: draft revisions and no send operation
+ok 60 - draft revisions and no send operation
+  ---
+  duration_ms: 0.277939
+  type: 'test'
+  ...
+# Subtest: adapter rejects unknown or disabled target and conflicting alias
+ok 61 - adapter rejects unknown or disabled target and conflicting alias
+  ---
+  duration_ms: 3.261095
+  type: 'test'
+  ...
+# Subtest: adapter creates one missed call and task; repeated or conflicting deliveries cannot duplicate
+ok 62 - adapter creates one missed call and task; repeated or conflicting deliveries cannot duplicate
+  ---
+  duration_ms: 1.667102
+  type: 'test'
+  ...
+# Subtest: adapter imports transcript once and preserves manual corrections
+ok 63 - adapter imports transcript once and preserves manual corrections
+  ---
+  duration_ms: 1.309603
+  type: 'test'
+  ...
+# Subtest: synthetic call validates duration, alias, timestamp and direction
+ok 64 - synthetic call validates duration, alias, timestamp and direction
+  ---
+  duration_ms: 1.917561
+  type: 'test'
+  ...
+# Subtest: missed inbound only creates callback and cannot contain recording
+ok 65 - missed inbound only creates callback and cannot contain recording
+  ---
+  duration_ms: 0.293002
+  type: 'test'
+  ...
+# Subtest: mapping and transcript normalized, no arbitrary URL or ID
+ok 66 - mapping and transcript normalized, no arbitrary URL or ID
+  ---
+  duration_ms: 0.323587
+  type: 'test'
+  ...
+# Subtest: transcript never overwrites manual or accepted text; repeated delivery is stable
+ok 67 - transcript never overwrites manual or accepted text; repeated delivery is stable
+  ---
+  duration_ms: 0.125839
+  type: 'test'
+  ...
+# Subtest: normalized mapping accepts only synthetic IDs, no secrets or arbitrary fields
+ok 68 - normalized mapping accepts only synthetic IDs, no secrets or arbitrary fields
+  ---
+  duration_ms: 2.376882
+  type: 'test'
+  ...
+# Subtest: mapping is one to one and repeated mapping is a no-op
+ok 69 - mapping is one to one and repeated mapping is a no-op
+  ---
+  duration_ms: 0.146491
+  type: 'test'
+  ...
+# Subtest: snapshot version and hash protect against stale and conflicting updates
+ok 70 - snapshot version and hash protect against stale and conflicting updates
+  ---
+  duration_ms: 0.156856
+  type: 'test'
+  ...
+# Subtest: monetary values and quantities are exact nonnegative bigint strings
+ok 71 - monetary values and quantities are exact nonnegative bigint strings
+  ---
+  duration_ms: 0.47134
+  type: 'test'
+  ...
+# Subtest: order plan never writes externally; Bitrix always matches rather than creates
+ok 72 - order plan never writes externally; Bitrix always matches rather than creates
+  ---
+  duration_ms: 0.153361
+  type: 'test'
+  ...
+# Subtest: finance supports partial payment and overpayment, with no negative balance
+ok 73 - finance supports partial payment and overpayment, with no negative balance
+  ---
+  duration_ms: 0.177908
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 932.025822
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.501s
+
+OK
+test_export_fields_present (__main__.Schema.test_export_fields_present) ... ok
+test_sql_prisma_tables_and_fields (__main__.Schema.test_sql_prisma_tables_and_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.011s
+
+OK
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.964s
+
+OK

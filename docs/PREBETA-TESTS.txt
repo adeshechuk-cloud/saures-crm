@@ -1,0 +1,142 @@
+SAURES CRM Pre-Beta Review — результаты текущей итерации
+148 + 135 + 35 + 1 = 319 успешных тестовых выполнений; не число уникальных тестов.
+Отдельные повторные проверки не суммируются.
+
+=== Локальная CRM: unittest discover ===
+.......................................................................................
+----------------------------------------------------------------------
+Ran 148 tests in 58.328s
+
+OK
+
+=== Новые серверные сценарии (повтор, включены в общий прогон) ===
+test_task (test_api.Tests.test_task) ... ok
+test_notifications_own_and_csrf (__main__.PreBeta.test_notifications_own_and_csrf) ... ok
+test_notifications_pagination (__main__.PreBeta.test_notifications_pagination) ... ok
+test_notifications_replay_and_stale (__main__.PreBeta.test_notifications_replay_and_stale) ... ok
+test_print_access_and_corrupt_total (__main__.PreBeta.test_print_access_and_corrupt_total) ... ok
+test_print_own_manager_and_expired (__main__.PreBeta.test_print_own_manager_and_expired) ... ok
+test_print_snapshot_and_escape (__main__.PreBeta.test_print_snapshot_and_escape) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 4.622s
+
+OK
+
+=== Браузерный прогон (повтор, включён в общий прогон) ===
+ok
+test_control_centre (__main__.FinalDemo.test_control_centre) ... ok
+test_dashboard_live (__main__.FinalDemo.test_dashboard_live) ... ok
+test_global_search_opens_record (__main__.FinalDemo.test_global_search_opens_record) ... ok
+test_host_origin_and_guard (__main__.FinalDemo.test_host_origin_and_guard) ... ok
+test_personal_notifications (__main__.FinalDemo.test_personal_notifications) ... ok
+test_viewer_manager_scope (__main__.FinalDemo.test_viewer_manager_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 10.981s
+
+OK
+
+=== Node.js, независимые тесты ===
+1..135
+# tests 135
+# suites 0
+# pass 135
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2991.037774
+
+=== Python, целевой контур ===
+=== test_export.py ===
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.460s
+
+OK
+=== test_schema.py ===
+test_export_fields_present (__main__.Schema.test_export_fields_present) ... ok
+test_sql_prisma_tables_and_fields (__main__.Schema.test_sql_prisma_tables_and_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.011s
+
+OK
+=== test_transcribe_demo.py ===
+test_mp3_local_decode (__main__.Speech.test_mp3_local_decode) ... ok
+test_segments (__main__.Speech.test_segments) ... ok
+test_wav_validation (__main__.Speech.test_wav_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.245s
+
+OK
+=== test_build_gate.py ===
+test_database_allowlist (__main__.BuildGate.test_database_allowlist) ... ok
+test_fresh_database (__main__.BuildGate.test_fresh_database) ... ok
+test_prepare_requires_interactive_terminal (__main__.BuildGate.test_prepare_requires_interactive_terminal) ... ok
+test_stage_logs_and_failure (__main__.BuildGate.test_stage_logs_and_failure) ... RUNNING: ok
+PASSED: ok
+RUNNING: fail
+FAILED: fail
+ok
+test_suite_inventory (__main__.BuildGate.test_suite_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 1.820s
+
+OK
+=== test_plan_import.py ===
+test_duplicates_and_cross_system_identity (__main__.MigrationPlan.test_duplicates_and_cross_system_identity) ... ok
+test_invalid_money_and_links (__main__.MigrationPlan.test_invalid_money_and_links) ... ok
+test_production_and_duplicate_json_key_rejected (__main__.MigrationPlan.test_production_and_duplicate_json_key_rejected) ... ok
+test_valid_readonly_rehearsal (__main__.MigrationPlan.test_valid_readonly_rehearsal) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+=== test_pilot_launch.py ===
+test_environment_forces_safe_demo_mode (__main__.LaunchTests.test_environment_forces_safe_demo_mode) ... ok
+test_missing_build_blocks_start (__main__.LaunchTests.test_missing_build_blocks_start) ... ok
+test_password_encoding (__main__.LaunchTests.test_password_encoding) ... ok
+test_prepare_no_shell_or_password_args (__main__.LaunchTests.test_prepare_no_shell_or_password_args) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+=== test_pilot_backup.py ===
+test_backup_command_and_no_sessions (__main__.BackupTests.test_backup_command_and_no_sessions) ... ok
+test_bad_password_cannot_touch_database (__main__.BackupTests.test_bad_password_cannot_touch_database) ... ok
+test_database_allowlist_and_pg_env (__main__.BackupTests.test_database_allowlist_and_pg_env) ... ok
+test_exclusive_destination (__main__.BackupTests.test_exclusive_destination) ... ok
+test_format_and_limits (__main__.BackupTests.test_format_and_limits) ... ok
+test_restore_empty_guard_and_atomic_commands (__main__.BackupTests.test_restore_empty_guard_and_atomic_commands) ... ok
+test_roundtrip_random_and_authentication (__main__.BackupTests.test_roundtrip_random_and_authentication) ... ok
+test_same_major_tools_and_inventory (__main__.BackupTests.test_same_major_tools_and_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.154s
+
+OK
+
+=== Печатный документ ===
+1/1 test_print_preview.py; Chromium. PDF проверен pdfinfo и pdftotext, визуально проверена страница.
+Pages:           1
+Page size:       594.96 x 841.92 pts (A4)
+
+=== Полная сборка ===
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/@nestjs%2fcommon failed: cache mode is 'only-if-cached' but no cached response is available.
+PostgreSQL, Docker, Rust отсутствуют; полная сборка и реальные подключения не проверены.

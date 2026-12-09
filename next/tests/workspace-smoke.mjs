@@ -1,0 +1,23 @@
+// Requires full synthetic PG+Nest pilot and bootstrap credentials.
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:8790/api/pilot/';
+async function call(path,token,method='GET',body,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});assert.equal(r.status,expected,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
+const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
+await call('automation/preview',null,'GET',undefined,401);
+const admin=await log('admin'),manager=await log('manager');
+await call('clients?q='+encodeURIComponent('x'.repeat(101)),admin,'GET',undefined,400);
+await call('ai/reviews/local',admin,'POST',{channel:'call',source_id:'1'},403);
+const c=await call('clients',admin);assert(c.length);const found=await call('clients?q='+encodeURIComponent(c[0].name),admin);assert(found.some(x=>x.id===c[0].id));assert.equal((await call('clients?q=DEMO-NO-MATCH-XYZ',admin)).length,0);
+const stamp='2001-01-01',title='DEMO-WORKSPACE-AUTOMATION-ADMIN';const task=await call('tasks',admin,'POST',{title,client_id:null,due:stamp,status:'Открыта'},201);const a=await call('automation/preview',admin),m=await call('automation/preview',manager);assert.equal(a.mode,'preview');assert(a.items.some(x=>x.kind==='task.overdue'&&x.id===task.id));assert(!m.items.some(x=>x.kind==='task.overdue'&&x.id===task.id));await call('tasks/'+task.id,admin,'PATCH',{title,client_id:null,due:stamp,status:'Выполнена'});assert(!(await call('automation/preview',admin)).items.some(x=>x.kind==='task.overdue'&&x.id===task.id));
+console.log('Integrated workspace smoke passed');
+const products=await call('products?active=1',admin);assert(products.length>=2);assert(products.every(x=>x.active==='1'));assert((await call('products?q='+encodeURIComponent(products[0].sku),admin)).some(x=>x.id===products[0].id));await call('products?active=0',admin,'GET',undefined,400);
+const monthly=await call('tasks/calendar?month=2001-01',admin),ownMonth=await call('tasks/calendar?month=2001-01',manager);assert(monthly.rows.some(x=>x.id===task.id));assert(!ownMonth.rows.some(x=>x.id===task.id));assert.equal(monthly.pageSize,200);assert(monthly.rows.every(x=>x.due.startsWith('2001-01')));await call('tasks/calendar?month=2001-13',admin,'GET',undefined,400);
+const ca=await call('clients/'+c[0].id+'/360',admin),cm=await call('clients/'+c[0].id+'/360',manager);assert('finance' in ca);assert(!('finance' in cm));assert(Array.isArray(ca.quotes));assert('dealerProfile' in ca);
+const v=await log('viewer');const cv=await call('clients/'+c[0].id+'/360',v);for(const field of ['finance','quotes','dealerProfile'])assert(!(field in cv));
+console.log('Catalog, monthly tasks and client extra scopes passed');
+const deal=await call('sales/deals',manager,'POST',{client_id:c[0].id,deal:{title:'DEMO-MULTILINE-KP',pipeline:'B2B',need:'Проверка нескольких позиций',stage:'Подбор оборудования',amount:'0',probability:'20',next_action:'Подготовить КП',next_due:'2099-12-01',reason:''}},201);
+const items=[{product_id:products[0].id,quantity:'2',discount_bp:'0'},{product_id:products[1].id,quantity:'1',discount_bp:'1234'}];const q=await call('sales/deals/'+deal.id+'/quotes',manager,'POST',{title:'DEMO-MULTILINE-KP',tier:'retail',valid_until:'2099-12-31',terms:'Тест',items},201);assert.equal(q.status,'На согласовании');assert.equal(q.total,String(BigInt(products[0].retail)*2n+(BigInt(products[1].retail)*8766n+5000n)/10000n));const qs=await call('sales/quotes/'+q.id,manager);assert.equal(qs.items.length,2);assert((await call('clients/'+c[0].id+'/360',manager)).quotes.some(x=>x.id===q.id));console.log('Integrated multiline quote smoke passed');
+const controlDeal=await call('sales/deals',manager,'POST',{client_id:c[0].id,deal:{title:'DEMO-CONTROL-TASK',pipeline:'B2B',need:'Тест',stage:'Переговоры',amount:'0',probability:'20',next_action:'Проверить',next_due:'2001-01-01',reason:''}},201);
+const hint=(await call('automation/preview',manager)).items.find(x=>x.kind==='deal.followup'&&x.id===controlDeal.id);assert(hint?.fingerprint);
+const control={kind:hint.kind,source_id:hint.id,fingerprint:hint.fingerprint};const created=await call('automation/apply',manager,'POST',control,201);assert.equal(created.reused,false);assert.equal((await call('automation/apply',manager,'POST',control,201)).task_id,created.task_id);await call('automation/apply',v,'POST',control,403);
+assert((await call('automation/history',manager)).some(x=>x.task_id===created.task_id));

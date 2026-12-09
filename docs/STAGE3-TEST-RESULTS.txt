@@ -1,0 +1,8 @@
+SAURES CRM v0.19.0 — performed local checks (synthetic only)
+Node tests: 135/135 (final rerun after metadata changes; core and contracts tsc succeeded using installed TypeScript and Node typings).
+Python: export 9/9; static SQL/Prisma 2/2; audio 3/3 including FFmpeg synthetic MP3; build gate 5/5; migration rehearsal 4/4; backup 8/8; launcher 4/4. Total Python new contour: 35/35.
+Old Alpha basic API: 7/7. Total distinct executed tests: 177 passed, 0 failed. Repeated test executions not counted twice.
+Backup tests: real AES-256-GCM/PBKDF2 encryption and tamper/wrong-password rejection; mocked database commands, schema/version and empty-schema guards, exclusive writes and session exclusions. No actual PostgreSQL dump or restore was executed.
+Python syntax compile of new tools and backup smoke; workflow YAML parsed. CI workflow not executed. No new browser tests in this iteration; inherited HTML previews unchanged. No full TypeScript API/web build, Prisma generation, live browser, Windows installer or network provider tests.
+Build Gate attempt: exit 1, missing direct npm dependencies; tools psql, pg_dump, pg_restore, Docker and Rust absent. No full deployment. See STAGE3-PREFLIGHT.json and STAGE3-BUILD-ATTEMPT.json.
+Previous archive 362 files, 352 byte-for-byte unchanged, 10 modified; none deleted. Schema DDL and legacy Python/SQLite runtime unchanged. Changed: .gitignore, CHANGELOG.md, README.md, docs/RELEASE-READINESS.md, next/.gitignore, next/START-TARGET-PILOT.ps1, next/apps/web/src/ui.tsx, next/desktop-tauri/src-tauri/Cargo.toml, next/desktop-tauri/src-tauri/tauri.conf.json, next/package.json. New: 11 files including this report.

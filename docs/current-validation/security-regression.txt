@@ -1,0 +1,37 @@
+test_encrypted_backup (test_v13.Security.test_encrypted_backup) ... ok
+test_mfa_sessions (test_v13.Security.test_mfa_sessions) ... 127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 403 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 429 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+ok
+test_signed_release (test_v13.Security.test_signed_release) ... ok
+test_totp_vector (test_v13.Security.test_totp_vector) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 3.419s
+
+OK

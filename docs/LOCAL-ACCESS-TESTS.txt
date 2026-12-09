@@ -1,0 +1,73 @@
+Local Review 3 — фактические результаты
+133 успешных выполнения unittest discover (включает повторяемые Base-тесты старых модулей); отдельный новый браузерный сценарий 1/1. Итого 134 успешных выполнения, не число уникальных тестов. 8 новых API-сценариев включены в discovery.
+Первоначально тест фото использовал недопустимое значение result, исправлено. Первый браузерный тест списка исполнителей считал варианты до загрузки, добавлено ожидание; повтор 1/1.
+Полная сборка целевого контура не выполнялась.
+
+--- unittest discover ---
+......................................127.0.0.1 "GET /api/v1/health HTTP/1.1" 200 -
+127.0.0.1 "GET / HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/health HTTP/1.1" 403 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 403 -
+....127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/clients HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/partner/requests HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/customer/orders?client_id=999 HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/orders HTTP/1.1" 403 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/admin/client-accounts HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/me HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/customer/logout HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/customer/orders HTTP/1.1" 401 -
+....127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 403 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "GET /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 429 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/sessions HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+127.0.0.1 "POST /api/v1/security/mfa HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/auth/login HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "POST /api/v1/security/admin HTTP/1.1" 200 -
+127.0.0.1 "GET /api/v1/auth/me HTTP/1.1" 401 -
+.......................................................................................
+----------------------------------------------------------------------
+Ran 133 tests in 49.023s
+
+OK
+
+--- новый браузерный тест ---
+test_client_owner_ui (__main__.FinalDemo.test_client_owner_ui) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 3.341s
+
+OK
+
+--- JS syntax ---
+OK

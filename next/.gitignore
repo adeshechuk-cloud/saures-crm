@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.sqlite3*
+*.sql.generated
+__pycache__/
+
+.build-gate/
+
+*.saurespg
+*.dump

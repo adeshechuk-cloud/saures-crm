@@ -1,0 +1,9 @@
+{
+  "mode": "synthetic-demo",
+  "clients": [{"ref":"DEMO-C1"}],
+  "products": [{"ref":"DEMO-P1"}],
+  "orders": [
+    {"ref":"DEMO-O1","source":"bitrix","client_ref":"DEMO-C1","bitrix_ref":"DEMO-B1","unf_ref":"DEMO-U1","delivery_kopecks":50000,"total_kopecks":1250000,"items":[{"product_ref":"DEMO-P1","quantity":2,"unit_kopecks":600000,"discount_bp":0,"line_kopecks":1200000}]},
+    {"ref":"DEMO-O2","source":"bitrix","client_ref":"DEMO-C1","bitrix_ref":"DEMO-B2","unf_ref":null,"delivery_kopecks":0,"total_kopecks":540000,"items":[{"product_ref":"DEMO-P1","quantity":1,"unit_kopecks":600000,"discount_bp":1000,"line_kopecks":540000}]}
+  ]
+}

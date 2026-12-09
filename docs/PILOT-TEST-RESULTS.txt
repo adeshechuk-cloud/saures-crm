@@ -1,0 +1,51 @@
+Исторические результаты v0.14.0. Результаты текущей версии: CORE-TEST-RESULTS.txt.
+
+v0.14.0 Migration Pilot — current-turn verification
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.407s
+
+OK
+
+> saures-crm-pilot@0.14.0 test:contracts
+> tsc -p packages/contracts/tsconfig.json && node --test tests/contracts.test.cjs
+
+TAP version 13
+# Subtest: money and ID retain arbitrary precision
+ok 1 - money and ID retain arbitrary precision
+  ---
+  duration_ms: 16.713768
+  type: 'test'
+  ...
+# Subtest: pagination bounds and malformed values
+ok 2 - pagination bounds and malformed values
+  ---
+  duration_ms: 0.294935
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 89.84153
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.900s
+
+OK
+TS/TSX syntax-only transpilation: 3 files OK. Original archive files verified byte-for-byte, except README and CHANGELOG.
+npm install --offline: ENOTCACHED (@nestjs/common). PostgreSQL and Docker unavailable. Prisma generation, full type checking, build, actual import, API/UI and smoke not run. No full legacy regression rerun.

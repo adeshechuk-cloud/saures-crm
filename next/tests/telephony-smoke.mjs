@@ -1,0 +1,17 @@
+// Run after the earlier smoke suites, only on the fresh synthetic PostgreSQL schema.
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:8790/api/pilot/';
+async function call(path,token,method='GET',body,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});assert.equal(r.status,expected,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
+const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
+const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');let seq=0;
+async function event(kind,payload){const e=await call('integrations/events',admin,'POST',{provider:'telephony',direction:'inbound',event_key:'DEMO-PHONE-SMOKE-'+ ++seq,kind,payload},201);return (await call('integrations/events/'+e.event.id+'/run',admin,'POST')).event}
+const result=e=>{assert.equal(e.state,'succeeded',e.error_code);return JSON.parse(e.result)};
+const c=await call('clients',manager,'POST',{name:'Демо телефония Smoke',kind:'ИП',city:'Москва',status:'Активный'},201);
+const p={external_id:'DEMO-PHONE-SMOKE-C',employee_alias:'DEMO-PHONE-EXT',client_alias:'DEMO-PHONE-CLIENT',direction:'incoming',outcome:'answered',occurred:new Date().toISOString(),duration:60,recording_ref:'DEMO-REC'};
+assert.equal((await event('telephony.call.completed',p)).error_code,'MAPPING_REQUIRED');
+result(await event('telephony.map',{entity:'employee',entity_id:'2',alias:p.employee_alias}));result(await event('telephony.map',{entity:'client',entity_id:c.id,alias:p.client_alias}));
+const r=result(await event('telephony.call.completed',p));assert.equal(result(await event('telephony.call.completed',p)).call_id,r.call_id);assert.equal((await event('telephony.call.completed',{...p,duration:61})).error_code,'CALL_CONFLICT');
+const path='communication/calls/'+r.call_id;await call(path,viewer,'GET',undefined,403);const tr={external_id:p.external_id,transcript:'Пришлите КП R5'};assert.equal(result(await event('telephony.transcript',tr)).decision,'applied');assert.equal(result(await event('telephony.transcript',tr)).decision,'duplicate');
+const proposal=await call(path+'/proposal',manager);assert.equal(proposal.kind,'Сделка');const review=({revision,kind,title,comment,next_action,next_due,message,subject})=>({revision,kind,title,comment,next_action,next_due,message,subject});const applied=await call(path+'/apply',manager,'POST',review(proposal),201);assert(applied.deal_id&&applied.task_id);assert.equal((await call(path,manager)).drafts.length,2);
+const missed={...p,external_id:'DEMO-PHONE-SMOKE-M',outcome:'missed',duration:0,recording_ref:null};const m=result(await event('telephony.call.completed',missed));assert(m.task_id);assert.equal(result(await event('telephony.call.completed',missed)).task_id,m.task_id);const mp='communication/calls/'+m.call_id;const prop=await call(mp+'/proposal',manager);assert.equal((await call(mp+'/apply',manager,'POST',review(prop),201)).task_id,m.task_id);
+await call('integrations/telephony/calls',manager,'GET',undefined,403);assert((await call('integrations/telephony/calls',admin)).some(x=>x.call_id===r.call_id));console.log('Telephony synthetic connector smoke passed');

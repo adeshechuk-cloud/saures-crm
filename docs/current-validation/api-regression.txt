@@ -1,0 +1,12 @@
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.969s
+
+OK

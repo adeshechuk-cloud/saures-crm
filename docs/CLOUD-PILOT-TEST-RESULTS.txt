@@ -1,0 +1,14 @@
+SAURES CRM v0.15.3 — local verification
+42 core/business logic tests (20 core + 4 hub + 6 UNF + 6 Bitrix + 6 Cloud): PASS
+6 adapter tests with repository doubles (3 Bitrix + 3 Cloud): PASS
+2 TypeScript contract tests: PASS
+2 SQL/Prisma static schema checks: PASS
+9 SQLite export/integrity tests: PASS
+7 legacy API regression tests: PASS
+TOTAL: 68/68 executed tests; 9 new Cloud tests.
+28 TS/TSX files transpiled: 0 syntax diagnostics (not full application typecheck).
+node --check next/tests/cloud-smoke.mjs: PASS.
+Preflight: Node 22 and npm present; psql, Docker and project dependencies absent. Global TypeScript and node typings used for standalone tests only.
+PostgreSQL execution, Prisma generation, full NestJS/React build, browser, native SAURES Cloud and CI smoke NOT tested.
+Fresh demo database required. No real data or external writes used.
+All prior root files outside next/, except release notes and target CI, preserved byte-for-byte.

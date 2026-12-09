@@ -1,0 +1,746 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model Meta {
+  key String @id
+  value String
+  @@map("meta")
+}
+model Client {
+  id BigInt @id @default(autoincrement())
+  name String
+  kind String
+  city String
+  status String
+  owner_id BigInt?
+  merged_into BigInt?
+  @@map("clients")
+}
+model Product {
+  id BigInt @id @default(autoincrement())
+  sku String @unique
+  name String
+  category String
+  retail BigInt
+  dealer BigInt
+  stock BigInt
+  active BigInt
+  @@map("products")
+}
+model Order {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  owner_id BigInt
+  source String
+  external_id String?
+  status String
+  payment String
+  shipping String
+  delivery_fee BigInt
+  total BigInt
+  created String
+  request_hash String?
+  @@unique([source, external_id])
+  @@map("orders")
+}
+
+model User {
+  id BigInt @id
+  name String
+  role String
+  active BigInt
+  @@map("users")
+}
+model Task {
+  id BigInt @id @default(autoincrement())
+  title String
+  client_id BigInt?
+  owner_id BigInt
+  due String
+  status String
+  created String
+  updated String
+  @@map("tasks")
+}
+model OrderItem {
+  id BigInt @id @default(autoincrement())
+  order_id BigInt
+  product_id BigInt
+  sku String
+  name String
+  quantity BigInt
+  unit_price BigInt
+  discount_bp BigInt
+  line_total BigInt
+  @@map("order_items")
+}
+model PilotCredential {
+  user_id BigInt @id
+  login String @unique
+  digest String
+  @@map("pilot_credentials")
+}
+model PilotSession {
+  digest String @id
+  user_id BigInt
+  expires_at DateTime @db.Timestamptz(6)
+  @@map("pilot_sessions")
+}
+model PilotAudit {
+  id BigInt @id @default(autoincrement())
+  actor_id BigInt
+  action String
+  entity_id BigInt?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@map("pilot_audit")
+}
+model Lead {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  owner_id BigInt
+  title String
+  pipeline String
+  source String
+  need String
+  status String
+  reason String
+  created String
+  updated String
+  @@map("leads")
+}
+model Deal {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  owner_id BigInt
+  lead_id BigInt? @unique
+  title String
+  pipeline String
+  stage String
+  need String
+  amount BigInt
+  probability BigInt
+  next_action String
+  next_due String
+  reason String
+  created String
+  updated String
+  @@map("deals")
+}
+model DealTask {
+  deal_id BigInt
+  task_id BigInt @unique
+  @@id([deal_id,task_id])
+  @@map("deal_tasks")
+}
+model Quote {
+  id BigInt @id @default(autoincrement())
+  deal_id BigInt
+  version BigInt
+  client_snapshot String
+  title String
+  tier String
+  total BigInt
+  valid_until String
+  terms String
+  status String
+  order_id BigInt? @unique
+  owner_id BigInt
+  created String
+  updated String
+  @@unique([deal_id,version])
+  @@map("quotes")
+}
+model QuoteItem {
+  id BigInt @id @default(autoincrement())
+  quote_id BigInt
+  product_id BigInt
+  sku String
+  name String
+  quantity BigInt
+  unit_price BigInt
+  discount_bp BigInt
+  line_total BigInt
+  @@map("quote_items")
+}
+model SalesDraft {
+  id BigInt @id @default(autoincrement())
+  deal_id BigInt
+  channel String
+  subject String
+  body String
+  owner_id BigInt
+  created String
+  updated String
+  @@map("sales_drafts")
+}
+
+model Dealer {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt @unique
+  work String
+  discount String
+  on_site BigInt
+  status String
+  notes String
+  created String
+  updated String
+  @@map("dealers")
+}
+
+model PartnerUser {
+  id BigInt @id @default(autoincrement())
+  dealer_id BigInt
+  name String
+  role String
+  active BigInt
+  @@map("partner_users")
+}
+
+model PartnerRequest {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  owner_id BigInt
+  title String
+  kind String
+  address String
+  need String
+  status String
+  created String
+  updated String
+  @@map("partner_requests")
+}
+
+model PartnerAssignment {
+  id BigInt @id @default(autoincrement())
+  request_id BigInt
+  dealer_id BigInt
+  installer_id BigInt?
+  status String
+  active BigInt
+  assigned String
+  accept_due String
+  contact_due String
+  accepted String
+  contacted String
+  visit String
+  reason String
+  updated String
+  @@map("partner_assignments")
+}
+
+model PartnerHistory {
+  id BigInt @id @default(autoincrement())
+  request_id BigInt
+  assignment_id BigInt?
+  actor String
+  status String
+  note String
+  created String
+  @@map("partner_history")
+}
+
+model PartnerReport {
+  id BigInt @id @default(autoincrement())
+  assignment_id BigInt
+  version BigInt
+  author_id BigInt
+  work String
+  serials String
+  equipment_cost BigInt
+  labor_cost BigInt
+  result String
+  created String
+  @@unique([assignment_id,version])
+  @@map("partner_reports")
+}
+
+model PartnerCredential {
+  user_id BigInt @id
+  login String @unique
+  digest String
+  @@map("pilot_partner_credentials")
+}
+model PartnerSession {
+  digest String @id
+  user_id BigInt
+  expires_at DateTime @db.Timestamptz(6)
+  @@map("pilot_partner_sessions")
+}
+model PartnerPhoto {
+  id BigInt @id @default(autoincrement())
+  report_id BigInt
+  mime String
+  content Bytes
+  @@map("partner_photos")
+}
+
+model ServiceObject {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  name String
+  address String
+  kind String
+  notes String
+  created String
+  updated String
+  @@map("service_objects")
+}
+
+model ServiceDevice {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  object_id BigInt?
+  product_id BigInt?
+  serial String @unique
+  model String
+  revision String
+  firmware String
+  batch String
+  installed String
+  notes String
+  created String
+  updated String
+  @@map("service_devices")
+}
+
+model ServiceTicket {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  object_id BigInt?
+  device_id BigInt?
+  owner_id BigInt
+  call_id BigInt? @unique
+  title String
+  description String
+  category String
+  priority String
+  status String
+  first_due String
+  first_response String @default("")
+  resolution String @default("")
+  created String
+  updated String
+  @@map("service_tickets")
+}
+
+model ServiceHistory {
+  id BigInt @id @default(autoincrement())
+  ticket_id BigInt
+  actor_id BigInt
+  action String
+  note String
+  created String
+  @@map("service_history")
+}
+
+model ServiceVisit {
+  ticket_id BigInt @id
+  request_id BigInt @unique
+  @@map("service_visits")
+}
+
+model ServiceRma {
+  id BigInt @id @default(autoincrement())
+  ticket_id BigInt
+  device_id BigInt
+  owner_id BigInt
+  status String
+  warranty String
+  diagnosis String @default("")
+  decision String @default("")
+  replacement_id BigInt?
+  created String
+  updated String
+  @@map("service_rma")
+}
+
+model ServiceRmaHistory {
+  id BigInt @id @default(autoincrement())
+  rma_id BigInt
+  actor_id BigInt
+  status String
+  note String
+  created String
+  @@map("service_rma_history")
+}
+
+model ServiceKnowledge {
+  id BigInt @id @default(autoincrement())
+  title String
+  category String
+  body String
+  author_id BigInt
+  published BigInt @default(0)
+  created String
+  updated String
+  @@map("service_knowledge")
+}
+
+model Call {
+  id BigInt @id @default(autoincrement())
+  provider String
+  external_id String
+  direction String
+  outcome String
+  occurred String
+  duration BigInt
+  owner_id BigInt
+  client_id BigInt?
+  transcript String
+  transcript_source String
+  status String
+  revision BigInt
+  created String
+  updated String
+  @@unique([provider, external_id])
+  @@map("calls")
+}
+model CallDraft {
+  id BigInt @id @default(autoincrement())
+  call_id BigInt
+  channel String
+  subject String
+  body String
+  created String
+  updated String
+  @@unique([call_id, channel])
+  @@map("call_drafts")
+}
+model AnalyticsPlan {
+  month String @id
+  target BigInt
+  actor_id BigInt
+  updated String
+  @@map("analytics_plans")
+}
+model PilotCallResult {
+  call_id BigInt @id
+  kind String
+  comment String
+  lead_id BigInt?
+  deal_id BigInt?
+  ticket_id BigInt?
+  request_id BigInt?
+  task_id BigInt?
+  actor_id BigInt
+  created String
+  @@map("pilot_call_results")
+}
+
+model CustomerAccount {
+  id BigInt @id @default(autoincrement())
+  client_id BigInt
+  login String @unique
+  digest String
+  active BigInt @default(1)
+  @@map("pilot_customer_accounts")
+}
+model CustomerSession {
+  digest String @id
+  account_id BigInt
+  expires_at DateTime @db.Timestamptz(6)
+  @@map("pilot_customer_sessions")
+}
+
+model IntegrationEvent {
+  id BigInt @id @default(autoincrement())
+  provider String
+  direction String
+  event_key String
+  kind String
+  payload String
+  payload_hash String
+  state String
+  attempts BigInt @default(0)
+  next_at DateTime @db.Timestamptz(6)
+  result String?
+  error_code String?
+  actor_id BigInt
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  @@unique([provider, direction, event_key])
+  @@index([state, next_at])
+  @@map("pilot_integration_events")
+}
+model IntegrationAttempt {
+  id BigInt @id @default(autoincrement())
+  event_id BigInt
+  attempt BigInt
+  outcome String
+  error_code String?
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@unique([event_id, attempt])
+  @@map("pilot_integration_attempts")
+}
+
+model UnfMapping {
+ id BigInt @id @default(autoincrement())
+ entity String
+ entity_id BigInt
+ external_id String
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ @@unique([entity,entity_id])
+ @@unique([entity,external_id])
+ @@map("pilot_unf_mappings")
+}
+model UnfProductSnapshot {
+ product_id BigInt @id
+ revision BigInt
+ payload_hash String
+ retail BigInt
+ dealer BigInt
+ stock BigInt
+ @@map("pilot_unf_product_snapshots")
+}
+model UnfFinanceSnapshot {
+ order_id BigInt @id
+ revision BigInt
+ payload_hash String
+ invoiced BigInt
+ paid BigInt
+ realized BigInt
+ @@map("pilot_unf_finance_snapshots")
+}
+
+model BitrixMapping {
+ id BigInt @id @default(autoincrement())
+ entity String
+ entity_id BigInt
+ external_id String
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ @@unique([entity,entity_id])
+ @@unique([entity,external_id])
+ @@map("pilot_bitrix_mappings")
+}
+model BitrixOrderSnapshot {
+ external_id String @id
+ order_id BigInt @unique
+ revision BigInt
+ payload_hash String
+ composition_hash String
+ task_id BigInt @unique
+ @@map("pilot_bitrix_order_snapshots")
+}
+
+model CloudMapping {
+ device_id BigInt @id
+ external_id String @unique
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ @@map("pilot_cloud_mappings")
+}
+model CloudTelemetry {
+ device_id BigInt @id
+ revision BigInt
+ payload_hash String
+ observed_at DateTime @db.Timestamptz(6)
+ last_seen_at DateTime? @db.Timestamptz(6)
+ reported_state String
+ battery_mv BigInt?
+ signal_dbm BigInt?
+ firmware String?
+ @@map("pilot_cloud_telemetry")
+}
+model CloudEvent {
+ id BigInt @id @default(autoincrement())
+ device_id BigInt
+ external_event_id String
+ occurred_at DateTime @db.Timestamptz(6)
+ code String
+ severity String
+ payload_hash String
+ @@unique([device_id,external_event_id])
+ @@index([device_id,occurred_at(sort: Desc)])
+ @@map("pilot_cloud_events")
+}
+
+model TelephonyMapping {
+ id BigInt @id @default(autoincrement())
+ entity String
+ entity_id BigInt
+ alias String
+ @@unique([entity,alias])
+ @@map("pilot_telephony_mappings")
+}
+model TelephonyCall {
+ external_id String @id
+ call_id BigInt @unique
+ task_id BigInt? @unique
+ payload_hash String
+ recording_ref String?
+ transcript_hash String?
+ @@map("pilot_telephony_calls")
+}
+
+model MailMapping {
+ id BigInt @id @default(autoincrement())
+ entity String
+ entity_id BigInt
+ alias String
+ @@unique([entity,alias])
+ @@map("pilot_mail_mappings")
+}
+model MailMessage {
+ id BigInt @id @default(autoincrement())
+ mailbox_alias String
+ sender_alias String
+ external_id String
+ thread_id String
+ received_at DateTime @db.Timestamptz(6)
+ subject String
+ body String
+ client_id BigInt
+ owner_id BigInt
+ task_id BigInt @unique
+ payload_hash String
+ @@unique([mailbox_alias,external_id])
+ @@index([mailbox_alias,thread_id])
+ @@index([owner_id,received_at(sort: Desc)])
+ @@map("pilot_mail_messages")
+}
+model MailDraft {
+ message_id BigInt @id
+ revision BigInt
+ subject String
+ body String
+ actor_id BigInt
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ @@map("pilot_mail_drafts")
+}
+
+model MessengerMapping {
+ id BigInt @id @default(autoincrement())
+ channel String
+ entity String
+ entity_id BigInt
+ account_alias String
+ chat_alias String
+ @@unique([channel,entity,account_alias,chat_alias])
+ @@map("pilot_messenger_mappings")
+}
+model MessengerMessage {
+ id BigInt @id @default(autoincrement())
+ channel String
+ account_alias String
+ chat_alias String
+ external_id String
+ received_at DateTime @db.Timestamptz(6)
+ body String
+ client_id BigInt
+ owner_id BigInt
+ task_id BigInt @unique
+ payload_hash String
+ @@unique([channel,account_alias,chat_alias,external_id])
+ @@index([channel,account_alias,chat_alias,received_at(sort: Desc)])
+ @@index([owner_id,received_at(sort: Desc)])
+ @@map("pilot_messenger_messages")
+}
+model MessengerDraft {
+ message_id BigInt @id
+ revision BigInt
+ body String
+ actor_id BigInt
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ @@map("pilot_messenger_drafts")
+}
+
+model CdekQuote {
+ quote_ref String @id
+ order_id BigInt
+ service String
+ destination_ref String
+ fee_kopecks BigInt
+ min_days BigInt
+ max_days BigInt
+ quoted_at DateTime @db.Timestamptz(6)
+ expires_at DateTime @db.Timestamptz(6)
+ payload_hash String
+ @@unique([quote_ref,order_id])
+ @@map("pilot_cdek_quotes")
+}
+model CdekShipment {
+ shipment_ref String @id
+ tracking_ref String @unique
+ order_id BigInt @unique
+ quote_ref String?
+ revision BigInt
+ observed_at DateTime @db.Timestamptz(6)
+ status String
+ payload_hash String
+ @@map("pilot_cdek_shipments")
+}
+model CdekShipmentEvent {
+ id BigInt @id @default(autoincrement())
+ shipment_ref String
+ revision BigInt
+ observed_at DateTime @db.Timestamptz(6)
+ status String
+ payload_hash String
+ @@unique([shipment_ref,revision])
+ @@map("pilot_cdek_shipment_events")
+}
+
+model AiReview {
+ id BigInt @id @default(autoincrement())
+ channel String
+ source_id BigInt
+ owner_id BigInt
+ source_hash String
+ candidate_hash String
+ engine String
+ candidate String
+ status String @default("pending")
+ actor_id BigInt
+ reviewer_id BigInt?
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ reviewed_at DateTime? @db.Timestamptz(6)
+ @@unique([channel,source_id,source_hash,candidate_hash,engine])
+ @@index([owner_id,created_at(sort: Desc)])
+ @@map("pilot_ai_reviews")
+}
+
+model ClientContact {
+ id BigInt @id @default(autoincrement())
+ client_id BigInt
+ name String
+ position String
+ phone String
+ email String
+ messenger String
+ notes String
+ revision BigInt @default(1)
+ archived BigInt @default(0)
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ @@index([client_id,archived,id(sort: Desc)])
+ @@map("pilot_client_contacts")
+}
+model ClientRequisite {
+ client_id BigInt @id
+ legal_name String
+ inn String
+ kpp String
+ ogrn String
+ legal_address String
+ revision BigInt @default(1)
+ updated_at DateTime @default(now()) @db.Timestamptz(6)
+ @@map("pilot_client_requisites")
+}
+
+model InternalAction {
+ key String @id
+ kind String
+ source_id BigInt
+ revision String
+ owner_id BigInt
+ client_id BigInt
+ fingerprint String
+ task_id BigInt @unique
+ actor_id BigInt
+ created_at DateTime @default(now()) @db.Timestamptz(6)
+ @@index([owner_id,created_at(sort: Desc)])
+ @@map("pilot_internal_actions")
+}

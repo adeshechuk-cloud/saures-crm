@@ -1,0 +1,223 @@
+SAURES CRM v0.14.6 — локальные проверки
+
+TAP version 13
+# Subtest: roles deny unknown, viewers cannot mutate, catalog admin only
+ok 1 - roles deny unknown, viewers cannot mutate, catalog admin only
+  ---
+  duration_ms: 1.302488
+  type: 'test'
+  ...
+# Subtest: password salted and verified; token not stored raw
+ok 2 - password salted and verified; token not stored raw
+  ---
+  duration_ms: 217.894891
+  type: 'test'
+  ...
+# Subtest: client validation and rejected extra fields
+ok 3 - client validation and rejected extra fields
+  ---
+  duration_ms: 0.292764
+  type: 'test'
+  ...
+# Subtest: strict integer strings and real date
+ok 4 - strict integer strings and real date
+  ---
+  duration_ms: 1.526081
+  type: 'test'
+  ...
+# Subtest: order quantities, request hash, money bounds
+ok 5 - order quantities, request hash, money bounds
+  ---
+  duration_ms: 2.079702
+  type: 'test'
+  ...
+# Subtest: product and task reject invalid status, quantities, ownership fields
+ok 6 - product and task reject invalid status, quantities, ownership fields
+  ---
+  duration_ms: 0.687527
+  type: 'test'
+  ...
+# Subtest: lead and deal qualification and terminal invariants
+ok 7 - lead and deal qualification and terminal invariants
+  ---
+  duration_ms: 0.621708
+  type: 'test'
+  ...
+# Subtest: quote validation and immutable-price calculation rules
+ok 8 - quote validation and immutable-price calculation rules
+  ---
+  duration_ms: 1.972432
+  type: 'test'
+  ...
+# Subtest: partner scope denies other dealer, reassigned and unassigned installer
+ok 9 - partner scope denies other dealer, reassigned and unassigned installer
+  ---
+  duration_ms: 0.363559
+  type: 'test'
+  ...
+# Subtest: partner transitions, reasons, deadlines
+ok 10 - partner transitions, reasons, deadlines
+  ---
+  duration_ms: 0.721512
+  type: 'test'
+  ...
+# Subtest: report validation and photo signature, limits and money
+ok 11 - report validation and photo signature, limits and money
+  ---
+  duration_ms: 2.704765
+  type: 'test'
+  ...
+# Subtest: SLA and assignment conversion count historical failures
+ok 12 - SLA and assignment conversion count historical failures
+  ---
+  duration_ms: 0.241164
+  type: 'test'
+  ...
+# Subtest: service SLA and valid transitions
+ok 13 - service SLA and valid transitions
+  ---
+  duration_ms: 0.338571
+  type: 'test'
+  ...
+# Subtest: service device validation and ownership
+ok 14 - service device validation and ownership
+  ---
+  duration_ms: 0.452881
+  type: 'test'
+  ...
+# Subtest: service ticket rejects forged status and invalid category
+ok 15 - service ticket rejects forged status and invalid category
+  ---
+  duration_ms: 0.20871
+  type: 'test'
+  ...
+# Subtest: call scope and validation deny viewers, other owners, malformed missed calls
+ok 16 - call scope and validation deny viewers, other owners, malformed missed calls
+  ---
+  duration_ms: 0.252935
+  type: 'test'
+  ...
+# Subtest: call classification and manual review preserve literal evidence and no invented prices
+ok 17 - call classification and manual review preserve literal evidence and no invented prices
+  ---
+  duration_ms: 1.105785
+  type: 'test'
+  ...
+# Subtest: analytics range, RFM boundaries and monthly plan
+ok 18 - analytics range, RFM boundaries and monthly plan
+  ---
+  duration_ms: 0.380761
+  type: 'test'
+  ...
+# Subtest: customer identity cannot access another client or merged/disabled client
+ok 19 - customer identity cannot access another client or merged/disabled client
+  ---
+  duration_ms: 0.208681
+  type: 'test'
+  ...
+# Subtest: session handles are separate from bearer digests and limited by role
+ok 20 - session handles are separate from bearer digests and limited by role
+  ---
+  duration_ms: 0.540953
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 319.22291
+TAP version 13
+# Subtest: money and ID retain arbitrary precision
+ok 1 - money and ID retain arbitrary precision
+  ---
+  duration_ms: 33.503435
+  type: 'test'
+  ...
+# Subtest: pagination bounds and malformed values
+ok 2 - pagination bounds and malformed values
+  ---
+  duration_ms: 0.282318
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 99.985292
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.598s
+
+OK
+test_export_fields_present (__main__.Schema.test_export_fields_present) ... ok
+test_sql_prisma_tables_and_fields (__main__.Schema.test_sql_prisma_tables_and_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.010s
+
+OK
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.552s
+
+OK
+
+Итого: 40 тестов прошли. Транспиляция 19 TS/TSX без ошибок, node --check всех 5 smoke-сценариев. Статическая сверка 39 SQL/Prisma таблиц.
+Первый экспортный прогон выявил некорректную связь выезда к другому клиенту в тестовой фикстуре. Исправлена фикстура и добавлен отрицательный тест; повторный прогон прошёл.
+
+Preflight (ожидаемая неготовность):
+{
+  "tools": {
+    "node": true,
+    "npm": true,
+    "psql": false,
+    "docker": false,
+    "python_3_10_or_newer": true,
+    "node_22_or_newer": true
+  },
+  "missing_direct_dependencies": [
+    "@nestjs/common",
+    "@nestjs/core",
+    "@nestjs/platform-express",
+    "@prisma/client",
+    "reflect-metadata",
+    "rxjs",
+    "react",
+    "react-dom",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "@vitejs/plugin-react",
+    "prisma",
+    "typescript",
+    "vite"
+  ],
+  "ready_for_build": false,
+  "note": "No DB connection, DNS check or package installation performed. PostgreSQL service, schema, npm transitive dependencies and integration tests must be verified separately."
+}
+
+Не выполнено: PostgreSQL import, Prisma generate/validate, полная сборка NestJS/React, typecheck web с зависимостями, CI, browser, нагрузочные тесты.

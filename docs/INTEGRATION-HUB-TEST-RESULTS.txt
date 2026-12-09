@@ -1,0 +1,202 @@
+SAURES CRM v0.15.0 — Integration Hub Pilot
+
+Actual local results:
+24/24 core + integration tests (4 new).
+2/2 TypeScript contract tests.
+9/9 SQLite export tests.
+2/2 static SQL/Prisma schema tests.
+7/7 legacy API regression tests.
+TOTAL: 44/44 executed automated tests.
+18 API/Web TS/TSX files transpile syntax check passed (not full typecheck).
+Integration smoke JavaScript syntax passed.
+93 previous root files byte-identical (excluding docs entrypoints and CI; includes existing legacy code).
+
+Preflight: node 22/npm present; psql/docker absent; 15 direct npm dependencies absent.
+Full npm installation, Prisma generation, PostgreSQL execution, NestJS/React build, browser and CI/integration smoke NOT performed.
+No actual external integration, no background worker.
+
+Core test log:
+TAP version 13
+# Subtest: roles deny unknown, viewers cannot mutate, catalog admin only
+ok 1 - roles deny unknown, viewers cannot mutate, catalog admin only
+  ---
+  duration_ms: 1.730816
+  type: 'test'
+  ...
+# Subtest: password salted and verified; token not stored raw
+ok 2 - password salted and verified; token not stored raw
+  ---
+  duration_ms: 195.385043
+  type: 'test'
+  ...
+# Subtest: client validation and rejected extra fields
+ok 3 - client validation and rejected extra fields
+  ---
+  duration_ms: 0.327395
+  type: 'test'
+  ...
+# Subtest: strict integer strings and real date
+ok 4 - strict integer strings and real date
+  ---
+  duration_ms: 2.704624
+  type: 'test'
+  ...
+# Subtest: order quantities, request hash, money bounds
+ok 5 - order quantities, request hash, money bounds
+  ---
+  duration_ms: 1.699816
+  type: 'test'
+  ...
+# Subtest: product and task reject invalid status, quantities, ownership fields
+ok 6 - product and task reject invalid status, quantities, ownership fields
+  ---
+  duration_ms: 0.265469
+  type: 'test'
+  ...
+# Subtest: lead and deal qualification and terminal invariants
+ok 7 - lead and deal qualification and terminal invariants
+  ---
+  duration_ms: 0.415281
+  type: 'test'
+  ...
+# Subtest: quote validation and immutable-price calculation rules
+ok 8 - quote validation and immutable-price calculation rules
+  ---
+  duration_ms: 0.684422
+  type: 'test'
+  ...
+# Subtest: partner scope denies other dealer, reassigned and unassigned installer
+ok 9 - partner scope denies other dealer, reassigned and unassigned installer
+  ---
+  duration_ms: 0.590589
+  type: 'test'
+  ...
+# Subtest: partner transitions, reasons, deadlines
+ok 10 - partner transitions, reasons, deadlines
+  ---
+  duration_ms: 1.360322
+  type: 'test'
+  ...
+# Subtest: report validation and photo signature, limits and money
+ok 11 - report validation and photo signature, limits and money
+  ---
+  duration_ms: 2.333353
+  type: 'test'
+  ...
+# Subtest: SLA and assignment conversion count historical failures
+ok 12 - SLA and assignment conversion count historical failures
+  ---
+  duration_ms: 0.254403
+  type: 'test'
+  ...
+# Subtest: service SLA and valid transitions
+ok 13 - service SLA and valid transitions
+  ---
+  duration_ms: 0.165148
+  type: 'test'
+  ...
+# Subtest: service device validation and ownership
+ok 14 - service device validation and ownership
+  ---
+  duration_ms: 0.448563
+  type: 'test'
+  ...
+# Subtest: service ticket rejects forged status and invalid category
+ok 15 - service ticket rejects forged status and invalid category
+  ---
+  duration_ms: 0.239795
+  type: 'test'
+  ...
+# Subtest: call scope and validation deny viewers, other owners, malformed missed calls
+ok 16 - call scope and validation deny viewers, other owners, malformed missed calls
+  ---
+  duration_ms: 0.255036
+  type: 'test'
+  ...
+# Subtest: call classification and manual review preserve literal evidence and no invented prices
+ok 17 - call classification and manual review preserve literal evidence and no invented prices
+  ---
+  duration_ms: 0.863694
+  type: 'test'
+  ...
+# Subtest: analytics range, RFM boundaries and monthly plan
+ok 18 - analytics range, RFM boundaries and monthly plan
+  ---
+  duration_ms: 0.513436
+  type: 'test'
+  ...
+# Subtest: customer identity cannot access another client or merged/disabled client
+ok 19 - customer identity cannot access another client or merged/disabled client
+  ---
+  duration_ms: 0.226895
+  type: 'test'
+  ...
+# Subtest: session handles are separate from bearer digests and limited by role
+ok 20 - session handles are separate from bearer digests and limited by role
+  ---
+  duration_ms: 0.340376
+  type: 'test'
+  ...
+# Subtest: strict synthetic envelopes; no arbitrary payloads, providers or URLs
+ok 21 - strict synthetic envelopes; no arbitrary payloads, providers or URLs
+  ---
+  duration_ms: 5.665171
+  type: 'test'
+  ...
+# Subtest: canonical hashes distinguish conflicting duplicate events
+ok 22 - canonical hashes distinguish conflicting duplicate events
+  ---
+  duration_ms: 0.329769
+  type: 'test'
+  ...
+# Subtest: retry timing and terminal outcomes
+ok 23 - retry timing and terminal outcomes
+  ---
+  duration_ms: 0.310323
+  type: 'test'
+  ...
+# Subtest: ping deterministic and order checks never write external documents
+ok 24 - ping deterministic and order checks never write external documents
+  ---
+  duration_ms: 1.341001
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 333.802402
+
+Export test log:
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.559s
+
+OK
+
+Legacy test log:
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.221s
+
+OK

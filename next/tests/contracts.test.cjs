@@ -1,0 +1,3 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const{decimal,rubles,pageNumber}=require('../dist/contracts/index.js');
+test('money and ID retain arbitrary precision',()=>{assert.equal(decimal(9007199254740993n),'9007199254740993');assert.equal(rubles('9007199254740993').replace(/\s/g,''),'90071992547409,93₽');assert.equal(rubles('-1'),'-0,01 ₽');assert.throws(()=>rubles('1.5'))});
+test('pagination bounds and malformed values',()=>{assert.equal(pageNumber(undefined,1,100),1);assert.equal(pageNumber('3',1,100),3);for(const x of ['0','101','1.2','1e2',['1'],{},'-1'])assert.throws(()=>pageNumber(x,1,100))});

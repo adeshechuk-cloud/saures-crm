@@ -1,0 +1,12 @@
+SAURES CRM — Delivery Extensions. Basis: Consolidated Delivery.
+
+Local application regression: python -m unittest discover -s tests
+Ran 208 tests in 88.453s — OK. Includes 6 new server tests and 2 new browser tests. Prior full run had 1 failure from duplicated imported base test class sharing a temporary database; test discovery corrected and the full suite repeated. Prior browser XLSX test tried to load a temporary download path with no extension; fixed by reading its bytes. Neither initial failed run is counted among successful tests.
+
+Independent target TypeScript core and contracts compiled with system Node.js types; node --test tests/*.test.cjs: 135 passed, 0 failed. Not the full target application build.
+
+Total 343 successful test executions in final two suites; includes repeated base tests inherited from prior local suite. New XLSX opens in openpyxl, 4 expected sheets, numeric ruble values, safe string cells, scope and invalid period tested. Browser download checked via test HTTP bridge, not installed Excel. Partner pricing isolation, installer restrictions, concurrent capacity, idempotent registration, CSRF, own history tested. Rule executor preview and concurrent apply tested; separate manual check with synthetic non-demo mode DB rejected before changes (zero tasks). Rule not scheduled automatically.
+
+No new SQLite tables. Source comparison against 436 files from previous archive: 428 unchanged, 8 modified. All previous next/ source files match exactly. Packaging excludes compilation caches and temporary test databases.
+
+Preflight: no PostgreSQL, psql, Docker, Redis server, rustc/cargo or local target npm dependencies. No full build gate, no Windows installation tests, no real external integrations, no production data, no production acceptance. Browser tests connect to actual local server via test-only bridge. Runtime remains a demo-only Python/SQLite contour. Final release is blocked.

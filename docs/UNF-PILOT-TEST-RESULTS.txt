@@ -1,0 +1,12 @@
+SAURES CRM v0.15.1 — фактические локальные проверки
+30 Node tests: core.test.cjs (20), integration.test.cjs (4), unf.test.cjs (6) — PASS
+2 TypeScript contracts — PASS
+2 SQL/Prisma static schema checks — PASS
+9 SQLite export/integrity tests — PASS
+7 legacy API regression tests — PASS
+TOTAL: 50/50 executed tests.
+24 TypeScript/TSX files transpiled: 0 syntax diagnostics (not full application typecheck).
+node --check next/tests/unf-smoke.mjs: PASS.
+Preflight: Node 22 and npm present; psql, Docker and 15 direct project dependencies absent. PostgreSQL execution, Prisma generation, full NestJS/React build, browser, external 1C and CI smoke are NOT tested.
+Fresh demo database required for future integration check. No real data or external writes used.
+Preserved 96 root files outside next/ (excluding release notes and target CI).

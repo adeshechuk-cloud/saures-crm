@@ -1,0 +1,29 @@
+"""Live React/Nest/PG smoke; never uses offline HTML or mocks."""
+import os, unittest
+from playwright.sync_api import sync_playwright, expect
+
+class LiveBrowser(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.environ.get('SAURES_PILOT_DEMO')!='1':raise RuntimeError('Demo gate only')
+        cls.p=sync_playwright().start();path=os.environ.get('CHROMIUM_PATH');cls.browser=cls.p.chromium.launch(**({'executable_path':path} if path else {}))
+    @classmethod
+    def tearDownClass(cls):cls.browser.close();cls.p.stop()
+    def page(self,role,width=1440,height=1000):
+        page=self.browser.new_page(viewport={'width':width,'height':height});self.addCleanup(page.close)
+        errors=[];page.on('pageerror',lambda e:errors.append(str(e)));self.addCleanup(lambda:self.assertEqual(errors,[]))
+        r=page.goto('http://127.0.0.1:8790/',wait_until='networkidle');self.assertEqual(r.status,200)
+        expect(page.get_by_role('heading',name='Вход в CRM')).to_be_visible()
+        page.get_by_label('Логин').fill(role);page.get_by_label('Пароль').fill(os.environ['PILOT_'+role.upper()+'_PASSWORD']);page.get_by_role('button',name='Войти',exact=True).click()
+        expect(page.get_by_role('heading',name='Главная',exact=True)).to_be_visible();expect(page.get_by_role('region',name='Показатели')).to_be_visible(timeout=20000)
+        return page
+    def test_manager_live(self):
+        p=self.page('manager');expect(p.locator('[data-section=integrations]')).to_have_count(0)
+        expect(p.get_by_text('Мои записи',exact=False)).to_be_visible();p.get_by_label('Период').select_option('7');expect(p.get_by_role('region',name='Показатели')).to_be_visible()
+        p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible()
+        p.get_by_label('Поиск по всей базе').fill('DEMO-NO-MATCH-XYZ');expect(p.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
+        p.get_by_role('button',name='Выйти',exact=True).click();expect(p.get_by_role('heading',name='Вход в CRM')).to_be_visible()
+    def test_viewer_mobile(self):
+        p=self.page('viewer',390,844);p.get_by_role('button',name='Меню',exact=True).click();expect(p.locator('[data-section=communication]')).to_have_count(0);expect(p.locator('[data-section=integrations]')).to_have_count(0)
+        p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible();self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+if __name__=='__main__':unittest.main(verbosity=2)

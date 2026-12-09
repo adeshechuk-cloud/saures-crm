@@ -1,0 +1,94 @@
+SAURES CRM v0.15.9 — локальные результаты
+89 Node.js + 9 экспорт + 2 схема + 2 WAV + 7 legacy API = 109.
+Новые тесты: 4, один из них проверяет все 21 зарегистрированных типов событий.
+Компиляция core/contracts выполнена глобальным tsc и Node typings.
+
+--- node ---
+  ...
+1..89
+# tests 89
+# suites 0
+# pass 89
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1493.315547
+
+--- export ---
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.640s
+
+OK
+
+--- schema ---
+test_sql_prisma_tables_and_fields (__main__.Schema.test_sql_prisma_tables_and_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.009s
+
+OK
+
+--- voice ---
+test_wav_validation (__main__.Speech.test_wav_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+
+--- legacy ---
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.820s
+
+OK
+
+--- syntax ---
+45 TS/TSX syntax checks (transpile only)
+
+--- preflight ---
+{
+  "tools": {
+    "node": true,
+    "npm": true,
+    "psql": false,
+    "docker": false,
+    "python_3_10_or_newer": true,
+    "node_22_or_newer": true
+  },
+  "missing_direct_dependencies": [
+    "@nestjs/common",
+    "@nestjs/core",
+    "@nestjs/platform-express",
+    "@prisma/client",
+    "reflect-metadata",
+    "rxjs",
+    "react",
+    "react-dom",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "@vitejs/plugin-react",
+    "prisma",
+    "typescript",
+    "vite"
+  ],
+  "ready_for_build": false,
+  "note": "No DB connection, DNS check or package installation performed. PostgreSQL service, schema, npm transitive dependencies and integration tests must be verified separately."
+}
+
+--- npm ---
+npm error code ENOTCACHED
+npm error request to https://registry.npmjs.org/@nestjs%2fcommon failed: cache mode is 'only-if-cached' but no cached response is available.
+npm error A complete log of this run can be found in: /home/oai/.npm/_logs/2026-12-09T08_14_48_554Z-debug-0.log
+
+15 smoke .mjs: node --check успешно; выполнения с БД не было.
+61 SQL/Prisma таблица: статическая сверка, без исполнения DDL.
+11 инвариантов PostgreSQL: подготовлены, не выполнялись.
+Реальные интеграции, полная сборка, CI, браузер, нагрузка: не проверены.
+
+Неизменённых файлов прошлого архива: 201/212. Корневых файлов Alpha: 67 (все сохранены).

@@ -1,0 +1,26 @@
+
+> saures-crm-pilot@0.19.0 test:ops
+> python tests/test_pilot_launch.py && python tests/test_pilot_backup.py
+
+test_environment_forces_safe_demo_mode (__main__.LaunchTests.test_environment_forces_safe_demo_mode) ... ok
+test_missing_build_blocks_start (__main__.LaunchTests.test_missing_build_blocks_start) ... ok
+test_password_encoding (__main__.LaunchTests.test_password_encoding) ... ok
+test_prepare_no_shell_or_password_args (__main__.LaunchTests.test_prepare_no_shell_or_password_args) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+test_backup_command_and_no_sessions (__main__.BackupTests.test_backup_command_and_no_sessions) ... ok
+test_bad_password_cannot_touch_database (__main__.BackupTests.test_bad_password_cannot_touch_database) ... ok
+test_database_allowlist_and_pg_env (__main__.BackupTests.test_database_allowlist_and_pg_env) ... ok
+test_exclusive_destination (__main__.BackupTests.test_exclusive_destination) ... ok
+test_format_and_limits (__main__.BackupTests.test_format_and_limits) ... ok
+test_restore_empty_guard_and_atomic_commands (__main__.BackupTests.test_restore_empty_guard_and_atomic_commands) ... ok
+test_roundtrip_random_and_authentication (__main__.BackupTests.test_roundtrip_random_and_authentication) ... ok
+test_same_major_tools_and_inventory (__main__.BackupTests.test_same_major_tools_and_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.195s
+
+OK

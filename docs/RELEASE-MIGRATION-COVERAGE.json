@@ -1,0 +1,1086 @@
+{
+  "mode": "demo",
+  "source_table_count": 59,
+  "exporter_table_count": 30,
+  "unmapped_table_count": 24,
+  "partial_table_count": 8,
+  "unmapped_tables_with_rows": [
+    {
+      "table": "audit",
+      "rows": 2
+    },
+    {
+      "table": "client_accounts",
+      "rows": 2
+    }
+  ],
+  "tables": [
+    {
+      "table": "analytics_plans",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "actor_id",
+        "month",
+        "target",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "audit",
+      "rows": 2,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "action",
+        "created",
+        "detail",
+        "entity",
+        "entity_id",
+        "id",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "call_audio",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "call_id",
+        "content",
+        "mime",
+        "sha256"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "call_drafts",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "body",
+        "call_id",
+        "channel",
+        "created",
+        "id",
+        "subject",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "calls",
+      "rows": 3,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "client_id",
+        "created",
+        "direction",
+        "duration",
+        "external_id",
+        "id",
+        "occurred",
+        "outcome",
+        "owner_id",
+        "provider",
+        "revision",
+        "status",
+        "transcript",
+        "transcript_source",
+        "updated"
+      ],
+      "excluded_columns": [
+        "phone",
+        "phone_key",
+        "proposal",
+        "result"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "client_accounts",
+      "rows": 2,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "active",
+        "client_id",
+        "id",
+        "login",
+        "password"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": [
+        "login",
+        "password"
+      ]
+    },
+    {
+      "table": "client_merges",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "actor_id",
+        "created",
+        "id",
+        "snapshot",
+        "source_id",
+        "target_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "client_sessions",
+      "rows": 0,
+      "disposition": "security_recreate",
+      "exported_columns": [],
+      "excluded_columns": [
+        "account_id",
+        "csrf",
+        "expires",
+        "token"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "clients",
+      "rows": 80,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "city",
+        "id",
+        "kind",
+        "merged_into",
+        "name",
+        "owner_id",
+        "status"
+      ],
+      "excluded_columns": [
+        "address",
+        "country",
+        "created",
+        "email",
+        "inn",
+        "kpp",
+        "messenger",
+        "notes",
+        "phone",
+        "region",
+        "source",
+        "updated",
+        "website"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "contacts",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "client_id",
+        "created",
+        "email",
+        "id",
+        "name",
+        "notes",
+        "phone",
+        "position",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "customer_ticket_receipts",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "account_id",
+        "created",
+        "payload_hash",
+        "request_key",
+        "ticket_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "deal_tasks",
+      "rows": 4,
+      "disposition": "exported",
+      "exported_columns": [
+        "deal_id",
+        "task_id"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "dealers",
+      "rows": 20,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "client_id",
+        "created",
+        "discount",
+        "id",
+        "notes",
+        "on_site",
+        "status",
+        "updated",
+        "work"
+      ],
+      "excluded_columns": [
+        "messenger",
+        "website"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "deals",
+      "rows": 4,
+      "disposition": "exported",
+      "exported_columns": [
+        "amount",
+        "client_id",
+        "created",
+        "id",
+        "lead_id",
+        "need",
+        "next_action",
+        "next_due",
+        "owner_id",
+        "pipeline",
+        "probability",
+        "reason",
+        "stage",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "employee_mfa",
+      "rows": 0,
+      "disposition": "security_recreate",
+      "exported_columns": [],
+      "excluded_columns": [
+        "failures",
+        "last_step",
+        "locked_until",
+        "pending",
+        "pending_until",
+        "secret",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "employee_recovery",
+      "rows": 0,
+      "disposition": "security_recreate",
+      "exported_columns": [],
+      "excluded_columns": [
+        "digest",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "exchange_events",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "attempts",
+        "body_hash",
+        "created",
+        "error",
+        "event_key",
+        "id",
+        "order_id",
+        "payload",
+        "status",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "interactions",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "author_id",
+        "client_id",
+        "created",
+        "id",
+        "kind",
+        "notes",
+        "occurred",
+        "subject",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "leads",
+      "rows": 4,
+      "disposition": "exported",
+      "exported_columns": [
+        "client_id",
+        "created",
+        "id",
+        "need",
+        "owner_id",
+        "pipeline",
+        "reason",
+        "source",
+        "status",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_dealer_prices",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "client_id",
+        "price",
+        "product_id",
+        "revision"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_dealer_terms",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "client_id",
+        "column_no",
+        "revision"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_notification_reads",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "kind",
+        "read_at",
+        "revision",
+        "source_id",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_price_columns",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "col1",
+        "col2",
+        "col3",
+        "product_id",
+        "revision"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_project_deals",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "deal_id",
+        "project_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_projects",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "client_id",
+        "created",
+        "direction",
+        "id",
+        "notes",
+        "revision",
+        "sites",
+        "stage",
+        "target_date",
+        "title",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_quote_revisions",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "created",
+        "new_id",
+        "request_hash",
+        "source_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_training_events",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "capacity",
+        "created",
+        "event_date",
+        "id",
+        "place",
+        "revision",
+        "status",
+        "title",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "local_training_people",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "completion",
+        "created",
+        "dealer_id",
+        "event_id",
+        "id",
+        "name",
+        "name_key",
+        "position",
+        "revision",
+        "status",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "meta",
+      "rows": 7,
+      "disposition": "exported",
+      "exported_columns": [
+        "key",
+        "value"
+      ],
+      "excluded_columns": [],
+      "row_filter": "key='mode'",
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "order_history",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "action",
+        "actor_id",
+        "created",
+        "detail",
+        "id",
+        "order_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "order_items",
+      "rows": 24,
+      "disposition": "exported",
+      "exported_columns": [
+        "discount_bp",
+        "id",
+        "line_total",
+        "name",
+        "order_id",
+        "product_id",
+        "quantity",
+        "sku",
+        "unit_price"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "orders",
+      "rows": 24,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "client_id",
+        "created",
+        "delivery_fee",
+        "external_id",
+        "id",
+        "owner_id",
+        "payment",
+        "shipping",
+        "source",
+        "status",
+        "total"
+      ],
+      "excluded_columns": [
+        "address",
+        "delivery_method",
+        "notes",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_assignments",
+      "rows": 2,
+      "disposition": "exported",
+      "exported_columns": [
+        "accept_due",
+        "accepted",
+        "active",
+        "assigned",
+        "contact_due",
+        "contacted",
+        "dealer_id",
+        "id",
+        "installer_id",
+        "reason",
+        "request_id",
+        "status",
+        "updated",
+        "visit"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_history",
+      "rows": 2,
+      "disposition": "exported",
+      "exported_columns": [
+        "actor",
+        "assignment_id",
+        "created",
+        "id",
+        "note",
+        "request_id",
+        "status"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_photos",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "content",
+        "id",
+        "mime",
+        "report_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_reports",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "assignment_id",
+        "author_id",
+        "created",
+        "equipment_cost",
+        "id",
+        "labor_cost",
+        "result",
+        "serials",
+        "version",
+        "work"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_requests",
+      "rows": 3,
+      "disposition": "exported",
+      "exported_columns": [
+        "address",
+        "client_id",
+        "created",
+        "id",
+        "kind",
+        "need",
+        "owner_id",
+        "status",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_sessions",
+      "rows": 0,
+      "disposition": "security_recreate",
+      "exported_columns": [],
+      "excluded_columns": [
+        "csrf",
+        "expires",
+        "token",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "partner_users",
+      "rows": 2,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "active",
+        "dealer_id",
+        "id",
+        "name",
+        "role"
+      ],
+      "excluded_columns": [
+        "login",
+        "password"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": [
+        "login",
+        "password"
+      ]
+    },
+    {
+      "table": "products",
+      "rows": 8,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "active",
+        "category",
+        "dealer",
+        "id",
+        "name",
+        "retail",
+        "sku",
+        "stock"
+      ],
+      "excluded_columns": [
+        "created",
+        "description",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "quote_items",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "discount_bp",
+        "id",
+        "line_total",
+        "name",
+        "product_id",
+        "quantity",
+        "quote_id",
+        "sku",
+        "unit_price"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "quotes",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "client_snapshot",
+        "created",
+        "deal_id",
+        "id",
+        "order_id",
+        "owner_id",
+        "status",
+        "terms",
+        "tier",
+        "title",
+        "total",
+        "updated",
+        "valid_until",
+        "version"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "sales_drafts",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "body",
+        "channel",
+        "created",
+        "deal_id",
+        "id",
+        "owner_id",
+        "subject",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_devices",
+      "rows": 1,
+      "disposition": "exported",
+      "exported_columns": [
+        "batch",
+        "client_id",
+        "created",
+        "firmware",
+        "id",
+        "installed",
+        "model",
+        "notes",
+        "object_id",
+        "product_id",
+        "revision",
+        "serial",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_history",
+      "rows": 1,
+      "disposition": "exported",
+      "exported_columns": [
+        "action",
+        "actor_id",
+        "created",
+        "id",
+        "note",
+        "ticket_id"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_knowledge",
+      "rows": 1,
+      "disposition": "exported",
+      "exported_columns": [
+        "author_id",
+        "body",
+        "category",
+        "created",
+        "id",
+        "published",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_objects",
+      "rows": 1,
+      "disposition": "exported",
+      "exported_columns": [
+        "address",
+        "client_id",
+        "created",
+        "id",
+        "kind",
+        "name",
+        "notes",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_rma",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "created",
+        "decision",
+        "device_id",
+        "diagnosis",
+        "id",
+        "owner_id",
+        "replacement_id",
+        "status",
+        "ticket_id",
+        "updated",
+        "warranty"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_rma_history",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "actor_id",
+        "created",
+        "id",
+        "note",
+        "rma_id",
+        "status"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_tickets",
+      "rows": 1,
+      "disposition": "exported",
+      "exported_columns": [
+        "call_id",
+        "category",
+        "client_id",
+        "created",
+        "description",
+        "device_id",
+        "first_due",
+        "first_response",
+        "id",
+        "object_id",
+        "owner_id",
+        "priority",
+        "resolution",
+        "status",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "service_visits",
+      "rows": 0,
+      "disposition": "exported",
+      "exported_columns": [
+        "request_id",
+        "ticket_id"
+      ],
+      "excluded_columns": [],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "sessions",
+      "rows": 0,
+      "disposition": "security_recreate",
+      "exported_columns": [],
+      "excluded_columns": [
+        "csrf",
+        "expires",
+        "token",
+        "user_id"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "tasks",
+      "rows": 40,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "client_id",
+        "created",
+        "due",
+        "id",
+        "owner_id",
+        "status",
+        "title",
+        "updated"
+      ],
+      "excluded_columns": [
+        "notes"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "unf_commands",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "attempts",
+        "created",
+        "error",
+        "id",
+        "kind",
+        "order_id",
+        "payload",
+        "result",
+        "status",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "unf_demo_seq",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "id",
+        "kind"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "unf_events",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "created",
+        "digest",
+        "error",
+        "event_key",
+        "id",
+        "status",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "unf_finance",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "invoice_number",
+        "order_id",
+        "paid",
+        "realized",
+        "updated"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "unf_links",
+      "rows": 0,
+      "disposition": "not_exported",
+      "exported_columns": [],
+      "excluded_columns": [
+        "external_id",
+        "kind",
+        "local_id",
+        "revision"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": []
+    },
+    {
+      "table": "users",
+      "rows": 3,
+      "disposition": "partial_columns",
+      "exported_columns": [
+        "active",
+        "id",
+        "name",
+        "role"
+      ],
+      "excluded_columns": [
+        "login",
+        "password"
+      ],
+      "row_filter": null,
+      "security_fields_to_recreate": [
+        "login",
+        "password"
+      ]
+    }
+  ],
+  "production_migration_allowed": false,
+  "note": "Synthetic inventory; credentials, historical data, unrepresented columns and tables require explicit mapping and acceptance. No records exported by this command."
+}

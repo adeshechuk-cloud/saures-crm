@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+const base='http://127.0.0.1:8790/api/pilot/';
+async function call(path,token,method='GET',body,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.equal(r.status,expected,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
+const log=async (role)=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
+const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');
+const password='synthetic-partner-test-only';const dealers=await call('dispatch/dealers',admin);assert.equal(dealers.length,20);const d1=dealers[0].id,d2=dealers[1].id;
+const accounts=await call('dispatch/accounts',admin);assert.equal(accounts.length,2);await call('dispatch/accounts',manager,'GET',undefined,403);
+const make=async (dealer_id,login,role)=>await call('dispatch/accounts',admin,'POST',{dealer_id,name:login,role,login,password},201);
+const p1=await make(d1,'smoke-partner1','owner'),p2=await make(d2,'smoke-partner2','owner'),installer=await make(d1,'smoke-installer','installer');
+const partnerLogin=async login=>(await call('partner/auth/login',null,'POST',{login,password})).token;
+const a=await partnerLogin('smoke-partner1'),b=await partnerLogin('smoke-partner2'),i=await partnerLogin('smoke-installer');
+await call('summary',a,'GET',undefined,401);await call('partner/assignments',admin,'GET',undefined,401);
+const payload={client_id:'1',title:'Демо выезд',kind:'Монтаж',address:'Демо адрес',need:'Демо монтаж'};
+await call('dispatch/requests',viewer,'POST',payload,403);const q=await call('dispatch/requests',manager,'POST',payload,201);
+const assign=async dealer_id=>await call('dispatch/requests/'+q.id+'/assign',manager,'POST',{dealer_id},201);
+const old=await assign(d2),oldpath='partner/assignments/'+old.id;assert.equal((await call(oldpath,b)).request.address,undefined);
+const next=await assign(d1),path='partner/assignments/'+next.id;await call(oldpath,b,'GET',undefined,404);await call(path,b,'GET',undefined,404);await call(path,i,'GET',undefined,404);assert.equal((await call(path,a)).request.address,undefined);
+const step=async(status,token=a,visit='',reason='',expected=201)=>call(path+'/status',token,'POST',{status,reason,visit},expected);
+await step('Закрыта',a,'','',409);await step('Принята');assert.equal((await call(path,a)).request.address,payload.address);await call(path+'/installer',a,'POST',{installer_id:installer.id},201);await call(path,i);await step('Связь с клиентом',i);await step('Монтаж запланирован',i,'2099-12-01');await step('В работе',i);const report={work:'Демо',serials:'DEMO-123',equipment_cost:'500',labor_cost:'1000',result:'Полностью',photos:[{mime:'image/png',base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII='}]};await call(path+'/reports',i,'POST',{...report,photos:[]},400);await call(path+'/reports',i,'POST',report,201);const detail=await call(path,a);assert.equal(detail.reports.length,1);const photo='partner/photos/'+detail.photos[0].id;await call(photo,a);await call(photo,b,'GET',undefined,404);await call('dispatch/requests/'+q.id+'/review',manager,'POST',{decision:'revise',note:'Демо замечание'},201);await call(path+'/reports',i,'POST',report,201);assert.equal((await call(path,a)).reports.length,2);await call('dispatch/requests/'+q.id+'/review',manager,'POST',{decision:'approve',note:''},201);assert.equal((await call(path,a)).assignment.status,'Закрыта');await call('dispatch/accounts/'+installer.id+'/disable',admin,'POST',undefined,201);await call(path,i,'GET',undefined,401);console.log('Integrated partner smoke passed');

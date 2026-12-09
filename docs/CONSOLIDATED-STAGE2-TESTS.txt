@@ -1,0 +1,10 @@
+SAURES CRM v0.18.1 — performed local checks (synthetic only)
+Node tests: 135/135 (includes 11 new: 5 internal action rules, 3 repository-double helper tests, 2 knowledge tests, 1 database guard).
+Python export: 9/9; static SQL/Prisma: 2/2; audio: 3/3 including real ffmpeg MP3 decode; build gate: 5/5; normalized migration rehearsal: 4/4.
+Old Alpha basic API: 7/7. Additional old Alpha: v10 infrastructure 3/3, v11 desktop CLI/local mode 5/5, v12 online/real nginx HTTPS 3/3, v13 security 4/4. These tests are on the OLD functional Python/SQLite version only.
+Browser offline preview: 11/11 (2 UI, 4 dashboard, 3 workspace, 2 quote). These previews are inherited; new React forms not tested live.
+Total completed tests: 191 passed, 0 failures in completed groups.
+TS/TSX syntax-only transpilation: 72 files, 0 diagnostics. Independent core and contracts tsc succeeded. Not full TypeScript typecheck of API or web.
+A broad old Alpha unittest discovery was interrupted by a 45-second tool limit, not counted. Selected v10–v13 groups were run separately and passed. No claim that all old test modules were rerun in full.
+Full Build Gate attempt: exit 1, missing direct dependencies. No full npm build, Prisma generation, PostgreSQL import or SQL runtime, real API smoke, real React browser, Rust installer, actual AI model or external system tests.
+Previous archive: 344 files, 325 unchanged prior to appending this report; legacy protected files 68/68 unchanged. No old files removed.

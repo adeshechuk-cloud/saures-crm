@@ -1,0 +1,21 @@
+SAURES CRM v0.16.15 — фактические результаты локальной проверки
+Node v22.16.0; Python 3.13.5; TypeScript 5.8.3 (глобальный); Tailwind 4.1.10 (глобальный); Chromium / Playwright 1.57.0.
+
+111/111 Node.js tests (core and contracts compiled with global tsc and local symlink to available Node type declarations).
+9/9 SQLite export tests.
+2/2 static SQL/Prisma schema tests.
+2/2 audio validation tests.
+4/4 new build gate tests (URL allowlist, fresh DB guard, failure/redaction, suite inventory).
+7/7 legacy API regression tests.
+9/9 standalone HTML browser tests (2 design system, 4 dashboard, 3 workspace; regenerated previews).
+Total: 144/144 executed automated tests passed.
+61 TS/TSX files syntax transpiled, no errors; not a full typecheck.
+Tailwind CSS compiled using existing global package; not a full web build.
+
+Registry network: curl failed DNS resolution for registry.npmjs.org.
+Build attempt: npm_config_offline=true python next/tools/build_gate.py --build-only --install => exit 1, ENOTCACHED @nestjs/common. Build gate failed at npm-install, no later stages ran.
+Full gate attempt using dummy local demo URL => exit 2, psql absent. No database modified.
+Full React build, NestJS build, Prisma validate/generate, PostgreSQL, 17 live API suites, 2 live browser scenarios and SQL integration invariants NOT executed.
+No external provider connected. No Windows EXE/MSI produced. No dependency lockfile generated.
+
+Previous archive files: 313, unchanged: 298, modified: 15, new: 7, removed: 0. Legacy runtime root files and SQL/Prisma schema unchanged.

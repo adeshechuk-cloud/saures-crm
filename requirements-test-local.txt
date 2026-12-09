@@ -1,0 +1,4 @@
+# Optional test dependencies, not required for local demo runtime.
+openpyxl==3.1.5
+playwright==1.57.0
+cryptography==46.0.4

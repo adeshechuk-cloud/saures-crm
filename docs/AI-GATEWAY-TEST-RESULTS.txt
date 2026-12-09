@@ -1,0 +1,45 @@
+SAURES CRM v0.15.8 — локальные проверки
+Node.js: 85/85 (5 новых тестов AI Gateway).
+Python WAV/segments: 2/2 (без запуска модели).
+SQLite export: 9/9. SQL/Prisma static: 2/2. Legacy API: 7/7.
+Итого: 105/105. Синтаксис 45 файлов TS/TSX и ai-smoke.mjs проверен.
+Core/contracts скомпилированы глобальным tsc.
+Из предыдущего архива 193 файлов неизменны, 10 изменены, отсутствующих нет.
+PostgreSQL, Docker, faster-whisper и необходимые npm-зависимости отсутствуют.
+Полная сборка, Prisma generate, CI, фактическое распознавание речи и внешние API не проверены.
+Сквозной сценарий подготовлен, но не выполнен.
+
+Node output:
+partial payment and overpayment, with no negative balance
+ok 85 - finance supports partial payment and overpayment, with no negative balance
+  ---
+  duration_ms: 2.766746
+  type: 'test'
+  ...
+1..85
+# tests 85
+# suites 0
+# pass 85
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1194.254314
+
+SQLite export:
+vice_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.469s
+
+OK
+
+Legacy API:
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.844s
+
+OK

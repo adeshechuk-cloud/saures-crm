@@ -1,0 +1,51 @@
+test_client_create_persists (test_final_demo.FinalDemo.test_client_create_persists) ... ok
+test_client_owner_ui (test_final_demo.FinalDemo.test_client_owner_ui) ... Task exception was never retrieved
+future: <Task finished name='Task-98' coro=<Channel.send() done, defined at /opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py:61> exception=TargetClosedError('Channel.send: Target page, context or browser has been closed')>
+Traceback (most recent call last):
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TargetClosedError: Channel.send: Target page, context or browser has been closed
+Task exception was never retrieved
+future: <Task finished name='Task-99' coro=<Channel.send() done, defined at /opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py:61> exception=TargetClosedError('Channel.send: Target page, context or browser has been closed')>
+Traceback (most recent call last):
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TargetClosedError: Channel.send: Target page, context or browser has been closed
+ok
+test_control_centre (test_final_demo.FinalDemo.test_control_centre) ... ok
+test_dashboard_live (test_final_demo.FinalDemo.test_dashboard_live) ... Task exception was never retrieved
+future: <Task finished name='Task-97' coro=<Channel.send() done, defined at /opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py:61> exception=TargetClosedError('Channel.send: Target page, context or browser has been closed')>
+Traceback (most recent call last):
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/opt/pyvenv/lib/python3.13/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+playwright._impl._errors.TargetClosedError: Channel.send: Target page, context or browser has been closed
+ok
+test_global_search_opens_record (test_final_demo.FinalDemo.test_global_search_opens_record) ... ok
+test_host_origin_and_guard (test_final_demo.FinalDemo.test_host_origin_and_guard) ... ok
+test_password_change_ui (test_final_demo.FinalDemo.test_password_change_ui) ... ok
+test_personal_notifications (test_final_demo.FinalDemo.test_personal_notifications) ... ok
+test_quote_revision_ui (test_final_demo.FinalDemo.test_quote_revision_ui) ... ok
+test_viewer_manager_scope (test_final_demo.FinalDemo.test_viewer_manager_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 10.319s
+
+OK

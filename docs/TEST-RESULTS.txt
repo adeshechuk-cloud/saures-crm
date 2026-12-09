@@ -1,0 +1,117 @@
+SAURES CRM v0.13.0 Alpha — test evidence
+Regression: 95 completed cases (through test_v8), all passed; overall run interrupted by tool timeout before test_v9.
+Separate test_v9: 11 passed. Total discovery: 106 cases including inherited repeats.
+Four security test methods rerun after final test additions: all passed.
+Linux only. No browser GUI/Windows installer verification.
+
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_backup_restore_and_revoke (test_v10.Infrastructure.test_backup_restore_and_revoke) ... ok
+test_diagnostics_permissions (test_v10.Infrastructure.test_diagnostics_permissions) ... ok
+test_tampered_archive_and_extra_members (test_v10.Infrastructure.test_tampered_archive_and_extra_members) ... ok
+test_backup_restore (test_v11.DesktopCore.test_backup_restore) ... ok
+ok
+test_settings_and_address (test_v11.DesktopCore.test_settings_and_address) ... ok
+test_single_instance (test_v11.DesktopCore.test_single_instance) ... ok
+test_smoke_cli (test_v11.DesktopCore.test_smoke_cli) ... ok
+ok
+test_origin_host_validation (test_v12.Online.test_origin_host_validation) ... ok
+test_real_https_proxy_multiuser (test_v12.Online.test_real_https_proxy_multiuser) ... ok
+test_encrypted_backup (test_v13.Security.test_encrypted_backup) ... ok
+ok
+test_signed_release (test_v13.Security.test_signed_release) ... ok
+test_totp_vector (test_v13.Security.test_totp_vector) ... ok
+test_old_schema (test_v2.Migration.test_old_schema) ... ok
+test_360 (test_v2.V2.test_360) ... ok
+test_import_atomic (test_v2.V2.test_import_atomic) ... ok
+test_merge (test_v2.V2.test_merge) ... ok
+test_merge_conflicts (test_v2.V2.test_merge_conflicts) ... ok
+test_pagination (test_v2.V2.test_pagination) ... ok
+test_users (test_v2.V2.test_users) ... ok
+test_xlsx (test_v2.V2.test_xlsx) ... ok
+test_catalog_order (test_v3.Commerce.test_catalog_order) ... ok
+test_events (test_v3.Commerce.test_events) ... ok
+test_failed_event (test_v3.Commerce.test_failed_event) ... ok
+test_invalid_order (test_v3.Commerce.test_invalid_order) ... ok
+test_permissions_and_merge (test_v3.Commerce.test_permissions_and_merge) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_error_retry (test_v4.UNF.test_error_retry) ... ok
+test_export_invoice_payment (test_v4.UNF.test_export_invoice_payment) ... ok
+test_reconcile_and_permissions (test_v4.UNF.test_reconcile_and_permissions) ... ok
+test_snapshot_versions (test_v4.UNF.test_snapshot_versions) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_comment_draft_merge_permissions (test_v5.Sales.test_comment_draft_merge_permissions) ... ok
+test_deal_next_and_close (test_v5.Sales.test_deal_next_and_close) ... ok
+test_lead_convert (test_v5.Sales.test_lead_convert) ... ok
+test_quote_order_approval_snapshot (test_v5.Sales.test_quote_order_approval_snapshot) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_employee_revoke (test_v6.Partner.test_employee_revoke) ... ok
+test_isolation (test_v6.Partner.test_isolation) ... ok
+test_report_review (test_v6.Partner.test_report_review) ... ok
+test_viewer_sla (test_v6.Partner.test_viewer_sla) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_audio (test_v7.Voice.test_audio) ... ok
+test_contextual_drafts_and_timestamps (test_v7.Voice.test_contextual_drafts_and_timestamps) ... ok
+test_dedup_and_permissions (test_v7.Voice.test_dedup_and_permissions) ... ok
+test_existing_deal_and_missing_ai (test_v7.Voice.test_existing_deal_and_missing_ai) ... ok
+test_full_cycle (test_v7.Voice.test_full_cycle) ... ok
+test_installation (test_v7.Voice.test_installation) ... ok
+test_missed_and_support (test_v7.Voice.test_missed_and_support) ... ok
+test_rules (test_v7.Voice.test_rules) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_call_creates_ticket_once (test_v8.Service.test_call_creates_ticket_once) ... ok
+test_identity_and_access (test_v8.Service.test_identity_and_access) ... ok
+test_knowledge_and_merge (test_v8.Service.test_knowledge_and_merge) ... ok
+test_lifecycle_and_visit (test_v8.Service.test_lifecycle_and_visit) ... ok
+test_rma_replacement (test_v8.Service.test_rma_replacement) ... ok
+
+Separate v9:
+...........
+----------------------------------------------------------------------
+Ran 11 tests in 3.310s
+
+OK
+
+Final security tests:
+...
+----------------------------------------------------------------------
+Ran 4 tests in 3.496s
+
+OK
+
+Migration: PASS (see MIGRATION-RESULTS.txt).

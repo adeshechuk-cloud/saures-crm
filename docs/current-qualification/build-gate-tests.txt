@@ -1,0 +1,15 @@
+test_api_token_redaction (__main__.BuildGate.test_api_token_redaction) ... ok
+test_database_allowlist (__main__.BuildGate.test_database_allowlist) ... ok
+test_fresh_database (__main__.BuildGate.test_fresh_database) ... ok
+test_prepare_requires_interactive_terminal (__main__.BuildGate.test_prepare_requires_interactive_terminal) ... ok
+test_stage_logs_and_failure (__main__.BuildGate.test_stage_logs_and_failure) ... RUNNING: ok
+PASSED: ok
+RUNNING: fail
+FAILED: fail
+ok
+test_suite_inventory (__main__.BuildGate.test_suite_inventory) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.549s
+
+OK

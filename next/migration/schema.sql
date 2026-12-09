@@ -1,0 +1,62 @@
+-- PostgreSQL isolated demo pilot. Deliberately fails if schema already exists.
+CREATE SCHEMA saures_pilot;
+CREATE TABLE saures_pilot.meta (key text PRIMARY KEY, value text NOT NULL CHECK (value='demo'));
+CREATE TABLE saures_pilot.users (id bigint PRIMARY KEY, name text NOT NULL, role text NOT NULL, active bigint NOT NULL CHECK(active IN (0,1)));
+CREATE TABLE saures_pilot.clients (id bigint PRIMARY KEY, name text NOT NULL, kind text NOT NULL, city text NOT NULL, status text NOT NULL, owner_id bigint REFERENCES saures_pilot.users(id), merged_into bigint REFERENCES saures_pilot.clients(id) DEFERRABLE INITIALLY DEFERRED);
+CREATE TABLE saures_pilot.products (id bigint PRIMARY KEY, sku text UNIQUE NOT NULL, name text NOT NULL, category text NOT NULL, retail bigint NOT NULL CHECK(retail>=0), dealer bigint NOT NULL CHECK(dealer>=0), stock bigint NOT NULL CHECK(stock>=0), active bigint NOT NULL CHECK(active IN (0,1)));
+CREATE TABLE saures_pilot.orders (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), source text NOT NULL, external_id text, status text NOT NULL, payment text NOT NULL, shipping text NOT NULL, delivery_fee bigint NOT NULL CHECK(delivery_fee>=0), total bigint NOT NULL CHECK(total>=0), created text NOT NULL, UNIQUE(source,external_id));
+CREATE TABLE saures_pilot.order_items (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES saures_pilot.orders(id), product_id bigint NOT NULL REFERENCES saures_pilot.products(id), sku text NOT NULL, name text NOT NULL, quantity bigint NOT NULL CHECK(quantity>0), unit_price bigint NOT NULL CHECK(unit_price>=0), discount_bp bigint NOT NULL CHECK(discount_bp BETWEEN 0 AND 10000), line_total bigint NOT NULL CHECK(line_total>=0));
+CREATE INDEX ON saures_pilot.orders(client_id);
+CREATE INDEX ON saures_pilot.order_items(order_id);
+CREATE TABLE saures_pilot.tasks (id bigint PRIMARY KEY, title text NOT NULL, client_id bigint REFERENCES saures_pilot.clients(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), due text NOT NULL, status text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE INDEX ON saures_pilot.tasks(client_id);
+CREATE TABLE saures_pilot.leads (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), title text NOT NULL, pipeline text NOT NULL, source text NOT NULL, need text NOT NULL, status text NOT NULL, reason text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.deals (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), lead_id bigint UNIQUE REFERENCES saures_pilot.leads(id), title text NOT NULL, pipeline text NOT NULL, stage text NOT NULL, need text NOT NULL, amount bigint NOT NULL CHECK(amount>=0), probability bigint NOT NULL CHECK(probability BETWEEN 0 AND 100), next_action text NOT NULL, next_due text NOT NULL, reason text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.deal_tasks (deal_id bigint NOT NULL REFERENCES saures_pilot.deals(id), task_id bigint NOT NULL UNIQUE REFERENCES saures_pilot.tasks(id), PRIMARY KEY(deal_id,task_id));
+CREATE TABLE saures_pilot.quotes (id bigint PRIMARY KEY, deal_id bigint NOT NULL REFERENCES saures_pilot.deals(id), version bigint NOT NULL CHECK(version>0), client_snapshot text NOT NULL, title text NOT NULL, tier text NOT NULL CHECK(tier IN ('retail','dealer')), total bigint NOT NULL CHECK(total>=0), valid_until text NOT NULL, terms text NOT NULL, status text NOT NULL, order_id bigint UNIQUE REFERENCES saures_pilot.orders(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), created text NOT NULL, updated text NOT NULL, UNIQUE(deal_id,version));
+CREATE TABLE saures_pilot.quote_items (id bigint PRIMARY KEY, quote_id bigint NOT NULL REFERENCES saures_pilot.quotes(id), product_id bigint NOT NULL REFERENCES saures_pilot.products(id), sku text NOT NULL, name text NOT NULL, quantity bigint NOT NULL CHECK(quantity>0), unit_price bigint NOT NULL CHECK(unit_price>=0), discount_bp bigint NOT NULL CHECK(discount_bp BETWEEN 0 AND 10000), line_total bigint NOT NULL CHECK(line_total>=0));
+CREATE TABLE saures_pilot.sales_drafts (id bigint PRIMARY KEY, deal_id bigint NOT NULL REFERENCES saures_pilot.deals(id), channel text NOT NULL CHECK(channel IN ('email','messenger')), subject text NOT NULL, body text NOT NULL, owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), created text NOT NULL, updated text NOT NULL);
+CREATE INDEX ON saures_pilot.leads(client_id);
+CREATE INDEX ON saures_pilot.deals(client_id);
+CREATE INDEX ON saures_pilot.quote_items(quote_id);
+CREATE INDEX ON saures_pilot.sales_drafts(deal_id);
+CREATE TABLE saures_pilot.dealers (id bigint PRIMARY KEY, client_id bigint NOT NULL UNIQUE REFERENCES saures_pilot.clients(id), work text NOT NULL, discount text NOT NULL, on_site bigint NOT NULL CHECK(on_site IN (0,1)), status text NOT NULL, notes text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.partner_users (id bigint PRIMARY KEY, dealer_id bigint NOT NULL REFERENCES saures_pilot.dealers(id), name text NOT NULL, role text NOT NULL CHECK(role IN ('owner','installer')), active bigint NOT NULL CHECK(active IN (0,1)));
+CREATE TABLE saures_pilot.partner_requests (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), title text NOT NULL, kind text NOT NULL, address text NOT NULL, need text NOT NULL, status text NOT NULL, created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.partner_assignments (id bigint PRIMARY KEY, request_id bigint NOT NULL REFERENCES saures_pilot.partner_requests(id), dealer_id bigint NOT NULL REFERENCES saures_pilot.dealers(id), installer_id bigint REFERENCES saures_pilot.partner_users(id), status text NOT NULL, active bigint NOT NULL CHECK(active IN (0,1)), assigned text NOT NULL, accept_due text NOT NULL, contact_due text NOT NULL, accepted text NOT NULL, contacted text NOT NULL, visit text NOT NULL, reason text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.partner_history (id bigint PRIMARY KEY, request_id bigint NOT NULL REFERENCES saures_pilot.partner_requests(id), assignment_id bigint REFERENCES saures_pilot.partner_assignments(id), actor text NOT NULL, status text NOT NULL, note text NOT NULL, created text NOT NULL);
+CREATE TABLE saures_pilot.partner_reports (id bigint PRIMARY KEY, assignment_id bigint NOT NULL REFERENCES saures_pilot.partner_assignments(id), version bigint NOT NULL CHECK(version>0), author_id bigint NOT NULL REFERENCES saures_pilot.partner_users(id), work text NOT NULL, serials text NOT NULL, equipment_cost bigint NOT NULL CHECK(equipment_cost>=0), labor_cost bigint NOT NULL CHECK(labor_cost>=0), result text NOT NULL, created text NOT NULL, UNIQUE(assignment_id,version));
+CREATE UNIQUE INDEX partner_one_active ON saures_pilot.partner_assignments(request_id) WHERE active=1;
+CREATE INDEX ON saures_pilot.partner_assignments(dealer_id,active);
+CREATE INDEX ON saures_pilot.partner_reports(assignment_id);
+
+CREATE TABLE saures_pilot.service_objects (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), name text NOT NULL, address text NOT NULL, kind text NOT NULL, notes text NOT NULL, created text NOT NULL, updated text NOT NULL);
+
+CREATE TABLE saures_pilot.service_devices (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), object_id bigint REFERENCES saures_pilot.service_objects(id), product_id bigint REFERENCES saures_pilot.products(id), serial text NOT NULL UNIQUE, model text NOT NULL, revision text NOT NULL, firmware text NOT NULL, batch text NOT NULL, installed text NOT NULL, notes text NOT NULL, created text NOT NULL, updated text NOT NULL);
+
+CREATE TABLE saures_pilot.service_tickets (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), object_id bigint REFERENCES saures_pilot.service_objects(id), device_id bigint REFERENCES saures_pilot.service_devices(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), call_id bigint UNIQUE, title text NOT NULL, description text NOT NULL, category text NOT NULL, priority text NOT NULL, status text NOT NULL, first_due text NOT NULL, first_response text NOT NULL DEFAULT '', resolution text NOT NULL DEFAULT '', created text NOT NULL, updated text NOT NULL);
+
+CREATE TABLE saures_pilot.service_history (id bigint PRIMARY KEY, ticket_id bigint NOT NULL REFERENCES saures_pilot.service_tickets(id), actor_id bigint NOT NULL REFERENCES saures_pilot.users(id), action text NOT NULL, note text NOT NULL, created text NOT NULL);
+
+CREATE TABLE saures_pilot.service_visits (ticket_id bigint PRIMARY KEY REFERENCES saures_pilot.service_tickets(id), request_id bigint NOT NULL UNIQUE REFERENCES saures_pilot.partner_requests(id));
+
+CREATE TABLE saures_pilot.service_rma (id bigint PRIMARY KEY, ticket_id bigint NOT NULL REFERENCES saures_pilot.service_tickets(id), device_id bigint NOT NULL REFERENCES saures_pilot.service_devices(id), owner_id bigint NOT NULL REFERENCES saures_pilot.users(id), status text NOT NULL, warranty text NOT NULL, diagnosis text NOT NULL DEFAULT '', decision text NOT NULL DEFAULT '', replacement_id bigint REFERENCES saures_pilot.service_devices(id), created text NOT NULL, updated text NOT NULL);
+
+CREATE TABLE saures_pilot.service_rma_history (id bigint PRIMARY KEY, rma_id bigint NOT NULL REFERENCES saures_pilot.service_rma(id), actor_id bigint NOT NULL REFERENCES saures_pilot.users(id), status text NOT NULL, note text NOT NULL, created text NOT NULL);
+
+CREATE TABLE saures_pilot.service_knowledge (id bigint PRIMARY KEY, title text NOT NULL, category text NOT NULL, body text NOT NULL, author_id bigint NOT NULL REFERENCES saures_pilot.users(id), published bigint NOT NULL DEFAULT 0, created text NOT NULL, updated text NOT NULL);
+CREATE UNIQUE INDEX service_serial_case ON saures_pilot.service_devices(upper(serial));
+CREATE UNIQUE INDEX service_one_active_rma ON saures_pilot.service_rma(device_id) WHERE status!='Закрыта';
+CREATE INDEX ON saures_pilot.service_tickets(client_id);
+CREATE INDEX ON saures_pilot.service_devices(client_id);
+
+ALTER TABLE saures_pilot.service_knowledge ADD CHECK (published IN (0,1));
+ALTER TABLE saures_pilot.service_tickets ADD CHECK (priority IN ('P1','P2','P3','P4'));
+ALTER TABLE saures_pilot.service_rma ADD CHECK (replacement_id IS NULL OR replacement_id <> device_id);
+
+CREATE TABLE saures_pilot.calls (id bigint PRIMARY KEY,provider text NOT NULL,external_id text NOT NULL,direction text NOT NULL CHECK(direction IN ('incoming','outgoing')),outcome text NOT NULL CHECK(outcome IN ('answered','missed')),occurred text NOT NULL,duration bigint NOT NULL CHECK(duration>=0),owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),client_id bigint REFERENCES saures_pilot.clients(id),transcript text NOT NULL,transcript_source text NOT NULL,status text NOT NULL,revision bigint NOT NULL CHECK(revision>=0),created text NOT NULL,updated text NOT NULL, UNIQUE(provider,external_id));
+CREATE INDEX ON saures_pilot.calls(owner_id,occurred);
+CREATE INDEX ON saures_pilot.calls(client_id);
+CREATE TABLE saures_pilot.call_drafts (id bigint PRIMARY KEY,call_id bigint NOT NULL REFERENCES saures_pilot.calls(id),channel text NOT NULL CHECK(channel IN ('email','messenger')),subject text NOT NULL,body text NOT NULL,created text NOT NULL,updated text NOT NULL,UNIQUE(call_id,channel));
+CREATE TABLE saures_pilot.analytics_plans (month text PRIMARY KEY,target bigint NOT NULL CHECK(target>=0),actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),updated text NOT NULL);
+ALTER TABLE saures_pilot.service_tickets ADD CONSTRAINT service_ticket_call_fk FOREIGN KEY(call_id) REFERENCES saures_pilot.calls(id) DEFERRABLE INITIALLY DEFERRED;

@@ -1,0 +1,36 @@
+{
+  "tools": {
+    "node": true,
+    "npm": true,
+    "psql": false,
+    "postgres": false,
+    "docker": false,
+    "rustc": false,
+    "cargo": false,
+    "redis-server": false,
+    "tsc": true
+  },
+  "python_version": "3.13.5",
+  "node_version": "v22.16.0",
+  "missing_direct_dependencies": [
+    "@nestjs/common",
+    "@nestjs/core",
+    "@nestjs/platform-express",
+    "@prisma/client",
+    "@types/node",
+    "@types/react",
+    "@types/react-dom",
+    "@vitejs/plugin-react",
+    "prisma",
+    "react",
+    "react-dom",
+    "reflect-metadata",
+    "rxjs",
+    "tailwindcss",
+    "typescript",
+    "vite"
+  ],
+  "package_lock": false,
+  "playwright": true,
+  "full_gate_executed": false
+}

@@ -1,0 +1,116 @@
+Local Review 2 — фактические результаты текущего прогона
+77 выполненных тестов: API 7 + Local Review 1 7 + Control 6 + FinalDemo 6 + regression 51.
+Первый полный браузерный прогон: тестовая сделка оставалась в БД из-за отсутствия commit в очистке. Исправлено; повторный прогон 6/6.
+Синтаксис JS/Python проверен. Полный целевой Build Gate не выполнен. Браузер: тестовый транспорт.
+
+--- test_api ---
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.966s
+
+OK
+
+--- test_local_review ---
+test_backup_restore_preserves_data_and_revokes_sessions (__main__.OpsTests.test_backup_restore_preserves_data_and_revokes_sessions) ... ok
+test_lock_and_target_guard (__main__.OpsTests.test_lock_and_target_guard) ... ok
+test_non_demo_is_refused (__main__.OpsTests.test_non_demo_is_refused) ... ok
+test_auth_validation_and_literal (__main__.SearchTests.test_auth_validation_and_literal) ... ok
+test_exact_id_and_role_scope (__main__.SearchTests.test_exact_id_and_role_scope) ... ok
+test_products_and_no_private_fields (__main__.SearchTests.test_products_and_no_private_fields) ... ok
+test_russian_case_and_limit (__main__.SearchTests.test_russian_case_and_limit) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.758s
+
+OK
+
+--- test_local_control ---
+test_auth_and_scope (__main__.ControlTests.test_auth_and_scope) ... ok
+test_complete_replay_and_audit (__main__.ControlTests.test_complete_replay_and_audit) ... ok
+test_deal_stale_and_scope (__main__.ControlTests.test_deal_stale_and_scope) ... ok
+test_followup_concurrent_and_completed (__main__.ControlTests.test_followup_concurrent_and_completed) ... ok
+test_sla_and_pagination (__main__.ControlTests.test_sla_and_pagination) ... ok
+test_stale_and_future_task (__main__.ControlTests.test_stale_and_future_task) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.025s
+
+OK
+
+--- test_final_demo ---
+test_client_create_persists (__main__.FinalDemo.test_client_create_persists) ... ok
+test_control_centre (__main__.FinalDemo.test_control_centre) ... ok
+test_dashboard_live (__main__.FinalDemo.test_dashboard_live) ... ok
+test_global_search_opens_record (__main__.FinalDemo.test_global_search_opens_record) ... ok
+test_host_origin_and_guard (__main__.FinalDemo.test_host_origin_and_guard) ... ok
+test_viewer_manager_scope (__main__.FinalDemo.test_viewer_manager_scope) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 6.116s
+
+OK
+
+--- regression ---
+test_old_schema (test_v2.Migration.test_old_schema) ... ok
+test_360 (test_v2.V2.test_360) ... ok
+test_import_atomic (test_v2.V2.test_import_atomic) ... ok
+test_merge (test_v2.V2.test_merge) ... ok
+test_merge_conflicts (test_v2.V2.test_merge_conflicts) ... ok
+test_pagination (test_v2.V2.test_pagination) ... ok
+test_users (test_v2.V2.test_users) ... ok
+test_xlsx (test_v2.V2.test_xlsx) ... ok
+test_catalog_order (test_v3.Commerce.test_catalog_order) ... ok
+test_events (test_v3.Commerce.test_events) ... ok
+test_failed_event (test_v3.Commerce.test_failed_event) ... ok
+test_invalid_order (test_v3.Commerce.test_invalid_order) ... ok
+test_permissions_and_merge (test_v3.Commerce.test_permissions_and_merge) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_comment_draft_merge_permissions (test_v5.Sales.test_comment_draft_merge_permissions) ... ok
+test_deal_next_and_close (test_v5.Sales.test_deal_next_and_close) ... ok
+test_lead_convert (test_v5.Sales.test_lead_convert) ... ok
+test_quote_order_approval_snapshot (test_v5.Sales.test_quote_order_approval_snapshot) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_audio (test_v7.Voice.test_audio) ... ok
+test_contextual_drafts_and_timestamps (test_v7.Voice.test_contextual_drafts_and_timestamps) ... ok
+test_dedup_and_permissions (test_v7.Voice.test_dedup_and_permissions) ... ok
+test_existing_deal_and_missing_ai (test_v7.Voice.test_existing_deal_and_missing_ai) ... ok
+test_full_cycle (test_v7.Voice.test_full_cycle) ... ok
+test_installation (test_v7.Voice.test_installation) ... ok
+test_missed_and_support (test_v7.Voice.test_missed_and_support) ... ok
+test_rules (test_v7.Voice.test_rules) ... ok
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_call_creates_ticket_once (test_v8.Service.test_call_creates_ticket_once) ... ok
+test_identity_and_access (test_v8.Service.test_identity_and_access) ... ok
+test_knowledge_and_merge (test_v8.Service.test_knowledge_and_merge) ... ok
+test_lifecycle_and_visit (test_v8.Service.test_lifecycle_and_visit) ... ok
+test_rma_replacement (test_v8.Service.test_rma_replacement) ... ok
+
+----------------------------------------------------------------------
+Ran 51 tests in 13.629s
+
+OK

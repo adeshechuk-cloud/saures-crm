@@ -1,0 +1,10 @@
+{
+  "mode": "demo",
+  "clients": 80,
+  "contacts": 1,
+  "requisites": 1,
+  "source_addresses_not_mapped": 0,
+  "individual_identifiers_not_mapped": 0,
+  "sha256": "faba0279e2e437ef74713218cd9f1f8a0bcf518ee380dc0ca271cda2ceb05e93",
+  "production_migration_allowed": false
+}

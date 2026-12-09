@@ -1,0 +1,13 @@
+SAURES CRM v0.15.5 — local verification
+63/63 Node core + adapter tests (includes 8 new: 5 validation/rules/schema contract, 3 repository-double).
+2/2 TypeScript contract tests (compiled separately with tsc before final successful run).
+9/9 SQLite export tests.
+2/2 static SQL/Prisma schema tests; 54 tables compared.
+7/7 previous Python API regression tests.
+Total: 83/83 executed tests passed.
+Initial all-Node test run failed because the contracts dist directory had not yet been compiled; compiled it and repeated successfully.
+Discovered stale SQL integration kind CHECK from earlier releases; expanded it to all current kinds and added a regression test. Actual PostgreSQL execution not verified.
+34 TS/TSX transpile syntax checks, 0 errors; mail smoke script Node syntax passed.
+Core TypeScript compiled using global tsc and global Node type declarations.
+106 non-next files from v0.15.4 archive unchanged (excluding root README, CHANGELOG and edited target CI workflow).
+Preflight: Node/npm available, psql/docker absent, direct npm dependencies absent. Full Prisma, PostgreSQL, NestJS and React build and integrated smoke not executed. No real mailbox, external network, MIME, or sending tested. No browser testing.

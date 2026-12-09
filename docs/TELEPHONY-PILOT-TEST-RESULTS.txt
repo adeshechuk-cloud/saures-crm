@@ -1,0 +1,10 @@
+v0.15.4 — local verification
+55/55 Node core and adapter tests (including 7 new: 4 contract/rule, 3 repository-double).
+2/2 TypeScript contract tests.
+9/9 SQLite export tests.
+2/2 static SQL/Prisma schema tests.
+7/7 previous Python API regression tests.
+Total: 75/75 executed tests passed.
+Initial adapter tests exposed missing explicit null in repository double and mixed BigInt increment. Explicit null and BigInt increment corrected; final run passed.
+TS/TSX transpile syntax checks passed; new smoke script syntax passed.
+Preflight: node and npm present, psql and docker absent, direct npm dependencies absent. Full Prisma, PostgreSQL, NestJS and React build and integrated smoke not executed. No real telephony, audio, or external network tested.

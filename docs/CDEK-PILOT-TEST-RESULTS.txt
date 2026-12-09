@@ -1,0 +1,53 @@
+SAURES CRM v0.15.7 — локальные проверки
+Node.js: 80/80 (включая 7 новых CDEK, 3 из них — имитация хранилища).
+SQLite export: 9/9. SQL/Prisma static: 2/2. Legacy API: 7/7.
+Итого: 98/98. Синтаксис 42 файлов TS/TSX и cdek-smoke.mjs проверен.
+TypeScript core/contracts скомпилированы глобальным tsc.
+Из предыдущего архива 182 файлов байт-в-байт неизменны, 12 изменены; отсутствующих нет.
+Корневое функциональное ядро сохранено. SQL/Prisma: 60 таблиц.
+PostgreSQL, Docker и зависимости NestJS/React/Prisma отсутствуют.
+Полная сборка, PostgreSQL, CI и реальный API СДЭК не проверены.
+Тестовые логи (выдержки):
+
+  duration_ms: 0.270177
+  type: 'test'
+  ...
+1..80
+# tests 80
+# suites 0
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1157.873264
+
+test_offsetting_order_errors_rejected (__main__.Migration.test_offsetting_order_errors_rejected) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_semantic_cross_client_visit_rejected (__main__.Migration.test_semantic_cross_client_visit_rejected) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+test_voice_and_plan_export (__main__.Migration.test_voice_and_plan_export) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.484s
+
+OK
+
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 1.731s
+
+OK
+
+TS/TSX syntax files: 42
+
+ZIP integrity: PASS (testzip).

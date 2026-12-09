@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/TailAdmin/free-react-tailwind-admin-dashboard",
+  "commit": "486ed748b21e032a4432effeca4ef3684fa223d3",
+  "scope": "partial source only",
+  "git_blob_sha1": {
+    "LICENSE.md": "cb92d4176b21b0594e5a6caf94d79340505e3d33",
+    "src/components/ui/card.tsx": "099f03e3273e109334471e23646acea49546e201",
+    "src/components/ui/table.tsx": "84b26af0a48ab60065af48281303fd7c6a6983f7",
+    "src/components/ui/skeleton.tsx": "efc1643d36180e978ceef9f3f394bebd72909739"
+  }
+}

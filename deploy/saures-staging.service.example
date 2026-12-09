@@ -1,0 +1,18 @@
+[Unit]
+Description=SAURES CRM private staging backend
+After=network.target
+[Service]
+User=saures-crm
+Group=saures-crm
+WorkingDirectory=/opt/saures-crm
+UMask=0077
+EnvironmentFile=-/etc/saures-crm/staging.env
+ExecStart=/usr/bin/python3 /opt/saures-crm/online.py --host crm.example.invalid:8443 --db /var/lib/saures-crm/staging.sqlite3 --port 8765
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/saures-crm
+[Install]
+WantedBy=multi-user.target

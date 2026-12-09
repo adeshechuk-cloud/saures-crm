@@ -1,0 +1,26 @@
+{
+  "previous_files": 401,
+  "unchanged": 395,
+  "changed": [
+    "CHANGELOG.md",
+    "README.md",
+    "START-HERE.md",
+    "server.py",
+    "tests/test_final_demo.py",
+    "web/app.js"
+  ],
+  "added": [
+    "design/prebeta-preview/notifications.png",
+    "design/prebeta-preview/sample-quote.pdf",
+    "docs/PREBETA-PREFLIGHT.json",
+    "docs/PREBETA-REVIEW.md",
+    "docs/PREBETA-TESTS.txt",
+    "local_documents.py",
+    "local_notifications.py",
+    "tests/test_prebeta.py",
+    "tests/test_print_preview.py",
+    "web/quote-print.css"
+  ],
+  "total": 411,
+  "status": "demo; full release blocked"
+}

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+data/
+backups/
+.env
+.venv-desktop/
+build/
+dist/
+release/
+*.spec
+
+*.saurespg
+*.dump

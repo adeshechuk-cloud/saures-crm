@@ -1,0 +1,53 @@
+SAURES CRM Pre-Beta Review 3
+
+172 локальных + 135 Node.js = 307 успешных тестовых выполнений.
+В локальном прогоне 7 новых API-сценариев и 1 браузерный сценарий, а также повторяемые проверки базового API из импортов тестовых классов.
+
+=== Новые HTTP-тесты и повтор базовых (не суммируются) ===
+test_audit_and_integrations (test_api.Tests.test_audit_and_integrations) ... ok
+test_auth (test_api.Tests.test_auth) ... ok
+test_client_and_duplicate (test_api.Tests.test_client_and_duplicate) ... ok
+test_dealer (test_api.Tests.test_dealer) ... ok
+test_demo (test_api.Tests.test_demo) ... ok
+test_permissions (test_api.Tests.test_permissions) ... ok
+test_task (test_api.Tests.test_task) ... ok
+test_catalog_reprice_invalidates_new_quotes (__main__.Pricing.test_catalog_reprice_invalidates_new_quotes) ... ok
+test_column_and_snapshot (__main__.Pricing.test_column_and_snapshot) ... ok
+test_inactive_and_unconfigured (__main__.Pricing.test_inactive_and_unconfigured) ... ok
+test_no_stacking_and_stale_price (__main__.Pricing.test_no_stacking_and_stale_price) ... ok
+test_override_and_clear (__main__.Pricing.test_override_and_clear) ... ok
+test_scope_and_write_policy (__main__.Pricing.test_scope_and_write_policy) ... ok
+test_validation_and_concurrent_revision (__main__.Pricing.test_validation_and_concurrent_revision) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 4.950s
+
+OK
+
+=== Браузерная проверка (повтор, не суммируется) ===
+test_price_agreement_ui (__main__.PricingUI.test_price_agreement_ui) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 3.290s
+
+OK
+
+=== Комплексная регрессия ===
+.......................................................................................
+----------------------------------------------------------------------
+Ran 172 tests in 68.018s
+
+OK
+
+=== Node.js ===
+1..135
+# tests 135
+# suites 0
+# pass 135
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1948.790649
+
+Синтаксис Python и JS проверен. Chromium использовал тестовый транспорт к HTTP/SQLite. Компиляция независимого TypeScript-ядра выполнена с глобальными типами Node; это не полная сборка React/NestJS. Preflight: PostgreSQL, Docker и локальные npm-зависимости отсутствуют. Исходники next/ сохранены.

@@ -1,0 +1,155 @@
+SAURES CRM v0.14.4 — локальные проверки
+
+TAP version 13
+# Subtest: roles deny unknown, viewers cannot mutate, catalog admin only
+ok 1 - roles deny unknown, viewers cannot mutate, catalog admin only
+  ---
+  duration_ms: 1.350663
+  type: 'test'
+  ...
+# Subtest: password salted and verified; token not stored raw
+ok 2 - password salted and verified; token not stored raw
+  ---
+  duration_ms: 179.184482
+  type: 'test'
+  ...
+# Subtest: client validation and rejected extra fields
+ok 3 - client validation and rejected extra fields
+  ---
+  duration_ms: 0.287605
+  type: 'test'
+  ...
+# Subtest: strict integer strings and real date
+ok 4 - strict integer strings and real date
+  ---
+  duration_ms: 2.35545
+  type: 'test'
+  ...
+# Subtest: order quantities, request hash, money bounds
+ok 5 - order quantities, request hash, money bounds
+  ---
+  duration_ms: 3.051511
+  type: 'test'
+  ...
+# Subtest: product and task reject invalid status, quantities, ownership fields
+ok 6 - product and task reject invalid status, quantities, ownership fields
+  ---
+  duration_ms: 0.339353
+  type: 'test'
+  ...
+# Subtest: lead and deal qualification and terminal invariants
+ok 7 - lead and deal qualification and terminal invariants
+  ---
+  duration_ms: 0.503121
+  type: 'test'
+  ...
+# Subtest: quote validation and immutable-price calculation rules
+ok 8 - quote validation and immutable-price calculation rules
+  ---
+  duration_ms: 0.411919
+  type: 'test'
+  ...
+# Subtest: partner scope denies other dealer, reassigned and unassigned installer
+ok 9 - partner scope denies other dealer, reassigned and unassigned installer
+  ---
+  duration_ms: 0.377611
+  type: 'test'
+  ...
+# Subtest: partner transitions, reasons, deadlines
+ok 10 - partner transitions, reasons, deadlines
+  ---
+  duration_ms: 0.804981
+  type: 'test'
+  ...
+# Subtest: report validation and photo signature, limits and money
+ok 11 - report validation and photo signature, limits and money
+  ---
+  duration_ms: 5.456682
+  type: 'test'
+  ...
+# Subtest: SLA and assignment conversion count historical failures
+ok 12 - SLA and assignment conversion count historical failures
+  ---
+  duration_ms: 0.399526
+  type: 'test'
+  ...
+# Subtest: service SLA and valid transitions
+ok 13 - service SLA and valid transitions
+  ---
+  duration_ms: 0.193005
+  type: 'test'
+  ...
+# Subtest: service device validation and ownership
+ok 14 - service device validation and ownership
+  ---
+  duration_ms: 0.400775
+  type: 'test'
+  ...
+# Subtest: service ticket rejects forged status and invalid category
+ok 15 - service ticket rejects forged status and invalid category
+  ---
+  duration_ms: 0.208661
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 303.47405
+
+TAP version 13
+# Subtest: money and ID retain arbitrary precision
+ok 1 - money and ID retain arbitrary precision
+  ---
+  duration_ms: 53.698493
+  type: 'test'
+  ...
+# Subtest: pagination bounds and malformed values
+ok 2 - pagination bounds and malformed values
+  ---
+  duration_ms: 1.826148
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 143.88207
+
+test_encoding (__main__.Migration.test_encoding) ... ok
+test_export_and_reconciliation (__main__.Migration.test_export_and_reconciliation) ... ok
+test_partner_export (__main__.Migration.test_partner_export) ... ok
+test_read_only_and_non_demo (__main__.Migration.test_read_only_and_non_demo) ... ok
+test_sales_export (__main__.Migration.test_sales_export) ... ok
+test_service_export (__main__.Migration.test_service_export) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.635s
+
+OK
+
+test_audit_and_integrations (__main__.Tests.test_audit_and_integrations) ... ok
+test_auth (__main__.Tests.test_auth) ... ok
+test_client_and_duplicate (__main__.Tests.test_client_and_duplicate) ... ok
+test_dealer (__main__.Tests.test_dealer) ... ok
+test_demo (__main__.Tests.test_demo) ... ok
+test_permissions (__main__.Tests.test_permissions) ... ok
+test_task (__main__.Tests.test_task) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.531s
+
+OK
+
+TS/TSX syntax: 14 files; 0 errors
+
+Сохранено без изменений 87 файлов вне next, README/CHANGELOG и CI.
+PostgreSQL, Docker и npm-зависимости не установлены; интеграционный тест, сборка NestJS/Prisma/React и визуальный интерфейс не проверены.

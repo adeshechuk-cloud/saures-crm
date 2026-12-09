@@ -1,0 +1,14 @@
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+  --color-brand: #0066bf;
+  --color-brand-500: #0066bf;
+  --color-brand-600: #00529b;
+  --text-theme-xl: 20px;
+  --text-theme-xl--line-height: 28px;
+  --color-ink: #14243a;
+  --color-surface: #ffffff;
+  --spacing: 0.25rem;
+  --font-weight-semibold: 600;
+  --radius-lg: 0.75rem;
+}
+@tailwind utilities;

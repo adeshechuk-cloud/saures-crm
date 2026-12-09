@@ -1,0 +1,11 @@
+SAURES CRM v0.14.5 — local verification
+18/18 core tests (strict TypeScript compilation + Node tests)
+2/2 contract tests (strict TypeScript compilation + Node tests)
+7/7 migration export tests (Python SQLite)
+7/7 legacy API regression tests (Python HTTP)
+TOTAL 34/34 executed tests.
+17 TS/TSX files transpiled: zero syntax diagnostics; not full API/Web type-check or build.
+New integration smoke script syntax: passed; not executed.
+Preserved legacy files compared to v0.14.4: 89 unchanged (excludes next, CI, root README/CHANGELOG, generated caches).
+Initial export test failed because it asserted that calls did not exist; updated test to assert the newly restored FK, rerun passed.
+PostgreSQL, Docker, Prisma generation, NestJS/React build, browser UI, and end-to-end integration: NOT VERIFIED. Dependencies absent; npm cache had no NestJS core.

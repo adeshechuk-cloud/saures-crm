@@ -1,0 +1,180 @@
+"""Fail-closed build and integration gate for a disposable SAURES demo database.
+No external provider is contacted; --install may contact npm. Never deletes a DB.
+"""
+from __future__ import annotations
+import argparse, contextlib, importlib.util, json, os, secrets, shutil, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qsl, unquote, quote
+from urllib.request import urlopen
+from urllib.error import HTTPError, URLError
+
+NEXT = Path(__file__).resolve().parents[1]
+ROOT = NEXT.parent
+SUITES = ('smoke','partner-smoke','service-smoke','communication-smoke','stabilization-smoke','integration-smoke','unf-smoke','bitrix-smoke','cloud-smoke','telephony-smoke','mail-smoke','messenger-smoke','cdek-smoke','ai-smoke','isolation-smoke','dashboard-smoke','workspace-smoke','client-profile-smoke')
+BASE = 'http://127.0.0.1:8790'
+ROLES = ('ADMIN','MANAGER','VIEWER')
+class GateError(RuntimeError): pass
+
+def demo_database(url):
+    """Only the explicitly dedicated loopback Compose database is accepted."""
+    try:
+        u = urlsplit(url)
+        if (u.scheme not in ('postgresql','postgres') or u.hostname != '127.0.0.1' or u.port != 55432
+            or u.path != '/saures_demo' or u.username != 'saures_demo' or not u.password
+            or u.fragment or parse_qsl(u.query,keep_blank_values=True) != [('schema','saures_pilot')]):
+            raise ValueError()
+        p = unquote(u.password)
+        if not p or any(c in p for c in '\x00\r\n'): raise ValueError()
+        return p
+    except (ValueError,TypeError,AttributeError):
+        raise GateError('DATABASE_URL must reference only 127.0.0.1:55432/saures_demo, user saures_demo, schema saures_pilot') from None
+
+def preflight():
+    pkg = json.loads((NEXT/'package.json').read_text(encoding='utf-8'))
+    deps = sorted(set(pkg['dependencies']) | set(pkg['devDependencies']))
+    tools = {name:bool(shutil.which(name)) for name in ('node','npm','psql','docker','cargo')}
+    version = None
+    if tools['node']:
+        try: version = subprocess.check_output(['node','--version'],text=True,timeout=5).strip()
+        except (OSError,subprocess.SubprocessError): pass
+    return {'tools':tools,'node_version':version,'python_version':sys.version.split()[0],
+      'missing_direct_dependencies':[name for name in deps if not (NEXT/'node_modules'/name/'package.json').is_file()],
+      'package_lock':(NEXT/'package-lock.json').is_file(),'playwright':importlib.util.find_spec('playwright') is not None,
+      'full_gate_executed':False}
+
+def check_fresh(output):
+    if output.strip() != 'saures_demo|saures_demo|f':
+        raise GateError('Database identity differs or saures_pilot schema already exists. Use a fresh disposable database; nothing is dropped.')
+
+def ensure_free_port():
+    with socket.socket() as sock:
+        sock.settimeout(.5)
+        if sock.connect_ex(('127.0.0.1',8790)) == 0: raise GateError('Port 8790 is already in use; stop the existing service yourself')
+
+def ready(proc, timeout=45):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if proc.poll() is not None: raise GateError('API process exited before readiness')
+        try:
+            with urlopen(BASE+'/api/pilot/summary',timeout=1): pass
+        except HTTPError as e:
+            if e.code == 401 and proc.poll() is None: return
+        except (URLError,TimeoutError): pass
+        time.sleep(.5)
+    raise GateError('API readiness timed out')
+
+class Gate:
+    def __init__(self,env,logdir):
+        self.env=env;self.logdir=logdir;self.stages=[]
+        self.logdir.mkdir(parents=True,exist_ok=False)
+        self.secret_values=[v for k,v in env.items() if v and (k=='DATABASE_URL' or any(mark in k.upper() for mark in ('PASSWORD','TOKEN','SECRET','API_KEY','PRIVATE_KEY','AUTHORIZATION')))]
+        if env.get('DATABASE_URL'):
+            with contextlib.suppress(GateError): self.secret_values.append(demo_database(env['DATABASE_URL']))
+    def redact(self, text):
+        for v in sorted(set(self.secret_values),key=len,reverse=True): text=text.replace(v,'[REDACTED]')
+        return text
+    def record(self,name,status,detail=''):
+        self.stages.append({'stage':name,'status':status,'detail':self.redact(detail)})
+        (self.logdir/'report.json').write_text(json.dumps(self.stages,ensure_ascii=False,indent=2),encoding='utf-8')
+        print(f'{status}: {name}',flush=True)
+    def command(self,name,args,cwd=NEXT,env=None,timeout=300):
+        self.record(name,'RUNNING')
+        try:
+            p=subprocess.run(args,cwd=cwd,env=env or self.env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout,encoding='utf-8',errors='replace')
+            out=self.redact(p.stdout or '')
+            (self.logdir/(name+'.log')).write_text(out,encoding='utf-8')
+            if p.returncode: raise GateError(f'{name} returned exit code {p.returncode}; see {name}.log')
+        except (OSError,subprocess.SubprocessError,GateError) as e:
+            self.record(name,'FAILED',str(e));raise GateError(f'{name} failed') from None
+        self.record(name,'PASSED');return p.stdout
+    @contextlib.contextmanager
+    def api(self,name):
+        ensure_free_port();self.record(name+'-api','RUNNING')
+        with tempfile.TemporaryFile() as raw:
+            proc=subprocess.Popen([shutil.which('node') or 'node','dist/api/apps/api/src/main.js'],cwd=NEXT,env=self.env,stdout=raw,stderr=subprocess.STDOUT)
+            try:
+                ready(proc);self.record(name+'-api','PASSED');yield
+            except GateError as e:
+                if not any(s['stage']==name+'-api' and s['status']=='PASSED' for s in self.stages): self.record(name+'-api','FAILED',str(e))
+                raise
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:proc.kill();proc.wait()
+                raw.seek(0);(self.logdir/(name+'-api.log')).write_text(self.redact(raw.read().decode('utf-8','replace')),encoding='utf-8')
+
+def execute(mode,install):
+    if mode=='prepare' and not sys.stdout.isatty():raise GateError('Prepare mode requires a local interactive terminal for generated demo passwords')
+    check=preflight();env=os.environ.copy()
+    if sys.version_info<(3,10) or not check['node_version'] or int(check['node_version'].lstrip('v').split('.')[0])<22 or not check['tools']['npm']:
+        raise GateError('Python 3.10+ and Node.js 22+ with npm are required')
+    if mode in ('full','prepare'):
+        password=demo_database(env.get('DATABASE_URL',''))
+        if not check['tools']['psql']:raise GateError('psql is required for full gate')
+        if mode=='full' and not check['playwright']:raise GateError('Install Python playwright and Chromium before full gate')
+        ensure_free_port()
+    else: env['DATABASE_URL']='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_demo?schema=saures_pilot'
+    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0')
+    for role in ROLES: env['PILOT_'+role+'_PASSWORD']=secrets.token_urlsafe(24)
+    logdir=NEXT/'.build-gate'/('run-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3));g=Gate(env,logdir)
+    print('Evidence:',logdir,flush=True)
+    try:
+        npm=shutil.which('npm') or 'npm';node=shutil.which('node') or 'node'
+        if install:
+            g.command('npm-install',[npm,'ci' if check['package_lock'] else 'install','--no-audit','--no-fund'],timeout=600)
+            if not (NEXT/'package-lock.json').is_file():raise GateError('npm did not produce a dependency lockfile')
+            if not check['package_lock']:
+                # Verify installation from the newly resolved lock on the same host.
+                g.command('npm-ci-verify',[npm,'ci','--no-audit','--no-fund'],timeout=600)
+        elif check['missing_direct_dependencies']: raise GateError('Missing dependencies; install them first or use --install')
+        g.command('local-tests',[npm,'run','test:all-local'])
+        g.command('full-build',[npm,'run','build'],timeout=600)
+        if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
+        if mode=='build':g.record('BUILD_GATE','PASSED','No PostgreSQL or browser tests executed');return 0
+        pg_env={k:v for k,v in env.items() if not k.startswith('PG')};pg_env['PGPASSWORD']=password
+        psql=[shutil.which('psql') or 'psql','-X','--no-password','-h','127.0.0.1','-p','55432','-U','saures_demo','-d','saures_demo','-v','ON_ERROR_STOP=1']
+        q="SELECT current_database(),current_user,EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='saures_pilot');"
+        check_fresh(g.command('database-identity',psql+['-At','-c',q],env=pg_env))
+        with tempfile.TemporaryDirectory(prefix='saures-gate-') as tmp:
+            source=Path(tmp)/'demo.sqlite3';sql=Path(tmp)/'demo.sql'
+            g.command('seed-demo',[sys.executable,'-c','import sys,server; from pathlib import Path; server.DB=Path(sys.argv[1]); server.init(True)',str(source)],cwd=ROOT)
+            if mode=='full':
+                g.command('seed-profile-fixture',[sys.executable,'-c',"import sqlite3,sys; from contextlib import closing; c=sqlite3.connect(sys.argv[1]); c.execute(\"INSERT INTO contacts(id,client_id,name,position,phone,email,notes,created,updated) VALUES(987654,1,'DEMO MIGRATION CONTACT','DEMO role','','demo-migration@example.invalid','DEMO note','2026-01-01T10:00:00+00:00','2026-01-02T10:00:00+00:00')\"); c.execute(\"UPDATE clients SET inn='0000000000',kpp='000000000' WHERE id=1\"); c.commit(); c.close()",str(source)])
+            g.command('migration-coverage',[sys.executable,'migration/migration_coverage.py',str(source)])
+            g.command('export-demo',[sys.executable,'migration/export_demo.py',str(source),str(sql)])
+            g.command('import-demo',psql+['-f',str(sql)],env=pg_env)
+            g.command('create-core',psql+['-f',str(NEXT/'migration/core.sql')],env=pg_env)
+            profile_sql=Path(tmp)/'profiles.sql'
+            g.command('export-profiles',[sys.executable,'migration/export_profiles.py',str(source),str(profile_sql)])
+            g.command('import-profiles',psql+['-f',str(profile_sql)],env=pg_env)
+            if mode=='full':
+                verify="SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='DEMO MIGRATION CONTACT' AND c.email='demo-migration@example.invalid' AND r.inn='0000000000' AND r.kpp='000000000';"
+                if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
+        for i,role in enumerate(ROLES,1):
+            g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
+        if mode=='prepare':
+            g.command('verify-initial-demo',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
+            with g.api('prepared-demo'): pass
+            g.record('DEMO_PREPARED','PASSED','Fresh synthetic database and API readiness only; no full integration suite')
+            print('Local demo accounts (save securely; not stored in evidence):',flush=True)
+            for role in ROLES: print(role.lower()+': '+env['PILOT_'+role+'_PASSWORD'],flush=True)
+            print('Start with next/START-TARGET-PILOT.ps1 (Windows) or SAURES_PILOT_DEMO=1 SAURES_PILOT_WEB=1 node next/dist/api/apps/api/src/main.js (from project root).',flush=True)
+            return 0
+        for suite in SUITES:
+            with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
+        with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)
+        g.command('verify-integrations',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
+        g.record('FULL_GATE','PASSED','Synthetic local database only; no external provider or production security verification')
+        return 0
+    except (GateError,OSError) as e:
+        g.record({'full':'FULL_GATE','prepare':'DEMO_PREPARED','build':'BUILD_GATE'}[mode],'FAILED',str(e));return 1
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__);mode=parser.add_mutually_exclusive_group();mode.add_argument('--check',action='store_true');mode.add_argument('--build-only',action='store_true');mode.add_argument('--run',action='store_true');mode.add_argument('--prepare',action='store_true',help='Build and prepare a fresh disposable local demo; print new demo passwords once');parser.add_argument('--install',action='store_true');args=parser.parse_args()
+    if not (args.build_only or args.run or args.prepare):
+        if args.install:parser.error('--install requires --build-only, --run or --prepare')
+        print(json.dumps(preflight(),indent=2));return 0
+    try:return execute('full' if args.run else 'prepare' if args.prepare else 'build',args.install)
+    except GateError as e:print('BLOCKED:',e,file=sys.stderr);return 2
+if __name__=='__main__':sys.exit(main())

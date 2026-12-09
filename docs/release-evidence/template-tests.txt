@@ -1,0 +1,8 @@
+test_missing_license (test_tailadmin_import.ImportTests.test_missing_license) ... ok
+test_zip_import_and_no_overwrite (test_tailadmin_import.ImportTests.test_zip_import_and_no_overwrite) ... ok
+test_zip_traversal (test_tailadmin_import.ImportTests.test_zip_traversal) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.003s
+
+OK
