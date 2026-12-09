@@ -1,2 +1,2 @@
 # Optional offline operator tools; not required for CRM login.
-cryptography>=44,<47
+cryptography==51.0.1

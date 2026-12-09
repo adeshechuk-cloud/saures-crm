@@ -32,6 +32,12 @@ jobs:
           mkdir -p evidence
           python -m unittest discover -s tests -v 2>&1 | tee evidence/local-regression.txt
           python -m unittest discover -s tests/reference -v 2>&1 | tee evidence/reference-tests.txt
+      - name: Audit Python dependencies resolved for Linux
+        if: always()
+        run: |
+          mkdir -p evidence
+          python -m pip install pip-audit==2.10.1
+          python -m pip_audit -r requirements-desktop.txt -r requirements-security.txt -r requirements-test-local.txt -r next/tools/requirements-ops.txt --format json --output evidence/python-audit.json
       - name: Save regression evidence
         if: always()
         uses: actions/upload-artifact@v4
