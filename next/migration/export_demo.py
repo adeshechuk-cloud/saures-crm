@@ -38,7 +38,24 @@ TABLES = {
  'order_history': ('id', 'order_id', 'actor_id', 'action', 'detail', 'created'),
  'interactions': ('id', 'client_id', 'kind', 'subject', 'notes', 'occurred', 'author_id', 'created', 'updated'),
  'client_merges': ('id', 'source_id', 'target_id', 'snapshot', 'actor_id', 'created'),
+ 'local_projects': ('id', 'client_id', 'title', 'direction', 'stage', 'sites', 'target_date', 'notes', 'revision', 'created', 'updated'),
+ 'local_project_deals': ('project_id', 'deal_id'),
+ 'local_training_events': ('id', 'title', 'event_date', 'place', 'capacity', 'status', 'revision', 'created', 'updated'),
+ 'local_training_people': ('id', 'event_id', 'dealer_id', 'name', 'name_key', 'position', 'status', 'completion', 'revision', 'created', 'updated'),
+ 'local_price_columns': ('product_id', 'col1', 'col2', 'col3', 'revision'),
+ 'local_dealer_terms': ('client_id', 'column_no', 'revision'),
+ 'local_dealer_prices': ('client_id', 'product_id', 'price', 'revision'),
 }
+ORDER_KEYS = {
+ 'deal_tasks': 'deal_id,task_id',
+ 'service_visits': 'ticket_id',
+ 'analytics_plans': 'month',
+ 'local_project_deals': 'project_id,deal_id',
+ 'local_price_columns': 'product_id',
+ 'local_dealer_terms': 'client_id',
+ 'local_dealer_prices': 'client_id,product_id',
+}
+
 def literal(value):
     if value is None: return 'NULL'
     if type(value) is int: return str(value)
@@ -60,7 +77,7 @@ def export(source, output):
         counts={}; stmts=['BEGIN;',Path(__file__).with_name('schema.sql').read_text(encoding='utf-8')]
         for table,cols in TABLES.items():
             fields=','.join(cols)
-            query=f'SELECT {fields} FROM {table}' + (" WHERE key='mode'" if table=='meta' else ' ORDER BY '+('deal_id,task_id' if table=='deal_tasks' else 'ticket_id' if table=='service_visits' else 'month' if table=='analytics_plans' else 'id'))
+            query=f'SELECT {fields} FROM {table}' + (" WHERE key='mode'" if table=='meta' else ' ORDER BY '+ORDER_KEYS.get(table, 'id'))
             records=c.execute(query).fetchall(); counts[table]=len(records)
             for record in records:
                 stmts.append(f'INSERT INTO saures_pilot.{table} ({fields}) VALUES ('+','.join(map(literal,record))+');')

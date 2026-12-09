@@ -796,3 +796,79 @@ model ClientMerge {
   created String
   @@map("client_merges")
 }
+
+model LocalProject {
+  id BigInt @id
+  client_id BigInt
+  title String
+  direction String
+  stage String
+  sites BigInt
+  target_date String
+  notes String
+  revision BigInt
+  created String
+  updated String
+  @@map("local_projects")
+}
+
+model LocalProjectDeal {
+  project_id BigInt
+  deal_id BigInt @unique
+  @@id([project_id, deal_id])
+  @@map("local_project_deals")
+}
+
+model LocalTrainingEvent {
+  id BigInt @id
+  title String
+  event_date String
+  place String
+  capacity BigInt
+  status String
+  revision BigInt
+  created String
+  updated String
+  @@map("local_training_events")
+}
+
+model LocalTrainingPerson {
+  id BigInt @id
+  event_id BigInt
+  dealer_id BigInt
+  name String
+  name_key String
+  position String
+  status String
+  completion BigInt
+  revision BigInt
+  created String
+  updated String
+  @@unique([event_id, dealer_id, name_key])
+  @@map("local_training_people")
+}
+
+model LocalPriceColumn {
+  product_id BigInt @id
+  col1 BigInt?
+  col2 BigInt?
+  col3 BigInt?
+  revision BigInt
+  @@map("local_price_columns")
+}
+
+model LocalDealerTerm {
+  client_id BigInt @id
+  column_no BigInt
+  revision BigInt
+  @@map("local_dealer_terms")
+}
+
+model LocalDealerPrice {
+  client_id BigInt
+  product_id BigInt
+  price BigInt?
+  revision BigInt
+  @@id([client_id, product_id])
+  @@map("local_dealer_prices")
+}

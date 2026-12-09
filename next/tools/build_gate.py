@@ -155,10 +155,10 @@ def execute(mode,install):
             g.command('seed-demo',[sys.executable,'-c','import sys,server; from pathlib import Path; server.DB=Path(sys.argv[1]); server.init(True)',str(source)],cwd=ROOT)
             if mode=='full':
                 g.command('seed-profile-fixture',[sys.executable,'-c',"import sqlite3,sys; from contextlib import closing; c=sqlite3.connect(sys.argv[1]); c.execute(\"INSERT INTO contacts(id,client_id,name,position,phone,email,notes,created,updated) VALUES(987654,1,'DEMO MIGRATION CONTACT','DEMO role','','demo-migration@example.invalid','DEMO note','2026-01-01T10:00:00+00:00','2026-01-02T10:00:00+00:00')\"); c.execute(\"UPDATE clients SET inn='0000000000',kpp='000000000' WHERE id=1\"); c.commit(); c.close()",str(source)])
-                g.command('seed-history-fixture',[sys.executable,'-c',
+                g.command('seed-business-fixture',[sys.executable,'-c',
                     "import sqlite3,sys; from pathlib import Path; "
                     "c=sqlite3.connect(sys.argv[1]); "
-                    "c.executescript(Path('tests/fixtures_migration_history.sql').read_text(encoding='utf-8')); c.close()",str(source)])
+                    "c.executescript(Path('tests/fixtures_migration_business.sql').read_text(encoding='utf-8')); c.close()",str(source)])
             g.command('migration-coverage',[sys.executable,'migration/migration_coverage.py',str(source)])
             g.command('export-demo',[sys.executable,'migration/export_demo.py',str(source),str(sql)])
             profile_sql=Path(tmp)/'profiles.sql'
@@ -167,7 +167,7 @@ def execute(mode,install):
             prepare_atomic_import(import_sql,sql,NEXT/'migration/core.sql',profile_sql)
             g.command('import-demo-atomically',psql+['--single-transaction','-f',str(import_sql)],env=pg_env)
             if mode=='full':
-                g.command('verify-history-fixture',psql+['-f','tests/verify_migration_history.sql'],env=pg_env)
+                g.command('verify-business-fixture',psql+['-f','tests/verify_migration_business.sql'],env=pg_env)
                 verify="SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='DEMO MIGRATION CONTACT' AND c.email='demo-migration@example.invalid' AND r.inn='0000000000' AND r.kpp='000000000';"
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
         for i,role in enumerate(ROLES,1):
