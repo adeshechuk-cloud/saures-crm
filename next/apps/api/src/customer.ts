@@ -13,6 +13,42 @@ export class CustomerAdminController {
  constructor(private db:Database){}
  @Get() async list(@Req() r:Request,@Query('page') p?:string){admin(r);return transport(await this.db.customerAccount.findMany({select:selectAccount,orderBy:{id:'asc'},...page(p)}))}
  @Post() async create(@Req() r:Request,@Body() body:unknown){admin(r);const d=val(()=>{const x=obj(body,['client_id','login','password']);return{client_id:id(x.client_id),login:loginName(x.login),digest:passwordHash(x.password as string)}});try{return transport(await this.db.$transaction(async t=>{if(!await t.client.findFirst({where:{id:d.client_id,merged_into:null}}))throw new NotFoundException('Клиент не найден');const a=await t.customerAccount.create({data:d,select:selectAccount});await t.pilotAudit.create({data:{actor_id:r.actor.id,action:'customer.create',entity_id:a.id}});return a}))}catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&e.code==='P2002')throw new ConflictException('Логин занят');throw e}}
+ @Get('migrated') async migrated(@Req() r:Request,@Query('page') rawPage?:string){
+  admin(r);
+  const {skip,take}=page(rawPage);
+  return transport(await this.db.$queryRaw`
+   SELECT a.id,a.client_id,c.name
+   FROM client_accounts a JOIN clients c ON c.id=a.client_id
+   WHERE a.active=1 AND c.merged_into IS NULL
+     AND NOT EXISTS (SELECT 1 FROM pilot_customer_accounts p WHERE p.legacy_account_id=a.id)
+   ORDER BY a.id OFFSET ${skip} LIMIT ${take}`);
+ }
+ @Post('migrated/:id') async restoreMigrated(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){
+  admin(r);
+  const legacy_account_id=val(()=>id(raw));
+  const credential=val(()=>{
+   const input=obj(body,['login','password']);
+   return {login:loginName(input.login),digest:passwordHash(input.password as string)};
+  });
+  try{
+   return transport(await this.db.$transaction(async t=>{
+    const legacy=await t.legacyClientAccount.findFirst({where:{id:legacy_account_id,active:1n}});
+    if(!legacy||!await t.client.findFirst({where:{id:legacy.client_id,merged_into:null}})){
+     throw new NotFoundException('Активная перенесённая запись не найдена');
+    }
+    const account=await t.customerAccount.create({
+     data:{...credential,legacy_account_id,client_id:legacy.client_id},select:selectAccount,
+    });
+    await t.pilotAudit.create({data:{actor_id:r.actor.id,action:'customer.restore-migrated',entity_id:account.id}});
+    return account;
+   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}));
+  }catch(error){
+   if(error instanceof Prisma.PrismaClientKnownRequestError&&['P2002','P2034'].includes(error.code)){
+    throw new ConflictException('Логин занят или доступ уже выдан. Обновите список.');
+   }
+   throw error;
+  }
+ }
  @Post(':id/disable') @HttpCode(200) async disable(@Req() r:Request,@Param('id') raw:string){admin(r);const aid=val(()=>id(raw));return this.db.$transaction(async t=>{if(!(await t.customerAccount.updateMany({where:{id:aid},data:{active:0n}})).count)throw new NotFoundException();await t.customerSession.deleteMany({where:{account_id:aid}});await t.pilotAudit.create({data:{actor_id:r.actor.id,action:'customer.disable',entity_id:aid}});return{ok:true}})}
 }
 type CustomerRequest={headers:Record<string,unknown>;actor:{id:bigint;client_id:bigint;active:bigint};digest:string};

@@ -445,6 +445,7 @@ model CustomerAccount {
   login String @unique
   digest String
   active BigInt @default(1)
+  legacy_account_id BigInt? @unique
   @@map("pilot_customer_accounts")
 }
 model CustomerSession {

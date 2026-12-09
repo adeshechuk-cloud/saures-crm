@@ -15,4 +15,23 @@ const ca=await login(p1),cb=await login(p2);await call('customer/orders',admin,'
 const oa=await call('customer/orders',ca),ob=await call('customer/orders',cb);assert(oa.length&&ob.length);assert(!oa.some(x=>ob.some(y=>x.id===y.id)));await call('customer/orders/'+ob[0].id,ca,'GET',undefined,404);await call('customer/orders/'+oa[0].id,ca);await call('customer/orders?client_id=2',ca).then(r=>assert.deepEqual(r,oa));
 await call('customer/devices',ca);await call('customer/tickets',ca);await call('customer/installations',ca);
 await call('admin/customers/'+b.id+'/disable',admin,'POST');await call('customer/orders',cb,'GET',undefined,401);await call('customer/auth/login',null,'POST',{login:p2.login,password:p2.password},401);await call('customer/orders',ca);await call('customer/auth/logout',ca,'POST');await call('customer/orders',ca,'GET',undefined,401);
+const migrated='admin/customers/migrated';
+await call(migrated,viewer,'GET',undefined,403);
+const candidates=await call(migrated,admin);
+assert.deepEqual(candidates.map(a=>[a.id,a.client_id]),[['1','1'],['987653','3']]);
+assert(candidates.every(a=>!('login' in a)&&!('digest' in a)&&!('password' in a)));
+const credential={login:'smoke-reissued-client',password:'Synthetic-Reissued-Client-1'};
+await call(migrated+'/2',admin,'POST',credential,404);
+await call(migrated+'/1',viewer,'POST',credential,403);
+await call(migrated+'/1',admin,'POST',{...credential,client_id:'2'},400);
+const responses=await Promise.all([credential,{...credential,login:'smoke-reissued-race'}].map(body=>
+ fetch(base+migrated+'/1',{method:'POST',headers:{Authorization:'Bearer '+admin,'Content-Type':'application/json'},body:JSON.stringify(body)})));
+assert.deepEqual(responses.map(r=>r.status).sort(),[201,409]);
+const reissued=await responses.find(r=>r.status===201).json();
+assert.equal(reissued.client_id,'1');assert(!('digest' in reissued));
+const reissuedToken=await login({...credential,login:reissued.login});
+assert.deepEqual(await call('customer/orders',reissuedToken),oa);
+await call('admin/customers/'+reissued.id+'/disable',admin,'POST');
+await call('customer/orders',reissuedToken,'GET',undefined,401);
+assert.deepEqual((await call(migrated,admin)).map(a=>a.id),['987653']);
 console.log('Integrated customer and session smoke passed');

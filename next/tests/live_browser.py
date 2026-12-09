@@ -34,6 +34,16 @@ class LiveBrowser(unittest.TestCase):
         expect(audio).to_be_visible()
         page.wait_for_function("document.querySelector('audio')?.readyState >= 1")
         self.assertGreater(audio.evaluate('element => element.duration'),0)
+    def test_admin_reissues_portal_access(self):
+        page=self.page('admin')
+        page.locator('[data-section=security]').click()
+        page.get_by_role('button',name='Загрузить перенесённые аккаунты').click()
+        page.get_by_role('button',name='Выдать доступ').click()
+        page.get_by_label('Новый логин').fill('browser-reissued-client')
+        page.get_by_label('Новый пароль').fill('Synthetic-Browser-Client-1')
+        page.get_by_role('button',name='Создать доступ').click()
+        expect(page.get_by_text('Доступ выдан.',exact=False)).to_be_visible()
+        expect(page.get_by_role('button',name='Выдать доступ')).to_have_count(0)
     def test_viewer_mobile(self):
         p=self.page('viewer',390,844);p.get_by_role('button',name='Меню',exact=True).click();expect(p.locator('[data-section=communication]')).to_have_count(0);expect(p.locator('[data-section=integrations]')).to_have_count(0)
         p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible();self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))

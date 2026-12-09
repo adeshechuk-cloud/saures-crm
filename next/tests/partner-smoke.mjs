@@ -8,6 +8,13 @@ const accounts=await call('dispatch/accounts',admin);assert.equal(accounts.lengt
 const make=async (dealer_id,login,role)=>await call('dispatch/accounts',admin,'POST',{dealer_id,name:login,role,login,password},201);
 const p1=await make(d1,'smoke-partner1','owner'),p2=await make(d2,'smoke-partner2','owner'),installer=await make(d1,'smoke-installer','installer');
 const partnerLogin=async login=>(await call('partner/auth/login',null,'POST',{login,password})).token;
+const migratedPartner={login:'smoke-reissued-partner',password};
+await call('partner/auth/login',null,'POST',migratedPartner,401);
+await call('dispatch/accounts/1/credential',manager,'POST',migratedPartner,403);
+await call('dispatch/accounts/1/credential',admin,'POST',migratedPartner,201);
+const migratedToken=await partnerLogin(migratedPartner.login);
+await call('partner/assignments/1',migratedToken);
+await call('partner/assignments/2',migratedToken,'GET',undefined,404);
 const a=await partnerLogin('smoke-partner1'),b=await partnerLogin('smoke-partner2'),i=await partnerLogin('smoke-installer');
 await call('summary',a,'GET',undefined,401);await call('partner/assignments',admin,'GET',undefined,401);
 const payload={client_id:'1',title:'Демо выезд',kind:'Монтаж',address:'Демо адрес',need:'Демо монтаж'};
