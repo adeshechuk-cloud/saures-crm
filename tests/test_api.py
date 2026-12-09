@@ -1,5 +1,6 @@
 import json, tempfile, subprocess, sys, time, unittest, urllib.request, urllib.error, http.cookiejar, socket
 from pathlib import Path
+from process_cleanup import stop_test_process
 ROOT=Path(__file__).resolve().parents[1]
 class Tests(unittest.TestCase):
  @classmethod
@@ -10,7 +11,7 @@ class Tests(unittest.TestCase):
    except OSError:time.sleep(.1)
   else:raise RuntimeError('Server failed to start')
  @classmethod
- def tearDownClass(cls):cls.proc.terminate();cls.proc.wait(timeout=5);cls.temp.cleanup()
+ def tearDownClass(cls):stop_test_process(cls.proc,cls.temp)
  def session(self,login=None,password=None):
   op=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()));csrf=''
   def call(path,method='GET',data=None,token=True):

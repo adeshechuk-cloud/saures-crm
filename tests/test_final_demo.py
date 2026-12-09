@@ -7,6 +7,7 @@ from run_local_demo import check_db
 from desktop_core import instance_lock
 from playwright.sync_api import sync_playwright
 from browser_runtime import chromium_options
+from process_cleanup import stop_test_process
 
 class FinalDemo(unittest.TestCase):
     @classmethod
@@ -25,7 +26,7 @@ class FinalDemo(unittest.TestCase):
         cls.pw=sync_playwright().start();cls.browser=cls.pw.chromium.launch(**chromium_options())
     @classmethod
     def tearDownClass(cls):
-        cls.browser.close();cls.pw.stop();cls.proc.terminate();cls.proc.wait(timeout=5);cls.temp.cleanup()
+        cls.browser.close();cls.pw.stop();stop_test_process(cls.proc,cls.temp)
     def login(self,role='admin'):
         page=self.browser.new_page(viewport={'width':1440,'height':1000},service_workers='block')
         # No browser navigation: runner prohibits network URLs. Render actual HTML/JS
