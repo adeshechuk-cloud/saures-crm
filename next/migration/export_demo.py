@@ -34,6 +34,10 @@ TABLES = {
  'call_drafts': ('id','call_id','channel','subject','body','created','updated'),
  'analytics_plans': ('month','target','actor_id','updated'),
  'service_knowledge': ('id', 'title', 'category', 'body', 'author_id', 'published', 'created', 'updated'),
+ 'audit': ('id', 'user_id', 'action', 'entity', 'entity_id', 'detail', 'created'),
+ 'order_history': ('id', 'order_id', 'actor_id', 'action', 'detail', 'created'),
+ 'interactions': ('id', 'client_id', 'kind', 'subject', 'notes', 'occurred', 'author_id', 'created', 'updated'),
+ 'client_merges': ('id', 'source_id', 'target_id', 'snapshot', 'actor_id', 'created'),
 }
 def literal(value):
     if value is None: return 'NULL'

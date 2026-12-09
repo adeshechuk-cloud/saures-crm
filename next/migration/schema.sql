@@ -60,3 +60,11 @@ CREATE INDEX ON saures_pilot.calls(client_id);
 CREATE TABLE saures_pilot.call_drafts (id bigint PRIMARY KEY,call_id bigint NOT NULL REFERENCES saures_pilot.calls(id),channel text NOT NULL CHECK(channel IN ('email','messenger')),subject text NOT NULL,body text NOT NULL,created text NOT NULL,updated text NOT NULL,UNIQUE(call_id,channel));
 CREATE TABLE saures_pilot.analytics_plans (month text PRIMARY KEY,target bigint NOT NULL CHECK(target>=0),actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),updated text NOT NULL);
 ALTER TABLE saures_pilot.service_tickets ADD CONSTRAINT service_ticket_call_fk FOREIGN KEY(call_id) REFERENCES saures_pilot.calls(id) DEFERRABLE INITIALLY DEFERRED;
+
+CREATE TABLE saures_pilot.audit (id bigint PRIMARY KEY, user_id bigint REFERENCES saures_pilot.users(id), action text NOT NULL, entity text NOT NULL, entity_id bigint, detail text NOT NULL, created text NOT NULL);
+CREATE TABLE saures_pilot.order_history (id bigint PRIMARY KEY, order_id bigint NOT NULL REFERENCES saures_pilot.orders(id), actor_id bigint NOT NULL REFERENCES saures_pilot.users(id), action text NOT NULL, detail text NOT NULL, created text NOT NULL);
+CREATE TABLE saures_pilot.interactions (id bigint PRIMARY KEY, client_id bigint NOT NULL REFERENCES saures_pilot.clients(id), kind text NOT NULL, subject text NOT NULL, notes text NOT NULL, occurred text NOT NULL, author_id bigint NOT NULL REFERENCES saures_pilot.users(id), created text NOT NULL, updated text NOT NULL);
+CREATE TABLE saures_pilot.client_merges (id bigint PRIMARY KEY, source_id bigint NOT NULL REFERENCES saures_pilot.clients(id), target_id bigint NOT NULL REFERENCES saures_pilot.clients(id), snapshot text NOT NULL, actor_id bigint NOT NULL REFERENCES saures_pilot.users(id), created text NOT NULL);
+CREATE INDEX ON saures_pilot.order_history (order_id, id DESC);
+CREATE INDEX ON saures_pilot.interactions (client_id, occurred DESC, id DESC);
+CREATE INDEX ON saures_pilot.client_merges (target_id, id DESC);

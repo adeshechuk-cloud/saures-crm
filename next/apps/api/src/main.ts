@@ -45,7 +45,10 @@ class Pilot {
   const {owner_id,address,delivery_method,notes,updated,...summary}=order;
   const mayViewDelivery=r.actor.role==='admin'||(r.actor.role==='manager'&&owner_id===r.actor.id);
   const delivery=mayViewDelivery?Object.fromEntries(Object.entries({address,delivery_method,notes,updated}).filter(([,value])=>value)):{};
-  return transport({order:{...summary,...delivery},items:await this.db.orderItem.findMany({where:{order_id:oid},orderBy:{id:'asc'}})});
+  const history=mayViewDelivery?await this.db.orderHistory.findMany({where:{order_id:oid},orderBy:{id:'desc'},take:50,
+   select:{id:true,actor_id:true,action:true,detail:true,created:true}}):undefined;
+  return transport({order:{...summary,...delivery},items:await this.db.orderItem.findMany({where:{order_id:oid},orderBy:{id:'asc'}}),
+   ...(history?.length?{history}:{})});
  }
  @Post('clients') async createClient(@Req() r:Request,@Body() raw:unknown){permit(r,'write');const data=validate(()=>clientInput(raw));return transport(await this.db.$transaction(async tx=>{const c=await tx.client.create({data:{...data,owner_id:r.actor.id}});await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.create',entity_id:c.id}});return c}))}
  @Patch('clients/:id') async editClient(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){permit(r,'write');const cid=validate(()=>id(raw)),data=validate(()=>clientInput(body));try{return transport(await this.db.$transaction(async tx=>{const previous=await tx.client.findFirst({where:{id:cid,merged_into:null}});if(!previous)throw new NotFoundException();if(previous.kind!==data.kind&&await tx.clientRequisite.findUnique({where:{client_id:cid}}))throw new ConflictException('Изменение типа клиента с реквизитами требует отдельной процедуры');const result=await tx.client.updateMany({where:{id:cid,merged_into:null},data});if(!result.count)throw new NotFoundException();await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.update',entity_id:cid}});return tx.client.findUnique({where:{id:cid}})},{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}))}catch(e){dbConflict(e)}}

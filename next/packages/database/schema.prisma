@@ -752,3 +752,47 @@ model InternalAction {
  @@index([owner_id,created_at(sort: Desc)])
  @@map("pilot_internal_actions")
 }
+
+model LegacyAudit {
+  id BigInt @id
+  user_id BigInt?
+  action String
+  entity String
+  entity_id BigInt?
+  detail String
+  created String
+  @@map("audit")
+}
+
+model OrderHistory {
+  id BigInt @id
+  order_id BigInt
+  actor_id BigInt
+  action String
+  detail String
+  created String
+  @@map("order_history")
+}
+
+model Interaction {
+  id BigInt @id
+  client_id BigInt
+  kind String
+  subject String
+  notes String
+  occurred String
+  author_id BigInt
+  created String
+  updated String
+  @@map("interactions")
+}
+
+model ClientMerge {
+  id BigInt @id
+  source_id BigInt
+  target_id BigInt
+  snapshot String
+  actor_id BigInt
+  created String
+  @@map("client_merges")
+}
