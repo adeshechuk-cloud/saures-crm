@@ -16,7 +16,6 @@ jobs:
         shell: pwsh
         run: ./next/desktop-tauri/BUILD-TAURI-WINDOWS.ps1
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: SAURES-CRM-local-pilot-shell-unsigned
           path: |
