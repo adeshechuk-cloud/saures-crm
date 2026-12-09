@@ -37,11 +37,11 @@ class Migration(unittest.TestCase):
   with closing(sqlite3.connect(self.source)) as src, closing(sqlite3.connect(source)) as c:
    src.backup(c)
    c.execute("INSERT INTO partner_reports VALUES(1,1,1,1,'Демо работы','DEMO',100,200,'Полностью','2026-12-08')")
-   c.execute("INSERT INTO partner_photos VALUES(1,1,'image/png',?)",(b'SYNTHETIC_MEDIA_SENTINEL',))
+   c.execute("INSERT INTO partner_photos VALUES(1,1,'image/png',?)",(b'\x89PNG\r\n\x1a\nSYNTHETIC_MEDIA_SENTINEL',))
    c.commit()
   out=self.base/'partner.sql';result=export(source,out);sql=out.read_text()
   for table,n in [('dealers',20),('partner_users',2),('partner_requests',3),('partner_assignments',2),('partner_reports',1)]:self.assertEqual(result['counts'][table],n)
-  self.assertNotIn('partner_photos',sql);self.assertNotIn('pilot_partner_credentials',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql);self.assertNotIn('password',sql)
+  self.assertEqual(result['counts']['partner_photos'],1);self.assertIn(b'SYNTHETIC_MEDIA_SENTINEL'.hex(),sql);self.assertNotIn('pilot_partner_credentials',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql);self.assertNotIn('password',sql)
  def test_service_export(self):
   source=self.base/'service.sqlite3'
   with closing(sqlite3.connect(self.source)) as src, closing(sqlite3.connect(source)) as c:
@@ -62,11 +62,21 @@ class Migration(unittest.TestCase):
    src.backup(c)
    c.execute("INSERT INTO call_drafts VALUES(1,1,'email','Демо','Черновик','2026-12-08','2026-12-08')")
    c.execute("INSERT INTO analytics_plans VALUES('2026-12',123456,1,'2026-12-08')")
-   c.execute("INSERT INTO call_audio VALUES(1,'audio/mpeg','demo',?)",(b'SYNTHETIC_MEDIA_SENTINEL',))
+   media=b'ID3SYNTHETIC_MEDIA_SENTINEL'
+   c.execute("INSERT INTO call_audio VALUES(1,'audio/mpeg',?,?)",(hashlib.sha256(media).hexdigest(),media))
    c.commit()
   out=self.base/'voice.sql';result=export(source,out);sql=out.read_text()
   for table,n in [('calls',3),('call_drafts',1),('analytics_plans',1)]:self.assertEqual(result['counts'][table],n)
-  self.assertNotIn('call_audio',sql);self.assertNotIn('phone_key',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql)
+  self.assertEqual(result['counts']['call_audio'],1);self.assertIn(media.hex(),sql);self.assertNotIn('phone_key',sql);self.assertNotIn('SYNTHETIC_MEDIA_SENTINEL',sql)
+ def test_audio_checksum_mismatch_leaves_no_export(self):
+  source=self.base/'corrupt-audio.sqlite3'
+  with closing(sqlite3.connect(self.source)) as src, closing(sqlite3.connect(source)) as c:
+   src.backup(c)
+   c.execute("INSERT INTO call_audio VALUES(1,'audio/mpeg',?,?)",('0'*64,b'ID3'))
+   c.commit()
+  out=self.base/'corrupt-audio.sql'
+  with self.assertRaisesRegex(ValueError,'audio size or checksum'):export(source,out)
+  self.assertFalse(out.exists())
  def test_semantic_cross_client_visit_rejected(self):
   source=self.base/'cross.sqlite3'
   with closing(sqlite3.connect(self.source)) as src, closing(sqlite3.connect(source)) as c:

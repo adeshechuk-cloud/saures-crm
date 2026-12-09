@@ -5,6 +5,11 @@ await call('summary',null,'GET',undefined,401);assert.equal((await fetch(base+'s
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
 const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');
 const s=await call('summary',admin);assert.equal(s.mode,'demo');assert.equal(s.clients,'80');assert.equal(s.products,'8');assert.equal(s.orders,'24');assert.equal((await call('tasks',admin)).length,40);assert((await call('tasks',manager)).every(t=>t.owner_id==='2'));
+const migratedPhoto=await call('dispatch/photos/987654',admin);
+assert.equal(migratedPhoto.mime,'image/png');
+assert.equal(migratedPhoto.base64,'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=');
+assert.deepEqual(await call('dispatch/photos/987654',manager),migratedPhoto);
+await call('dispatch/photos/987654',viewer,'GET',undefined,403);
 const importedDetail=await call('orders/1',admin);
 const imported=importedDetail.order;
 assert.deepEqual(importedDetail.history[0],{id:'987654',actor_id:'1',action:'demo_history',detail:'{"заказ":"сверен"}',created:'2026-01-03T10:00:00+00:00'});

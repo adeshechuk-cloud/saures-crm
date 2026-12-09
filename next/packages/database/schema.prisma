@@ -872,3 +872,111 @@ model LocalDealerPrice {
   @@id([client_id, product_id])
   @@map("local_dealer_prices")
 }
+
+model CallAudio {
+  call_id BigInt @id
+  mime String
+  sha256 String
+  content Bytes
+  @@map("call_audio")
+}
+
+model LegacyExchangeEvent {
+  id BigInt @id
+  event_key String @unique
+  body_hash String
+  payload String
+  status String
+  error String
+  order_id BigInt?
+  attempts BigInt
+  created String
+  updated String
+  @@map("exchange_events")
+}
+
+model LegacyUnfLink {
+  kind String
+  local_id BigInt
+  external_id String
+  revision BigInt
+  @@id([kind, local_id])
+  @@unique([kind, external_id])
+  @@map("unf_links")
+}
+
+model LegacyUnfCommand {
+  id BigInt @id
+  order_id BigInt
+  kind String
+  payload String
+  status String
+  result String
+  error String
+  attempts BigInt
+  created String
+  updated String
+  @@unique([order_id, kind])
+  @@map("unf_commands")
+}
+
+model LegacyUnfEvent {
+  id BigInt @id
+  event_key String @unique
+  digest String
+  status String
+  error String
+  created String
+  updated String
+  @@map("unf_events")
+}
+
+model LegacyUnfFinance {
+  order_id BigInt @id
+  invoice_number String
+  paid BigInt
+  realized BigInt
+  updated String
+  @@map("unf_finance")
+}
+
+model LegacyUnfDemoSeq {
+  id BigInt @id
+  kind String
+  @@map("unf_demo_seq")
+}
+
+model LocalNotificationRead {
+  user_id BigInt
+  kind String
+  source_id BigInt
+  revision String
+  read_at String
+  @@id([user_id, kind, source_id])
+  @@map("local_notification_reads")
+}
+
+model LocalQuoteRevision {
+  source_id BigInt @id
+  new_id BigInt @unique
+  request_hash String
+  created String
+  @@map("local_quote_revisions")
+}
+
+model LegacyClientAccount {
+  id BigInt @id
+  client_id BigInt
+  active BigInt
+  @@map("client_accounts")
+}
+
+model LegacyCustomerTicketReceipt {
+  account_id BigInt
+  request_key String
+  payload_hash String
+  ticket_id BigInt @unique
+  created String
+  @@id([account_id, request_key])
+  @@map("customer_ticket_receipts")
+}

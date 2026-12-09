@@ -45,3 +45,43 @@ BEGIN
      AND price=0 AND revision=4
  ) THEN RAISE EXCEPTION 'Migrated projects, training or prices differ from the synthetic source'; END IF;
 END $$;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (
+   SELECT 1 FROM saures_pilot.partner_photos WHERE id=987654 AND report_id=987654
+     AND mime='image/png' AND encode(content,'hex')='89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efa37f690000000049454e44ae426082'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.call_audio WHERE call_id=1 AND mime='audio/mpeg'
+     AND sha256='364c131c17af7ed4512160a1a04b955300d50d1da18aab0e343b3b2f0192e379' AND encode(content,'hex')='49443304000000000000'
+ ) THEN RAISE EXCEPTION 'Migrated attachment bytes or metadata differ from the synthetic source'; END IF;
+END $$;
+
+DO $$
+BEGIN
+ IF NOT EXISTS (
+   SELECT 1 FROM saures_pilot.exchange_events WHERE id=987654 AND event_key='DEMO exchange'
+     AND payload='{"событие":"сверка"}' AND status='error' AND attempts=3 AND order_id=1
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.unf_links l
+     JOIN saures_pilot.unf_commands c ON c.order_id=l.local_id
+     JOIN saures_pilot.unf_finance f ON f.order_id=c.order_id
+     CROSS JOIN saures_pilot.unf_demo_seq s
+     WHERE l.kind='order' AND l.local_id=1 AND l.external_id='SIM-ORDER-987654' AND l.revision=2
+       AND c.id=987654 AND c.status='pending' AND c.attempts=0 AND c.payload='{"заказ":1}'
+       AND f.invoice_number='SIM-INVOICE-987654' AND f.paid=1200 AND f.realized=1000
+       AND s.id=987654 AND s.kind='order'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.unf_events WHERE id=987654 AND digest='digest-original' AND status='done'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.local_notification_reads WHERE user_id=2 AND kind='task'
+     AND source_id=1 AND revision='DEMO revision'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.local_quote_revisions WHERE source_id=987654 AND new_id=987655
+     AND request_hash='DEMO quote hash'
+ ) OR NOT EXISTS (
+   SELECT 1 FROM saures_pilot.customer_ticket_receipts r JOIN saures_pilot.client_accounts a ON a.id=r.account_id
+     JOIN saures_pilot.service_tickets t ON t.id=r.ticket_id AND t.client_id=a.client_id
+     WHERE r.request_key='DEMO receipt' AND r.payload_hash='DEMO payload hash' AND a.active=1
+ ) THEN RAISE EXCEPTION 'Migrated exchange or customer history differs from the synthetic source'; END IF;
+END $$;

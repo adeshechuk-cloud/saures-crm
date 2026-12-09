@@ -1,5 +1,5 @@
 """Read-only export of a deliberately limited demo subset into PostgreSQL SQL."""
-import argparse, json, sqlite3, os, hashlib
+import argparse, json, sqlite3, os, hashlib, shutil, tempfile
 from pathlib import Path
 from contextlib import closing
 from integrity import violations, postgres_assertions
@@ -45,15 +45,33 @@ TABLES = {
  'local_price_columns': ('product_id', 'col1', 'col2', 'col3', 'revision'),
  'local_dealer_terms': ('client_id', 'column_no', 'revision'),
  'local_dealer_prices': ('client_id', 'product_id', 'price', 'revision'),
+ 'partner_photos': ('id', 'report_id', 'mime', 'content'),
+ 'call_audio': ('call_id', 'mime', 'sha256', 'content'),
+ 'exchange_events': ('id', 'event_key', 'body_hash', 'payload', 'status', 'error', 'order_id', 'attempts', 'created', 'updated'),
+ 'unf_links': ('kind', 'local_id', 'external_id', 'revision'),
+ 'unf_commands': ('id', 'order_id', 'kind', 'payload', 'status', 'result', 'error', 'attempts', 'created', 'updated'),
+ 'unf_events': ('id', 'event_key', 'digest', 'status', 'error', 'created', 'updated'),
+ 'unf_finance': ('order_id', 'invoice_number', 'paid', 'realized', 'updated'),
+ 'unf_demo_seq': ('id', 'kind'),
+ 'local_notification_reads': ('user_id', 'kind', 'source_id', 'revision', 'read_at'),
+ 'local_quote_revisions': ('source_id', 'new_id', 'request_hash', 'created'),
+ 'client_accounts': ('id', 'client_id', 'active'),
+ 'customer_ticket_receipts': ('account_id', 'request_key', 'payload_hash', 'ticket_id', 'created'),
 }
 ORDER_KEYS = {
  'deal_tasks': 'deal_id,task_id',
  'service_visits': 'ticket_id',
  'analytics_plans': 'month',
+ 'call_audio': 'call_id',
+ 'customer_ticket_receipts': 'account_id,request_key',
  'local_project_deals': 'project_id,deal_id',
  'local_price_columns': 'product_id',
  'local_dealer_terms': 'client_id',
  'local_dealer_prices': 'client_id,product_id',
+ 'unf_links': 'kind,local_id',
+ 'unf_finance': 'order_id',
+ 'local_notification_reads': 'user_id,kind,source_id',
+ 'local_quote_revisions': 'source_id',
 }
 
 def literal(value):
@@ -62,11 +80,39 @@ def literal(value):
     if isinstance(value,str):
         if '\x00' in value: raise ValueError('PostgreSQL text cannot contain NUL')
         return "convert_from(decode('" + value.encode('utf-8').hex() + "','hex'),'UTF8')"
+    if isinstance(value, bytes): return "decode('" + value.hex() + "','hex')"
     raise ValueError('Unsupported value type')
+def verify_media(table, record):
+    record_id, _, mime_or_digest, content=record
+    if type(record_id) is not int or not isinstance(content, bytes):
+        raise ValueError('Invalid attachment record')
+    digest=hashlib.sha256(content).hexdigest()
+    if table=='call_audio':
+        if not 0<len(content)<=15*1024*1024 or mime_or_digest!=digest:
+            raise ValueError('Invalid call audio size or checksum')
+        key='call_id'
+    else:
+        signatures={'image/jpeg':b'\xff\xd8\xff','image/png':b'\x89PNG\r\n\x1a\n'}
+        prefix=signatures.get(mime_or_digest)
+        if prefix is None or not 0<len(content)<=1048576 or not content.startswith(prefix):
+            raise ValueError('Invalid partner photo format or size')
+        key='id'
+    return (
+        f"DO $$ BEGIN IF (SELECT encode(pg_catalog.sha256(content),'hex') FROM saures_pilot.{table} "
+        f"WHERE {key}={record_id}) IS DISTINCT FROM '{digest}' "
+        "THEN RAISE EXCEPTION 'Attachment checksum mismatch'; END IF; END $$;"
+    )
+
 def export(source, output):
     source=Path(source).resolve(strict=True); output=Path(output).resolve()
     if output.exists(): raise FileExistsError(output)
-    with closing(sqlite3.connect(source.as_uri()+'?mode=ro', uri=True)) as c:
+    digest=hashlib.sha256()
+    with tempfile.TemporaryFile() as staging, closing(sqlite3.connect(source.as_uri()+'?mode=ro', uri=True)) as c:
+        def write(statement):
+            data=(statement+'\n').encode('utf-8')
+            digest.update(data)
+            staging.write(data)
+
         c.execute('PRAGMA query_only=ON'); c.execute('BEGIN')
         if c.execute("SELECT value FROM meta WHERE key='mode'").fetchone()!=('demo',):
             raise ValueError('Only a synthetic demo database is supported')
@@ -74,26 +120,40 @@ def export(source, output):
             raise ValueError('Source database failed integrity checks')
         bad=violations(c)
         if bad: raise ValueError('Semantic integrity: '+json.dumps(bad,sort_keys=True))
-        counts={}; stmts=['BEGIN;',Path(__file__).with_name('schema.sql').read_text(encoding='utf-8')]
+        write('BEGIN;')
+        write(Path(__file__).with_name('schema.sql').read_text(encoding='utf-8'))
+        counts={}
         for table,cols in TABLES.items():
             fields=','.join(cols)
             query=f'SELECT {fields} FROM {table}' + (" WHERE key='mode'" if table=='meta' else ' ORDER BY '+ORDER_KEYS.get(table, 'id'))
-            records=c.execute(query).fetchall(); counts[table]=len(records)
-            for record in records:
-                stmts.append(f'INSERT INTO saures_pilot.{table} ({fields}) VALUES ('+','.join(map(literal,record))+');')
+            counts[table]=0
+            for record in c.execute(query):
+                if table in ('partner_photos','call_audio'):
+                    media_check=verify_media(table,record)
+                write(f'INSERT INTO saures_pilot.{table} ({fields}) VALUES ('+','.join(map(literal,record))+');')
+                if table in ('partner_photos','call_audio'):
+                    write(media_check)
+                counts[table]+=1
         totals=dict(zip(('order_total_kopecks','delivery_kopecks'),c.execute('SELECT coalesce(sum(total),0),coalesce(sum(delivery_fee),0) FROM orders').fetchone()))
         totals['item_total_kopecks']=c.execute('SELECT coalesce(sum(line_total),0) FROM order_items').fetchone()[0]
         totals['quote_total_kopecks']=c.execute('SELECT coalesce(sum(total),0) FROM quotes').fetchone()[0]
         totals['quote_item_total_kopecks']=c.execute('SELECT coalesce(sum(line_total),0) FROM quote_items').fetchone()[0]
-        # Fail within the transaction if a count or aggregate differs.
         checks=[f'(SELECT count(*) FROM saures_pilot.{t}) <> {n}' for t,n in counts.items()]
         checks += [f'(SELECT coalesce(sum({col}),0) FROM saures_pilot.{tab}) <> {totals[key]}' for tab,col,key in [('orders','total','order_total_kopecks'),('orders','delivery_fee','delivery_kopecks'),('order_items','line_total','item_total_kopecks'),('quotes','total','quote_total_kopecks'),('quote_items','line_total','quote_item_total_kopecks')]]
-        stmts+=['DO $$ BEGIN IF '+' OR '.join(checks)+" THEN RAISE EXCEPTION 'Migration reconciliation failed'; END IF; END $$;"]+postgres_assertions()+['COMMIT;']
-        payload=('\n'.join(stmts)+'\n').encode('utf-8')
-    # Exclusive creation; no accidental replacement of existing file.
-    fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-    with os.fdopen(fd,'wb') as f: f.write(payload)
-    return {'mode':'demo','counts':counts,'totals':totals,'sha256':hashlib.sha256(payload).hexdigest()}
+        write('DO $$ BEGIN IF '+' OR '.join(checks)+" THEN RAISE EXCEPTION 'Migration reconciliation failed'; END IF; END $$;")
+        for statement in postgres_assertions():
+            write(statement)
+        write('COMMIT;')
+        staging.seek(0)
+        fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        try:
+            with os.fdopen(fd,'wb') as destination:
+                shutil.copyfileobj(staging,destination)
+        except BaseException:
+            output.unlink(missing_ok=True)
+            raise
+    return {'mode':'demo','counts':counts,'totals':totals,'sha256':digest.hexdigest()}
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('source');p.add_argument('output');a=p.parse_args()
     print(json.dumps(export(a.source,a.output),ensure_ascii=False,indent=2))

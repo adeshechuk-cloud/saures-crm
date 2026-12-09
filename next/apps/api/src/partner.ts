@@ -33,7 +33,20 @@ export class DispatchController {
  const a=await t.partnerAssignment.create({data:{request_id:rid,dealer_id:did,status:'Передана',active:1n,assigned:now(),accept_due:partnerDeadline(new Date(),2),contact_due:'',accepted:'',contacted:'',visit:'',reason:'',updated:now()}});await setStatus(t,a,'Передана');await history(t,rid,a.id,'SAURES','Передана');await audit(t,r,'partner.assign',a.id);return a})}
  @Post('requests/:id/review') async review(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){write(r);const rid=val(()=>id(raw)),d=val(()=>{const x=obj(body,['decision','note']);const decision=choice(x.decision,['approve','revise']),note=txt(x.note,1000,false);if(decision==='revise'&&!note)throw Error('Укажите замечания');return{decision,note}});return tx(this.db,async t=>{const a=await t.partnerAssignment.findFirst({where:{request_id:rid,active:1n,status:'Отчёт предоставлен'}});if(!a||!await t.partnerReport.findFirst({where:{assignment_id:a.id}}))throw new ConflictException('Нет отчёта');const status=d.decision==='approve'?'Закрыта':'Требуется доработка';await setStatus(t,a,status);await history(t,rid,a.id,'SAURES',status,d.note);await audit(t,r,'partner.review',a.id);return{status}})}
  @Post('requests/:id/cancel') async cancel(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){write(r);const rid=val(()=>id(raw)),note=val(()=>txt(obj(body,['note']).note,1000));return tx(this.db,async t=>{const req=await getRequest(t,rid);if(['Закрыта','Отменена'].includes(req.status))throw new ConflictException();const a=await t.partnerAssignment.findFirst({where:{request_id:rid,active:1n}});if(a)await setStatus(t,a,'Отменена');else await t.partnerRequest.update({where:{id:rid},data:{status:'Отменена',updated:now()}});await history(t,rid,a?.id??null,'SAURES','Отменена',note);await audit(t,r,'partner.cancel',rid);return{ok:true}})}
- @Get('photos/:id') async photo(@Param('id') raw:string){const p=await this.db.partnerPhoto.findUnique({where:{id:val(()=>id(raw))}});if(!p)throw new NotFoundException();return{mime:p.mime,base64:Buffer.from(p.content).toString('base64')}}
+ @Get('photos/:id') async photo(@Req() r:Request,@Param('id') raw:string){
+  write(r);
+  const photoId=val(()=>id(raw));
+  const result=await this.db.$queryRaw<{mime:string;content:Uint8Array}[]>`
+   SELECT p.mime,p.content FROM partner_photos p
+   JOIN partner_reports report ON report.id=p.report_id
+   JOIN partner_assignments a ON a.id=report.assignment_id
+   JOIN partner_requests q ON q.id=a.request_id
+   WHERE p.id=${photoId} AND (${r.actor.role==='admin'} OR q.owner_id=${r.actor.id})
+  `;
+  const [photo]=result;
+  if(!photo)throw new NotFoundException();
+  return {mime:photo.mime,base64:Buffer.from(photo.content).toString('base64')};
+ }
 }
 type PartnerActor={id:bigint;dealer_id:bigint;role:string;name:string};type PartnerReq={headers:Record<string,unknown>;actor:PartnerActor;digest:string};
 @Injectable() export class PartnerGuard implements CanActivate {constructor(private db:Database){} async canActivate(ctx:ExecutionContext){const r=ctx.switchToHttp().getRequest<PartnerReq>();let digest:string;try{digest=bearer(r.headers.authorization)}catch{throw new UnauthorizedException()};const s=await this.db.partnerSession.findUnique({where:{digest}});if(!s||s.expires_at<=new Date())throw new UnauthorizedException();const u=await this.db.partnerUser.findFirst({where:{id:s.user_id,active:1n}});if(!u||!['owner','installer'].includes(u.role))throw new UnauthorizedException();r.actor=u;r.digest=digest;return true}}

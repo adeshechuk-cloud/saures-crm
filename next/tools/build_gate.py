@@ -48,17 +48,32 @@ def check_fresh(output):
 
 def prepare_atomic_import(output, *scripts):
     """Keep the standalone exports, but let psql own the combined transaction."""
-    bodies = []
-    for script in scripts:
-        lines = script.read_text(encoding='utf-8').strip().splitlines()
-        while lines and lines[0].startswith('--'):
-            lines.pop(0)
-        if len(lines) < 3 or lines[0] != 'BEGIN;' or lines[-1] != 'COMMIT;':
-            raise GateError('Unexpected migration transaction boundaries')
-        bodies.extend(lines[1:-1])
     fd = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
-        stream.write('\n'.join(bodies) + '\n')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as stream:
+            for script in scripts:
+                with script.open(encoding='utf-8') as source:
+                    first = next((line for line in source if line.strip() and not line.startswith('--')), '')
+                    if first.strip() != 'BEGIN;':
+                        raise GateError('Unexpected migration transaction boundaries')
+                    committed = False
+                    has_body = False
+                    for line in source:
+                        marker = line.strip()
+                        if committed and not marker:
+                            continue
+                        if committed or marker == 'BEGIN;':
+                            raise GateError('Unexpected migration transaction boundaries')
+                        if marker == 'COMMIT;':
+                            committed = True
+                            continue
+                        has_body |= bool(marker)
+                        stream.write(line)
+                    if not committed or not has_body:
+                        raise GateError('Unexpected migration transaction boundaries')
+    except BaseException:
+        output.unlink(missing_ok=True)
+        raise
 
 def ensure_free_port():
     with socket.socket() as sock:
