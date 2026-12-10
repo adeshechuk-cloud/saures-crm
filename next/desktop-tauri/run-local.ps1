@@ -119,7 +119,11 @@ function Start-Database([string]$Path) {
             Stop-Process -Id $control.Id -ErrorAction SilentlyContinue
             throw 'PostgreSQL start command timed out.'
         }
-        if ($control.ExitCode -ne 0) { throw "PostgreSQL start failed (code $($control.ExitCode))." }
+        $code = $control.ExitCode
+        if ($null -ne $code -and $code -ne 0) { throw "PostgreSQL start failed (code $code)." }
+        # Windows PowerShell may lose the exit status of an already-ended child.
+        # Verify the running instance for this specific data directory in every case.
+        Invoke-Checked (Join-Path $pg 'pg_ctl.exe') @('-D',$Path,'status')
     }
     finally { $control.Dispose() }
 }

@@ -50,6 +50,31 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'run-local.ps1'),(Join-Path $PSScriptRoot 'provision.sql') -Destination $runtime
     Invoke-Native python @((Join-Path $PSScriptRoot 'prepare-sql.py'),(Join-Path $runtime 'sql'))
 
+    if ($env:CI -eq 'true') {
+        Write-Output 'Testing the staged PostgreSQL and NestJS package before bundling.'
+        $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0'
+        $originalModules = $env:PSModulePath
+        $env:PSModulePath = Join-Path $windowsPowerShell 'Modules'
+        $env:SAURES_TEST_DATA = Join-Path $work 'synthetic-data'
+        $env:SAURES_TEST_PROVISIONER = Join-Path $runtime 'run-local.ps1'
+        try {
+            Invoke-Native (Join-Path $windowsPowerShell 'powershell.exe') @('-NoProfile','-NonInteractive',
+                '-ExecutionPolicy','RemoteSigned','-Command',
+                '& $env:SAURES_TEST_PROVISIONER -UserData $env:SAURES_TEST_DATA -ProvisionOnly -AdministratorPassword (ConvertTo-SecureString (''Synthetic-'' + [Guid]::NewGuid().ToString(''N'')) -AsPlainText -Force)')
+        }
+        catch {
+            foreach ($name in 'startup.log','postgres.log','pg-control-error.log') {
+                $detail = Join-Path $env:SAURES_TEST_DATA $name
+                if (Test-Path -LiteralPath $detail) { Get-Content -LiteralPath $detail -Tail 25 }
+            }
+            throw
+        }
+        finally {
+            $env:PSModulePath = $originalModules
+            Remove-Item Env:SAURES_TEST_DATA,Env:SAURES_TEST_PROVISIONER
+        }
+    }
+
     Set-Location $PSScriptRoot
     Invoke-Native npx.cmd @('--yes','--package','@tauri-apps/cli@2.13.0','--','tauri','build','--bundles','nsis,msi')
     $bundles = Join-Path $PSScriptRoot 'src-tauri\target\release\bundle'
