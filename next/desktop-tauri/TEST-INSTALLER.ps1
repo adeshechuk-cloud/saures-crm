@@ -54,12 +54,16 @@ function Get-Authorization {
 }
 
 try {
+    Write-Output 'Installing package on a fresh Windows profile.'
     Install-Candidate
+    Write-Output 'Opening the desktop and completing initial setup.'
     Start-Candidate -FirstRun
+    Write-Output 'Checking initial administrator and storing a synthetic client.'
     $headers = Get-Authorization
     $record = Invoke-RestMethod "$base/api/pilot/clients" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"Synthetic Windows setup","kind":"Физлицо","city":"","status":"Активный"}'
     if (!$record.id) { throw 'Synthetic client was not created.' }
     Stop-Candidate
+    Write-Output 'Uninstalling and reinstalling while preserving the database.'
     Remove-Candidate
     if (!(Test-Path -LiteralPath (Join-Path $data 'cluster\pgdata\PG_VERSION'))) { throw 'Uninstall removed the data cluster.' }
     Install-Candidate
@@ -74,7 +78,7 @@ finally {
     if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id -ErrorAction SilentlyContinue }
     $diagnostics = Join-Path $env:RUNNER_TEMP 'saures-install-diagnostics'
     New-Item -ItemType Directory -Force -Path $diagnostics | Out-Null
-    foreach ($name in 'startup.log','postgres.log','api-error.log') {
+    foreach ($name in 'startup.log','postgres.log','pg-control.log','pg-control-error.log','api-error.log') {
         $path = Join-Path $data $name
         if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $diagnostics }
     }

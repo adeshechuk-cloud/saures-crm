@@ -102,7 +102,26 @@ function Read-AdminPassword {
 }
 function Start-Database([string]$Path) {
     $script:dbPath = $Path
-    Invoke-Checked (Join-Path $pg 'pg_ctl.exe') @('-D',$Path,'-l',$pgLog,'-w','-t','45','-o','-h 127.0.0.1 -p 55432','start')
+    # pg_ctl starts a Windows command process which can inherit its I/O handles.
+    # Wait for the control process by PID without waiting on the server's I/O.
+    $start = @{
+        FilePath = (Join-Path $pg 'pg_ctl.exe')
+        ArgumentList = @('-D',('"' + $Path + '"'),'-l',('"' + $pgLog + '"'),'-w','-t','45',
+            '-o','"-h 127.0.0.1 -p 55432"','start')
+        PassThru = $true
+        WindowStyle = 'Hidden'
+        RedirectStandardOutput = (Join-Path $dataRoot 'pg-control.log')
+        RedirectStandardError = (Join-Path $dataRoot 'pg-control-error.log')
+    }
+    $control = Start-Process @start
+    try {
+        if (!$control.WaitForExit(55000)) {
+            Stop-Process -Id $control.Id -ErrorAction SilentlyContinue
+            throw 'PostgreSQL start command timed out.'
+        }
+        if ($control.ExitCode -ne 0) { throw "PostgreSQL start failed (code $($control.ExitCode))." }
+    }
+    finally { $control.Dispose() }
 }
 function Stop-Database {
     if ($script:dbPath) {

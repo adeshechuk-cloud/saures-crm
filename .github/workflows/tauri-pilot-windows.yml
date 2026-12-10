@@ -20,6 +20,7 @@ jobs:
         shell: pwsh
         run: ./next/desktop-tauri/BUILD-TAURI-WINDOWS.ps1
       - name: Test installed desktop and persistence
+        timeout-minutes: 12
         shell: pwsh
         run: ./next/desktop-tauri/TEST-INSTALLER.ps1
       - uses: actions/upload-artifact@v4
