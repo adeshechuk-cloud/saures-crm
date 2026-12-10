@@ -49,9 +49,11 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
             "RemoteSigned",
             "-File",
         ])
-        .arg(script)
+        // Windows PowerShell can classify the extended local-drive prefix as a network path.
+        // Pass a conventional local path while keeping RemoteSigned in effect.
+        .arg(dunce::simplified(&script))
         .arg("-UserData")
-        .arg(data)
+        .arg(dunce::simplified(&data))
         .arg("-OwnerPid")
         .arg(std::process::id().to_string())
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
