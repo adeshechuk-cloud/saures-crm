@@ -20,7 +20,15 @@ async function ticket(t:Prisma.TransactionClient,i:bigint){const a=await t.servi
 export class ServiceController {
  constructor(private db:Database){}
  @Get('objects') async objects(@Req() r:Request,@Query('page') p?:string){staff(r);return transport(await this.db.serviceObject.findMany({orderBy:{id:'desc'},...page(p)}))}
- @Get('devices') async devices(@Req() r:Request,@Query('page') p?:string,@Query('serial') serial?:string){staff(r);return transport(await this.db.serviceDevice.findMany({where:serial?{serial:{equals:val(()=>txt(serial,100)),mode:'insensitive'}}:{},orderBy:{id:'desc'},...page(p)}))}
+ @Get('devices') async devices(@Req() r:Request,@Query('page') p?:string,@Query('serial') serial?:string){
+  staff(r);
+  const {skip,take}=page(p);
+  if(serial===undefined||serial==='')return transport(await this.db.serviceDevice.findMany({orderBy:{id:'desc'},skip,take}));
+  const query=val(()=>txt(serial,100));
+  return transport(await this.db.$queryRaw`
+   SELECT * FROM service_devices WHERE lower(serial)=lower(${query})
+   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+ }
  @Get('tickets') async tickets(@Req() r:Request,@Query('page') p?:string){staff(r);return transport(await this.db.serviceTicket.findMany({orderBy:{id:'desc'},...page(p)}))}
  @Get('rma') async rmas(@Req() r:Request,@Query('page') p?:string){staff(r);return transport(await this.db.serviceRma.findMany({orderBy:{id:'desc'},...page(p)}))}
  @Get('knowledge') async knowledge(@Req() r:Request,@Query('page') p?:string,@Query('q') q?:string){staff(r);return transport(await this.db.serviceKnowledge.findMany({where:{...(r.actor.role==='admin'?{}:{published:1n}),...(q?{title:{contains:val(()=>txt(q,250)),mode:'insensitive'}}:{})},orderBy:{id:'desc'},...page(p)}))}

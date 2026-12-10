@@ -14,6 +14,12 @@ const byPhone='clients?q='+encodeURIComponent('+7 (000) 000-00-01');
 assert.deepEqual((await call(byPhone,manager)).map(c=>c.id),['1']);
 assert.deepEqual((await call('clients?q=0000000000',admin)).map(c=>c.id),['1']);
 assert.deepEqual(await call(byPhone,viewer),[]);
+assert.deepEqual((await call('clients?q='+encodeURIComponent('8 (000) 000-00-01'),manager)).map(c=>c.id),['1']);
+assert.deepEqual((await call('orders?q=1',viewer)).map(o=>o.id),['1']);
+assert.deepEqual((await call('orders?q=demo-1',admin)).map(o=>o.id),['1']);
+assert.deepEqual(await call('orders?q=demo-1',manager),[]);
+assert.deepEqual(await call('orders?q=demo-1',viewer),[]);
+assert.deepEqual(await call('orders?q=%25',admin),[]);
 const migratedPhoto=await call('dispatch/photos/987654',admin);
 assert.equal(migratedPhoto.mime,'image/png');
 assert.equal(migratedPhoto.base64,'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=');
@@ -36,6 +42,9 @@ await call('clients',viewer,'POST',payload,403);const client=await call('clients
 const p={sku:'DEMO-SMOKE',name:'Тестовый товар',category:'Тест',retail:'12345',dealer:'10000',stock:'50',active:'1'};await call('products',manager,'POST',p,403);const product=await call('products',admin,'POST',p,201);
 const task=await call('tasks',manager,'POST',{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Открыта'},201);await call('tasks/'+task.id,manager,'PATCH',{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Выполнена'});
 const orderBody={client_id:client.id,request_id:'smoke-unique-1234567',delivery_fee:'300',items:[{product_id:product.id,quantity:'3'}]};const [order,parallelReplay]=await Promise.all([call('orders',manager,'POST',orderBody,201),call('orders',manager,'POST',orderBody,201)]);assert.equal(order.total,'37335');assert.equal(parallelReplay.id,order.id);assert.notEqual(parallelReplay.reused,order.reused);assert.equal((await call('orders',manager,'POST',orderBody,201)).id,order.id);await call('orders',manager,'POST',{...orderBody,delivery_fee:'301'},409);await call('products/'+product.id,admin,'PATCH',{...p,retail:'99999'});assert.equal((await call('orders/'+order.id,manager)).items[0].unit_price,'12345');await call('orders/'+order.id,manager,'PATCH',{status:'Отменён'});await call('orders/'+order.id,manager,'PATCH',{status:'Новый'},409);await call('orders/1',admin,'PATCH',{status:'Отменён'},403);// Sales workflow, same disposable demo database.
+const ownOrderQuery='orders?q=2-'+orderBody.request_id;
+assert.deepEqual((await call(ownOrderQuery,manager)).map(o=>o.id),[order.id]);
+assert.deepEqual(await call(ownOrderQuery,viewer),[]);
 const leadBody={client_id:client.id,title:'Демо лид',pipeline:'B2B',source:'Вручную',need:'Подбор оборудования'};
 await call('sales/leads',viewer,'POST',leadBody,403);
 const lead=await call('sales/leads',manager,'POST',leadBody,201);

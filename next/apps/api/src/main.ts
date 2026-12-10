@@ -39,6 +39,8 @@ class Pilot {
    return raw.trim();
   });
   const digits=q.replace(/[^0-9]/g,'');
+  // The SQLite register treats Russian trunk prefix 8 as country code 7.
+  const alternate=/^[78][0-9]{10}$/.test(digits)?(digits[0]==='7'?'8':'7')+digits.slice(1):digits;
   const id=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
   const {skip,take}=this.page(p);
   if(r.actor.role!=='viewer'&&/^[+0-9 ()-]+$/.test(q)&&digits.length>=7&&digits.length<=15){
@@ -48,9 +50,9 @@ class Pilot {
     WHERE c.merged_into IS NULL AND (c.id=${id} OR c.name ILIKE ${pattern} OR c.city ILIKE ${pattern} OR c.kind ILIKE ${pattern}
      OR ((${r.actor.role==='admin'} OR c.owner_id=${r.actor.id}) AND (
        EXISTS (SELECT 1 FROM legacy_client_details d WHERE d.id=c.id AND
-         (d.inn=${digits} OR regexp_replace(d.phone,'[^0-9]','','g')=${digits}))
+         (d.inn=${digits} OR regexp_replace(d.phone,'[^0-9]','','g') IN (${digits},${alternate})))
        OR EXISTS (SELECT 1 FROM pilot_client_contacts cc WHERE cc.client_id=c.id AND cc.archived=0 AND
-         regexp_replace(cc.phone,'[^0-9]','','g')=${digits})
+         regexp_replace(cc.phone,'[^0-9]','','g') IN (${digits},${alternate}))
        OR EXISTS (SELECT 1 FROM pilot_client_requisites pr WHERE pr.client_id=c.id AND pr.inn=${digits})
      )))
     ORDER BY c.id OFFSET ${skip} LIMIT ${take}`);
@@ -64,7 +66,29 @@ class Pilot {
   }));
  }
  @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>{if(raw===undefined)return '';if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');return raw.trim()});if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:q,mode:'insensitive' as const}},{sku:{contains:q,mode:'insensitive' as const}},{category:{contains:q,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
- @Get('orders') async orders(@Query('page') p?:string){return transport(await this.db.order.findMany({orderBy:{id:'desc'},...this.page(p),select:{id:true,client_id:true,source:true,owner_id:true,status:true,payment:true,total:true,created:true}}))}
+ @Get('orders') async orders(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
+  const q=validate(()=>{
+   if(raw===undefined)return '';
+   if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');
+   return raw.trim();
+  });
+  const {skip,take}=this.page(p);
+  if(!q)return transport(await this.db.order.findMany({
+   orderBy:{id:'desc'},skip,take,
+   select:{id:true,client_id:true,source:true,owner_id:true,status:true,payment:true,total:true,created:true},
+  }));
+  const number=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
+  return transport(await this.db.$queryRaw`
+   SELECT id,client_id,source,owner_id,status,payment,total,created
+   FROM orders
+   WHERE id=${number}
+      OR strpos(lower(status),lower(${q}))>0
+      OR strpos(lower(payment),lower(${q}))>0
+      OR strpos(lower(source),lower(${q}))>0
+      OR ((${r.actor.role==='admin'} OR (${r.actor.role==='manager'} AND owner_id=${r.actor.id}))
+          AND lower(external_id)=lower(${q}))
+   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+ }
  @Get('tasks') async tasks(@Req() r:Request,@Query('page') p?:string){return transport(await this.db.task.findMany({where:taskReadScope(r.actor),orderBy:{id:'desc'},...this.page(p)}))}
  @Get('tasks/calendar') async calendar(@Req() r:Request,@Query('month') raw?:string,@Query('page') p?:string){const due=validate(()=>calendarMonth(raw));const where={...taskReadScope(r.actor),due};const page=validate(()=>pageNumber(p,1,100000)),size=200;const [count,rows]=await this.db.$transaction([this.db.task.count({where}),this.db.task.findMany({where,orderBy:[{due:'asc'},{id:'asc'}],skip:(page-1)*size,take:size})]);return transport({month:raw,count,page,pageSize:size,rows})}
  @Get('clients/:id/360') async client360(@Req() r:Request,@Param('id') raw:string){const cid=validate(()=>id(raw));const client=await this.db.client.findFirst({where:{id:cid,merged_into:null}});if(!client)throw new NotFoundException();const [orders,tasks]=await this.db.$transaction([this.db.order.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50,select:{id:true,status:true,total:true,created:true}}),this.db.task.findMany({where:{client_id:cid,...taskReadScope(r.actor)},orderBy:{id:'desc'},take:50})]);const [leads,deals]=await this.db.$transaction([this.db.lead.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50}),this.db.deal.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50})]);const service=r.actor.role==='viewer'?{}:{objects:await this.db.serviceObject.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50}),devices:await this.db.serviceDevice.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50}),tickets:await this.db.serviceTicket.findMany({where:{client_id:cid},orderBy:{id:'desc'},take:50})};const calls=r.actor.role==='viewer'?[]:await this.db.call.findMany({where:{client_id:cid,...(r.actor.role==='admin'?{}:{owner_id:r.actor.id})},select:{id:true,occurred:true,direction:true,outcome:true,status:true},orderBy:{id:'desc'},take:50});const mail=r.actor.role==='viewer'?[]:await this.db.mailMessage.findMany({where:{client_id:cid,...(r.actor.role==='admin'?{}:{owner_id:r.actor.id})},select:{id:true,subject:true,received_at:true,task_id:true},orderBy:{id:'desc'},take:50});const messenger=r.actor.role==='viewer'?[]:await this.db.messengerMessage.findMany({where:{client_id:cid,...(r.actor.role==='admin'?{}:{owner_id:r.actor.id})},select:{id:true,channel:true,received_at:true,task_id:true},orderBy:{id:'desc'},take:50});const commercial=r.actor.role==='viewer'?{}:{quotes:await this.db.quote.findMany({where:{deal_id:{in:deals.filter(d=>r.actor.role==='admin'||d.owner_id===r.actor.id).map(d=>d.id)}},orderBy:{id:'desc'},take:50,select:{id:true,deal_id:true,title:true,version:true,total:true,status:true,valid_until:true,order_id:true}}),dealerProfile:await this.db.dealer.findUnique({where:{client_id:cid},select:{id:true,work:true,discount:true,on_site:true,status:true,notes:true}})};const finance=r.actor.role==='admin'?{finance:await this.db.unfFinanceSnapshot.findMany({where:{order_id:{in:orders.map(o=>o.id)}},select:{order_id:true,revision:true,invoiced:true,paid:true,realized:true},orderBy:{order_id:'desc'}})}:{};return transport({client,orders,tasks,leads,deals,...service,...commercial,...finance,calls,mail,messenger,limit:50})}

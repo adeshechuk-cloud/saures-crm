@@ -26,6 +26,15 @@ class LiveBrowser(unittest.TestCase):
         expect(p.locator('tbody tr td:first-child')).to_have_text('1')
         p.get_by_label('Поиск по всей базе').fill('DEMO-NO-MATCH-XYZ');expect(p.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
         p.get_by_role('button',name='Выйти',exact=True).click();expect(p.get_by_role('heading',name='Вход в CRM')).to_be_visible()
+    def test_global_order_lookup(self):
+        page=self.page('admin')
+        page.locator('[data-section=orders]').click()
+        search=page.get_by_label('Поиск по всей базе')
+        search.fill('demo-1')
+        expect(page.locator('tbody tr')).to_have_count(1)
+        expect(page.locator('tbody tr td:first-child')).to_have_text('1')
+        search.fill('DEMO-NO-MATCH-XYZ')
+        expect(page.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
     def test_migrated_call_audio_loads(self):
         page=self.page('manager')
         page.locator('[data-section=communication]').click()

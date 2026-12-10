@@ -7,6 +7,9 @@ await call('service/summary',null,'GET',undefined,401);await call('service/ticke
 const o=await call('service/objects',manager,'POST',{client_id:'1',name:'Демо объект SMOKE',address:'Демо адрес',kind:'Офис',notes:''},201);
 const d={client_id:'1',object_id:o.id,product_id:'',serial:'SMOKE-SERVICE-01',model:'SAURES R1',revision:'',firmware:'',batch:'',installed:'',notes:''};
 const dev=await call('service/devices',manager,'POST',d,201);await call('service/devices',manager,'POST',{...d,serial:d.serial.toLowerCase()},409);await call('service/devices',manager,'POST',{...d,client_id:'2',serial:'SMOKE-WRONG-01'},400);
+assert.deepEqual((await call('service/devices?serial='+d.serial.toLowerCase(),manager)).map(device=>device.id),[dev.id]);
+assert.deepEqual(await call('service/devices?serial=%25',manager),[]);
+await call('service/devices?serial='+d.serial,viewer,'GET',undefined,403);
 const replacement=await call('service/devices',manager,'POST',{...d,serial:'SMOKE-SERVICE-02'},201);
 const body={client_id:'1',object_id:o.id,device_id:dev.id,title:'Нет показаний SMOKE',description:'Демо',category:'Показания',priority:'P3'};
 const t=await call('service/tickets',manager,'POST',body,201);assert.equal(t.status,'Новая');await call('service/tickets',manager,'POST',{...body,client_id:'2'},400);
