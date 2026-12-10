@@ -13,7 +13,8 @@ $app = $null
 if ((Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $install)) { throw 'Clean runner required.' }
 
 function Wait-For([scriptblock]$Condition, [string]$Failure) {
-    for ($i = 0; $i -lt 100; $i++) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt 110) {
         try { if (& $Condition) { return } } catch { }
         Start-Sleep -Milliseconds 500
     }

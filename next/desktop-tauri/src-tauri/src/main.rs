@@ -29,8 +29,8 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
         navigate(&window, STARTUP_ERROR);
         return;
     }
-    let Some(powershell) = std::env::var_os("SystemRoot").map(|root| {
-        PathBuf::from(root).join("System32/WindowsPowerShell/v1.0/powershell.exe")
+    let Some(powershell_dir) = std::env::var_os("SystemRoot").map(|root| {
+        PathBuf::from(root).join("System32/WindowsPowerShell/v1.0")
     }) else {
         let _ = writeln!(log, "Windows SystemRoot is missing.");
         navigate(&window, STARTUP_ERROR);
@@ -40,7 +40,9 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
         navigate(&window, STARTUP_ERROR);
         return;
     };
-    let child = Command::new(powershell)
+    let child = Command::new(powershell_dir.join("powershell.exe"))
+        // A terminal running PowerShell 7 may supply incompatible modules to Windows PowerShell.
+        .env("PSModulePath", powershell_dir.join("Modules"))
         .args([
             "-NoLogo",
             "-NoProfile",
