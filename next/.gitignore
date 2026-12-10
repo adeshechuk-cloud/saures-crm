@@ -9,3 +9,6 @@ __pycache__/
 
 *.saurespg
 *.dump
+desktop-tauri/runtime/
+desktop-tauri/src-tauri/target/
+desktop-tauri/src-tauri/Cargo.lock

@@ -1,4 +1,4 @@
-name: Tauri desktop pilot shell (Windows x64, manual)
+name: Standalone SAURES CRM (Windows x64)
 on:
   workflow_dispatch:
   workflow_call:
@@ -7,19 +7,38 @@ permissions:
 jobs:
   windows-pilot-shell:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version '^2' --locked
-      - name: Build NSIS and MSI shell
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build offline NSIS and MSI packages
         shell: pwsh
         run: ./next/desktop-tauri/BUILD-TAURI-WINDOWS.ps1
+      - name: Test installed desktop and persistence
+        shell: pwsh
+        run: ./next/desktop-tauri/TEST-INSTALLER.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: SAURES-CRM-local-pilot-shell-unsigned
+          name: SAURES-CRM-Setup
           path: |
-            next/desktop-tauri/src-tauri/target/release/bundle/nsis/*.exe
+            next/desktop-tauri/src-tauri/target/release/bundle/SAURES-CRM-Setup.exe
+            next/desktop-tauri/src-tauri/target/release/bundle/SAURES-CRM-Setup.exe.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAURES-CRM-Windows-build-record
+          path: |
             next/desktop-tauri/src-tauri/target/release/bundle/msi/*.msi
             next/desktop-tauri/src-tauri/Cargo.lock
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SAURES-CRM-install-diagnostics
+          path: ${{ runner.temp }}/saures-install-diagnostics/
+          if-no-files-found: ignore

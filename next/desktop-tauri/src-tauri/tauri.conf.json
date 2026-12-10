@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SAURES CRM Pilot",
-  "version": "0.19.0",
-  "identifier": "ru.saures.crm.pilot",
+  "productName": "SAURES CRM",
+  "version": "0.20.0",
+  "identifier": "ru.saures.crm",
   "build": {
     "frontendDist": "../shell"
   },
@@ -23,6 +23,18 @@
     "icon": [
       "icons/icon.png",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../runtime/": "runtime/"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }
