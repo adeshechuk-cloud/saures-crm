@@ -43,6 +43,13 @@ def read_window(handle, query):
     return result.value
 
 
+def control_caption(handle):
+    value = ctypes.create_unicode_buffer(256)
+    result = ctypes.c_size_t()
+    user.SendMessageTimeoutW(handle, 0x000D, len(value), ctypes.addressof(value), 2, 3000, ctypes.byref(result))
+    return value.value
+
+
 def owned_dialog(owner_pid):
     command = (
         f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={owner_pid}' | "
@@ -68,7 +75,7 @@ def fill_dialog(dialog, password):
         class_name = read_window(handle, user.GetClassNameW)
         if class_name.startswith('WindowsForms10.EDIT.'):
             fields.append(handle)
-        elif read_window(handle, user.GetWindowTextW) == 'Создать':
+        elif class_name.startswith('WindowsForms10.BUTTON.') and control_caption(handle) == 'Создать':
             create = handle
     if len(fields) != 2 or not create:
         raise RuntimeError('First-run password controls are missing.')
