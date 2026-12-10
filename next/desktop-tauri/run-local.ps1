@@ -81,11 +81,15 @@ function Read-AdminPassword {
     $form.Controls.AddRange(@($label,$first,$confirmation,$second,$ok,$cancel))
     $form.AcceptButton = $ok
     $form.CancelButton = $cancel
+    $timer = New-Object Windows.Forms.Timer
+    $timer.Interval = 500
+    $timer.Add_Tick({ if ($owner.HasExited) { $form.Close() } })
+    if ($owner) { $timer.Start() }
     try {
         if ($form.ShowDialog() -ne [Windows.Forms.DialogResult]::OK) { throw 'Initial setup cancelled.' }
         ConvertTo-SecureString $first.Text -AsPlainText -Force
     }
-    finally { $first.Clear(); $second.Clear(); $form.Dispose() }
+    finally { $timer.Dispose(); $first.Clear(); $second.Clear(); $form.Dispose() }
 }
 function Start-Database([string]$Path) {
     $script:dbPath = $Path
@@ -115,6 +119,10 @@ try {
     $env:SAURES_PILOT_DEMO = '1'
     $env:SAURES_PILOT_WEB = '1'
     $env:SAURES_OLLAMA_ENABLED = '0'
+    Get-ChildItem Env: | Where-Object { $_.Name -like 'PG*' } | ForEach-Object {
+        Remove-Item -LiteralPath ('Env:' + $_.Name)
+    }
+    Remove-Item Env:PILOT_USER_PASSWORD -ErrorAction SilentlyContinue
     $env:PGCLIENTENCODING = 'UTF8'
 
     if (!(Test-Path -LiteralPath $cluster)) {
@@ -161,7 +169,10 @@ try {
     if ($installed -lt $target) {
         $archive = Join-Path $dataRoot ('before-update-' + $installed + '-' + [Guid]::NewGuid().ToString('N') + '.dump')
         Invoke-Checked (Join-Path $pg 'pg_dump.exe') @('--no-password','-h','127.0.0.1','-p','55432',
-            '-U','saures_demo','-d','saures_demo','--format=custom','-f',$archive)
+            '-U','saures_demo','-d','saures_demo','--format=custom',
+            '--exclude-table-data=saures_pilot.pilot_sessions',
+            '--exclude-table-data=saures_pilot.pilot_partner_sessions',
+            '--exclude-table-data=saures_pilot.pilot_customer_sessions','-f',$archive)
         for ($version = $installed + 1; $version -le $target; $version++) {
             $files = @(Get-ChildItem (Join-Path $sql 'updates') -Filter ('{0:000}_*.sql' -f $version))
             if ($files.Count -ne 1) { throw 'A required upgrade script is missing.' }

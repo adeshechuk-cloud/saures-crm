@@ -29,7 +29,8 @@ try {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (!$vs) { throw 'Visual Studio MSVC toolchain is missing.' }
-    $crt = Get-ChildItem (Join-Path $vs 'VC\Redist\MSVC') -Directory | Sort-Object { [Version]$_.Name } -Descending |
+    $crt = Get-ChildItem (Join-Path $vs 'VC\Redist\MSVC') -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+(\.\d+)?$' } |
+        Sort-Object { [Version]$_.Name } -Descending |
         ForEach-Object { Join-Path $_.FullName 'x64\Microsoft.VC143.CRT' } |
         Where-Object { Test-Path -LiteralPath (Join-Path $_ 'vcruntime140.dll') } | Select-Object -First 1
     if (!$crt) { throw 'MSVC redistributable DLLs are missing.' }

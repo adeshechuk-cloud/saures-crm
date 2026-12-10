@@ -57,7 +57,7 @@ try {
     finally { Remove-Item Env:SAURES_TEST_DATA,Env:SAURES_TEST_PROVISIONER,Env:SAURES_TEST_PASSWORD }
     Start-Candidate
     $headers = Get-Authorization
-    $record = Invoke-RestMethod "$base/api/pilot/clients" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"Synthetic Windows setup","kind":"Физлицо","status":"Активный"}'
+    $record = Invoke-RestMethod "$base/api/pilot/clients" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"Synthetic Windows setup","kind":"Физлицо","city":"","status":"Активный"}'
     if (!$record.id) { throw 'Synthetic client was not created.' }
     Stop-Candidate
     Remove-Candidate
