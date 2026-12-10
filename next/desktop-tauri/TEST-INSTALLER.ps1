@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $setup = Join-Path $PSScriptRoot 'src-tauri\target\release\bundle\SAURES-CRM-Setup.exe'
 $expected = (Get-Content -LiteralPath "$setup.sha256").Split(' ')[0]
 if ((Get-FileHash -LiteralPath $setup).Hash -ine $expected) { throw 'Installer hash mismatch.' }

@@ -106,7 +106,11 @@ fn main() {
                     allowed_origin && url.username().is_empty() && url.password().is_none()
                 })
                 .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-                .build()?;
+                .build()
+                .map_err(|error| {
+                    let _ = fs::write(data.join("launcher.log"), format!("WebView initialization failed: {error}"));
+                    error
+                })?;
             std::thread::spawn(move || supervise(window, runtime, data));
             Ok(())
         })
