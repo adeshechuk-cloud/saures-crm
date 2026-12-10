@@ -4,7 +4,7 @@ import shutil
 import sys
 import zipfile
 
-PG_EXES = {'postgres.exe', 'initdb.exe', 'pg_ctl.exe', 'createdb.exe',
+PG_EXES = {'postgres.exe', 'initdb.exe', 'pg_ctl.exe',
            'psql.exe', 'pg_dump.exe', 'pg_restore.exe'}
 NODE_FILES = {'node.exe', 'LICENSE'}
 

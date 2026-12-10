@@ -40,6 +40,15 @@ function Get-PlainPassword([Security.SecureString]$Password) {
     try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($memory) }
     finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($memory) }
 }
+function New-DatabasePassword {
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $bytes = New-Object byte[] 32
+        $rng.GetBytes($bytes)
+        ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
+    }
+    finally { $rng.Dispose() }
+}
 function Read-AdminPassword {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
@@ -122,33 +131,34 @@ try {
     Get-ChildItem Env: | Where-Object { $_.Name -like 'PG*' } | ForEach-Object {
         Remove-Item -LiteralPath ('Env:' + $_.Name)
     }
-    Remove-Item Env:PILOT_USER_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:PILOT_USER_PASSWORD,Env:NODE_OPTIONS,Env:NODE_PATH -ErrorAction SilentlyContinue
     $env:PGCLIENTENCODING = 'UTF8'
 
     if (!(Test-Path -LiteralPath $cluster)) {
         if (!$AdministratorPassword) { $AdministratorPassword = Read-AdminPassword }
-        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-        try {
-            $bytes = New-Object byte[] 32
-            $rng.GetBytes($bytes)
-            $databasePassword = ConvertTo-SecureString ([Convert]::ToBase64String($bytes)) -AsPlainText -Force
-        }
-        finally { $rng.Dispose() }
-        Set-DatabaseEnvironment $databasePassword
+        $databasePassword = New-DatabasePassword
+        $clusterPassword = New-DatabasePassword
         $stage = Join-Path $dataRoot ('initialize-' + [Guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $stage | Out-Null
         $stageDb = Join-Path $stage 'pgdata'
         $passwordFile = Join-Path $stage 'init-password'
-        Set-Content -LiteralPath $passwordFile -Value $env:PGPASSWORD -Encoding Ascii
+        Set-Content -LiteralPath $passwordFile -Value (Get-PlainPassword $clusterPassword) -Encoding Ascii
         try {
-            Invoke-Checked (Join-Path $pg 'initdb.exe') @('-D',$stageDb,'--username=saures_demo',
+            Invoke-Checked (Join-Path $pg 'initdb.exe') @('-D',$stageDb,'--username=saures_cluster',
                 '--auth=scram-sha-256','--encoding=UTF8','--locale=C','--locale-provider=icu',
                 '--icu-locale=und',("--pwfile="+$passwordFile))
         }
         finally { Remove-Item -LiteralPath $passwordFile -Force }
         ConvertFrom-SecureString $databasePassword | Set-Content -LiteralPath (Join-Path $stage 'database.dpapi') -Encoding Ascii
         Start-Database $stageDb
-        Invoke-Checked (Join-Path $pg 'createdb.exe') @('--no-password','-h','127.0.0.1','-p','55432','-U','saures_demo','saures_demo')
+        $env:PGPASSWORD = Get-PlainPassword $clusterPassword
+        $env:SAURES_PRIVATE_DATABASE_PASSWORD = Get-PlainPassword $databasePassword
+        try {
+            Invoke-Checked (Join-Path $pg 'psql.exe') @('-X','--no-password','-h','127.0.0.1','-p','55432',
+                '-U','saures_cluster','-d','postgres','-v','ON_ERROR_STOP=1','-f',(Join-Path $runtime 'provision.sql'))
+        }
+        finally { Remove-Item Env:SAURES_PRIVATE_DATABASE_PASSWORD -ErrorAction SilentlyContinue }
+        Set-DatabaseEnvironment $databasePassword
         Invoke-Psql @('--single-transaction','-f',(Join-Path $sql 'initial.sql'))
         $env:PILOT_USER_PASSWORD = Get-PlainPassword $AdministratorPassword
         try { Invoke-Checked $node @('dist/api/apps/api/src/bootstrap.js','1','admin') }

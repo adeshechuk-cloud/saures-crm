@@ -23,10 +23,18 @@ function Install-Candidate {
     $result = Start-Process $setup -ArgumentList @('/S',"/D=$install") -PassThru -Wait
     if ($result.ExitCode -ne 0 -or !(Test-Path -LiteralPath $desktop)) { throw "Install failed ($($result.ExitCode))." }
 }
-function Start-Candidate {
+function Start-Candidate([switch]$FirstRun) {
     $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=58790'
     try { $script:app = Start-Process $desktop -PassThru }
     finally { Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS }
+    if ($FirstRun) {
+        $env:SAURES_TEST_PASSWORD = $password
+        try {
+            & python (Join-Path $PSScriptRoot 'enter-test-password.py') $script:app.Id
+            if ($LASTEXITCODE -ne 0) { throw 'Installed first-run dialog did not complete.' }
+        }
+        finally { Remove-Item Env:SAURES_TEST_PASSWORD }
+    }
     Wait-For { (Invoke-RestMethod "$base/api/pilot/ready" -TimeoutSec 2).ok -eq $true } 'NestJS or PostgreSQL readiness failed.'
     Wait-For { @(Invoke-RestMethod $debug -TimeoutSec 2).Where({ $_.url -eq "$base/" }).Count -gt 0 } 'Tauri WebView did not load the CRM.'
 }
@@ -47,15 +55,7 @@ function Get-Authorization {
 
 try {
     Install-Candidate
-    $env:SAURES_TEST_DATA = $data
-    $env:SAURES_TEST_PROVISIONER = Join-Path $install 'runtime\run-local.ps1'
-    $env:SAURES_TEST_PASSWORD = $password
-    try {
-        & powershell.exe -NoProfile -STA -ExecutionPolicy RemoteSigned -Command '& $env:SAURES_TEST_PROVISIONER -UserData $env:SAURES_TEST_DATA -ProvisionOnly -AdministratorPassword (ConvertTo-SecureString $env:SAURES_TEST_PASSWORD -AsPlainText -Force)'
-        if ($LASTEXITCODE -ne 0) { throw 'Packaged first-run provisioning failed.' }
-    }
-    finally { Remove-Item Env:SAURES_TEST_DATA,Env:SAURES_TEST_PROVISIONER,Env:SAURES_TEST_PASSWORD }
-    Start-Candidate
+    Start-Candidate -FirstRun
     $headers = Get-Authorization
     $record = Invoke-RestMethod "$base/api/pilot/clients" -Method Post -Headers $headers -ContentType 'application/json' -Body '{"name":"Synthetic Windows setup","kind":"Физлицо","city":"","status":"Активный"}'
     if (!$record.id) { throw 'Synthetic client was not created.' }

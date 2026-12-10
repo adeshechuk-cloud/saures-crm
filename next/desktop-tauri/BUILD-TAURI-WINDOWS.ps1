@@ -47,7 +47,7 @@ try {
     Invoke-Native npm.cmd @('--prefix',$server,'ci','--omit=dev','--ignore-scripts','--no-fund','--no-audit')
     Copy-Item 'node_modules/.prisma' -Destination (Join-Path $server 'node_modules') -Recurse -Force
     Copy-Item 'dist' -Destination $server -Recurse -Force
-    Copy-Item (Join-Path $PSScriptRoot 'run-local.ps1') $runtime
+    Copy-Item (Join-Path $PSScriptRoot 'run-local.ps1'),(Join-Path $PSScriptRoot 'provision.sql') -Destination $runtime
     Invoke-Native python @((Join-Path $PSScriptRoot 'prepare-sql.py'),(Join-Path $runtime 'sql'))
 
     Set-Location $PSScriptRoot
