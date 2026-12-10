@@ -41,3 +41,4 @@ UPDATE calls SET phone='+70000000002',phone_key='70000000002',
 UPDATE client_accounts SET active=0 WHERE id=2;
 INSERT INTO client_accounts VALUES (987653,3,'DEMO-legacy-onboarding','DEMO-archived-placeholder',1);
 INSERT INTO users(id,login,password,name,role,active) VALUES (987653,'demo-security-legacy','synthetic-placeholder','DEMO security account','manager',1);
+UPDATE clients SET phone='+70000000001' WHERE id=987654 AND merged_into IS NOT NULL;

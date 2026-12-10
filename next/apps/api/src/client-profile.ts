@@ -27,6 +27,45 @@ export class ClientProfileController{
    return {contacts:contacts.slice(0,100),truncated:contacts.length>100,kind:c.kind,requisites,details,dealerDetails};
   }));
  }
+ @Get('duplicates') async duplicates(@Req() r:Request,@Param('clientId') raw:string){
+  const cid=validate(()=>id(raw));
+  return transport(await this.transaction(async tx=>{
+   await client(tx,r,cid);
+   const rows=await tx.$queryRaw<{id:bigint;name:string;city:string;reasons:string[]}[]>`
+    WITH visible AS (
+     SELECT id,name,city FROM clients
+     WHERE merged_into IS NULL AND (${r.actor.role==='admin'} OR owner_id=${r.actor.id})
+    ), phones AS (
+     SELECT v.id,regexp_replace(d.phone,'[^0-9]','','g') AS digits FROM visible v JOIN legacy_client_details d USING(id)
+     UNION ALL
+     SELECT v.id,regexp_replace(c.phone,'[^0-9]','','g') FROM visible v
+     JOIN pilot_client_contacts c ON c.client_id=v.id AND c.archived=0
+    ), evidence AS (
+     SELECT id,'phone' AS reason,CASE WHEN digits ~ '^8[0-9]{10}$'
+       THEN '7'||substr(digits,2) ELSE digits END AS value
+     FROM phones WHERE length(digits) BETWEEN 7 AND 15
+     UNION ALL
+     SELECT v.id,'email',lower(btrim(d.email)) FROM visible v JOIN legacy_client_details d USING(id)
+      WHERE btrim(d.email)<>''
+     UNION ALL
+     SELECT v.id,'email',lower(btrim(c.email)) FROM visible v
+      JOIN pilot_client_contacts c ON c.client_id=v.id AND c.archived=0 WHERE btrim(c.email)<>''
+     UNION ALL
+     SELECT v.id,'inn',COALESCE(p.inn,d.inn) FROM visible v
+      LEFT JOIN pilot_client_requisites p ON p.client_id=v.id
+      LEFT JOIN legacy_client_details d ON d.id=v.id
+      WHERE COALESCE(p.inn,d.inn) ~ '^([0-9]{10}|[0-9]{12})$'
+    ), source AS (
+     SELECT DISTINCT reason,value FROM evidence WHERE id=${cid}
+    )
+    SELECT v.id,v.name,v.city,array_agg(DISTINCT e.reason ORDER BY e.reason) AS reasons
+    FROM evidence e JOIN source s USING(reason,value) JOIN visible v ON v.id=e.id
+    WHERE v.id<>${cid}
+    GROUP BY v.id,v.name,v.city ORDER BY cardinality(array_agg(DISTINCT e.reason)) DESC,v.id LIMIT 51
+   `;
+   return {candidates:rows.slice(0,50),truncated:rows.length>50};
+  }));
+ }
  @Post('contacts') async create(@Req() r:Request,@Param('clientId') raw:string,@Body() body:unknown){const cid=validate(()=>id(raw)),data=validate(()=>contactInput(body));return transport(await this.transaction(async tx=>{await client(tx,r,cid);if(await tx.clientContact.count({where:{client_id:cid,archived:0n}})>=100)throw new ConflictException('Лимит: 100 активных контактов');const row=await tx.clientContact.create({data:{...data,client_id:cid,revision:1n,archived:0n}});await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.contact.create',entity_id:row.id}});return row}))}
  @Patch('contacts/:id') async update(@Req() r:Request,@Param('clientId') raw:string,@Param('id') rawId:string,@Body() body:unknown){const cid=validate(()=>id(raw)),contactId=validate(()=>id(rawId)),p=validate(()=>contactUpdate(body));return transport(await this.transaction(async tx=>{await client(tx,r,cid);const where={id:contactId,client_id:cid,archived:0n};const old=await tx.clientContact.findFirst({where});if(!old)throw new NotFoundException();if(!revisionMatches(old.revision,p.revision))throw conflict();const row=await tx.clientContact.update({where:{id:contactId},data:{...p.contact,revision:{increment:1n},updated_at:new Date()}});await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.contact.update',entity_id:contactId}});return row}))}
  @Post('contacts/:id/archive') async archive(@Req() r:Request,@Param('clientId') raw:string,@Param('id') rawId:string,@Body() body:unknown){const cid=validate(()=>id(raw)),contactId=validate(()=>id(rawId)),rev=validate(()=>revision(obj(body,['revision']).revision));return transport(await this.transaction(async tx=>{await client(tx,r,cid);const old=await tx.clientContact.findFirst({where:{id:contactId,client_id:cid}});if(!old)throw new NotFoundException();if(old.archived===1n)return {id:contactId,archived:true};if(!revisionMatches(old.revision,rev))throw conflict();await tx.clientContact.update({where:{id:contactId},data:{archived:1n,revision:{increment:1n},updated_at:new Date()}});await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.contact.archive',entity_id:contactId}});return {id:contactId,archived:true}}))}
