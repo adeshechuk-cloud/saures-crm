@@ -31,7 +31,10 @@ function Start-Candidate([switch]$FirstRun) {
         $env:SAURES_TEST_PASSWORD = $password
         try {
             & python (Join-Path $PSScriptRoot 'enter-test-password.py') $script:app.Id
-            if ($LASTEXITCODE -ne 0) { throw 'Installed first-run dialog did not complete.' }
+            if ($LASTEXITCODE -ne 0) {
+                if ($script:app.HasExited) { throw "Tauri exited during setup ($($script:app.ExitCode))." }
+                throw 'Installed first-run dialog did not complete.'
+            }
         }
         finally { Remove-Item Env:SAURES_TEST_PASSWORD }
     }
@@ -78,7 +81,7 @@ finally {
     if ($app -and !$app.HasExited) { Stop-Process -Id $app.Id -ErrorAction SilentlyContinue }
     $diagnostics = Join-Path $env:RUNNER_TEMP 'saures-install-diagnostics'
     New-Item -ItemType Directory -Force -Path $diagnostics | Out-Null
-    foreach ($name in 'startup.log','postgres.log','pg-control.log','pg-control-error.log','api-error.log') {
+    foreach ($name in 'launcher.log','startup.log','postgres.log','pg-control.log','pg-control-error.log','api-error.log') {
         $path = Join-Path $data $name
         if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination $diagnostics }
     }

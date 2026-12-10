@@ -1,7 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
-    io::{BufRead, BufReader},
+    fs::{self, File},
+    io::{BufRead, BufReader, Write},
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
@@ -18,9 +19,24 @@ fn navigate(window: &WebviewWindow, target: &str) {
 }
 
 fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
+    let Ok(mut log) = File::create(data.join("launcher.log")) else {
+        navigate(&window, STARTUP_ERROR);
+        return;
+    };
+    let script = runtime.join("run-local.ps1");
+    if !script.is_file() {
+        let _ = writeln!(log, "Packaged startup script missing: {}", script.display());
+        navigate(&window, STARTUP_ERROR);
+        return;
+    }
     let Some(powershell) = std::env::var_os("SystemRoot").map(|root| {
         PathBuf::from(root).join("System32/WindowsPowerShell/v1.0/powershell.exe")
     }) else {
+        let _ = writeln!(log, "Windows SystemRoot is missing.");
+        navigate(&window, STARTUP_ERROR);
+        return;
+    };
+    let Ok(stderr) = log.try_clone() else {
         navigate(&window, STARTUP_ERROR);
         return;
     };
@@ -33,7 +49,7 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
             "RemoteSigned",
             "-File",
         ])
-        .arg(runtime.join("run-local.ps1"))
+        .arg(script)
         .arg("-UserData")
         .arg(data)
         .arg("-OwnerPid")
@@ -41,11 +57,15 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
         .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::from(stderr))
         .spawn();
-    let Ok(mut child) = child else {
-        navigate(&window, STARTUP_ERROR);
-        return;
+    let mut child = match child {
+        Ok(child) => child,
+        Err(error) => {
+            let _ = writeln!(log, "Could not start Windows PowerShell: {error}");
+            navigate(&window, STARTUP_ERROR);
+            return;
+        }
     };
 
     if let Some(output) = child.stdout.take() {
@@ -57,7 +77,9 @@ fn supervise(window: WebviewWindow, runtime: PathBuf, data: PathBuf) {
             }
         }
     }
-    let _ = child.wait();
+    if let Ok(status) = child.wait() {
+        let _ = writeln!(log, "Windows PowerShell exited: {status}");
+    }
     navigate(&window, STARTUP_ERROR);
 }
 
@@ -66,6 +88,7 @@ fn main() {
         .setup(|app| {
             let runtime = app.path().resource_dir()?.join("runtime");
             let data = app.path().app_local_data_dir()?;
+            fs::create_dir_all(&data)?;
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("SAURES CRM")
                 .inner_size(1440.0, 900.0)

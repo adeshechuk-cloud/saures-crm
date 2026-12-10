@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Parse packaged scripts with Windows PowerShell
+        shell: powershell
+        run: ./next/desktop-tauri/CHECK-POWERSHELL.ps1
       - name: Build offline NSIS and MSI packages
         shell: pwsh
         run: ./next/desktop-tauri/BUILD-TAURI-WINDOWS.ps1
