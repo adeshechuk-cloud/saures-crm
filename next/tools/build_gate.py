@@ -187,6 +187,11 @@ def execute(mode,install):
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
         for i,role in enumerate(ROLES,1):
             g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
+        if mode=='full':
+            env['PILOT_SECURITY_PASSWORD']=secrets.token_urlsafe(24)
+            g.secret_values.append(env['PILOT_SECURITY_PASSWORD'])
+            g.command('bootstrap-security-test',[node,'dist/api/apps/api/src/bootstrap.js','987653','security-test'],
+                env={**env,'PILOT_USER_PASSWORD':env['PILOT_SECURITY_PASSWORD']})
         if mode=='prepare':
             g.command('verify-initial-demo',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
             with g.api('prepared-demo'): pass

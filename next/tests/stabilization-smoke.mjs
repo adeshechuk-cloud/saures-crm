@@ -15,6 +15,32 @@ const ca=await login(p1),cb=await login(p2);await call('customer/orders',admin,'
 const oa=await call('customer/orders',ca),ob=await call('customer/orders',cb);assert(oa.length&&ob.length);assert(!oa.some(x=>ob.some(y=>x.id===y.id)));await call('customer/orders/'+ob[0].id,ca,'GET',undefined,404);await call('customer/orders/'+oa[0].id,ca);await call('customer/orders?client_id=2',ca).then(r=>assert.deepEqual(r,oa));
 await call('customer/devices',ca);await call('customer/tickets',ca);await call('customer/installations',ca);
 await call('admin/customers/'+b.id+'/disable',admin,'POST');await call('customer/orders',cb,'GET',undefined,401);await call('customer/auth/login',null,'POST',{login:p2.login,password:p2.password},401);await call('customer/orders',ca);await call('customer/auth/logout',ca,'POST');await call('customer/orders',ca,'GET',undefined,401);
+assert.deepEqual(await call('health',null),{ok:true});
+assert.deepEqual(await call('ready',null),{ok:true});
+const securityLogin='security-test',original=process.env.PILOT_SECURITY_PASSWORD;
+const testLogin=async (password,status=200)=>call('auth/login',null,'POST',{login:securityLogin,password},status);
+const testA=(await testLogin(original)).token,testB=(await testLogin(original)).token;
+assert.deepEqual(await call('clients?q='+encodeURIComponent('+70000000001'),testA),[]);
+const replacement=original+'-rotated';
+await call('auth/password',testA,'POST',{current_password:'Synthetic-wrong-password',new_password:replacement},401);
+await call('auth/password',testA,'POST',{current_password:original,new_password:original},400);
+const [rotation,racingLogin]=await Promise.all([
+ call('auth/password',testA,'POST',{current_password:original,new_password:replacement}),
+ fetch(base+'auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({login:securityLogin,password:original})}),
+]);
+assert.equal(rotation.ok,true);
+assert([200,401].includes(racingLogin.status));
+if(racingLogin.status===200)await call('summary',(await racingLogin.json()).token,'GET',undefined,401);
+await call('summary',testA,'GET',undefined,401);
+await call('summary',testB,'GET',undefined,401);
+await testLogin(original,401);
+const afterRotation=(await testLogin(replacement)).token;
+await call('security/users/987653/disable',afterRotation,'POST',undefined,403);
+await call('security/users/1/disable',admin,'POST',undefined,400);
+await call('security/users/987653/disable',admin,'POST');
+await call('summary',afterRotation,'GET',undefined,401);
+await testLogin(replacement,401);
 const migrated='admin/customers/migrated';
 await call(migrated,viewer,'GET',undefined,403);
 const candidates=await call(migrated,admin);

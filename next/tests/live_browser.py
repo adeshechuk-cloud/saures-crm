@@ -21,6 +21,9 @@ class LiveBrowser(unittest.TestCase):
         p=self.page('manager');expect(p.locator('[data-section=integrations]')).to_have_count(0)
         expect(p.get_by_text('Мои записи',exact=False)).to_be_visible();p.get_by_label('Период').select_option('7');expect(p.get_by_role('region',name='Показатели')).to_be_visible()
         p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible()
+        p.get_by_label('Поиск по всей базе').fill('+7 (000) 000-00-01')
+        expect(p.locator('tbody tr')).to_have_count(1)
+        expect(p.locator('tbody tr td:first-child')).to_have_text('1')
         p.get_by_label('Поиск по всей базе').fill('DEMO-NO-MATCH-XYZ');expect(p.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
         p.get_by_role('button',name='Выйти',exact=True).click();expect(p.get_by_role('heading',name='Вход в CRM')).to_be_visible()
     def test_migrated_call_audio_loads(self):
@@ -40,10 +43,26 @@ class LiveBrowser(unittest.TestCase):
         page.get_by_role('button',name='Загрузить перенесённые аккаунты').click()
         page.get_by_role('button',name='Выдать доступ').click()
         page.get_by_label('Новый логин').fill('browser-reissued-client')
-        page.get_by_label('Новый пароль').fill('Synthetic-Browser-Client-1')
+        page.get_by_label('Новый пароль',exact=True).fill('Synthetic-Browser-Client-1')
         page.get_by_role('button',name='Создать доступ').click()
         expect(page.get_by_text('Доступ выдан.',exact=False)).to_be_visible()
         expect(page.get_by_role('button',name='Выдать доступ')).to_have_count(0)
+    def test_staff_password_rotation(self):
+        page=self.page('manager')
+        original=os.environ['PILOT_MANAGER_PASSWORD']
+        replacement=original+'-browser'
+        def rotate(current,next_password):
+            page.locator('[data-section=security]').click()
+            page.get_by_label('Текущий пароль').fill(current)
+            page.get_by_label('Новый пароль сотрудника').fill(next_password)
+            page.get_by_role('button',name='Сменить пароль и выйти').click()
+            expect(page.get_by_role('heading',name='Вход в CRM')).to_be_visible()
+        rotate(original,replacement)
+        page.get_by_label('Логин').fill('manager')
+        page.get_by_label('Пароль').fill(replacement)
+        page.get_by_role('button',name='Войти',exact=True).click()
+        expect(page.get_by_role('heading',name='Главная',exact=True)).to_be_visible()
+        rotate(replacement,original)
     def test_viewer_mobile(self):
         p=self.page('viewer',390,844);p.get_by_role('button',name='Меню',exact=True).click();expect(p.locator('[data-section=communication]')).to_have_count(0);expect(p.locator('[data-section=integrations]')).to_have_count(0)
         p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible();self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))
