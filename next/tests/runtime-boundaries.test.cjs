@@ -6,11 +6,11 @@ const ts = require('typescript');
 
 const root = path.join(__dirname, '..');
 
-function sources(directory) {
+function sources(directory, pattern = /\.ts$/) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const target = path.join(directory, entry.name);
-    if (entry.isDirectory()) return sources(target);
-    return entry.name.endsWith('.ts') ? [target] : [];
+    if (entry.isDirectory()) return sources(target, pattern);
+    return pattern.test(entry.name) ? [target] : [];
   });
 }
 
@@ -51,4 +51,121 @@ test('runtime API and core have no direct outbound HTTP client or model wiring',
   }
   const packages = require('../package-lock.json').packages;
   assert(!Object.keys(packages).some(name => /\/(?:@openai\/|@azure\/openai$|@langchain\/|openai$|n8n$|langchain$)/i.test(name)));
+});
+
+const serverSources = [
+  ...sources(path.join(root, 'apps/api/src')),
+  ...sources(path.join(root, 'packages/core')),
+  ...sources(path.join(root, 'packages/contracts')),
+];
+const trees = new Map(serverSources.map(file => [
+  file, ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true),
+]));
+
+test('server source value imports have no cycles', () => {
+  const graph = new Map();
+  for (const [file, tree] of trees) {
+    const edges = [];
+    for (const node of tree.statements) {
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+      if (node.isTypeOnly || node.importClause?.isTypeOnly) continue;
+      const name = node.moduleSpecifier?.text;
+      if (!name?.startsWith('.')) continue;
+      const base = path.resolve(path.dirname(file), name.replace(/\.js$/, ''));
+      const target = [base + '.ts', path.join(base, 'index.ts')].find(candidate => trees.has(candidate));
+      if (target) edges.push(target);
+    }
+    graph.set(file, edges);
+  }
+  const active = new Set();
+  const checked = new Set();
+  function check(file) {
+    if (checked.has(file)) return;
+    assert(!active.has(file), [...active, file].map(item => path.relative(root, item)).join(' -> '));
+    active.add(file);
+    for (const edge of graph.get(file)) check(edge);
+    active.delete(file);
+    checked.add(file);
+  }
+  for (const file of graph.keys()) check(file);
+});
+
+function decorators(node) {
+  return (ts.canHaveDecorators(node) && ts.getDecorators(node)) || [];
+}
+
+function decoratorCall(node, name) {
+  return decorators(node).map(decorator => decorator.expression).find(
+    expression => ts.isCallExpression(expression) && expression.expression.getText() === name,
+  );
+}
+
+test('API endpoints have a recognized guard unless explicitly public', () => {
+  const publicRoutes = new Set([
+    'AuthController.login',
+    'CustomerAuthController.login',
+    'PartnerAuthController.login',
+    'PlatformHealthController.live',
+    'PlatformHealthController.ready',
+    'PilotHealthController.live',
+    'PilotHealthController.ready',
+  ]);
+  const actualPublic = new Set();
+  const recognizedGuards = new Set(['AuthGuard', 'ApiDocumentationGuard', 'CustomerGuard', 'PartnerGuard']);
+  function guarded(node) {
+    return decoratorCall(node, 'UseGuards')?.arguments.some(arg => recognizedGuards.has(arg.getText()));
+  }
+  for (const tree of trees.values()) {
+    for (const node of tree.statements) {
+      if (!ts.isClassDeclaration(node) || !decoratorCall(node, 'Controller')) continue;
+      for (const member of node.members) {
+        if (!ts.isMethodDeclaration(member)) continue;
+        const verbs = ['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head', 'All', 'Search'];
+        if (!verbs.some(verb => decoratorCall(member, verb))) continue;
+        if (guarded(node) || guarded(member)) continue;
+        const identifier = node.name.getText() + '.' + member.name.getText();
+        assert(publicRoutes.has(identifier), identifier);
+        actualPublic.add(identifier);
+      }
+    }
+  }
+  assert.deepEqual(actualPublic, publicRoutes);
+});
+
+test('Core outbox protocol remains in its worker and synthetic projection writer', () => {
+  const coreSchema = /saures_core_dev\s*\.\s*([a-z_]+)/gi;
+  const allowed = new Map([
+    ['apps/api/src/internal-outbox-worker.ts', new Set(['claim', 'receive', 'finish'])],
+    ['apps/api/src/outbox-lifecycle.ts', new Set(['runtime_projection'])],
+    ['apps/api/src/core-diagnostics.ts', new Set(['queue_metrics'])],
+  ]);
+  for (const [file, tree] of trees) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    for (const match of tree.text.matchAll(coreSchema)) {
+      assert(allowed.get(relative)?.has(match[1]), relative + ' -> ' + match[1]);
+    }
+  }
+});
+
+test('browser fetch calls start with a fixed same-origin CRM API path', () => {
+  function prefix(expression) {
+    if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression)) return expression.text;
+    if (ts.isTemplateExpression(expression)) return expression.head.text;
+    if (ts.isBinaryExpression(expression) && expression.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      return prefix(expression.left);
+    }
+    return '';
+  }
+  for (const file of sources(path.join(root, 'apps/web/src'), /\.tsx?$/)) {
+    const tree = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+    function visit(node) {
+      if (ts.isIdentifier(node) && node.text === 'fetch') {
+        const call = node.parent;
+        assert(ts.isCallExpression(call) && call.expression === node && call.arguments.length > 0 &&
+          /^\/api\/(?:pilot|v1)\//.test(prefix(call.arguments[0])), file);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
 });
