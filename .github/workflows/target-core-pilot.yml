@@ -39,6 +39,26 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run full gate (includes workspace-smoke and all other API suites)
         run: python next/tools/build_gate.py --run --install --pitr
+      - name: Rehearse closed staging on an ephemeral runner
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage_root="$(mktemp -d)"
+          export SAURES_STAGE_SECRETS="$stage_root/secrets"
+          export COMPOSE_PROJECT_NAME="saures-stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          compose() { docker compose -f deploy/staging/compose.yaml "$@"; }
+          cleanup() {
+            compose down -v || true
+            rm -rf -- "$stage_root"
+          }
+          trap cleanup EXIT
+          sh deploy/staging/create-test-secrets.sh "$SAURES_STAGE_SECRETS"
+          compose config --quiet
+          compose up --build -d --wait --wait-timeout 120
+          compose --profile operations run --rm bootstrap
+          sh deploy/staging/check-stage.sh | tee next/.build-gate/closed-staging-check.log
+          compose --profile operations run --rm backup 2>&1 | tee next/.build-gate/closed-staging-backup.log
       - name: Verify the committed dependency graph against npm advisories
         if: always()
         working-directory: next
