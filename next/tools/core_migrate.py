@@ -22,7 +22,7 @@ SET statement_timeout = '45s';
 SELECT pg_advisory_lock(1533124402, 222);
 DO $guard$
 BEGIN
- IF current_database() <> 'saures_demo' OR current_user <> 'saures_demo'
+ IF NOT (__CORE_SCOPE__)
     OR (SELECT value FROM saures_pilot.meta WHERE key = 'mode') IS DISTINCT FROM 'demo' THEN
    RAISE EXCEPTION 'Core prototype requires the dedicated synthetic CRM database';
  END IF;
@@ -45,6 +45,14 @@ CREATE TABLE IF NOT EXISTS saures_core_dev.migration_history (
 COMMIT;
 """
 
+DEMO_SCOPE = "current_database() = 'saures_demo' AND current_user = 'saures_demo'"
+REHEARSAL_SCOPE = """
+ current_database() ~ '^saures_core_(source|restore)_[a-f0-9]{12}$'
+ AND current_user ~ '^saures_core_owner_[a-f0-9]{12}$'
+ AND session_user ~ '^saures_core_migrator_[a-f0-9]{12}$'
+ AND right(current_user, 12) = right(current_database(), 12)
+ AND right(session_user, 12) = right(current_database(), 12)
+"""
 
 # This series executes checked-in SQL. Recognize top-level transaction controls,
 # preserving PostgreSQL function bodies and quoted literals as opaque text.
@@ -77,7 +85,7 @@ def validate_sql(content: str) -> None:
 
 
 
-def render(directory: Path = SERIES) -> str:
+def render(directory: Path = SERIES, *, role_rehearsal: bool = False) -> str:
     """Snapshot bytes once so the applied content and checksum cannot diverge."""
     files = sorted(directory.glob('*.sql'))
     if not files:
@@ -107,7 +115,8 @@ COMMIT;
 """)
     # Filenames and digests above are limited to ASCII and cannot terminate the literal.
     expected = json.dumps(manifest, separators=(',', ':'))
-    return BOOTSTRAP + f"""
+    scope = REHEARSAL_SCOPE if role_rehearsal else DEMO_SCOPE
+    return BOOTSTRAP.replace('__CORE_SCOPE__', scope) + f"""
 DO $verify$
 BEGIN
  IF EXISTS (

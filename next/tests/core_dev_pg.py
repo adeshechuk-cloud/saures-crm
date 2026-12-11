@@ -45,7 +45,7 @@ def insert(event, delivery='internal'):
 
 
 def interrupt_following_migration(series):
-    sixth = series / '006_resume.sql'
+    sixth = series / '007_resume.sql'
     sixth.write_text(f'SELECT pg_sleep(2); CREATE TABLE {SCHEMA}.resume_marker (id integer);')
     env = {**ENV, 'PGAPPNAME': 'saures-migration-fault-test'}
     with subprocess.Popen(CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -61,7 +61,7 @@ def interrupt_following_migration(series):
                     time.sleep(.025)
                 else:
                     raise AssertionError('Migration did not reach the crash checkpoint')
-                check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '5')
+                check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '6')
                 check("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE "
                       "application_name='saures-migration-fault-test';", 't')
                 result.result(timeout=5)
@@ -71,7 +71,7 @@ def interrupt_following_migration(series):
                     process.kill()
     check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NULL;", 't')
     psql(render(series))
-    check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '6')
+    check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '7')
     check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NOT NULL;", 't')
 
 
@@ -79,7 +79,7 @@ def test_migrations():
     assert psql(f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Fresh synthetic database required'
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: apply(URL), range(2)))
-    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '4')
+    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '5')
     history = psql(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;')
     apply(URL)
     check(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;', history)
@@ -91,18 +91,18 @@ def test_migrations():
         first.write_text(first.read_text() + '\n-- changed after apply\n')
         psql(render(series), fail='Core migration history differs')
         shutil.copyfile(SERIES / first.name, first)
-        third = series / '005_fault.sql'
+        third = series / '006_fault.sql'
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer); SELECT 1 / 0;')
         psql(render(series), fail='division by zero')
         check(f"SELECT to_regclass('{SCHEMA}.fault_marker') IS NULL;", 't')
-        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '4')
+        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '5')
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer);')
         psql(render(series))
-        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '5')
+        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '6')
         interrupt_following_migration(series)
         psql(render(), fail='Core migration history differs')
         psql(f'DROP TABLE {SCHEMA}.fault_marker, {SCHEMA}.resume_marker;'
-             f' DELETE FROM {SCHEMA}.migration_history WHERE version IN (5,6);')
+             f' DELETE FROM {SCHEMA}.migration_history WHERE version IN (6,7);')
     print('Migration concurrency, stable rerun, changed hash, rollback, crash after commit, resume and older manifest rejected.')
 
 

@@ -1,6 +1,6 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Database } from './db';
-import { InternalOutboxWorker } from './internal-outbox-worker';
+import { InternalOutboxWorker, syntheticCoreVersion } from './internal-outbox-worker';
 
 const intervalMs = 250;
 const maxBackoffMs = 4000;
@@ -21,6 +21,8 @@ export class OutboxLifecycle implements OnApplicationBootstrap {
     if (enabled !== '1' || process.env.SAURES_PILOT_DEMO !== '1') {
       throw new Error('Worker requires an explicit synthetic opt-in');
     }
+    await this.db.$queryRaw`
+      SELECT 1 FROM saures_core_dev.require_runtime_version(${syntheticCoreVersion}::int)`;
     await this.db.$queryRaw`SELECT event_id FROM saures_core_dev.runtime_projection LIMIT 0`;
     if (this.draining) return;
     this.worker = new InternalOutboxWorker(this.db, new Map([
