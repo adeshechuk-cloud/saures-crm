@@ -195,6 +195,7 @@ def execute(mode,install):
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
         if mode=='full':
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
+            g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
             g.command('core-dev-worker',[node,'--test','tests/core-worker-pg.cjs'],timeout=60)
         for i,role in enumerate(ROLES,1):
             g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
