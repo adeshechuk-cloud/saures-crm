@@ -146,12 +146,21 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
     test_ids = sorted({*test_ids, 'B01', 'NFR-07', 'NFR-09', 'NFR-10', 'NFR-11', 'NFR-12'})
     successful_report = any(r.get('stage') == 'FULL_GATE' and r.get('status') == 'PASSED' for r in results)
     successful_report &= not any(r.get('status') == 'FAILED' for r in results)
+    verification_paths = {
+        WORKFLOW, '.github/workflows/target-core-pilot.yml',
+        '.github/workflows/pilot-backup-restore.yml', 'next/tools/build_gate.py',
+        'next/tools/gate_policy.py', 'next/tools/candidate_evidence.py',
+        'next/tools/spec_trace.py',
+    }
+    verification_paths.update(command('git', 'ls-files', 'next/tests', 'tests').splitlines())
+    verification_files = {path: digest(path) for path in sorted(verification_paths)}
+    controls_hash = report_digest(verification_files)
     observed = Observations(
         commit, git_tree, PINNED_BASELINE_HASH, run_id, run['run_attempt'], synthetic_ci_ok,
         datetime.fromisoformat(run['updated_at'].replace('Z', '+00:00')),
         tuple((a['id'], a['github_digest'], a['downloaded_sha256']) for a in artifacts),
         tuple(scope_ids), tuple(test_ids), lockfile_hash,
-        report_digest(results) if successful_report else None,
+        report_digest(results) if successful_report else None, controls_hash,
     )
     evidence = {
         'baseline': BASELINE,
@@ -176,13 +185,8 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'source_manifest_sha256': digest('docs/spec/source-222.sha256'),
         'ci_run_id': run_id,
         'ci_attempt': run['run_attempt'],
-        'candidate_verification_files': {
-            path: digest(path) for path in (
-                WORKFLOW, '.github/workflows/target-core-pilot.yml',
-                '.github/workflows/pilot-backup-restore.yml', 'next/tools/build_gate.py',
-                'next/tools/gate_policy.py', 'next/tools/candidate_evidence.py',
-            )
-        },
+        'candidate_verification_files': verification_files,
+        'controls_sha256': controls_hash,
         'jobs': [{'id': j['id'], 'name': j['name'], 'conclusion': j['conclusion']} for j in required.values()],
         'artifacts': artifacts,
         'synthetic_ci_ok': synthetic_ci_ok,
