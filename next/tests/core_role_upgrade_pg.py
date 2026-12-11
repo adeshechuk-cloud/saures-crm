@@ -110,12 +110,20 @@ class Rehearsal:
     def migration(self, series=SERIES):
         return f"SET ROLE {self.roles['owner']};\n" + render(series, role_rehearsal=True)
 
-    def grant_runtime(self, db):
-        runtime = self.roles['runtime']
+    def configure_backup(self, db):
         backup = self.roles['backup']
         self.sql(db, f"""
-            GRANT USAGE ON SCHEMA {SCHEMA} TO {runtime}, {backup};
+            REVOKE ALL ON SCHEMA {SCHEMA} FROM PUBLIC;
+            REVOKE ALL ON ALL TABLES IN SCHEMA {SCHEMA} FROM PUBLIC;
+            REVOKE ALL ON ALL FUNCTIONS IN SCHEMA {SCHEMA} FROM PUBLIC;
+            GRANT USAGE ON SCHEMA {SCHEMA} TO {backup};
             GRANT SELECT ON ALL TABLES IN SCHEMA {SCHEMA} TO {backup};
+        """, role='owner')
+
+    def grant_runtime(self, db):
+        runtime = self.roles['runtime']
+        self.sql(db, f"""
+            GRANT USAGE ON SCHEMA {SCHEMA} TO {runtime};
             GRANT SELECT, INSERT ON {SCHEMA}.runtime_projection TO {runtime};
             GRANT EXECUTE ON FUNCTION {SCHEMA}.require_runtime_version(integer),
               {SCHEMA}.claim_internal(uuid,integer),
@@ -176,7 +184,7 @@ class Rehearsal:
         assert self.sql(db, f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Expected empty restore target'
         self.command('pg_restore', db, ['--role', self.roles['owner'], '--no-owner',
                                     '--no-acl', '--single-transaction', '--exit-on-error', str(path)])
-        self.grant_runtime(db)
+        self.configure_backup(db)
 
 
 def test_acl(rehearsal, db):
@@ -192,7 +200,13 @@ def test_acl(rehearsal, db):
         f"SELECT {SCHEMA}.replay('{DONE}');",
     ):
         sql(db, denied, role='runtime', fail='permission denied' if 'ALTER TABLE' not in denied else 'must be owner')
-    sql(db, f'DELETE FROM {SCHEMA}.outbox;', role='backup', fail='permission denied')
+    for denied in (
+        f'DELETE FROM {SCHEMA}.outbox;',
+        f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}',{VERSION});",
+        f"SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});",
+        f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'restore-check',{VERSION});",
+    ):
+        sql(db, denied, role='backup', fail='permission denied')
     sql(db, f'SELECT * FROM {SCHEMA}.outbox;', role='migrator', fail='permission denied')
     sql(db, f'SELECT 1 FROM {SCHEMA}.require_runtime_version({VERSION});', role='runtime')
     print('Runtime DDL, history, direct queue/receipt administration, unfenced claim and replay denied.')
@@ -202,6 +216,7 @@ def test_lock_and_backup(rehearsal, work):
     source, target = rehearsal.databases
     sql = rehearsal.sql
     sql(source, rehearsal.migration(), role='migrator')
+    rehearsal.configure_backup(source)
     rehearsal.grant_runtime(source)
     test_acl(rehearsal, source)
     rehearsal.insert(source, DONE, 'internal')
@@ -275,9 +290,13 @@ def test_lock_and_backup(rehearsal, work):
 
     rehearsal.restore(target, archive, digest)
     assert rehearsal.checksums(target) == expected
+    sql(target, f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}',{VERSION});",
+        role='runtime', fail='permission denied')
     fence = SERIES.parent / 'core-dev-ops/fence_restore.sql'
     sql(source, fence.read_text(encoding='utf-8'), role='owner', fail='dedicated synthetic restore')
     sql(target, fence.read_text(encoding='utf-8'), role='owner')
+    rehearsal.grant_runtime(target)
+    test_acl(rehearsal, target)
     assert sql(target, f"SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});",
                role='runtime') == 'f'
     assert sql(target, f"SELECT state FROM {SCHEMA}.outbox WHERE event_id='{EXTERNAL}';") == 'unknown'
