@@ -1,0 +1,153 @@
+"""Generate the candidate audit from the immutable 2.2.2-TECH sources."""
+import argparse
+import csv
+import io
+import json
+import re
+from collections import Counter
+from graphlib import TopologicalSorter
+from pathlib import Path
+
+from openpyxl import load_workbook
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT / 'docs/spec/2.2.2-tech'
+DEST = ROOT / 'docs/spec'
+FR = re.compile(r'FR-\d{2}-\d{2}')
+# Repository search entry points. Module-level pointers do not establish FR coverage.
+INVENTORY = {
+    '01': 'api:health,db,main; tools:build_gate.py',
+    '02': 'web:ui.tsx,layout.tsx,vendor/tailadmin',
+    '03': 'api:auth,bootstrap',
+    '04': 'api:auth; schema:User',
+    '05': 'api:dashboard',
+    '06': 'api:main,client-profile; schema:Client',
+    '07': 'api:sales',
+    '08': 'api:main; schema:Task',
+    '09': 'api:main; schema:Product',
+    '10': 'api:main,sales,unf',
+    '11': 'api:sales; schema:Quote',
+    '12': 'api:partner,client-profile',
+    '13': 'schema:LocalProject; migration:export_demo.py',
+    '14': 'api:communication,mail-controller,messenger-controller',
+    '15': 'api:automation,internal-actions',
+    '16': '',
+    '17': 'migration:export_demo.py',
+    '18': '',
+    '19': 'api:analytics,dashboard',
+    '20': 'api:service',
+    '21': 'api:partner; schema:PartnerPhoto',
+    '22': 'api:service,cloud',
+    '23': 'api:service; schema:ServiceRma',
+    '24': 'api:logistics-controller,cdek',
+    '25': 'schema:LocalTrainingEvent; migration:export_demo.py',
+    '26': 'api:service; schema:ServiceKnowledge',
+    '27': 'api:ai-controller; core:ollama.ts',
+    '28': 'api:integration,unf,bitrix,cloud,telephony,mail,messenger,cdek',
+    '29': 'api:partner',
+    '30': 'api:customer',
+    '31': 'api:auth,integration',
+    '32': 'api:auth,client-profile,sales,main; core:runtime-policy.ts',
+    '33': 'tools:pilot_backup.py; workflow:pilot-backup-restore.yml',
+    '34': 'api:health; tools:build_gate.py',
+    '35': 'migration:export_demo.py,plan_import.py,integrity.py,migration_coverage.py',
+}
+REVIEWED = {
+    'FR-01-01': ('PARTIAL', 'next/tools/build_gate.py', 'Синтетический запуск существует. Серверный релиз и повторный staging deploy требуют проверки.'),
+    'FR-01-02': ('PARTIAL', 'next/apps/api/src/db.ts', 'Проверяются адрес и marker демо-БД, запрещённая AI-конфигурация. Полная схема окружений отсутствует.'),
+    'FR-01-03': ('PARTIAL', 'next/apps/api/src/db.ts', 'Реальная локальная PostgreSQL через Prisma. Отдельные роли и TLS staging требуют проверки.'),
+    'FR-01-04': ('PARTIAL', 'next/migration/updates; next/tools/build_gate.py', 'Исторические обновления есть. Сквозная блокировка всей серии и журнал миграций требуют реализации.'),
+    'FR-01-07': ('PARTIAL', 'next/apps/api/src/openapi.ts; next/tests/smoke.mjs', 'OpenAPI и Swagger для маршрутов состояния. Единый формат и остальные REST-контракты в работе.'),
+    'FR-01-10': ('PARTIAL', 'next/apps/api/src/health.ts; next/tests/smoke.mjs', 'Добавлены live и ready. Проверка реального отказа и восстановления БД остаётся отдельным AT.'),
+    'FR-01-11': ('PARTIAL', 'next/apps/api/src/db.ts; next/apps/api/src/main.ts', 'Есть shutdown hooks и отключение пула. Дренирование фоновых событий требует реализации.'),
+    'FR-34-01': ('PARTIAL', 'next/apps/api/src/health.ts; next/tests/smoke.mjs', 'Проверяются процесс и marker PostgreSQL. Build info, обязательные зависимости и полный AT в работе.'),
+}
+
+
+def registry(sheet):
+    rows = iter(sheet.values)
+    headers = next(rows)
+    return [dict(zip(headers, row)) for row in rows if row[0]]
+
+
+def require(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
+
+def generate():
+    workbook = load_workbook(next(SPEC.glob('*.xlsx')), read_only=True, data_only=True)
+    try:
+        requirements = registry(workbook['FR_SUP'])
+        tests = registry(workbook['DD_OWN'])
+        individual = registry(workbook['FR'])
+    finally:
+        workbook.close()
+    sources = {r['ID']: r for r in requirements}
+    require(len(sources) == len(requirements), 'Duplicate requirements')
+    require(Counter(r['Тип'] for r in requirements) == {'FR': 398, 'SUP': 12}, 'FR/SUP totals differ')
+    require(Counter(r['Тест'].split('-')[0] for r in tests) == {'DD': 53, 'OWN': 20}
+            and len({r['Тест'] for r in tests}) == 73, 'DD/OWN totals differ')
+    catalog = next(SPEC.glob('02_*')).read_text(encoding='utf-8')
+    headings = re.findall(r'^### (FR-\d{2}-\d{2})\s', catalog, re.M)
+    fr_ids = {k for k in sources if FR.fullmatch(k)}
+    require(len(headings) == len(fr_ids) and set(headings) == fr_ids == {r['FR ID'] for r in individual},
+            'FR identifiers differ between catalog and registries')
+
+    architecture = next(SPEC.glob('01_*')).read_text(encoding='utf-8')
+    packages = {key: FR.findall(line) for key, line in re.findall(r'^\*\*(W[123]\.\d) (.+)$', architecture, re.M)}
+    owners = {item: key for key, items in packages.items() for item in items}
+    mvp = {r['ID'] for r in requirements if r['MVP'] == 'Да' and r['Тип'] == 'FR'}
+    require(len(packages) == 14 and len(owners) == 215 and len(owners) == sum(map(len, packages.values()))
+            and set(owners) == mvp, 'Work packages do not match option A')
+    require(Counter(sources[key]['Этап'] for key in mvp) == {'E1': 85, 'E2': 57, 'E3': 73}, 'MVP stage totals differ')
+    require(sum(r['MVP'] == 'Да' and r['Тип'] == 'SUP' for r in requirements) == 7, 'MVP SUP total differs')
+
+    prerequisites = {'G-E0-FOUNDATION': []}
+    previous = 'G-E0-FOUNDATION'
+    for stage in range(1, 4):
+        current = [key for key in packages if key.startswith(f'W{stage}.')]
+        prerequisites.update({key: [previous] for key in current})
+        previous = f'G-E{stage}'
+        prerequisites[previous] = current
+    prerequisites['G-MVP-ACCEPT'] = ['G-E3']
+    for stage, gate in [(4, 'G-MVP-ACCEPT'), (5, 'G-E4'), (6, 'G-E5')]:
+        prerequisites[f'G-E{stage}'] = [gate]
+    tuple(TopologicalSorter(prerequisites).static_order())
+
+    stream = io.StringIO(newline='')
+    writer = csv.writer(stream, delimiter='\t', lineterminator='\n')
+    writer.writerow(['ID', 'Функция', 'Этап', 'MVP A', 'Пакет', 'AT', 'Статус аудита',
+                     'Проверенный путь', 'Обоснование', 'Кандидаты к ревью по модулю', 'DD', 'OWN'])
+    for item in requirements:
+        key = item['ID']
+        module = key.split('-')[1] if key in fr_ids else ''
+        inventory = INVENTORY.get(module, '')
+        status, code, note = REVIEWED.get(key, (
+            'REVIEW_REQUIRED' if inventory or not module else 'NO_TARGET_IMPLEMENTATION_IDENTIFIED',
+            '', 'Индивидуальные доказательства FR/AT ещё не сопоставлены с исходным контрактом.'))
+        writer.writerow([key, item['Название'], item['Этап'], item['MVP'], owners.get(key, ''), item['AT'],
+                         status, code, note, inventory, item['DD (группа)'], item['OWN (группа)']])
+
+    graph = {
+        'verified_baseline': 'f80146e41366c410ffcc35575c2b7b260f91e3d4',
+        'hard_prerequisites': prerequisites,
+        'package_membership': packages,
+        'workbook_capability_dependencies_pending_review': {k: v['Зависимости'] for k, v in sources.items()},
+        'test_links_pending_review': {t['Тест']: t['Основные FR (проектная трассировка)'] for t in tests},
+    }
+    return {
+        DEST / 'trace-222.tsv': stream.getvalue(),
+        DEST / 'dependency-222.json': json.dumps(graph, ensure_ascii=False, indent=2) + '\n',
+    }
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    for path, content in generate().items():
+        if args.check:
+            require(path.read_text(encoding='utf-8') == content, f'Stale generated file: {path.name}')
+        else:
+            path.write_text(content, encoding='utf-8')

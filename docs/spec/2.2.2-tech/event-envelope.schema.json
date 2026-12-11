@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SAURES CRM normalized integration event, proposed internal contract",
+  "type": "object",
+  "required": ["schemaVersion", "type", "connectionId", "deliveryId", "externalEntityType", "externalEntityId", "occurredAt", "payload"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "type": {"type": "string", "minLength": 1, "maxLength": 128},
+    "connectionId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "deliveryId": {"type": "string", "minLength": 1, "maxLength": 256},
+    "externalEntityType": {"type": "string", "minLength": 1, "maxLength": 128},
+    "externalEntityId": {"type": "string", "minLength": 1, "maxLength": 256},
+    "externalVersion": {"type": ["string", "integer", "null"]},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "correlationId": {"type": "string", "maxLength": 128},
+    "payload": {"type": "object", "description": "Validated against type-specific allowlisted schema after envelope validation. No unrestricted production payload."}
+  },
+  "additionalProperties": false
+}

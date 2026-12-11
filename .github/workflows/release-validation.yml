@@ -26,6 +26,10 @@ jobs:
           sudo apt-get install -y nginx openssl ffmpeg
           python -m pip install -r requirements-test-local.txt
           python -m playwright install --with-deps chromium
+      - name: Verify requirements baseline and trace
+        run: |
+          (cd docs/spec/2.2.2-tech && sha256sum --strict -c ../source-222.sha256)
+          python next/tools/spec_trace.py --check
       - name: Run local CRM and reference tests
         run: |
           set -o pipefail

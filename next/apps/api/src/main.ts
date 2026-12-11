@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import {ClientProfileController} from './client-profile';
+import {ApiDocumentationController} from './openapi';
+import {HealthService,PilotHealthController,PlatformHealthController} from './health';
 import {existsSync} from "node:fs";
 import {resolve} from "node:path";
 import {AutomationController} from "./automation";
@@ -13,7 +15,7 @@ import {CustomerAdminController,CustomerAuthController,CustomerController,Custom
 import {CommunicationController} from './communication';
 import {AnalyticsController} from './analytics';
 import {ServiceController} from './service';
-import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,Injectable,Module,NotFoundException,ServiceUnavailableException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
+import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,Injectable,Module,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {DispatchController,PartnerGuard,PartnerAuthController,PartnerController} from './partner';
 import {NestFactory} from '@nestjs/core';
@@ -144,18 +146,6 @@ class Pilot {
  }
  @Patch('orders/:id') async editOrder(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){permit(r,'write');const oid=validate(()=>id(raw)),status=validate(()=>choice(obj(body,['status']).status,orderStatus));return transport(await this.db.$transaction(async tx=>{const old=await tx.order.findUnique({where:{id:oid}});if(!old)throw new NotFoundException();if(old.source!=='manual-pilot'||(old.owner_id!==r.actor.id&&r.actor.role!=='admin'))throw new ForbiddenException('Импортированные и чужие заказы недоступны для изменений');if(old.status==='Отменён'&&status!=='Отменён')throw new ConflictException('Заказ отменён');const changed=await tx.order.updateMany({where:{id:oid,status:old.status},data:{status}});if(!changed.count)throw new ConflictException('Статус изменился');await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'order.status',entity_id:oid}});return{id:oid,status}}))}
 }
-@Controller('api/pilot')
-class HealthController {
- constructor(private db:Database){}
- @Get('health') health(){return {ok:true}}
- @Get('ready') async ready(){
-  try{
-   const mode=await this.db.meta.findUnique({where:{key:'mode'},select:{value:true}});
-   if(mode?.value==='demo')return {ok:true};
-  }catch{/* Return a generic status without database details. */}
-  throw new ServiceUnavailableException('База данных недоступна');
- }
-}
-@Module({controllers:[HealthController,ClientProfileController,AutomationController,DashboardController,AiController,LogisticsController,MessengerController,MailController,IntegrationController,SecurityController,CustomerAdminController,CustomerAuthController,CustomerController,CommunicationController,AnalyticsController,ServiceController,Pilot,AuthController,SalesController,DispatchController,PartnerAuthController,PartnerController],providers:[Database,AuthGuard,PartnerGuard,CustomerGuard]}) class AppModule{}
+@Module({controllers:[ApiDocumentationController,PilotHealthController,PlatformHealthController,ClientProfileController,AutomationController,DashboardController,AiController,LogisticsController,MessengerController,MailController,IntegrationController,SecurityController,CustomerAdminController,CustomerAuthController,CustomerController,CommunicationController,AnalyticsController,ServiceController,Pilot,AuthController,SalesController,DispatchController,PartnerAuthController,PartnerController],providers:[Database,HealthService,AuthGuard,PartnerGuard,CustomerGuard]}) class AppModule{}
 async function main(){requireDemo();const app=await NestFactory.create<NestExpressApplication>(AppModule,{bodyParser:false,logger:['error','warn']});app.use((req:{headers:Record<string,unknown>},res:{setHeader:(name:string,value:string)=>void;statusCode:number;end:(body:string)=>void},next:()=>void)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');const host=req.headers.host,origin=req.headers.origin;if(typeof host!=='string'||!['127.0.0.1:8790','localhost:8790','127.0.0.1:5173','localhost:5173'].includes(host)||(origin!==undefined&&!['http://127.0.0.1:5173','http://localhost:5173','http://127.0.0.1:8790','http://localhost:8790'].includes(String(origin)))){res.statusCode=403;res.end('Forbidden');return}next()});app.useBodyParser('json',{limit:'3mb'});if(process.env.SAURES_PILOT_WEB==='1'){const web=resolve(__dirname,'../../../../web');if(!existsSync(resolve(web,'index.html')))throw Error('Build the web pilot before enabling static serving');app.use((_req:unknown,res:{setHeader:(name:string,value:string)=>void},next:()=>void)=>{res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");next()});app.useStaticAssets(web,{index:'index.html',dotfiles:'deny',fallthrough:true})}app.enableShutdownHooks();await app.listen(8790,'127.0.0.1')}
 main().catch(()=>{console.error('Pilot startup failed. Check local PostgreSQL, schema and demo mode.');process.exit(1)});

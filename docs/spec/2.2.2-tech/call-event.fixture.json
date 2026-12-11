@@ -1,0 +1,1 @@
+{"schemaVersion":1,"type":"call.observed","connectionId":"synthetic-telephony-01","deliveryId":"event-001","externalEntityType":"call","externalEntityId":"call-001","externalVersion":1,"occurredAt":"2026-01-01T10:00:00Z","payload":{"eventKind":"START","direction":"INBOUND","contactPointRef":"synthetic-contact-001"}}

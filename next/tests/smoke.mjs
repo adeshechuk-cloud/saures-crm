@@ -73,3 +73,30 @@ await call('sales/deals/'+deal.id,manager,'PATCH',{...dbody,stage:'Проигр�
 await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,409);
 console.log('Integrated demo sales smoke passed');
 await call('auth/logout',manager,'POST');await call('summary',manager,'GET',undefined,401);console.log('Integrated demo core smoke passed');
+
+await import('./health-api.cjs');
+// W1.1 development contract. The legacy URLs exercise the same service.
+const platform = 'http://127.0.0.1:8790/api/v1/';
+for (const path of ['health/live', 'ready']) {
+  const response = await fetch(platform + path);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), {ok:true});
+  assert.equal((await fetch(platform + path, {headers:{Origin:'https://example.invalid'}})).status, 403);
+}
+const schemaResponse = await fetch(platform + 'openapi.json');
+assert.equal(schemaResponse.status, 200);
+const schema = await schemaResponse.json();
+assert.equal(schema.openapi, '3.0.3');
+assert.deepEqual(Object.keys(schema.paths).sort(), ['/api/v1/health/live','/api/v1/ready']);
+assert.equal(schema.paths['/api/v1/ready'].get.responses[503].content['application/json'].schema.properties.statusCode.enum[0], 503);
+const docs = await fetch(platform + 'docs');
+assert.equal(docs.status, 200);
+assert.match(docs.headers.get('content-security-policy'), /script-src 'self'/);
+assert.match(await docs.text(), /swagger-ui-bundle\.js/);
+for (const asset of ['swagger-ui.css','swagger-ui-bundle.js','init.js']) {
+  const response = await fetch(platform + 'docs/' + asset);
+  assert.equal(response.status, 200);
+  assert((await response.arrayBuffer()).byteLength > 30);
+}
+assert.equal((await fetch(platform + 'docs/package.json')).status, 404);

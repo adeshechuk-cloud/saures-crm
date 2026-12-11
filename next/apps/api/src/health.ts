@@ -1,0 +1,54 @@
+import { Controller, Get, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Database } from './db';
+import { HEALTH_LIVE, HEALTH_READY, VERSIONED_API } from './openapi';
+
+const healthResponse = { ok: true } as const;
+
+@Injectable()
+export class HealthService {
+  constructor(private readonly db: Database) {}
+
+  live() {
+    return healthResponse;
+  }
+
+  async ready() {
+    try {
+      const mode = await this.db.meta.findUnique({ where: { key: 'mode' }, select: { value: true } });
+      if (mode?.value === 'demo') return healthResponse;
+    } catch {
+      // Keep database diagnostics out of the unauthenticated response.
+    }
+    throw new ServiceUnavailableException('База данных недоступна');
+  }
+}
+
+@Controller(VERSIONED_API)
+export class PlatformHealthController {
+  constructor(private readonly health: HealthService) {}
+
+  @Get(HEALTH_LIVE)
+  live() {
+    return this.health.live();
+  }
+
+  @Get(HEALTH_READY)
+  ready() {
+    return this.health.ready();
+  }
+}
+
+@Controller('api/pilot')
+export class PilotHealthController {
+  constructor(private readonly health: HealthService) {}
+
+  @Get('health')
+  live() {
+    return this.health.live();
+  }
+
+  @Get(HEALTH_READY)
+  ready() {
+    return this.health.ready();
+  }
+}

@@ -17,6 +17,18 @@ class LiveBrowser(unittest.TestCase):
         page.get_by_label('Логин').fill(role);page.get_by_label('Пароль').fill(os.environ['PILOT_'+role.upper()+'_PASSWORD']);page.get_by_role('button',name='Войти',exact=True).click()
         expect(page.get_by_role('heading',name='Главная',exact=True)).to_be_visible();expect(page.get_by_role('region',name='Показатели')).to_be_visible(timeout=20000)
         return page
+    def test_local_swagger(self):
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        unexpected = []
+        page.on('request', lambda request: unexpected.append(request.url)
+                if not request.url.startswith('http://127.0.0.1:8790/') else None)
+        response = page.goto('http://127.0.0.1:8790/api/v1/docs')
+        self.assertEqual(response.status, 200)
+        expect(page.get_by_text('/api/v1/health/live', exact=True)).to_be_visible()
+        expect(page.get_by_text('/api/v1/ready', exact=True)).to_be_visible()
+        self.assertEqual(unexpected, [])
+
     def test_manager_live(self):
         p=self.page('manager');expect(p.locator('[data-section=integrations]')).to_have_count(0)
         expect(p.get_by_text('Мои записи',exact=False)).to_be_visible();p.get_by_label('Период').select_option('7');expect(p.get_by_role('region',name='Показатели')).to_be_visible()
