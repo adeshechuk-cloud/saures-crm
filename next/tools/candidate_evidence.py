@@ -116,6 +116,41 @@ def archive_evidence(valid, files, qualification_identity):
     return observed, results
 
 
+def verify_archive_copy(manifest_path: Path, archive_dir: Path):
+    """Check retained bytes against an existing manifest without relying on Actions retention."""
+    payload = manifest_path.read_bytes()
+    expected_sidecar = f'{hashlib.sha256(payload).hexdigest()}  {manifest_path.name}'
+    sidecar = manifest_path.with_name(manifest_path.name + '.sha256')
+    if sidecar.read_text(encoding='utf-8').strip() != expected_sidecar:
+        raise ValueError('Manifest sidecar hash mismatch')
+    evidence = json.loads(payload)
+    if evidence['baseline_sha256'] != PINNED_BASELINE_HASH:
+        raise ValueError('Archived manifest baseline mismatch')
+    recorded = evidence['artifacts']
+    files = {}
+    items = []
+    for item in recorded:
+        ident = item['id']
+        digest = item['github_digest']
+        if type(ident) is not int or ident <= 0 or str(ident) in files or not HASH.fullmatch(digest):
+            raise ValueError('Invalid or duplicate archived artifact identity')
+        files[str(ident)] = archive_dir / f'{ident}.zip'
+        items.append({'id': ident, 'name': item['name'], 'digest': digest})
+    if not ARTIFACTS <= {item['name'] for item in items}:
+        raise ValueError('Archived manifest is missing required artifacts')
+    identity = {
+        'source_commit': evidence['commit'], 'source_tree': evidence['tree'],
+        'ci_run_id': evidence['ci_run_id'], 'lockfile_sha256': evidence['lockfile_sha256'],
+        'spec_manifest_sha256': PINNED_BASELINE_HASH,
+        'synthetic_qualification_passed': evidence['synthetic_ci_ok'],
+        'production_release': False, 'baseline_gate_passed': False,
+    }
+    observed, results = archive_evidence(items, files, identity)
+    if observed != recorded or results != evidence['test_results']:
+        raise ValueError('Archive observations differ from the retained manifest')
+    return len(observed)
+
+
 def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
@@ -214,7 +249,8 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('run_id', type=int)
+    parser.add_argument('run_id', type=int, nargs='?')
+    parser.add_argument('--verify-archive-copy', nargs=2, type=Path, metavar=('MANIFEST', 'ZIP_DIRECTORY'))
     parser.add_argument('--revision', default='HEAD')
     parser.add_argument('--require-gate', action='store_true')
     parser.add_argument('--gate', choices=GATES, default='G-E1')
@@ -222,6 +258,14 @@ if __name__ == '__main__':
     parser.add_argument('--archive', action='append', default=[], metavar='ARTIFACT_ID=FILE')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
+    if args.verify_archive_copy:
+        if args.run_id is not None or args.archive or args.output or args.require_gate:
+            parser.error('offline archive verification must be used on its own')
+        count = verify_archive_copy(*args.verify_archive_copy)
+        print(f'{count} archived ZIPs match the retained manifest')
+        raise SystemExit(0)
+    if args.run_id is None:
+        parser.error('run_id is required for live collection')
     files = {}
     for value in args.archive:
         ident, separator, path = value.partition('=')

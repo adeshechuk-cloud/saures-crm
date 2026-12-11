@@ -1,6 +1,7 @@
 """Defensive checks for artifact identity and parsing."""
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -9,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
-from candidate_evidence import archive_evidence, required_gate_evidence
+from candidate_evidence import archive_evidence, required_gate_evidence, verify_archive_copy
 
 
 class ArchiveEvidenceTests(unittest.TestCase):
@@ -27,6 +28,20 @@ class ArchiveEvidenceTests(unittest.TestCase):
                     'sha256:' + hashlib.sha256(self.path.read_bytes()).hexdigest()}
         records = [artifact, dict(artifact, id=2)] if duplicate else [artifact]
         return archive_evidence(records, {'1': self.path}, self.identity)
+
+    def test_retained_release_archives_and_tamper(self):
+        qualification = Path(__file__).resolve().parents[2] / 'docs/current-qualification'
+        manifest = qualification / 'evidence-085912b.json'
+        archives = qualification / 'archives/085912b'
+        self.assertEqual(verify_archive_copy(manifest, archives), 4)
+        self.assertEqual(verify_archive_copy(qualification / 'evidence-085912b-e0.json', archives), 4)
+        copied = self.path.parent / 'archives'
+        shutil.copytree(archives, copied)
+        item = next(copied.glob('*.zip'))
+        with item.open('ab') as handle:
+            handle.write(b'tampered')
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            verify_archive_copy(manifest, copied)
 
     def test_foundation_uses_design_conditions_without_e1_scope(self):
         scope, tests = required_gate_evidence('G-E0-FOUNDATION')
