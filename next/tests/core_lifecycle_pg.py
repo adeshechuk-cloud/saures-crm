@@ -182,6 +182,21 @@ def test_signals():
     print('SIGTERM, SIGINT, SIGKILL before/after commit, readiness, drain, deadline and replay passed.')
 
 
+def test_signal_during_claim():
+    first = enqueue()
+    with app() as proc:
+        with sql_lock(f'LOCK TABLE {SCHEMA}.outbox IN SHARE MODE'):
+            until(lambda: psql("""SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+                WHERE wait_event_type='Lock' AND query LIKE '%FROM saures_core_dev.claim(%'
+                  AND pid <> pg_backend_pid());""") == 't')
+            proc.send_signal(signal.SIGTERM)
+            until(lambda: http(PORT, READY)[0] == 503)
+        assert proc.wait(timeout=5) == 0
+    assert state(first, 'done'), 'An in-flight claim was abandoned during graceful shutdown'
+    effect(first, 1)
+    receipt(first, 1)
+
+
 def test_replica_and_backoff():
     with app(), app(8791):
         with sql_lock('DO $$ BEGIN PERFORM pg_advisory_xact_lock(1533124402, 222); END $$'):
@@ -274,5 +289,6 @@ time.sleep(60)
 if __name__ == '__main__':
     test_deployment_fence()
     test_signals()
+    test_signal_during_claim()
     test_replica_and_backoff()
     test_external_uncertainty()
