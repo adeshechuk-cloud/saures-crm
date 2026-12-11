@@ -38,6 +38,8 @@ jobs:
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
       - name: Run full gate (includes workspace-smoke and all other API suites)
+        env:
+          SAURES_PG_BINDIR: /usr/lib/postgresql/16/bin
         run: python next/tools/build_gate.py --run --install --pitr
       - name: Rehearse closed staging on an ephemeral runner
         timeout-minutes: 15
