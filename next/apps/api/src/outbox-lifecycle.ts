@@ -29,9 +29,11 @@ export class OutboxLifecycle implements OnApplicationBootstrap {
       ['core.synthetic.projection', {
         id: 'core-runtime-projection',
         schemaVersion: 1,
-        async apply(tx, event) {
-          await tx.$executeRaw`
-            INSERT INTO saures_core_dev.runtime_projection(event_id) VALUES (${event.event_id}::uuid)`;
+        async apply(tx, event, worker) {
+          await tx.$queryRaw`
+            SELECT 1 FROM saures_core_dev.write_runtime_projection(
+              ${event.event_id}::uuid, ${worker}::uuid, ${event.lease_generation}, ${syntheticCoreVersion}::int
+            )`;
         },
       }],
     ]));

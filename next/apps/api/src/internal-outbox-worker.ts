@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 
-export const syntheticCoreVersion = 5;
+export const syntheticCoreVersion = 6;
 
 type Event = {
   event_id: string;
@@ -14,7 +14,7 @@ type Event = {
 type Handler = Readonly<{
   id: string;
   schemaVersion: number;
-  apply(tx: Prisma.TransactionClient, event: Event): Promise<void>;
+  apply(tx: Prisma.TransactionClient, event: Event, worker: string): Promise<void>;
 }>;
 
 /** Opt-in synthetic Core worker without external handlers. */
@@ -59,7 +59,7 @@ export class InternalOutboxWorker {
           SELECT saures_core_dev.receive_internal(
             ${event.event_id}::uuid, ${this.owner}::uuid, ${event.lease_generation}, ${handler.id}, ${syntheticCoreVersion}::int
           ) AS accepted`;
-        if (receipt.accepted) await handler.apply(tx, event);
+        if (receipt.accepted) await handler.apply(tx, event, this.owner);
         if (!await this.finish(tx, event, 'done')) throw new Error('Internal lease expired');
       });
     } catch {

@@ -21,17 +21,18 @@ SUCCESSOR = '10000000-0000-4000-8000-000000000002'
 DONE = '20000000-0000-4000-8000-000000000001'
 EXTERNAL = '20000000-0000-4000-8000-000000000002'
 ACTIVE = '20000000-0000-4000-8000-000000000003'
-VERSION = 5
+VERSION = 6
 
 
 class Rehearsal:
-    def __init__(self):
+    def __init__(self, connection_password=None):
         token = secrets.token_hex(6)
         self.databases = [f'saures_core_{target}_{token}' for target in ('source', 'restore')]
         self.roles = {role: f'saures_core_{role}_{token}'
                       for role in ('owner', 'migrator', 'runtime', 'backup')}
         self.env = {key: value for key, value in os.environ.items() if not key.upper().startswith('PG')}
-        self.env.update(PGPASSWORD=demo_database(os.environ['DATABASE_URL']), PGCONNECT_TIMEOUT='5',
+        password = demo_database(os.environ['DATABASE_URL']) if connection_password is None else connection_password
+        self.env.update(PGPASSWORD=password, PGCONNECT_TIMEOUT='5',
                         PGCLIENTENCODING='UTF8')
         source_port = self.port('SAURES_CORE_REHEARSAL_PORT', '55432')
         restore_port = self.port('SAURES_CORE_REHEARSAL_RESTORE_PORT', source_port)
@@ -90,6 +91,7 @@ class Rehearsal:
         for db, port in self.ports.items():
             self.sql('saures_demo', f"CREATE DATABASE {db} OWNER {owner} TEMPLATE template0;", port=port)
             self.created_databases.append(db)
+            self.sql(db, 'ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;', role='owner')
             self.sql(db, f"""
                 REVOKE ALL ON DATABASE {db} FROM PUBLIC;
                 GRANT CONNECT ON DATABASE {db} TO {self.roles['runtime']}, {self.roles['backup']},
@@ -124,11 +126,12 @@ class Rehearsal:
         runtime = self.roles['runtime']
         self.sql(db, f"""
             GRANT USAGE ON SCHEMA {SCHEMA} TO {runtime};
-            GRANT SELECT, INSERT ON {SCHEMA}.runtime_projection TO {runtime};
+            GRANT SELECT ON {SCHEMA}.runtime_projection TO {runtime};
             GRANT EXECUTE ON FUNCTION {SCHEMA}.require_runtime_version(integer),
               {SCHEMA}.claim_internal(uuid,integer),
               {SCHEMA}.receive_internal(uuid,uuid,bigint,text,integer),
-              {SCHEMA}.finish_internal(uuid,uuid,bigint,text,integer) TO {runtime};
+              {SCHEMA}.finish_internal(uuid,uuid,bigint,text,integer),
+              {SCHEMA}.write_runtime_projection(uuid,uuid,bigint,integer) TO {runtime};
         """, role='owner')
 
     def interrupted_migration(self, db, series, wait_event):
@@ -163,7 +166,7 @@ class Rehearsal:
         self.sql(db, f"""
             INSERT INTO {SCHEMA}.outbox
               (event_id,event_type,schema_version,aggregate_id,aggregate_version,correlation_id,payload,delivery)
-            VALUES ('{event}','test.changed',1,'synthetic',1,'{event}','{{}}','{delivery}');
+            VALUES ('{event}','core.synthetic.projection',1,'synthetic',1,'{event}','{{}}','{delivery}');
         """, role='owner')
 
     def checksums(self, db):
@@ -196,6 +199,7 @@ def test_acl(rehearsal, db):
         f'DELETE FROM {SCHEMA}.migration_history;',
         f"UPDATE {SCHEMA}.outbox SET state = 'done';",
         f'DELETE FROM {SCHEMA}.consumer_receipt;',
+        f"INSERT INTO {SCHEMA}.runtime_projection VALUES ('{DONE}');",
         f"SELECT * FROM {SCHEMA}.claim_unfenced('{WORKER}',false);",
         f"SELECT {SCHEMA}.replay('{DONE}');",
     ):
@@ -204,7 +208,8 @@ def test_acl(rehearsal, db):
         f'DELETE FROM {SCHEMA}.outbox;',
         f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}',{VERSION});",
         f"SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});",
-        f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'restore-check',{VERSION});",
+        f"SELECT {SCHEMA}.write_runtime_projection('{DONE}','{WORKER}',1,{VERSION});",
+        f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'core-runtime-projection',{VERSION});",
     ):
         sql(db, denied, role='backup', fail='permission denied')
     sql(db, f'SELECT * FROM {SCHEMA}.outbox;', role='migrator', fail='permission denied')
@@ -222,13 +227,17 @@ def test_lock_and_backup(rehearsal, work):
     rehearsal.insert(source, DONE, 'internal')
     assert sql(source, f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}', {VERSION});",
                role='runtime') == DONE
+    sql(source, f"SELECT {SCHEMA}.write_runtime_projection('{DONE}','{WORKER}',1,{VERSION});",
+        role='runtime', fail='projection consumer receipt')
+    sql(source, f"SELECT {SCHEMA}.write_runtime_projection('{DONE}','{SUCCESSOR}',1,{VERSION});",
+        role='runtime', fail='active projection lease')
     assert sql(source, f"""
         BEGIN;
-        SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'restore-check',{VERSION});
-        INSERT INTO {SCHEMA}.runtime_projection VALUES ('{DONE}');
+        SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'core-runtime-projection',{VERSION});
+        SELECT 1 FROM {SCHEMA}.write_runtime_projection('{DONE}','{WORKER}',1,{VERSION});
         SELECT {SCHEMA}.finish_internal('{DONE}','{WORKER}',1,'done',{VERSION});
         COMMIT;
-    """, role='runtime').splitlines() == ['t', 't']
+    """, role='runtime').splitlines() == ['t', '1', 't']
     rehearsal.insert(source, ACTIVE, 'internal')
     assert sql(source, f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}', {VERSION});",
                role='runtime') == ACTIVE
@@ -255,7 +264,7 @@ def test_lock_and_backup(rehearsal, work):
 
     series = work / 'upgrade'
     shutil.copytree(SERIES, series)
-    change = series / '006_incompatible.sql'
+    change = series / '007_incompatible.sql'
     change.write_text(f'SELECT pg_sleep(5); CREATE TABLE {SCHEMA}.generation_six (id integer);',
                       encoding='utf-8')
     rehearsal.interrupted_migration(source, series, 'PgSleep')
@@ -308,7 +317,7 @@ def test_lock_and_backup(rehearsal, work):
     assert sql(target, f"SELECT {SCHEMA}.replay('{DONE}');", role='owner') == 't'
     assert sql(target, f"SELECT event_id FROM {SCHEMA}.claim_internal('{SUCCESSOR}',{VERSION});",
                role='runtime') == DONE
-    assert sql(target, f"SELECT {SCHEMA}.receive_internal('{DONE}','{SUCCESSOR}',2,'restore-check',{VERSION});",
+    assert sql(target, f"SELECT {SCHEMA}.receive_internal('{DONE}','{SUCCESSOR}',2,'core-runtime-projection',{VERSION});",
                role='runtime') == 'f'
     target_kind = 'separate PostgreSQL instance' if len(set(rehearsal.ports.values())) == 2 else 'separate database'
     print(f'Restore to {target_kind}, four table counts and SHA-256 checksums, receipt deduplication, stale fencing and external quarantine passed.')

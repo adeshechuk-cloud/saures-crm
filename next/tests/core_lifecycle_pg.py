@@ -105,7 +105,7 @@ def receipt(event, expected):
 
 def active_write():
     return psql("""SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-        WHERE wait_event_type='Lock' AND query LIKE '%INSERT INTO saures_core_dev.runtime_projection%'
+        WHERE wait_event_type='Lock' AND query LIKE '%FROM saures_core_dev.write_runtime_projection%'
           AND pid <> pg_backend_pid());""") == 't'
 
 
