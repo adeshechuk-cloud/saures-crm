@@ -49,3 +49,6 @@ RESET ROLE;
 ALTER ROLE saures_demo LOGIN PASSWORD :'runtime_password';
 COMMIT;
 SQL
+# Physical replication is a separate pg_hba database selector. The image's
+# generic "host all" rule never matches it.
+printf '%s\n' 'host replication saures_stage_backup 172.30.241.0/24 scram-sha-256' >> "$PGDATA/pg_hba.conf"
