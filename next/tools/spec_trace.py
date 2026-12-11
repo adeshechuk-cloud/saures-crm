@@ -64,6 +64,115 @@ REVIEWED = {
 }
 
 
+# Design-time prerequisites for independently testable W1 contracts. Paired
+# interfaces (Auth/Security and Core/observability) are delivered within W1.
+W1_CONTRACT_PREREQUISITES = {
+    'FR-01-01': ('FR-01-02', 'FR-01-03'),
+    'FR-01-02': (),
+    'FR-01-03': ('FR-01-02',),
+    'FR-01-04': ('FR-01-03',),
+    'FR-01-05': ('FR-01-02',),
+    'FR-01-06': ('FR-01-05', 'FR-32-04'),
+    'FR-01-07': ('FR-01-02',),
+    'FR-01-08': ('FR-01-04',),
+    'FR-01-09': ('FR-01-08', 'FR-01-10', 'FR-01-11'),
+    'FR-01-10': ('FR-01-03',),
+    'FR-01-11': ('FR-01-02',),
+    'FR-01-12': ('FR-01-04', 'FR-01-10', 'FR-01-11', 'FR-33-08'),
+    'FR-02-01': ('FR-03-04', 'FR-32-01'),
+    'FR-02-03': ('FR-02-01',),
+    'FR-02-04': ('FR-02-01', 'FR-01-07', 'FR-32-03'),
+    'FR-02-06': ('FR-02-01', 'FR-01-07', 'FR-32-03'),
+    'FR-02-10': ('FR-02-01', 'FR-01-07'),
+    'FR-02-11': ('FR-02-01',),
+    'FR-03-01': ('FR-01-04', 'FR-32-01', 'FR-32-04'),
+    'FR-03-02': ('FR-03-01', 'FR-32-01'),
+    'FR-03-03': ('FR-03-02',),
+    'FR-03-04': ('FR-03-01', 'FR-32-08'),
+    'FR-03-05': ('FR-03-04', 'FR-32-06'),
+    'FR-03-06': ('FR-03-05',),
+    'FR-03-07': ('FR-03-04',),
+    'FR-03-08': ('FR-03-04',),
+    'FR-03-09': ('FR-03-04', 'FR-32-04'),
+    'FR-03-10': ('FR-03-04', 'FR-32-04'),
+    'FR-03-11': ('FR-03-07', 'FR-03-08'),
+    'FR-03-12': ('FR-03-11', 'FR-32-04'),
+    'FR-04-01': ('FR-01-04', 'FR-32-01'),
+    'FR-04-03': ('FR-04-01',),
+    'FR-04-04': ('FR-04-03', 'FR-03-02'),
+    'FR-04-05': ('FR-04-04', 'FR-32-02'),
+    'FR-04-06': ('FR-04-04', 'FR-32-01', 'FR-32-04'),
+    'FR-04-07': ('FR-04-04', 'FR-32-03'),
+    'FR-04-09': ('FR-04-04', 'FR-32-02', 'FR-32-04'),
+    'FR-04-10': ('FR-04-09', 'FR-03-12'),
+    'FR-28-01': ('FR-01-05', 'FR-32-05'),
+    'FR-28-02': ('FR-28-01', 'FR-32-06'),
+    'FR-28-03': ('FR-28-02', 'FR-32-07'),
+    'FR-28-04': ('FR-28-01',),
+    'FR-28-12': ('FR-28-02', 'FR-01-09'),
+    'FR-28-13': ('FR-28-12', 'FR-32-04'),
+    'FR-28-14': ('FR-28-02', 'FR-01-09', 'FR-32-04'),
+    'FR-31-01': ('FR-03-01', 'FR-01-02'),
+    'FR-31-02': ('FR-03-02', 'FR-03-12', 'FR-04-06'),
+    'FR-31-03': ('FR-32-01', 'FR-32-04'),
+    'FR-31-04': ('FR-01-06', 'FR-31-09'),
+    'FR-31-05': ('FR-31-01', 'FR-32-04'),
+    'FR-31-06': ('FR-31-05', 'FR-32-03'),
+    'FR-31-07': ('FR-31-05',),
+    'FR-31-09': ('FR-32-04',),
+    'FR-31-10': ('FR-01-11', 'FR-31-09'),
+    'FR-31-11': ('FR-31-10', 'FR-01-12', 'FR-34-01'),
+    'FR-32-01': ('FR-01-04',),
+    'FR-32-02': ('FR-32-01',),
+    'FR-32-03': ('FR-32-02',),
+    'FR-32-04': ('FR-01-04',),
+    'FR-32-05': ('FR-32-01', 'FR-32-04', 'FR-32-06'),
+    'FR-32-06': ('FR-01-02',),
+    'FR-32-07': ('FR-01-02',),
+    'FR-32-08': ('FR-01-07',),
+    'FR-32-09': ('FR-32-02', 'FR-32-04', 'FR-32-08'),
+    'FR-32-10': ('FR-32-02', 'FR-32-04'),
+    'FR-32-11': (),
+    'FR-32-12': ('FR-32-04', 'FR-34-10'),
+    'FR-33-01': ('FR-32-06', 'FR-32-10'),
+    'FR-33-02': ('FR-33-01', 'FR-01-03'),
+    'FR-33-03': ('FR-33-02',),
+    'FR-33-04': ('FR-33-01', 'FR-32-09'),
+    'FR-33-06': ('FR-33-01', 'FR-32-07'),
+    'FR-33-07': ('FR-33-02', 'FR-33-04', 'FR-33-06'),
+    'FR-33-08': ('FR-33-03', 'FR-33-07'),
+    'FR-33-09': ('FR-33-08',),
+    'FR-33-10': ('FR-33-02', 'FR-34-08'),
+    'FR-34-01': ('FR-01-10',),
+    'FR-34-02': ('FR-01-07',),
+    'FR-34-03': ('FR-01-03',),
+    'FR-34-04': ('FR-01-01',),
+    'FR-34-05': ('FR-01-09', 'FR-32-02'),
+    'FR-34-07': ('FR-32-07', 'FR-33-07'),
+    'FR-34-08': ('FR-01-07',),
+    'FR-34-09': ('FR-01-08', 'FR-34-08'),
+    'FR-34-10': ('FR-34-01', 'FR-34-02', 'FR-34-05', 'FR-34-07'),
+}
+
+EARLY_CAPABILITIES = {
+    'FR-22-04': {
+        'stage': 'E2', 'fullStage': 'E4', 'owner': 'Equipment',
+        'scope': 'Базовая команда Site без телеметрии',
+        'consumerIds': ['FR-07-03'],
+        'earlyTests': ['DD-11', 'DD-12', 'DD-29'],
+        'contract': '../integration-contracts.md#ранние-внутренние-контракты',
+        'prerequisites': ['FR-32-02'],
+    },
+    'FR-11-10': {
+        'stage': 'E1', 'fullStage': 'E3', 'owner': 'Documents',
+        'scope': 'Начальный контракт защищённой файловой загрузки',
+        'consumerIds': ['FR-33-04', 'SUP-03'],
+        'contract': '../integration-contracts.md#ранние-внутренние-контракты',
+        'prerequisites': ['FR-32-09'],
+    },
+}
+
+
 def registry(sheet):
     rows = iter(sheet.values)
     headers = next(rows)
@@ -102,6 +211,15 @@ def generate():
             and set(owners) == mvp, 'Work packages do not match option A')
     require(Counter(sources[key]['Этап'] for key in mvp) == {'E1': 85, 'E2': 57, 'E3': 73}, 'MVP stage totals differ')
     require(sum(r['MVP'] == 'Да' and r['Тип'] == 'SUP' for r in requirements) == 7, 'MVP SUP total differs')
+    require(set(W1_CONTRACT_PREREQUISITES) == {key for key in mvp if sources[key]['Этап'] == 'E1'},
+            'The individual W1 graph must cover every E1 requirement')
+    require(all(target in W1_CONTRACT_PREREQUISITES for deps in W1_CONTRACT_PREREQUISITES.values()
+                for target in deps), 'W1 graph has an unavailable prerequisite')
+    tuple(TopologicalSorter(W1_CONTRACT_PREREQUISITES).static_order())
+    for key, capability in EARLY_CAPABILITIES.items():
+        require(sources[key]['Этап'] == capability['fullStage'] and
+                capability['stage'] < capability['fullStage'], f'Incorrect early capability stage: {key}')
+
 
     prerequisites = {'G-E0-FOUNDATION': []}
     previous = 'G-E0-FOUNDATION'
@@ -129,6 +247,12 @@ def generate():
     reviewed.update({
         'FR-01-04': ('PARTIAL', 'next/tools/core_migrate.py; next/tests/core_dev_pg.py',
                      'Журнал и общий fence импорта и worker проверяются в изолированной схеме. Целевой staging и upgrade открыты.'),
+        'FR-01-07': ('PARTIAL', 'next/apps/api/src/openapi.ts; next/tests/smoke.mjs',
+                     'OpenAPI для health/readiness и синтетической admin-диагностики. Единый формат ошибок и остальные REST-контракты открыты.'),
+        'FR-01-10': ('PARTIAL', 'next/apps/api/src/health.ts; next/tests/core_lifecycle_pg.py',
+                     'Процессные тесты различают liveness и readiness во время drain; матрица обязательных зависимостей и staging AT открыты.'),
+        'FR-01-11': ('PARTIAL', 'next/apps/api/src/shutdown.ts; next/tests/core_lifecycle_pg.py',
+                     'Проверен ограниченный drain синтетического worker перед отключением Prisma. Остальные фоновые задачи и staging AT открыты.'),
         'FR-01-05': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts; next/tests/smoke.mjs',
                      'Синтетический статический реестр Core проверяет missing ID, повтор и цикл. Полный состав модулей открыт.'),
         'FR-01-06': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts',
@@ -161,27 +285,13 @@ def generate():
         'verified_baseline': 'f80146e41366c410ffcc35575c2b7b260f91e3d4',
         'hard_prerequisites': prerequisites,
         'package_membership': packages,
-        'early_capabilities': {
-            'FR-22-04': {'stage': 'E2', 'scope': 'Базовая команда Site через владельца Equipment'},
-            'FR-11-10': {'stage': 'E1', 'scope': 'Начальный контракт защищённой файловой загрузки'},
-        },
+        'early_capabilities': EARLY_CAPABILITIES,
         'optional_only_under_owner_cr_for_option_b': {
             'n8n': [f'FR-16-{i:02}' for i in (1, 2, 3, 5, 6, 7, 8, 9)],
             'administration': ['FR-31-04', 'FR-31-08', 'FR-31-11'],
             'analytics': ['FR-05-10', 'FR-19-03', 'FR-19-05', 'FR-19-11'],
         },
-        'individual_w1_contract_edges': {
-            'FR-01-05': ['FR-01-01'],
-            'FR-01-06': ['FR-01-05', 'FR-32-04'],
-            'FR-01-08': ['FR-01-04'],
-            'FR-01-09': ['FR-01-08', 'FR-01-10', 'FR-01-11'],
-            'FR-34-05': ['FR-01-09', 'FR-32-02'],
-            'FR-03-03': ['FR-03-02'],
-            'FR-03-06': ['FR-03-05'],
-            'FR-28-12': ['FR-28-02', 'FR-01-09'],
-            'FR-28-14': ['FR-28-02', 'FR-01-09'],
-            'FR-34-09': ['FR-01-08', 'FR-34-08'],
-        },
+        'individual_w1_contract_edges': W1_CONTRACT_PREREQUISITES,
         'workbook_capability_dependencies_pending_review': {k: v['Зависимости'] for k, v in sources.items()},
         'test_links_pending_review': {t['Тест']: t['Основные FR (проектная трассировка)'] for t in tests},
     }
