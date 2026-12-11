@@ -22,9 +22,14 @@ class ReleasePipeline(unittest.TestCase):
             self.assertEqual(chromium_options(),{'executable_path':'/usr/bin/chromium'})
     def test_workflow_inventory_and_no_auto_publication(self):
         w=(ROOT/'.github/workflows/release-validation.yml').read_text(encoding='utf-8')
-        for f in ('target-core-pilot.yml','pilot-backup-restore.yml','windows-desktop.yml','tauri-pilot-windows.yml'):
+        for f in ('target-core-pilot.yml','pilot-backup-restore.yml'):
             self.assertIn('./.github/workflows/'+f,w)
             self.assertIn('  workflow_call:',(ROOT/'.github/workflows'/f).read_text(encoding='utf-8'))
+        for f in ('windows-desktop.yml','tauri-pilot-windows.yml'):
+            self.assertNotIn('./.github/workflows/'+f,w)
+            self.assertFalse((ROOT/'.github/workflows'/f).exists())
+            self.assertTrue((ROOT/'docs/archive/workflows'/f).is_file())
+        self.assertIn("'baseline_gate_passed':False",w)
         self.assertIn("'production_release':False",w)
         self.assertNotIn('contents: write',w)
         b=(ROOT/'BUILD-WINDOWS.ps1').read_text(encoding='utf-8')

@@ -55,8 +55,11 @@ assert.equal((await call('sales/leads/'+lead.id+'/convert',manager,'POST',dbody,
 await call('sales/deals/'+deal.id,manager,'PATCH',dbody);
 assert.equal((await call('sales/deals/'+deal.id,manager)).tasks.length,1);
 await call('sales/deals/'+deal.id,viewer,'PATCH',dbody,403);
+assert(!(await call('sales/leads',viewer)).some(l=>l.id===lead.id));
+assert(!(await call('sales/deals',viewer)).some(d=>d.id===deal.id));
+await call('sales/deals/'+deal.id,viewer,'GET',undefined,404);
 const qbody={title:'Демо КП',tier:'dealer',valid_until:'2099-12-31',terms:'Тест',items:[{product_id:product.id,quantity:'3',discount_bp:'1500'}]};
-const quote=await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,201);assert.equal(quote.total,'25500');assert.equal(quote.status,'На согласовании');
+const quote=await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,201);assert.equal(quote.total,'25500');assert.equal(quote.status,'На согласовании');await call('sales/quotes/'+quote.id,viewer,'GET',undefined,404);
 await call('sales/quotes/'+quote.id+'/order',manager,'POST',undefined,409);
 await call('sales/quotes/'+quote.id+'/decision',manager,'POST',{status:'Готово'},403);
 await call('sales/quotes/'+quote.id+'/decision',admin,'POST',{status:'Готово'},201);

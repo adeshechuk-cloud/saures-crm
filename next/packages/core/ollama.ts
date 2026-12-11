@@ -1,6 +1,6 @@
 import {validateCandidate,kinds} from './ai';
 const endpoint='http://127.0.0.1:11434/api/chat',maxBytes=131072;
-export const ollamaModel=(v:unknown)=>{if(typeof v!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,100}$/.test(v)||/cloud|remote/i.test(v))throw Error('Configure an installed local demo model');return v};
+export const ollamaModel=(v:unknown)=>{if(typeof v!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,100}$/.test(v)||/cloud|remote|openai|chatgpt|(?:^|[\/:_.-])gpt(?:[\d\/:_.-]|$)/i.test(v))throw Error('Configure an installed local demo model');return v};
 const labels=['потребность','оборудование','срок','количество','стоимость','договорённость','прочее'];
 const schema={type:'object',additionalProperties:false,required:['kind','summary','next_action','facts','draft'],properties:{kind:{type:'string',enum:[...kinds]},summary:{type:'string',maxLength:2000},next_action:{type:'string',maxLength:250},facts:{type:'array',minItems:1,maxItems:12,items:{type:'object',additionalProperties:false,required:['label','quote'],properties:{label:{type:'string',enum:labels},quote:{type:'string',maxLength:1000}}}},draft:{type:'string',maxLength:5000}}};
 export async function localCandidate(text:string,model:string,fetcher:typeof fetch=fetch){

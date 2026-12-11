@@ -1,5 +1,5 @@
 # Synthetic candidate qualification only. No publication or production deployment.
-name: SAURES CRM — unified candidate qualification
+name: SAURES CRM — Web Only candidate qualification
 on:
   workflow_dispatch:
   push:
@@ -49,13 +49,9 @@ jobs:
     uses: ./.github/workflows/target-core-pilot.yml
   postgres-recovery:
     uses: ./.github/workflows/pilot-backup-restore.yml
-  windows-local:
-    uses: ./.github/workflows/windows-desktop.yml
-  windows-target-shell:
-    uses: ./.github/workflows/tauri-pilot-windows.yml
   qualification:
     if: always()
-    needs: [local-regression, target, postgres-recovery, windows-local, windows-target-shell]
+    needs: [local-regression, target, postgres-recovery]
     runs-on: ubuntu-24.04
     steps:
       - name: Record actual CI job results
@@ -68,8 +64,8 @@ jobs:
           result = {k:v['result'] for k,v in jobs.items()}
           passed = all(v == 'success' for v in result.values())
           report = {'source_commit': os.environ['GITHUB_SHA'], 'synthetic_jobs':result,
-                    'synthetic_qualification_passed':passed, 'production_release':False,
-                    'remaining_external_acceptance':['full scope and parity', 'signed installers and OS acceptance', 'authorized provider integrations', 'live migration', 'independent security and user acceptance']}
+                    'synthetic_qualification_passed':passed, 'production_release':False, 'baseline_gate_passed':False, 'baseline':'2.2.1 / 2.2.2-TECH proposed',
+                    'remaining_external_acceptance':['full scope and parity', 'web-only staging, ACL/Party/dedup and baseline FR verification', 'authorized provider integrations', 'live migration', 'independent security and user acceptance']}
           with open('qualification.json','w',encoding='utf-8') as f: json.dump(report,f,indent=2)
           print(json.dumps(report,indent=2))
           if not passed: raise SystemExit(1)

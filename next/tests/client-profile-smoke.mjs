@@ -5,6 +5,7 @@ async function call(path,token,method='GET',body,status=200){const res=await fet
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
 const admin=await log('admin'),manager=await log('manager'),viewer=await log('viewer');const fields={name:'DEMO PROFILE OWNER',kind:'Организация',city:'Демо',status:'Активный'};
 const own=await call('clients',manager,'POST',fields,201),foreign=await call('clients',admin,'POST',{...fields,name:'DEMO PROFILE FOREIGN'},201);const url='clients/'+own.id+'/profile',other='clients/'+foreign.id+'/profile';
+await call('clients/'+foreign.id,manager,'PATCH',fields,404);
 await call(url,null,'GET',undefined,401);await call(url,viewer,'GET',undefined,403);await call(other,manager,'GET',undefined,404);
 assert.deepEqual(await call(url+'/duplicates',manager),{candidates:[],truncated:false});
 const contact={name:'Демо-контакт',position:'Инженер',phone:'',email:'demo@example.invalid',messenger:'',notes:''};
