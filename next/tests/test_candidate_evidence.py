@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
-from candidate_evidence import archive_evidence
+from candidate_evidence import archive_evidence, required_gate_evidence
 
 
 class ArchiveEvidenceTests(unittest.TestCase):
@@ -27,6 +27,14 @@ class ArchiveEvidenceTests(unittest.TestCase):
                     'sha256:' + hashlib.sha256(self.path.read_bytes()).hexdigest()}
         records = [artifact, dict(artifact, id=2)] if duplicate else [artifact]
         return archive_evidence(records, {'1': self.path}, self.identity)
+
+    def test_foundation_uses_design_conditions_without_e1_scope(self):
+        scope, tests = required_gate_evidence('G-E0-FOUNDATION')
+        self.assertIn('Threat Model and ACL', scope)
+        self.assertIn('applicable E0 decisions', scope)
+        self.assertFalse(any(item.startswith('FR-') for item in scope))
+        self.assertEqual(tests, [])
+        self.assertEqual(required_gate_evidence('G-E2'), ([], []))
 
     def test_bound_qualification_report(self):
         name = 'saures-qualification-result'

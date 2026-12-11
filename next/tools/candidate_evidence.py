@@ -18,6 +18,11 @@ JOBS = {'local-regression', 'target / core', 'postgres-recovery / backup-restore
 PINNED_BASELINE_HASH = '3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a'
 ARTIFACTS = {'saures-local-regression-evidence', 'saures-build-gate-evidence', 'saures-qualification-result'}
 HASH = re.compile(r'sha256:[a-f0-9]{64}')
+# CR-2.2-GOV section 4 defines these design conditions independently of E1 FR.
+FOUNDATION_CONDITIONS = (
+    'baseline', 'W1/FR graph', 'applicable ADR', 'environment structure',
+    'Threat Model and ACL', 'applicable E0 decisions', 'blocker register',
+)
 
 
 def command(*args):
@@ -54,6 +59,15 @@ def requirements():
     if not scope_ids or not test_ids:
         raise ValueError('Canonical E1 scope is empty')
     return sorted(scope_ids), sorted(test_ids)
+
+
+def required_gate_evidence(gate):
+    if gate == 'G-E0-FOUNDATION':
+        return list(FOUNDATION_CONDITIONS), []
+    if gate != 'G-E1':
+        return [], []
+    scope_ids, test_ids = requirements()
+    return scope_ids, sorted({*test_ids, 'B01', 'NFR-07', 'NFR-09', 'NFR-10', 'NFR-11', 'NFR-12'})
 
 
 def read_archive_report(bundle, filename):
@@ -130,9 +144,12 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         blockers.append('REQUIRED_ARTIFACT_DIGEST_MISSING')
     synthetic_ci_ok = not blockers
     # Gate closure needs external provenance. A checked-in self-report cannot satisfy it.
-    blockers.extend(['REVIEW_PENDING', 'E0_INDIVIDUAL_DEPENDENCIES_AND_ADR_OPEN',
-                     'E1_STAGING_SECURITY_AND_NFR_OPEN'])
-    scope_ids, test_ids = requirements()
+    blockers.extend(['REVIEW_PENDING', 'E0_INDIVIDUAL_DEPENDENCIES_AND_ADR_OPEN'])
+    if gate != 'G-E0-FOUNDATION':
+        blockers.append('E1_STAGING_SECURITY_AND_NFR_OPEN')
+    if gate not in {'G-E0-FOUNDATION', 'G-E1'}:
+        blockers.append('REQUESTED_GATE_SCOPE_NOT_EVALUATED')
+    scope_ids, test_ids = required_gate_evidence(gate)
     lockfile_hash = digest('next/package-lock.json')
     qualification_identity = {
         'source_commit': commit, 'source_tree': git_tree, 'ci_run_id': run_id,
@@ -141,9 +158,6 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'baseline_gate_passed': False,
     }
     artifacts, results = archive_evidence(valid, archives or {}, qualification_identity)
-    # E1 technical readiness includes infrastructure checks from the architecture:
-    # full business-scale performance and browser profiles remain later gate evidence.
-    test_ids = sorted({*test_ids, 'B01', 'NFR-07', 'NFR-09', 'NFR-10', 'NFR-11', 'NFR-12'})
     successful_report = any(r.get('stage') == 'FULL_GATE' and r.get('status') == 'PASSED' for r in results)
     successful_report &= not any(r.get('status') == 'FAILED' for r in results)
     verification_paths = {
