@@ -133,7 +133,7 @@ class Gate:
                     except subprocess.TimeoutExpired:proc.kill();proc.wait()
                 raw.seek(0);(self.logdir/(name+'-api.log')).write_text(self.redact(raw.read().decode('utf-8','replace')),encoding='utf-8')
 
-def execute(mode,install):
+def execute(mode,install, *, pitr=False):
     if mode=='prepare' and not sys.stdout.isatty():raise GateError('Prepare mode requires a local interactive terminal for generated demo passwords')
     check=preflight();env=os.environ.copy()
     if sys.version_info<(3,10) or not check['node_version'] or int(check['node_version'].lstrip('v').split('.')[0])<22 or not check['tools']['npm']:
@@ -196,6 +196,8 @@ def execute(mode,install):
         if mode=='full':
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
+            if pitr:
+                g.command('core-pitr-postgres',[sys.executable,'tests/core_pitr_pg.py'],timeout=180)
             g.command('core-dev-worker',[node,'--test','tests/core-worker-pg.cjs'],timeout=60)
         for i,role in enumerate(ROLES,1):
             g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
@@ -224,10 +226,11 @@ def execute(mode,install):
         g.record({'full':'FULL_GATE','prepare':'DEMO_PREPARED','build':'BUILD_GATE'}[mode],'FAILED',str(e));return 1
 
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);mode=parser.add_mutually_exclusive_group();mode.add_argument('--check',action='store_true');mode.add_argument('--build-only',action='store_true');mode.add_argument('--run',action='store_true');mode.add_argument('--prepare',action='store_true',help='Build and prepare a fresh disposable local demo; print new demo passwords once');parser.add_argument('--install',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);mode=parser.add_mutually_exclusive_group();mode.add_argument('--check',action='store_true');mode.add_argument('--build-only',action='store_true');mode.add_argument('--run',action='store_true');mode.add_argument('--prepare',action='store_true',help='Build and prepare a fresh disposable local demo; print new demo passwords once');parser.add_argument('--install',action='store_true');parser.add_argument('--pitr',action='store_true',help='Include the POSIX physical PostgreSQL recovery rehearsal in --run');args=parser.parse_args()
+    if args.pitr and not args.run:parser.error('--pitr requires --run')
     if not (args.build_only or args.run or args.prepare):
         if args.install:parser.error('--install requires --build-only, --run or --prepare')
         print(json.dumps(preflight(),indent=2));return 0
-    try:return execute('full' if args.run else 'prepare' if args.prepare else 'build',args.install)
+    try:return execute('full' if args.run else 'prepare' if args.prepare else 'build',args.install,pitr=args.pitr)
     except GateError as e:print('BLOCKED:',e,file=sys.stderr);return 2
 if __name__=='__main__':sys.exit(main())

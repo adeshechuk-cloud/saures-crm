@@ -30,15 +30,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install PostgreSQL client and real browser test runtime
+      - name: Install PostgreSQL server, client and browser test runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-16 ffmpeg
+          sudo apt-get install -y postgresql-16 postgresql-client-16 ffmpeg
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
       - name: Run full gate (includes workspace-smoke and all other API suites)
-        run: python next/tools/build_gate.py --run --install
+        run: python next/tools/build_gate.py --run --install --pitr
       - name: Verify the committed dependency graph against npm advisories
         if: always()
         working-directory: next
