@@ -108,6 +108,7 @@ const diagnostics = await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer 
 assert.equal(diagnostics.status, 200);
 assert.match(diagnostics.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
 assert.deepEqual(await diagnostics.json(), {
+  queue:{state:'disabled',counts:null},
   scope:'synthetic-core',
   dependencyOrder:['database','health','auth','core-diagnostics'],
   featureFlags:{liveModelTransport:false,genericHttpTransport:false,externalDispatch:false},

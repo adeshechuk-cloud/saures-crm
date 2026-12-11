@@ -19,12 +19,18 @@ BOOTSTRAP = r"""
 SET search_path = pg_catalog;
 SET lock_timeout = '15s';
 SET statement_timeout = '45s';
-SELECT pg_advisory_lock(1533124402, 223);
+SELECT pg_advisory_lock(1533124402, 222);
 DO $guard$
 BEGIN
  IF current_database() <> 'saures_demo' OR current_user <> 'saures_demo'
     OR (SELECT value FROM saures_pilot.meta WHERE key = 'mode') IS DISTINCT FROM 'demo' THEN
    RAISE EXCEPTION 'Core prototype requires the dedicated synthetic CRM database';
+ END IF;
+ IF to_regclass('saures_core_dev.outbox') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM saures_core_dev.outbox
+                WHERE state = 'leased' AND lease_until > clock_timestamp()) THEN
+     RAISE EXCEPTION 'Core migration blocked by a live outbox lease';
+   END IF;
  END IF;
 END
 $guard$;
@@ -114,7 +120,7 @@ BEGIN
  END IF;
 END
 $verify$;
-""" + ''.join(changes) + '\nSELECT pg_advisory_unlock(1533124402, 223);\n'
+""" + ''.join(changes) + '\nSELECT pg_advisory_unlock(1533124402, 222);\n'
 
 
 def apply(url: str, directory: Path = SERIES) -> None:

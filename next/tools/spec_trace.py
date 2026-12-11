@@ -128,15 +128,15 @@ def generate():
 
     reviewed.update({
         'FR-01-04': ('PARTIAL', 'next/tools/core_migrate.py; next/tests/core_dev_pg.py',
-                     'Журнал и сессионная блокировка проверены в изолированной схеме. Целевой staging и исторический upgrade открыты.'),
+                     'Журнал и общий fence импорта и worker проверяются в изолированной схеме. Целевой staging и upgrade открыты.'),
         'FR-01-05': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts; next/tests/smoke.mjs',
                      'Синтетический статический реестр Core проверяет missing ID, повтор и цикл. Полный состав модулей открыт.'),
         'FR-01-06': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts',
                      'Публикуются закрывающие флаги без записи настроек. Версии, зависимости и аудит изменения открыты.'),
         'FR-01-08': ('PARTIAL', 'next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py',
                      'Атомарность на синтетической операции и неизменяемость envelope проверены. Доменные интеграции открыты.'),
-        'FR-01-09': ('PARTIAL', 'next/migration/core-dev/002_outbox_transitions.sql; next/tests/core_dev_pg.py',
-                     'Lease, generation, replay, DLQ и UNKNOWN проверены. Worker lifecycle и сверка провайдеров открыты.'),
+        'FR-01-09': ('PARTIAL', 'next/apps/api/src/outbox-lifecycle.ts; next/tests/core_lifecycle_pg.py',
+                     'Проверяются lifecycle, lease, replay, DLQ, UNKNOWN. Утверждённый deployment и сверка провайдеров открыты.'),
         'FR-34-05': ('PARTIAL', 'next/migration/core-dev/003_queue_metrics.sql; next/tests/core_dev_pg.py',
                      'Счётчики и возраст очереди доступны в прототипе. Сбор, пороги и алармы остаются открыты.'),
         'FR-34-08': ('PARTIAL', 'next/apps/api/src/request-evidence.ts',

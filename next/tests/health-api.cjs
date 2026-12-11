@@ -8,7 +8,7 @@ test('database failures and foreign markers leave liveness intact and readiness 
     async () => ({ value: 'production' }),
     async () => null,
   ]) {
-    const service = new HealthService({ meta: { findUnique } });
+    const service = new HealthService({ meta: { findUnique } }, {draining:false});
     assert.deepEqual(service.live(), { ok: true });
     await assert.rejects(service.ready(), error => {
       assert.equal(error.getStatus(), 503);

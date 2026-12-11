@@ -1,4 +1,5 @@
 import { Controller, Get, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { OutboxLifecycle } from './outbox-lifecycle';
 import { Database } from './db';
 import { HEALTH_LIVE, HEALTH_READY, VERSIONED_API } from './openapi';
 
@@ -6,16 +7,17 @@ const healthResponse = { ok: true } as const;
 
 @Injectable()
 export class HealthService {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database, private readonly outbox: OutboxLifecycle) {}
 
   live() {
     return healthResponse;
   }
 
   async ready() {
+    if (this.outbox.draining) throw new ServiceUnavailableException('Приложение завершает работу');
     try {
       const mode = await this.db.meta.findUnique({ where: { key: 'mode' }, select: { value: true } });
-      if (mode?.value === 'demo') return healthResponse;
+      if (mode?.value === 'demo' && !this.outbox.draining) return healthResponse;
     } catch {
       // Keep database diagnostics out of the unauthenticated response.
     }

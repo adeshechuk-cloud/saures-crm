@@ -20,3 +20,5 @@ Before enabling: accountScope, method/path, auth, idempotency, reconciliation, r
 ## Runtime development boundary
 
 The current CRM does not wire a model client, generic HTTP adapter or n8n trigger. Startup rejects excluded AI-provider settings, live model activation and unapproved integration transport settings. Rules and reviewed manual candidates remain available. Treat a local model process or webhook adapter as an external trust boundary until the build, model origin and network controls are independently verified.
+
+The isolated mock records one accepted effect in a separate SQLite database and then kills the synthetic caller before acknowledgement. An expired external lease moves to UNKNOWN. Automatic retry and replay are refused. Provider reconciliation remains outside the enabled runtime.

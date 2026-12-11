@@ -1,4 +1,6 @@
 import { Controller, ForbiddenException, Get, Req, UseGuards } from '@nestjs/common';
+import { Database } from './db';
+import { OutboxLifecycle } from './outbox-lifecycle';
 import { AuthGuard, Request } from './auth';
 import { CORE_DIAGNOSTICS, VERSIONED_API } from './openapi';
 
@@ -38,10 +40,23 @@ const order = dependencyOrder(modules);
 @Controller(VERSIONED_API)
 @UseGuards(AuthGuard)
 export class CoreDiagnosticsController {
+  constructor(private readonly db: Database, private readonly outbox: OutboxLifecycle) {}
+
   @Get(CORE_DIAGNOSTICS)
-  diagnostics(@Req() request: Request) {
+  async diagnostics(@Req() request: Request) {
     if (request.actor.role !== 'admin') throw new ForbiddenException();
+    const state = this.outbox.status;
+    let counts: {state: string; events: number}[] | null = null;
+    if (state === 'polling' || state === 'draining') {
+      try {
+        counts = await this.db.$queryRaw<{state: string; events: number}[]>`
+          SELECT state, events::integer FROM saures_core_dev.queue_metrics ORDER BY state`;
+      } catch {
+        // Queue details can be unavailable during database recovery.
+      }
+    }
     return {
+      queue: {state, counts},
       scope: 'synthetic-core',
       dependencyOrder: order,
       featureFlags: {

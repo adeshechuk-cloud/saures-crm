@@ -41,18 +41,27 @@ export class InternalOutboxWorker {
     await this.active;
   }
 
+  private async transaction<T>(act: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.db.$transaction(async tx => {
+      const [fence] = await tx.$queryRaw<{ locked: boolean }[]>`
+        SELECT pg_try_advisory_xact_lock_shared(1533124402, 222) AS locked`;
+      if (!fence.locked) throw new Error('Core migration in progress');
+      return act(tx);
+    });
+  }
+
   private async dispatch() {
     const [event] = await this.db.$queryRaw<Event[]>`
       SELECT event_id, event_type, schema_version, lease_generation, payload
       FROM saures_core_dev.claim(${this.owner}::uuid, true)`;
-    if (!event) return false;
+    if (!event || this.stopping) return false;
 
     try {
       const handler = this.handlers.get(event.event_type);
       if (!handler || handler.schemaVersion !== event.schema_version) {
         throw new Error('Unregistered internal event contract');
       }
-      await this.db.$transaction(async tx => {
+      await this.transaction(async tx => {
         const [receipt] = await tx.$queryRaw<{ accepted: boolean }[]>`
           SELECT saures_core_dev.receive(
             ${event.event_id}::uuid, ${this.owner}::uuid, ${event.lease_generation}, ${handler.id}
@@ -62,7 +71,7 @@ export class InternalOutboxWorker {
       });
     } catch {
       // The former business transaction has rolled back before requesting a retry.
-      await this.finish(this.db, event, 'retry');
+      await this.transaction(tx => this.finish(tx, event, 'retry'));
     }
     return true;
   }

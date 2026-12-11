@@ -47,7 +47,7 @@ def test_migrations():
     assert psql(f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Fresh synthetic database required'
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: apply(URL), range(2)))
-    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '3')
+    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '4')
     history = psql(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;')
     apply(URL)
     check(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;', history)
@@ -59,15 +59,16 @@ def test_migrations():
         first.write_text(first.read_text() + '\n-- changed after apply\n')
         psql(render(series), fail='Core migration history differs')
         shutil.copyfile(SERIES / first.name, first)
-        third = series / '004_fault.sql'
+        third = series / '005_fault.sql'
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer); SELECT 1 / 0;')
         psql(render(series), fail='division by zero')
         check(f"SELECT to_regclass('{SCHEMA}.fault_marker') IS NULL;", 't')
-        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '3')
+        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '4')
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer);')
         psql(render(series))
-        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '4')
+        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '5')
         psql(render(), fail='Core migration history differs')
+        psql(f'DROP TABLE {SCHEMA}.fault_marker; DELETE FROM {SCHEMA}.migration_history WHERE version=5;')
     print('Migration concurrency, stable rerun, changed hash, rollback, recovery and older manifest rejected.')
 
 
@@ -92,6 +93,7 @@ def test_outbox():
     assert sorted(claims) == ['', f'{EVENT}|1'], claims
     previous = WORKER if claims[0] else OTHER
     successor = OTHER if previous == WORKER else WORKER
+    psql(render(), fail='Core migration blocked by a live outbox lease')
     psql(f"UPDATE {SCHEMA}.outbox SET lease_until=clock_timestamp()-interval '1 second' WHERE event_id='{EVENT}';")
     assert finish(EVENT, previous, 1, 'done') == 'f'
     assert claim(successor) == ''

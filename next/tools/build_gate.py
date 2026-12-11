@@ -2,7 +2,7 @@
 No external provider is contacted; --install may contact npm. Never deletes a DB.
 """
 from __future__ import annotations
-import argparse, contextlib, importlib.util, json, os, secrets, shutil, socket, subprocess, sys, tempfile, time
+import argparse, contextlib, importlib.util, json, os, secrets, shlex, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qsl, unquote, quote
 from urllib.request import urlopen
@@ -107,7 +107,7 @@ class Gate:
         (self.logdir/'report.json').write_text(json.dumps(self.stages,ensure_ascii=False,indent=2),encoding='utf-8')
         print(f'{status}: {name}',flush=True)
     def command(self,name,args,cwd=NEXT,env=None,timeout=300):
-        self.record(name,'RUNNING')
+        self.record(name,'RUNNING',shlex.join(map(str,args)))
         try:
             p=subprocess.run(args,cwd=cwd,env=env or self.env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout,encoding='utf-8',errors='replace')
             out=self.redact(p.stdout or '')
@@ -144,7 +144,7 @@ def execute(mode,install):
         if mode=='full' and not check['playwright']:raise GateError('Install Python playwright and Chromium before full gate')
         ensure_free_port()
     else: env['DATABASE_URL']='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_demo?schema=saures_pilot'
-    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0')
+    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0', SAURES_SYNTHETIC_OUTBOX='0', SAURES_PILOT_PORT='8790')
     for role in ROLES: env['PILOT_'+role+'_PASSWORD']=secrets.token_urlsafe(24)
     logdir=NEXT/'.build-gate'/('run-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3));g=Gate(env,logdir)
     print('Evidence:',logdir,flush=True)
@@ -158,6 +158,7 @@ def execute(mode,install):
                 g.command('npm-ci-verify',[npm,'ci','--no-audit','--no-fund'],timeout=600)
         elif check['missing_direct_dependencies']: raise GateError('Missing dependencies; install them first or use --install')
         g.command('local-tests',[npm,'run','test:all-local'])
+        g.command('gate-policy-tests',[sys.executable,'tests/test_gate_policy.py'])
         g.command('full-build',[npm,'run','build'],timeout=600)
         if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
         if mode=='build':g.record('BUILD_GATE','PASSED','No PostgreSQL or browser tests executed');return 0
@@ -209,6 +210,7 @@ def execute(mode,install):
             for role in ROLES: print(role.lower()+': '+env['PILOT_'+role+'_PASSWORD'],flush=True)
             print('Start with next/START-TARGET-PILOT.ps1 (Windows) or SAURES_PILOT_DEMO=1 SAURES_PILOT_WEB=1 node next/dist/api/apps/api/src/main.js (from project root).',flush=True)
             return 0
+        g.command('core-lifecycle-postgres',[sys.executable,'tests/core_lifecycle_pg.py'],timeout=160)
         for suite in SUITES:
             with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
         with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)

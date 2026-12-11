@@ -36,9 +36,21 @@ const document = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['scope', 'dependencyOrder', 'featureFlags'],
+                  required: ['scope', 'dependencyOrder', 'featureFlags', 'queue'],
                   properties: {
                     scope: { type: 'string', enum: ['synthetic-core'] },
+                    queue: {
+                      type: 'object', required: ['state', 'counts'],
+                      properties: {
+                        state: { type: 'string', enum: ['disabled', 'polling', 'backoff', 'draining'] },
+                        counts: {
+                          type: 'array', nullable: true, items: {
+                            type: 'object', required: ['state', 'events'],
+                            properties: { state: { type: 'string' }, events: { type: 'integer', minimum: 0 } },
+                          },
+                        },
+                      },
+                    },
                     dependencyOrder: { type: 'array', items: { type: 'string' } },
                     featureFlags: { type: 'object', additionalProperties: { type: 'boolean', enum: [false] } },
                   },

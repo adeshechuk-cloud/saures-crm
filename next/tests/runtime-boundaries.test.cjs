@@ -22,14 +22,14 @@ test('runtime API and core have no direct outbound HTTP client or model wiring',
   const forbidden = /^(?:node:)?(?:https|net|tls|http2|undici|axios|openai|@openai\/.*|n8n|langchain)$/i;
   for (const file of sourcesToCheck) {
     const tree = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
-    function moduleName(name) {
+    function moduleName(name, typeOnly = false) {
       assert(!forbidden.test(name) && !/(?:^|\/)ollama(?:\.js)?$/i.test(name), file);
-      assert(!/^(?:node:)?http$/.test(name) || file.endsWith('request-evidence.ts'), file);
+      assert(!/^(?:node:)?http$/.test(name) || typeOnly, file);
     }
     function visit(node) {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
         const name = node.moduleSpecifier;
-        if (name && ts.isStringLiteral(name)) moduleName(name.text);
+        if (name && ts.isStringLiteral(name)) moduleName(name.text, ts.isImportDeclaration(node) && node.importClause?.isTypeOnly);
       }
       if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
         const name = node.expression.getText(tree);
@@ -45,5 +45,5 @@ test('runtime API and core have no direct outbound HTTP client or model wiring',
     visit(tree);
   }
   const packages = require('../package-lock.json').packages;
-  assert(!Object.keys(packages).some(name => /\/(?:@openai\/|openai$|n8n$|langchain$)/i.test(name)));
+  assert(!Object.keys(packages).some(name => /\/(?:@openai\/|@azure\/openai$|@langchain\/|openai$|n8n$|langchain$)/i.test(name)));
 });
