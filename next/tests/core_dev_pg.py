@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -43,6 +44,37 @@ def insert(event, delivery='internal'):
       VALUES ('{event}','test.changed',1,'synthetic',1,'{event}','{{}}','{delivery}');"""
 
 
+def interrupt_following_migration(series):
+    sixth = series / '006_resume.sql'
+    sixth.write_text(f'SELECT pg_sleep(2); CREATE TABLE {SCHEMA}.resume_marker (id integer);')
+    env = {**ENV, 'PGAPPNAME': 'saures-migration-fault-test'}
+    with subprocess.Popen(CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, encoding='utf-8', env=env) as process:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            result = pool.submit(process.communicate, render(series), 20)
+            try:
+                for _ in range(50):
+                    if psql("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE "
+                            "application_name='saures-migration-fault-test' "
+                            "AND wait_event='PgSleep');") == 't':
+                        break
+                    time.sleep(.025)
+                else:
+                    raise AssertionError('Migration did not reach the crash checkpoint')
+                check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '5')
+                check("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE "
+                      "application_name='saures-migration-fault-test';", 't')
+                result.result(timeout=5)
+                assert process.returncode not in (0, None)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+    check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NULL;", 't')
+    psql(render(series))
+    check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '6')
+    check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NOT NULL;", 't')
+
+
 def test_migrations():
     assert psql(f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Fresh synthetic database required'
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -67,9 +99,11 @@ def test_migrations():
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer);')
         psql(render(series))
         check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '5')
+        interrupt_following_migration(series)
         psql(render(), fail='Core migration history differs')
-        psql(f'DROP TABLE {SCHEMA}.fault_marker; DELETE FROM {SCHEMA}.migration_history WHERE version=5;')
-    print('Migration concurrency, stable rerun, changed hash, rollback, recovery and older manifest rejected.')
+        psql(f'DROP TABLE {SCHEMA}.fault_marker, {SCHEMA}.resume_marker;'
+             f' DELETE FROM {SCHEMA}.migration_history WHERE version IN (5,6);')
+    print('Migration concurrency, stable rerun, changed hash, rollback, crash after commit, resume and older manifest rejected.')
 
 
 def claim(worker):

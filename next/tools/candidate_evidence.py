@@ -1,20 +1,21 @@
 """Collect observed CI evidence. Inspection never authorizes promotion."""
 import argparse
-import csv
-import zipfile
-
-from gate_policy import gate_findings
 import hashlib
 import json
 import re
 import subprocess
+import zipfile
+from datetime import datetime
 from pathlib import Path
+
+from gate_policy import GATES, INTENTS, Observations, gate_findings, report_digest
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = 'adeshechuk-cloud/saures-crm'
 BASELINE = 'b1baad77f2b131219fb73721f49da4419726df3c'
 WORKFLOW = '.github/workflows/release-validation.yml'
 JOBS = {'local-regression', 'target / core', 'postgres-recovery / backup-restore', 'qualification'}
+PINNED_BASELINE_HASH = '3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a'
 ARTIFACTS = {'saures-local-regression-evidence', 'saures-build-gate-evidence', 'saures-qualification-result'}
 HASH = re.compile(r'sha256:[a-f0-9]{64}')
 
@@ -32,22 +33,27 @@ def digest(path):
 
 
 def requirements():
-    with (ROOT / 'docs/spec/trace-222.tsv').open(encoding='utf-8', newline='') as source:
-        rows = list(csv.DictReader(source, delimiter='\t'))
-    relevant = [row for row in rows if row['Этап'] == 'E1' and row['MVP A'] == 'Да']
-    scope_ids = sorted({row['ID'] for row in relevant})
-    test_ids = sorted({row['AT'] for row in relevant if row['AT']})
-    # DD/OWN stage declarations are canonical in the immutable workbook.
     from openpyxl import load_workbook
     spec = ROOT / 'docs/spec/2.2.2-tech'
     workbook = load_workbook(next(spec.glob('*.xlsx')), read_only=True, data_only=True)
     try:
+        table = iter(workbook['FR_SUP'].values)
+        headers = next(table)
+        scope_ids, test_ids = set(), set()
+        for row in table:
+            record = dict(zip(headers, row))
+            if record['Этап'] == 'E1' and record['MVP'] == 'Да':
+                scope_ids.add(record['ID'])
+                if record['AT']:
+                    test_ids.add(record['AT'])
         for row in list(workbook['DD_OWN'].values)[1:]:
             if row[0] and row[1] == 'E1':
-                test_ids.append(row[0])
+                test_ids.add(row[0])
     finally:
         workbook.close()
-    return scope_ids, sorted(set(test_ids))
+    if not scope_ids or not test_ids:
+        raise ValueError('Canonical E1 scope is empty')
+    return sorted(scope_ids), sorted(test_ids)
 
 
 def archive_evidence(valid, files):
@@ -73,20 +79,24 @@ def archive_evidence(valid, files):
     return observed, results
 
 
-def collect(run_id, revision, archives=None):
+def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
     if command('git', 'rev-parse', 'HEAD') != commit or command('git', 'status', '--porcelain'):
         raise ValueError('A clean checkout of the exact evidence revision is required')
     subprocess.run(['sha256sum', '--strict', '-c', '../source-222.sha256'],
                    cwd=ROOT / 'docs/spec/2.2.2-tech', check=True, stdout=subprocess.DEVNULL, timeout=20)
+    if digest('docs/spec/source-222.sha256') != PINNED_BASELINE_HASH:
+        raise ValueError('Specification manifest differs from the pinned baseline')
     run = api(f'runs/{run_id}')
     expected_run = (commit, 'release-candidate', WORKFLOW, 'completed', 'success')
     actual_run = tuple(run.get(field) for field in ('head_sha', 'head_branch', 'path', 'status', 'conclusion'))
     jobs = api(f'runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')['jobs']
     required = {job['name']: job for job in jobs if job['name'] in JOBS}
     artifacts = api(f'runs/{run_id}/artifacts?per_page=100')['artifacts']
-    valid = [item for item in artifacts if not item['expired'] and HASH.fullmatch(item.get('digest') or '')]
+    valid = [item for item in artifacts if not item['expired']
+             and item['created_at'] >= run['run_started_at']
+             and HASH.fullmatch(item.get('digest') or '')]
     blockers = []
     if actual_run != expected_run:
         blockers.append('CI_SHA_BRANCH_WORKFLOW_OR_CONCLUSION_MISMATCH')
@@ -101,12 +111,27 @@ def collect(run_id, revision, archives=None):
                      'E1_STAGING_SECURITY_AND_NFR_OPEN'])
     scope_ids, test_ids = requirements()
     artifacts, results = archive_evidence(valid, archives or {})
+    # E1 technical readiness includes infrastructure checks from the architecture:
+    # full business-scale performance and browser profiles remain later gate evidence.
+    test_ids = sorted({*test_ids, 'B01', 'NFR-07', 'NFR-09', 'NFR-10', 'NFR-11', 'NFR-12'})
+    successful_report = any(r.get('stage') == 'FULL_GATE' and r.get('status') == 'PASSED' for r in results)
+    successful_report &= not any(r.get('status') == 'FAILED' for r in results)
+    lockfile_hash = digest('next/package-lock.json')
+    observed = Observations(
+        commit, git_tree, PINNED_BASELINE_HASH, run_id, run['run_attempt'], synthetic_ci_ok,
+        datetime.fromisoformat(run['updated_at'].replace('Z', '+00:00')),
+        tuple((a['id'], a['github_digest'], a['downloaded_sha256']) for a in artifacts),
+        tuple(scope_ids), tuple(test_ids), lockfile_hash,
+        report_digest(results) if successful_report else None,
+    )
     evidence = {
         'baseline': BASELINE,
         'baseline_id': '2.2.1 FINAL / 2.2.2-TECH',
         'baseline_sha256': digest('docs/spec/source-222.sha256'),
         'mvp_option': 'A-provisional',
         'stage': 'E1/W1.1 synthetic',
+        'requested_gate': gate,
+        'intent': intent,
         'scopeIds': scope_ids,
         'requiredTestIds': test_ids,
         'environment': {'profile': 'disposable synthetic PostgreSQL / GitHub Actions',
@@ -118,7 +143,7 @@ def collect(run_id, revision, archives=None):
         'n_a_reasons': {},
         'commit': commit,
         'tree': git_tree,
-        'lockfile_sha256': digest('next/package-lock.json'),
+        'lockfile_sha256': lockfile_hash,
         'source_manifest_sha256': digest('docs/spec/source-222.sha256'),
         'ci_run_id': run_id,
         'ci_attempt': run['run_attempt'],
@@ -129,7 +154,7 @@ def collect(run_id, revision, archives=None):
         'open_gates': ['G-E0-FOUNDATION', 'G-E1'],
         'blockers': blockers,
     }
-    evidence['findings'] = gate_findings(evidence, scope_ids + test_ids)
+    evidence['findings'] = gate_findings(evidence, observed, gate=gate, intent=intent)
     return evidence
 
 
@@ -138,6 +163,8 @@ if __name__ == '__main__':
     parser.add_argument('run_id', type=int)
     parser.add_argument('--revision', default='HEAD')
     parser.add_argument('--require-gate', action='store_true')
+    parser.add_argument('--gate', choices=GATES, default='G-E1')
+    parser.add_argument('--intent', choices=INTENTS, default='technical')
     parser.add_argument('--archive', action='append', default=[], metavar='ARTIFACT_ID=FILE')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
@@ -147,10 +174,13 @@ if __name__ == '__main__':
         if not separator or not ident.isdecimal() or not path or ident in files:
             parser.error('expected unique ARTIFACT_ID=FILE')
         files[ident] = Path(path)
-    evidence = collect(args.run_id, args.revision, files)
+    evidence = collect(args.run_id, args.revision, files, gate=args.gate, intent=args.intent)
+    serialized = json.dumps(evidence, ensure_ascii=False, indent=2) + '\n'
     if args.output:
-        with args.output.open('x', encoding='utf-8') as stream:
-            json.dump(evidence, stream, ensure_ascii=False, indent=2)
-            stream.write('\n')
-    print(json.dumps(evidence, ensure_ascii=False, indent=2))
+        payload = serialized.encode('utf-8')
+        with args.output.open('xb') as stream:
+            stream.write(payload)
+        with args.output.with_name(args.output.name + '.sha256').open('x', encoding='utf-8') as stream:
+            stream.write(f'{hashlib.sha256(payload).hexdigest()}  {args.output.name}\n')
+    print(serialized, end='')
     raise SystemExit(2 if (args.require_gate and evidence['findings']) or not evidence['synthetic_ci_ok'] else 0)

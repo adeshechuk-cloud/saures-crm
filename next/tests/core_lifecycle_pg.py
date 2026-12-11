@@ -50,9 +50,9 @@ def http(port, route, data=None, token=None):
 
 
 @contextlib.contextmanager
-def app(port=PORT):
+def app(port=PORT, grace_ms=3500):
     env = {**os.environ, 'SAURES_SYNTHETIC_OUTBOX': '1', 'SAURES_PILOT_PORT': str(port),
-           'SAURES_PILOT_HTTP_LOG': '1'}
+           'SAURES_PILOT_HTTP_LOG': '1', 'SAURES_SYNTHETIC_GRACE_MS': str(grace_ms)}
     with tempfile.TemporaryFile() as logs:
         with subprocess.Popen(['node', 'dist/api/apps/api/src/main.js'], env=env, stdout=logs,
                               stderr=subprocess.STDOUT) as proc:
@@ -147,12 +147,15 @@ def test_signals():
             until(lambda: state(pending, 'done'))
 
     for sig in (signal.SIGTERM, signal.SIGKILL):
-        with app() as proc:
+        with app(grace_ms=900) as proc:
             with sql_lock(f'LOCK TABLE {SCHEMA}.runtime_projection IN ACCESS EXCLUSIVE MODE'):
                 event = enqueue()
                 until(active_write)
+                started = time.monotonic()
                 proc.send_signal(sig)
                 assert proc.wait(timeout=6) == (1 if sig == signal.SIGTERM else -signal.SIGKILL)
+                if sig == signal.SIGTERM:
+                    assert .65 <= time.monotonic() - started < 3, 'Configured grace was not applied'
             effect(event, 0)
             receipt(event, 0)
         expedite(event, 'leased')

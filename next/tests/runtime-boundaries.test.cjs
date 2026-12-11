@@ -19,7 +19,7 @@ test('runtime API and core have no direct outbound HTTP client or model wiring',
     ...sources(path.join(root, 'apps/api/src')),
     ...sources(path.join(root, 'packages/core')).filter(file => path.basename(file) !== 'ollama.ts'),
   ];
-  const forbidden = /^(?:node:)?(?:https|net|tls|http2|undici|axios|openai|@openai\/.*|n8n|langchain)$/i;
+  const forbidden = /^(?:node:)?(?:https|net|tls|http2|dns(?:\/promises)?|child_process|undici|axios|node-fetch|got|openai|@openai\/.*|@azure\/openai|n8n|langchain)$/i;
   for (const file of sourcesToCheck) {
     const tree = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
     function moduleName(name, typeOnly = false) {
@@ -27,6 +27,11 @@ test('runtime API and core have no direct outbound HTTP client or model wiring',
       assert(!/^(?:node:)?http$/.test(name) || typeOnly, file);
     }
     function visit(node) {
+      // Reject references as well as direct calls to catch aliases of global transports.
+      if (ts.isIdentifier(node)) assert(!['fetch', 'WebSocket', 'XMLHttpRequest'].includes(node.text), file);
+      if (ts.isElementAccessExpression(node) && ts.isStringLiteral(node.argumentExpression)) {
+        assert(!['fetch', 'WebSocket', 'XMLHttpRequest'].includes(node.argumentExpression.text), file);
+      }
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
         const name = node.moduleSpecifier;
         if (name && ts.isStringLiteral(name)) moduleName(name.text, ts.isImportDeclaration(node) && node.importClause?.isTypeOnly);
