@@ -10,6 +10,7 @@
 !next/packages/**
 !next/tools/
 !next/tools/*.py
+!next/tools/build_ui.cjs
 !next/migration/
 !next/migration/**
 !deploy/
