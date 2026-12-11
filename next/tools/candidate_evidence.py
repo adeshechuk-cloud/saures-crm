@@ -56,22 +56,45 @@ def requirements():
     return sorted(scope_ids), sorted(test_ids)
 
 
-def archive_evidence(valid, files):
+def read_archive_report(bundle, filename):
+    matches = [item for item in bundle.infolist() if Path(item.filename).name == filename]
+    if len(matches) != 1 or matches[0].file_size > 1024**2:
+        raise ValueError(f'Expected one bounded {filename} in CI archive')
+    return json.loads(bundle.read(matches[0]))
+
+
+def archive_evidence(valid, files, qualification_identity):
     observed = []
     results = []
+    available_names = [item['name'] for item in valid if item['name'] in ARTIFACTS]
+    if len(set(available_names)) != len(available_names):
+        raise ValueError('Ambiguous required artifact name in CI run')
     for item in valid:
         archive = files.get(str(item['id']))
         local = None
         if archive:
             with archive.open('rb') as handle:
                 local = hashlib.file_digest(handle, 'sha256').hexdigest()
-            if 'sha256:' + local != item['digest']:
-                raise ValueError(f'Artifact digest mismatch: {item["id"]}')
-            if item['name'] == 'saures-build-gate-evidence':
-                with zipfile.ZipFile(archive) as bundle:
-                    for member in bundle.infolist():
-                        if Path(member.filename).name == 'report.json' and member.file_size <= 1024**2:
-                            results.extend(json.loads(bundle.read(member)))
+                if 'sha256:' + local != item['digest']:
+                    raise ValueError(f'Artifact digest mismatch: {item["id"]}')
+                handle.seek(0)
+                with zipfile.ZipFile(handle) as bundle:
+                    if item['name'] == 'saures-build-gate-evidence':
+                        results = read_archive_report(bundle, 'report.json')
+                        if not isinstance(results, list) or any(
+                            not isinstance(row, dict)
+                            or not isinstance(row.get('stage'), str)
+                            or row.get('status') not in {'RUNNING', 'PASSED', 'FAILED'}
+                            for row in results
+                        ):
+                            raise ValueError('Invalid build-gate result structure')
+                    if item['name'] == 'saures-qualification-result':
+                        report = read_archive_report(bundle, 'qualification.json')
+                        if not isinstance(report, dict) or any(
+                            type(report.get(key)) is not type(value) or report[key] != value
+                            for key, value in qualification_identity.items()
+                        ):
+                            raise ValueError('Qualification report identity or outcome mismatch')
         observed.append({'id': item['id'], 'name': item['name'],
                          'github_digest': item['digest'], 'downloaded_sha256': local})
     if set(files) - {str(item['id']) for item in valid}:
@@ -110,13 +133,19 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
     blockers.extend(['REVIEW_PENDING', 'E0_INDIVIDUAL_DEPENDENCIES_AND_ADR_OPEN',
                      'E1_STAGING_SECURITY_AND_NFR_OPEN'])
     scope_ids, test_ids = requirements()
-    artifacts, results = archive_evidence(valid, archives or {})
+    lockfile_hash = digest('next/package-lock.json')
+    qualification_identity = {
+        'source_commit': commit, 'source_tree': git_tree, 'ci_run_id': run_id,
+        'lockfile_sha256': lockfile_hash, 'spec_manifest_sha256': PINNED_BASELINE_HASH,
+        'synthetic_qualification_passed': synthetic_ci_ok, 'production_release': False,
+        'baseline_gate_passed': False,
+    }
+    artifacts, results = archive_evidence(valid, archives or {}, qualification_identity)
     # E1 technical readiness includes infrastructure checks from the architecture:
     # full business-scale performance and browser profiles remain later gate evidence.
     test_ids = sorted({*test_ids, 'B01', 'NFR-07', 'NFR-09', 'NFR-10', 'NFR-11', 'NFR-12'})
     successful_report = any(r.get('stage') == 'FULL_GATE' and r.get('status') == 'PASSED' for r in results)
     successful_report &= not any(r.get('status') == 'FAILED' for r in results)
-    lockfile_hash = digest('next/package-lock.json')
     observed = Observations(
         commit, git_tree, PINNED_BASELINE_HASH, run_id, run['run_attempt'], synthetic_ci_ok,
         datetime.fromisoformat(run['updated_at'].replace('Z', '+00:00')),
@@ -147,6 +176,13 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'source_manifest_sha256': digest('docs/spec/source-222.sha256'),
         'ci_run_id': run_id,
         'ci_attempt': run['run_attempt'],
+        'candidate_verification_files': {
+            path: digest(path) for path in (
+                WORKFLOW, '.github/workflows/target-core-pilot.yml',
+                '.github/workflows/pilot-backup-restore.yml', 'next/tools/build_gate.py',
+                'next/tools/gate_policy.py', 'next/tools/candidate_evidence.py',
+            )
+        },
         'jobs': [{'id': j['id'], 'name': j['name'], 'conclusion': j['conclusion']} for j in required.values()],
         'artifacts': artifacts,
         'synthetic_ci_ok': synthetic_ci_ok,

@@ -159,6 +159,7 @@ def execute(mode,install):
         elif check['missing_direct_dependencies']: raise GateError('Missing dependencies; install them first or use --install')
         g.command('local-tests',[npm,'run','test:all-local'])
         g.command('gate-policy-tests',[sys.executable,'tests/test_gate_policy.py'])
+        g.command('candidate-evidence-tests',[sys.executable,'tests/test_candidate_evidence.py'])
         g.command('full-build',[npm,'run','build'],timeout=600)
         if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
         if mode=='build':g.record('BUILD_GATE','PASSED','No PostgreSQL or browser tests executed');return 0

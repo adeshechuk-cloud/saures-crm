@@ -1,0 +1,56 @@
+"""Defensive checks for artifact identity and parsing."""
+import hashlib
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+
+from candidate_evidence import archive_evidence
+
+
+class ArchiveEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / 'ci.zip'
+        self.identity = {'source_commit': 'expected', 'production_release': False}
+
+    def collect(self, name, entries, *, digest=None, duplicate=False):
+        with zipfile.ZipFile(self.path, 'w') as archive:
+            for filename, record in entries:
+                archive.writestr(filename, json.dumps(record))
+        artifact = {'id': 1, 'name': name, 'digest': digest or
+                    'sha256:' + hashlib.sha256(self.path.read_bytes()).hexdigest()}
+        records = [artifact, dict(artifact, id=2)] if duplicate else [artifact]
+        return archive_evidence(records, {'1': self.path}, self.identity)
+
+    def test_bound_qualification_report(self):
+        name = 'saures-qualification-result'
+        observed, results = self.collect(name, [('qualification.json', self.identity)])
+        self.assertEqual(len(observed), 1)
+        self.assertEqual(results, [])
+        for field, value in [('source_commit', 'different'), ('production_release', True)]:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'identity'):
+                self.collect(name, [('qualification.json', dict(self.identity, **{field: value}))])
+
+    def test_archive_digest_and_uniqueness(self):
+        name = 'saures-build-gate-evidence'
+        report = [{'stage': 'FULL_GATE', 'status': 'PASSED'}]
+        entries = [('run/report.json', report)]
+        self.assertEqual(self.collect(name, entries)[1], report)
+        with self.assertRaisesRegex(ValueError, 'digest mismatch'):
+            self.collect(name, entries, digest='sha256:' + '0' * 64)
+        with self.assertRaisesRegex(ValueError, 'Ambiguous'):
+            self.collect(name, entries, duplicate=True)
+        with self.assertRaisesRegex(ValueError, 'one bounded'):
+            self.collect(name, entries + [('other/report.json', report)])
+        with self.assertRaisesRegex(ValueError, 'structure'):
+            self.collect(name, [('run/report.json', {'stage': 'FULL_GATE'})])
+
+
+if __name__ == '__main__':
+    unittest.main()
