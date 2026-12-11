@@ -115,6 +115,17 @@ def generate():
         prerequisites[f'G-E{stage}'] = [gate]
     tuple(TopologicalSorter(prerequisites).static_order())
 
+    reviewed = dict(REVIEWED)
+    with (DEST / 'review-e1.tsv').open(encoding='utf-8', newline='') as source:
+        for row in csv.DictReader(source, delimiter='\t'):
+            key = row['ID']
+            require(key not in reviewed, f'Duplicate audit record: {key}')
+            reviewed[key] = (row['Статус аудита'], row['Проверенный путь'], row['Обоснование'])
+            for path in row['Проверенный путь'].split('; '):
+                require((ROOT / path).exists(), f'Invalid audit source for {key}: {path}')
+    require(set(reviewed) == {key for key in mvp if sources[key]['Этап'] == 'E1'},
+            'Individual review must cover all 85 E1 FR for option A')
+
     stream = io.StringIO(newline='')
     writer = csv.writer(stream, delimiter='\t', lineterminator='\n')
     writer.writerow(['ID', 'Функция', 'Этап', 'MVP A', 'Пакет', 'AT', 'Статус аудита',
@@ -123,7 +134,7 @@ def generate():
         key = item['ID']
         module = key.split('-')[1] if key in fr_ids else ''
         inventory = INVENTORY.get(module, '')
-        status, code, note = REVIEWED.get(key, (
+        status, code, note = reviewed.get(key, (
             'REVIEW_REQUIRED' if inventory or not module else 'NO_TARGET_IMPLEMENTATION_IDENTIFIED',
             '', 'Индивидуальные доказательства FR/AT ещё не сопоставлены с исходным контрактом.'))
         writer.writerow([key, item['Название'], item['Этап'], item['MVP'], owners.get(key, ''), item['AT'],
