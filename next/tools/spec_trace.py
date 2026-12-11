@@ -56,7 +56,7 @@ REVIEWED = {
     'FR-01-01': ('PARTIAL', 'next/tools/build_gate.py', 'Синтетический запуск существует. Серверный релиз и повторный staging deploy требуют проверки.'),
     'FR-01-02': ('PARTIAL', 'next/apps/api/src/db.ts', 'Проверяются адрес и marker демо-БД, запрещённая AI-конфигурация. Полная схема окружений отсутствует.'),
     'FR-01-03': ('PARTIAL', 'next/apps/api/src/db.ts', 'Реальная локальная PostgreSQL через Prisma. Отдельные роли и TLS staging требуют проверки.'),
-    'FR-01-04': ('PARTIAL', 'next/migration/updates; next/tools/build_gate.py', 'Исторические обновления есть. Сквозная блокировка всей серии и журнал миграций требуют реализации.'),
+    'FR-01-04': ('PARTIAL', 'next/migration/initialize_guard.sql; next/tools/build_gate.py; next/tests/concurrent_demo_import.py', 'Синтетический первичный импорт сериализован. Журнал и безопасная серия обновлений остаются в работе.'),
     'FR-01-07': ('PARTIAL', 'next/apps/api/src/openapi.ts; next/tests/smoke.mjs', 'OpenAPI и Swagger для маршрутов состояния. Единый формат и остальные REST-контракты в работе.'),
     'FR-01-10': ('PARTIAL', 'next/apps/api/src/health.ts; next/tests/smoke.mjs', 'Добавлены live и ready. Проверка реального отказа и восстановления БД остаётся отдельным AT.'),
     'FR-01-11': ('PARTIAL', 'next/apps/api/src/db.ts; next/apps/api/src/main.ts', 'Есть shutdown hooks и отключение пула. Дренирование фоновых событий требует реализации.'),
@@ -133,6 +133,15 @@ def generate():
         'verified_baseline': 'f80146e41366c410ffcc35575c2b7b260f91e3d4',
         'hard_prerequisites': prerequisites,
         'package_membership': packages,
+        'early_capabilities': {
+            'FR-22-04': {'stage': 'E2', 'scope': 'Базовая команда Site через владельца Equipment'},
+            'FR-11-10': {'stage': 'E1', 'scope': 'Начальный контракт защищённой файловой загрузки'},
+        },
+        'optional_only_under_owner_cr_for_option_b': {
+            'n8n': [f'FR-16-{i:02}' for i in (1, 2, 3, 5, 6, 7, 8, 9)],
+            'administration': ['FR-31-04', 'FR-31-08', 'FR-31-11'],
+            'analytics': ['FR-05-10', 'FR-19-03', 'FR-19-05', 'FR-19-11'],
+        },
         'workbook_capability_dependencies_pending_review': {k: v['Зависимости'] for k, v in sources.items()},
         'test_links_pending_review': {t['Тест']: t['Основные FR (проектная трассировка)'] for t in tests},
     }

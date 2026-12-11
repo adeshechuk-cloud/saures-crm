@@ -322,6 +322,39 @@
       "FR-35-10"
     ]
   },
+  "early_capabilities": {
+    "FR-22-04": {
+      "stage": "E2",
+      "scope": "Базовая команда Site через владельца Equipment"
+    },
+    "FR-11-10": {
+      "stage": "E1",
+      "scope": "Начальный контракт защищённой файловой загрузки"
+    }
+  },
+  "optional_only_under_owner_cr_for_option_b": {
+    "n8n": [
+      "FR-16-01",
+      "FR-16-02",
+      "FR-16-03",
+      "FR-16-05",
+      "FR-16-06",
+      "FR-16-07",
+      "FR-16-08",
+      "FR-16-09"
+    ],
+    "administration": [
+      "FR-31-04",
+      "FR-31-08",
+      "FR-31-11"
+    ],
+    "analytics": [
+      "FR-05-10",
+      "FR-19-03",
+      "FR-19-05",
+      "FR-19-11"
+    ]
+  },
   "workbook_capability_dependencies_pending_review": {
     "FR-01-01": "конфигурация, PostgreSQL, CI",
     "FR-01-02": "конфигурация, PostgreSQL, CI",

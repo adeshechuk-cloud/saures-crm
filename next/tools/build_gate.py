@@ -179,8 +179,14 @@ def execute(mode,install):
             profile_sql=Path(tmp)/'profiles.sql'
             g.command('export-profiles',[sys.executable,'migration/export_profiles.py',str(source),str(profile_sql)])
             import_sql=Path(tmp)/'atomic-import.sql'
-            prepare_atomic_import(import_sql,sql,NEXT/'migration/core.sql',profile_sql)
-            g.command('import-demo-atomically',psql+['--single-transaction','-f',str(import_sql)],env=pg_env)
+            guard = NEXT/'migration/initialize_guard.sql'
+            prepare_atomic_import(import_sql,guard,sql,NEXT/'migration/core.sql',profile_sql)
+            import_command = psql+['--single-transaction','-f',str(import_sql)]
+            if mode=='full':
+                g.command('import-demo-atomically',
+                    [sys.executable,'tests/concurrent_demo_import.py',*import_command],env=pg_env,timeout=75)
+            else:
+                g.command('import-demo-atomically',import_command,env=pg_env)
             if mode=='full':
                 g.command('verify-business-fixture',psql+['-f','tests/verify_migration_business.sql'],env=pg_env)
                 verify="SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='DEMO MIGRATION CONTACT' AND c.email='demo-migration@example.invalid' AND r.inn='0000000000' AND r.kpp='000000000';"
