@@ -197,6 +197,7 @@ def test_signal_during_claim():
     assert state(first, 'done'), 'An in-flight claim was abandoned during graceful shutdown'
     effect(first, 1)
     receipt(first, 1)
+    print('SIGTERM while the claim waits completes exactly one effect and receipt.')
 
 
 def test_replica_and_backoff():
