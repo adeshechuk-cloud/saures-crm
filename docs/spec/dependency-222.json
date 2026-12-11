@@ -700,491 +700,3587 @@
       "FR-34-07"
     ]
   },
-  "workbook_capability_dependencies_pending_review": {
-    "FR-01-01": "конфигурация, PostgreSQL, CI",
-    "FR-01-02": "конфигурация, PostgreSQL, CI",
-    "FR-01-03": "конфигурация, PostgreSQL, CI",
-    "FR-01-04": "конфигурация, PostgreSQL, CI",
-    "FR-01-05": "конфигурация, PostgreSQL, CI",
-    "FR-01-06": "конфигурация, PostgreSQL, CI",
-    "FR-01-07": "конфигурация, PostgreSQL, CI",
-    "FR-01-08": "конфигурация, PostgreSQL, CI",
-    "FR-01-09": "конфигурация, PostgreSQL, CI",
-    "FR-01-10": "конфигурация, PostgreSQL, CI",
-    "FR-01-11": "конфигурация, PostgreSQL, CI",
-    "FR-01-12": "конфигурация, PostgreSQL, CI",
-    "FR-02-01": "Core; Security: ACL интерфейса",
-    "FR-02-02": "Core; Security: ACL интерфейса",
-    "FR-02-03": "Core; Security: ACL интерфейса",
-    "FR-02-04": "Core; Security: ACL интерфейса",
-    "FR-02-05": "Core; Security: ACL интерфейса",
-    "FR-02-06": "Core; Security: ACL интерфейса",
-    "FR-02-07": "Core; Security: ACL интерфейса",
-    "FR-02-08": "Core; Security: ACL интерфейса",
-    "FR-02-09": "Core; Security: ACL интерфейса",
-    "FR-02-10": "Core; Security: ACL интерфейса",
-    "FR-02-11": "Core; Security: ACL интерфейса",
-    "FR-02-12": "Core; Security: ACL интерфейса",
-    "FR-03-01": "Core; Security: политики",
-    "FR-03-02": "Core; Security: политики",
-    "FR-03-03": "Core; Security: политики",
-    "FR-03-04": "Core; Security: политики",
-    "FR-03-05": "Core; Security: политики",
-    "FR-03-06": "Core; Security: политики",
-    "FR-03-07": "Core; Security: политики",
-    "FR-03-08": "Core; Security: политики",
-    "FR-03-09": "Core; Security: политики",
-    "FR-03-10": "Core; Security: политики",
-    "FR-03-11": "Core; Security: политики",
-    "FR-03-12": "Core; Security: политики",
-    "FR-04-01": "Auth; Security: назначения",
-    "FR-04-02": "Auth; Security: назначения",
-    "FR-04-03": "Auth; Security: назначения",
-    "FR-04-04": "Auth; Security: назначения",
-    "FR-04-05": "Auth; Security: назначения",
-    "FR-04-06": "Auth; Security: назначения",
-    "FR-04-07": "Auth; Security: назначения",
-    "FR-04-08": "Auth; Security: назначения",
-    "FR-04-09": "Auth; Security: назначения",
-    "FR-04-10": "Auth; Security: назначения",
-    "FR-05-01": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-02": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-03": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-04": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-05": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-06": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-07": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-08": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-09": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-05-10": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
-    "FR-06-01": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-02": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-03": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-04": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-05": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-06": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-07": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-08": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-09": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-10": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-11": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-12": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-13": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-06-14": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
-    "FR-07-01": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-02": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-03": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-04": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-05": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-06": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-07": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-08": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-09": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-10": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-11": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-07-12": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
-    "FR-08-01": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-02": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-03": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-04": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-05": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-06": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-07": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-08": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-09": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-10": "Auth; Security; CRM/Deals: ссылки",
-    "FR-08-11": "Auth; Security; CRM/Deals: ссылки",
-    "FR-09-01": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-02": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-03": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-04": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-05": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-06": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-07": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-08": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-09": "Core; Security; 1С: SKU и справочники E3",
-    "FR-09-10": "Core; Security; 1С: SKU и справочники E3",
-    "FR-10-01": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-02": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-03": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-04": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-05": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-06": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-07": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-08": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-09": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-10": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-11": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-10-12": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
-    "FR-11-01": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-02": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-03": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-04": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-05": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-06": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-07": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-08": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-09": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-10": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-11": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-11-12": "Sales: снимок расчёта; Security: файлы; SUP-03",
-    "FR-12-01": "CRM: Party; Sales: применение условий E3",
-    "FR-12-02": "CRM: Party; Sales: применение условий E3",
-    "FR-12-03": "CRM: Party; Sales: применение условий E3",
-    "FR-12-04": "CRM: Party; Sales: применение условий E3",
-    "FR-12-05": "CRM: Party; Sales: применение условий E3",
-    "FR-12-06": "CRM: Party; Sales: применение условий E3",
-    "FR-12-07": "CRM: Party; Sales: применение условий E3",
-    "FR-12-08": "CRM: Party; Sales: применение условий E3",
-    "FR-12-09": "CRM: Party; Sales: применение условий E3",
-    "FR-12-10": "CRM: Party; Sales: применение условий E3",
-    "FR-12-11": "CRM: Party; Sales: применение условий E3",
-    "FR-12-12": "CRM: Party; Sales: применение условий E3",
-    "FR-13-01": "Deals; Equipment: Site; Products",
-    "FR-13-02": "Deals; Equipment: Site; Products",
-    "FR-13-03": "Deals; Equipment: Site; Products",
-    "FR-13-04": "Deals; Equipment: Site; Products",
-    "FR-13-05": "Deals; Equipment: Site; Products",
-    "FR-13-06": "Deals; Equipment: Site; Products",
-    "FR-13-07": "Deals; Equipment: Site; Products",
-    "FR-13-08": "Deals; Equipment: Site; Products",
-    "FR-13-09": "Deals; Equipment: Site; Products",
-    "FR-13-10": "Deals; Equipment: Site; Products",
-    "FR-13-11": "Deals; Equipment: Site; Products",
-    "FR-14-01": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-02": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-03": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-04": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-05": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-06": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-07": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-08": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-09": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-10": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-11": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-14-12": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
-    "FR-15-01": "Core: события; Security; доменные команды владельцев",
-    "FR-15-02": "Core: события; Security; доменные команды владельцев",
-    "FR-15-03": "Core: события; Security; доменные команды владельцев",
-    "FR-15-04": "Core: события; Security; доменные команды владельцев",
-    "FR-15-05": "Core: события; Security; доменные команды владельцев",
-    "FR-15-06": "Core: события; Security; доменные команды владельцев",
-    "FR-15-07": "Core: события; Security; доменные команды владельцев",
-    "FR-15-08": "Core: события; Security; доменные команды владельцев",
-    "FR-15-09": "Core: события; Security; доменные команды владельцев",
-    "FR-15-10": "Core: события; Security; доменные команды владельцев",
-    "FR-15-11": "Core: события; Security; доменные команды владельцев",
-    "FR-16-01": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-02": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-03": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-04": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-05": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-06": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-07": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-08": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-09": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-10": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-16-11": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
-    "FR-17-01": "CRM: согласия; Communications; Analytics",
-    "FR-17-02": "CRM: согласия; Communications; Analytics",
-    "FR-17-03": "CRM: согласия; Communications; Analytics",
-    "FR-17-04": "CRM: согласия; Communications; Analytics",
-    "FR-17-05": "CRM: согласия; Communications; Analytics",
-    "FR-17-06": "CRM: согласия; Communications; Analytics",
-    "FR-17-07": "CRM: согласия; Communications; Analytics",
-    "FR-17-08": "CRM: согласия; Communications; Analytics",
-    "FR-17-09": "CRM: согласия; Communications; Analytics",
-    "FR-17-10": "CRM: согласия; Communications; Analytics",
-    "FR-17-11": "CRM: согласия; Communications; Analytics",
-    "FR-17-12": "CRM: согласия; Communications; Analytics",
-    "FR-17-13": "CRM: согласия; Communications; Analytics",
-    "FR-17-14": "CRM: согласия; Communications; Analytics",
-    "FR-17-15": "CRM: согласия; Communications; Analytics",
-    "FR-18-01": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-02": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-03": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-04": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-05": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-06": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-07": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-08": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-09": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-10": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-18-11": "Integrations: Ozon; Sales: mapping; Analytics",
-    "FR-19-01": "введённые домены: согласованные факты и ACL",
-    "FR-19-02": "введённые домены: согласованные факты и ACL",
-    "FR-19-03": "введённые домены: согласованные факты и ACL",
-    "FR-19-04": "введённые домены: согласованные факты и ACL",
-    "FR-19-05": "введённые домены: согласованные факты и ACL",
-    "FR-19-06": "введённые домены: согласованные факты и ACL",
-    "FR-19-07": "введённые домены: согласованные факты и ACL",
-    "FR-19-08": "введённые домены: согласованные факты и ACL",
-    "FR-19-09": "введённые домены: согласованные факты и ACL",
-    "FR-19-10": "введённые домены: согласованные факты и ACL",
-    "FR-19-11": "введённые домены: согласованные факты и ACL",
-    "FR-19-12": "введённые домены: согласованные факты и ACL",
-    "FR-19-13": "введённые домены: согласованные факты и ACL",
-    "FR-20-01": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-02": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-03": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-04": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-05": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-06": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-07": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-08": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-09": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-10": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-11": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-20-12": "CRM; Communications E2; Equipment E4; Tasks",
-    "FR-21-01": "Projects; Partners; Equipment; Tasks",
-    "FR-21-02": "Projects; Partners; Equipment; Tasks",
-    "FR-21-03": "Projects; Partners; Equipment; Tasks",
-    "FR-21-04": "Projects; Partners; Equipment; Tasks",
-    "FR-21-05": "Projects; Partners; Equipment; Tasks",
-    "FR-21-06": "Projects; Partners; Equipment; Tasks",
-    "FR-21-07": "Projects; Partners; Equipment; Tasks",
-    "FR-21-08": "Projects; Partners; Equipment; Tasks",
-    "FR-21-09": "Projects; Partners; Equipment; Tasks",
-    "FR-21-10": "Projects; Partners; Equipment; Tasks",
-    "FR-21-11": "Projects; Partners; Equipment; Tasks",
-    "FR-22-01": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-02": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-03": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-04": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-05": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-06": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-07": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-08": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-09": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-10": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-22-11": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
-    "FR-23-01": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-02": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-03": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-04": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-05": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-06": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-07": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-08": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-09": "Equipment; Service Desk; Sales/Logistics",
-    "FR-23-10": "Equipment; Service Desk; Sales/Logistics",
-    "FR-24-01": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-02": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-03": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-04": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-05": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-06": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-07": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-08": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-09": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-24-10": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
-    "FR-25-01": "Partners; Knowledge Base; Security",
-    "FR-25-02": "Partners; Knowledge Base; Security",
-    "FR-25-03": "Partners; Knowledge Base; Security",
-    "FR-25-04": "Partners; Knowledge Base; Security",
-    "FR-25-05": "Partners; Knowledge Base; Security",
-    "FR-25-06": "Partners; Knowledge Base; Security",
-    "FR-25-07": "Partners; Knowledge Base; Security",
-    "FR-25-08": "Partners; Knowledge Base; Security",
-    "FR-25-09": "Partners; Knowledge Base; Security",
-    "FR-25-10": "Partners; Knowledge Base; Security",
-    "FR-26-01": "Security; файловое хранилище; Products",
-    "FR-26-02": "Security; файловое хранилище; Products",
-    "FR-26-03": "Security; файловое хранилище; Products",
-    "FR-26-04": "Security; файловое хранилище; Products",
-    "FR-26-05": "Security; файловое хранилище; Products",
-    "FR-26-06": "Security; файловое хранилище; Products",
-    "FR-26-07": "Security; файловое хранилище; Products",
-    "FR-26-08": "Security; файловое хранилище; Products",
-    "FR-26-09": "Security; файловое хранилище; Products",
-    "FR-26-10": "Security; файловое хранилище; Products",
-    "FR-27-01": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-02": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-03": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-04": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-05": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-06": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-07": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-08": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-09": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-10": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-11": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-12": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-13": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-27-14": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
-    "FR-28-01": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-02": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-03": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-04": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-05": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-06": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-07": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-08": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-09": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-10": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-11": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-12": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-13": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-28-14": "Core: inbox/outbox; Security: секреты; профильный владелец",
-    "FR-29-01": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-02": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-03": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-04": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-05": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-06": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-07": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-08": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-09": "Auth/Security: external scope; Partners; Sales",
-    "FR-29-10": "Auth/Security: external scope; Partners; Sales",
-    "FR-30-01": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-02": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-03": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-04": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-05": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-06": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-07": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-08": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-09": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-30-10": "Auth/Security: external scope; CRM; Service Desk; Equipment",
-    "FR-31-01": "Core; Security; Organization; доменные владельцы",
-    "FR-31-02": "Core; Security; Organization; доменные владельцы",
-    "FR-31-03": "Core; Security; Organization; доменные владельцы",
-    "FR-31-04": "Core; Security; Organization; доменные владельцы",
-    "FR-31-05": "Core; Security; Organization; доменные владельцы",
-    "FR-31-06": "Core; Security; Organization; доменные владельцы",
-    "FR-31-07": "Core; Security; Organization; доменные владельцы",
-    "FR-31-08": "Core; Security; Organization; доменные владельцы",
-    "FR-31-09": "Core; Security; Organization; доменные владельцы",
-    "FR-31-10": "Core; Security; Organization; доменные владельцы",
-    "FR-31-11": "Core; Security; Organization; доменные владельцы",
-    "FR-32-01": "Auth; Core; все введённые пути доступа",
-    "FR-32-02": "Auth; Core; все введённые пути доступа",
-    "FR-32-03": "Auth; Core; все введённые пути доступа",
-    "FR-32-04": "Auth; Core; все введённые пути доступа",
-    "FR-32-05": "Auth; Core; все введённые пути доступа",
-    "FR-32-06": "Auth; Core; все введённые пути доступа",
-    "FR-32-07": "Auth; Core; все введённые пути доступа",
-    "FR-32-08": "Auth; Core; все введённые пути доступа",
-    "FR-32-09": "Auth; Core; все введённые пути доступа",
-    "FR-32-10": "Auth; Core; все введённые пути доступа",
-    "FR-32-11": "Auth; Core; все введённые пути доступа",
-    "FR-32-12": "Auth; Core; все введённые пути доступа",
-    "FR-33-01": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-02": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-03": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-04": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-05": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-06": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-07": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-08": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-09": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-33-10": "Core; Security; файловое хранилище; эксплуатация",
-    "FR-34-01": "Core; Security; метрики введённых сервисов",
-    "FR-34-02": "Core; Security; метрики введённых сервисов",
-    "FR-34-03": "Core; Security; метрики введённых сервисов",
-    "FR-34-04": "Core; Security; метрики введённых сервисов",
-    "FR-34-05": "Core; Security; метрики введённых сервисов",
-    "FR-34-06": "Core; Security; метрики введённых сервисов",
-    "FR-34-07": "Core; Security; метрики введённых сервисов",
-    "FR-34-08": "Core; Security; метрики введённых сервисов",
-    "FR-34-09": "Core; Security; метрики введённых сервисов",
-    "FR-34-10": "Core; Security; метрики введённых сервисов",
-    "FR-35-01": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-02": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-03": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-04": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-05": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-06": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-07": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-08": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-09": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "FR-35-10": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
-    "SUP-01": "FR-06-13,32-10,33-06; E1–E3",
-    "SUP-02": "FR-01-01,01-04,35-05; E1–E2",
-    "SUP-03": "FR-11-10,32-09,33-04; E1–E3",
-    "SUP-04": "FR-32-04,32-06,33-01/09; E1–E3",
-    "SUP-05": "FR-35-04/05/07/08; E2–E3",
-    "SUP-06": "FR-10-06/08/10/12,24-06/09,28-05; E3",
-    "SUP-07": "FR-14-01/06/12,28-09,06-10; E2–E3",
-    "SUP-08": "FR-22-02/09/10,20-01,08-09,10-06; E4",
-    "SUP-09": "FR-10-08/10/12,11-04/09,28-01; E4 после выбора провайдеров",
-    "SUP-10": "FR-17-09/10,14-04/05,32-10; E5",
-    "SUP-11": "FR-27-03/12/13/14; E6",
-    "SUP-12": "FR-02-08,26-06,26-10; E6, раньше только по CR/результату нагрузки"
+  "workbook_module_capability_profiles": {
+    "01": {
+      "module": "Core",
+      "sourceText": "конфигурация, PostgreSQL, CI",
+      "capabilities": [
+        "конфигурация",
+        "PostgreSQL",
+        "CI"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "02": {
+      "module": "UI System",
+      "sourceText": "Core; Security: ACL интерфейса",
+      "capabilities": [
+        "Core",
+        "Security: ACL интерфейса"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "03": {
+      "module": "Auth",
+      "sourceText": "Core; Security: политики",
+      "capabilities": [
+        "Core",
+        "Security: политики"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "04": {
+      "module": "Organization",
+      "sourceText": "Auth; Security: назначения",
+      "capabilities": [
+        "Auth",
+        "Security: назначения"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "05": {
+      "module": "Dashboard",
+      "sourceText": "Tasks/Deals/Analytics: разрешённые проекции по этапу",
+      "capabilities": [
+        "Tasks/Deals/Analytics: разрешённые проекции по этапу"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "06": {
+      "module": "CRM",
+      "sourceText": "Core; Security; CRM/Deals: конвертация; Communications: входящие E2",
+      "capabilities": [
+        "Core",
+        "Security",
+        "CRM/Deals: конвертация",
+        "Communications: входящие E2"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "07": {
+      "module": "Deals",
+      "sourceText": "CRM: Party/Lead; Security; Equipment: ранний Site E2",
+      "capabilities": [
+        "CRM: Party/Lead",
+        "Security",
+        "Equipment: ранний Site E2"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "08": {
+      "module": "Tasks",
+      "sourceText": "Auth; Security; CRM/Deals: ссылки",
+      "capabilities": [
+        "Auth",
+        "Security",
+        "CRM/Deals: ссылки"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "09": {
+      "module": "Products",
+      "sourceText": "Core; Security; 1С: SKU и справочники E3",
+      "capabilities": [
+        "Core",
+        "Security",
+        "1С: SKU и справочники E3"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "10": {
+      "module": "Sales",
+      "sourceText": "Products; Deals; Partners: условия; Automation: согласования; Integrations: 1С E3",
+      "capabilities": [
+        "Products",
+        "Deals",
+        "Partners: условия",
+        "Automation: согласования",
+        "Integrations: 1С E3"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "11": {
+      "module": "Documents",
+      "sourceText": "Sales: снимок расчёта; Security: файлы; SUP-03",
+      "capabilities": [
+        "Sales: снимок расчёта",
+        "Security: файлы"
+      ],
+      "associatedSupplementIds": [
+        "SUP-03"
+      ],
+      "constraints": []
+    },
+    "12": {
+      "module": "Partners",
+      "sourceText": "CRM: Party; Sales: применение условий E3",
+      "capabilities": [
+        "CRM: Party",
+        "Sales: применение условий E3"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "13": {
+      "module": "Projects",
+      "sourceText": "Deals; Equipment: Site; Products",
+      "capabilities": [
+        "Deals",
+        "Equipment: Site",
+        "Products"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "14": {
+      "module": "Communications",
+      "sourceText": "Core: inbox/outbox; CRM: привязка; Integrations: каналы E2",
+      "capabilities": [
+        "Core: inbox/outbox",
+        "CRM: привязка",
+        "Integrations: каналы E2"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "15": {
+      "module": "Automation",
+      "sourceText": "Core: события; Security; доменные команды владельцев",
+      "capabilities": [
+        "Core: события",
+        "Security",
+        "доменные команды владельцев"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "16": {
+      "module": "n8n",
+      "sourceText": "Core: события; Integrations: сервисный scope; CRM/Sales не зависят от n8n",
+      "capabilities": [
+        "Core: события",
+        "Integrations: сервисный scope"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": [
+        "CRM/Sales не зависят от n8n"
+      ]
+    },
+    "17": {
+      "module": "Marketing",
+      "sourceText": "CRM: согласия; Communications; Analytics",
+      "capabilities": [
+        "CRM: согласия",
+        "Communications",
+        "Analytics"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "18": {
+      "module": "Marketplace",
+      "sourceText": "Integrations: Ozon; Sales: mapping; Analytics",
+      "capabilities": [
+        "Integrations: Ozon",
+        "Sales: mapping",
+        "Analytics"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "19": {
+      "module": "Analytics",
+      "sourceText": "введённые домены: согласованные факты и ACL",
+      "capabilities": [
+        "введённые домены: согласованные факты и ACL"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "20": {
+      "module": "Service Desk",
+      "sourceText": "CRM; Communications E2; Equipment E4; Tasks",
+      "capabilities": [
+        "CRM",
+        "Communications E2",
+        "Equipment E4",
+        "Tasks"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "21": {
+      "module": "Installation",
+      "sourceText": "Projects; Partners; Equipment; Tasks",
+      "capabilities": [
+        "Projects",
+        "Partners",
+        "Equipment",
+        "Tasks"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "22": {
+      "module": "Equipment",
+      "sourceText": "CRM: Party; Site: ранняя команда E2; Integrations: SAURES Cloud E4",
+      "capabilities": [
+        "CRM: Party",
+        "Site: ранняя команда E2",
+        "Integrations: SAURES Cloud E4"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "23": {
+      "module": "Warranty",
+      "sourceText": "Equipment; Service Desk; Sales/Logistics",
+      "capabilities": [
+        "Equipment",
+        "Service Desk",
+        "Sales/Logistics"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "24": {
+      "module": "Logistics",
+      "sourceText": "Sales; Partners: условия E3; Integrations: 1С E3, перевозчик E4",
+      "capabilities": [
+        "Sales",
+        "Partners: условия E3",
+        "Integrations: 1С E3, перевозчик E4"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "25": {
+      "module": "Education",
+      "sourceText": "Partners; Knowledge Base; Security",
+      "capabilities": [
+        "Partners",
+        "Knowledge Base",
+        "Security"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "26": {
+      "module": "Knowledge Base",
+      "sourceText": "Security; файловое хранилище; Products",
+      "capabilities": [
+        "Security",
+        "файловое хранилище",
+        "Products"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "27": {
+      "module": "AI Hub",
+      "sourceText": "Security; Knowledge Base; разрешённые данные/аудио; SUP-11",
+      "capabilities": [
+        "Security",
+        "Knowledge Base",
+        "разрешённые данные/аудио"
+      ],
+      "associatedSupplementIds": [
+        "SUP-11"
+      ],
+      "constraints": []
+    },
+    "28": {
+      "module": "Integrations",
+      "sourceText": "Core: inbox/outbox; Security: секреты; профильный владелец",
+      "capabilities": [
+        "Core: inbox/outbox",
+        "Security: секреты",
+        "профильный владелец"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "29": {
+      "module": "Partner Portal",
+      "sourceText": "Auth/Security: external scope; Partners; Sales",
+      "capabilities": [
+        "Auth/Security: external scope",
+        "Partners",
+        "Sales"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "30": {
+      "module": "Customer Portal",
+      "sourceText": "Auth/Security: external scope; CRM; Service Desk; Equipment",
+      "capabilities": [
+        "Auth/Security: external scope",
+        "CRM",
+        "Service Desk",
+        "Equipment"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "31": {
+      "module": "Administration",
+      "sourceText": "Core; Security; Organization; доменные владельцы",
+      "capabilities": [
+        "Core",
+        "Security",
+        "Organization",
+        "доменные владельцы"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "32": {
+      "module": "Security",
+      "sourceText": "Auth; Core; все введённые пути доступа",
+      "capabilities": [
+        "Auth",
+        "Core",
+        "все введённые пути доступа"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "33": {
+      "module": "Backup",
+      "sourceText": "Core; Security; файловое хранилище; эксплуатация",
+      "capabilities": [
+        "Core",
+        "Security",
+        "файловое хранилище",
+        "эксплуатация"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "34": {
+      "module": "Monitoring",
+      "sourceText": "Core; Security; метрики введённых сервисов",
+      "capabilities": [
+        "Core",
+        "Security",
+        "метрики введённых сервисов"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    },
+    "35": {
+      "module": "Migration",
+      "sourceText": "Core; CRM: дедуп; Integrations: mapping; Sales: сверка E3",
+      "capabilities": [
+        "Core",
+        "CRM: дедуп",
+        "Integrations: mapping",
+        "Sales: сверка E3"
+      ],
+      "associatedSupplementIds": [],
+      "constraints": []
+    }
   },
-  "test_links_pending_review": {
-    "DD-01": "FR-06-05, FR-06-06, FR-06-10",
-    "DD-02": "FR-06-06, FR-06-10",
-    "DD-03": "FR-06-05, FR-06-10",
-    "DD-04": "FR-06-06, FR-06-10",
-    "DD-05": "FR-06-01, FR-06-10, FR-14-12, FR-28-06",
-    "DD-06": "FR-01-07, FR-06-10",
-    "DD-07": "FR-06-10, FR-28-02, FR-28-13",
-    "DD-08": "FR-06-06, FR-06-10",
-    "DD-09": "FR-06-01, FR-06-10",
-    "DD-10": "FR-06-03, FR-07-03",
-    "DD-11": "FR-07-03, FR-06-10, FR-22-04",
-    "DD-12": "FR-07-03, FR-06-10",
-    "DD-13": "FR-07-03, FR-10-06",
-    "DD-14": "FR-35-04, FR-35-05, FR-35-06, FR-06-14",
-    "DD-15": "FR-06-11, FR-07-04",
-    "DD-16": "FR-06-11, FR-06-09, FR-11-10",
-    "DD-17": "FR-06-11, FR-28-13",
-    "DD-18": "FR-06-11, FR-10-08, FR-10-12",
-    "DD-19": "FR-06-11, FR-06-13",
-    "DD-20": "FR-06-10, FR-32-02, FR-32-03",
-    "DD-21": "FR-06-10, FR-01-09",
-    "DD-22": "FR-06-10, FR-14-12",
-    "DD-23": "FR-06-10, FR-06-06",
-    "DD-24": "FR-01-08, FR-01-09",
-    "DD-25": "FR-06-11, FR-19-02, FR-19-04",
-    "DD-26": "FR-14-06, FR-06-01, FR-06-10",
-    "DD-27": "FR-14-06, FR-14-12",
-    "DD-28": "FR-01-07, FR-06-10",
-    "DD-29": "FR-07-03, FR-22-04, FR-06-10",
-    "DD-30": "FR-06-01, FR-06-10",
-    "DD-31": "FR-06-10, FR-14-12, FR-01-09",
-    "DD-32": "FR-06-03, FR-06-14, FR-35-04",
-    "DD-33": "FR-06-06, FR-06-10",
-    "DD-34": "FR-06-11, FR-32-02, FR-32-03, FR-32-04",
-    "DD-35": "FR-06-11, FR-19-02, FR-19-04",
-    "DD-36": "FR-06-10, FR-07-03",
-    "DD-37": "FR-06-10, FR-28-02, FR-35-04",
-    "DD-38": "FR-06-10, FR-32-02, FR-28-14",
-    "DD-39": "FR-06-10, FR-06-11",
-    "DD-40": "FR-06-11",
-    "DD-41": "FR-06-10",
-    "DD-42": "FR-06-03, FR-07-03",
-    "DD-43": "FR-07-03, FR-10-06, FR-19-02",
-    "DD-44": "FR-14-12, FR-06-01, FR-01-09",
-    "DD-45": "FR-06-10, FR-32-02, FR-32-03",
-    "DD-46": "FR-14-06, FR-14-12",
-    "DD-47": "FR-10-06, FR-10-12, FR-28-05",
-    "DD-48": "FR-06-05, FR-06-06, FR-06-10, FR-12-01",
-    "DD-49": "FR-06-01, FR-06-10, FR-14-10",
-    "DD-50": "FR-06-10, FR-07-03, FR-07-10",
-    "DD-51": "FR-06-10, FR-07-03",
-    "DD-52": "FR-10-06, FR-06-03, FR-28-05, FR-01-07",
-    "DD-53": "FR-06-10, FR-19-13",
-    "OWN-01": "FR-01-05, FR-28-04, FR-32-05",
-    "OWN-02": "FR-06-12, FR-15-07, FR-31-06",
-    "OWN-03": "FR-01-08, FR-15-11, FR-08-01",
-    "OWN-04": "FR-19-01, FR-05-04, FR-18-01",
-    "OWN-05": "FR-10-03, FR-10-04, FR-12-01, FR-11-01",
-    "OWN-06": "FR-22-01, FR-22-04, FR-13-01, FR-20-01",
-    "OWN-07": "FR-03-01, FR-32-01, FR-32-02, FR-32-03",
-    "OWN-08": "FR-35-04, FR-35-05, FR-35-08",
-    "OWN-09": "FR-02-08, FR-06-10, FR-19-13",
-    "OWN-10": "FR-06-11, FR-33-08, FR-33-09",
-    "OWN-11": "FR-04-01, FR-31-03, FR-32-01",
-    "OWN-12": "FR-13-01, FR-22-04",
-    "OWN-13": "FR-10-05, FR-15-06",
-    "OWN-14": "FR-01-08, FR-01-09, FR-15-11, FR-16-08",
-    "OWN-15": "FR-06-13, FR-14-05, FR-17-09",
-    "OWN-16": "FR-18-01, FR-10-12, FR-19-02, FR-28-08",
-    "OWN-17": "FR-06-05, FR-06-06, FR-06-04, FR-12-01",
-    "OWN-18": "FR-33-03, FR-33-09, FR-01-09, FR-28-13",
-    "OWN-19": "FR-35-09, FR-35-10, FR-10-12",
-    "OWN-20": "FR-06-13, FR-14-05, FR-17-09"
-  }
+  "workbook_individual_declarations": {
+    "FR-01-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-01",
+      "capabilityProfile": "01"
+    },
+    "FR-01-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-02",
+      "capabilityProfile": "01"
+    },
+    "FR-01-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-03",
+      "capabilityProfile": "01"
+    },
+    "FR-01-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-04",
+      "capabilityProfile": "01"
+    },
+    "FR-01-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-05",
+      "capabilityProfile": "01"
+    },
+    "FR-01-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-06",
+      "capabilityProfile": "01"
+    },
+    "FR-01-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-07",
+      "capabilityProfile": "01"
+    },
+    "FR-01-08": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-08",
+      "capabilityProfile": "01"
+    },
+    "FR-01-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-09",
+      "capabilityProfile": "01"
+    },
+    "FR-01-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-10",
+      "capabilityProfile": "01"
+    },
+    "FR-01-11": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-11",
+      "capabilityProfile": "01"
+    },
+    "FR-01-12": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-01-12",
+      "capabilityProfile": "01"
+    },
+    "FR-02-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-01",
+      "capabilityProfile": "02"
+    },
+    "FR-02-02": {
+      "scenario": "B01",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-02-02",
+      "capabilityProfile": "02"
+    },
+    "FR-02-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-03",
+      "capabilityProfile": "02"
+    },
+    "FR-02-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-04",
+      "capabilityProfile": "02"
+    },
+    "FR-02-05": {
+      "scenario": "B01",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-02-05",
+      "capabilityProfile": "02"
+    },
+    "FR-02-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-06",
+      "capabilityProfile": "02"
+    },
+    "FR-02-07": {
+      "scenario": "B01",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-02-07",
+      "capabilityProfile": "02"
+    },
+    "FR-02-08": {
+      "scenario": "B01",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-02-08",
+      "capabilityProfile": "02"
+    },
+    "FR-02-09": {
+      "scenario": "B01",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-02-09",
+      "capabilityProfile": "02"
+    },
+    "FR-02-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-10",
+      "capabilityProfile": "02"
+    },
+    "FR-02-11": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-02-11",
+      "capabilityProfile": "02"
+    },
+    "FR-02-12": {
+      "scenario": "B01",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-02-12",
+      "capabilityProfile": "02"
+    },
+    "FR-03-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-01",
+      "capabilityProfile": "03"
+    },
+    "FR-03-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-02",
+      "capabilityProfile": "03"
+    },
+    "FR-03-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-03",
+      "capabilityProfile": "03"
+    },
+    "FR-03-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-04",
+      "capabilityProfile": "03"
+    },
+    "FR-03-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-05",
+      "capabilityProfile": "03"
+    },
+    "FR-03-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-06",
+      "capabilityProfile": "03"
+    },
+    "FR-03-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-07",
+      "capabilityProfile": "03"
+    },
+    "FR-03-08": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-08",
+      "capabilityProfile": "03"
+    },
+    "FR-03-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-09",
+      "capabilityProfile": "03"
+    },
+    "FR-03-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-10",
+      "capabilityProfile": "03"
+    },
+    "FR-03-11": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-11",
+      "capabilityProfile": "03"
+    },
+    "FR-03-12": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-03-12",
+      "capabilityProfile": "03"
+    },
+    "FR-04-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-01",
+      "capabilityProfile": "04"
+    },
+    "FR-04-02": {
+      "scenario": "B01",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-04-02",
+      "capabilityProfile": "04"
+    },
+    "FR-04-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-03",
+      "capabilityProfile": "04"
+    },
+    "FR-04-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-04",
+      "capabilityProfile": "04"
+    },
+    "FR-04-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-05",
+      "capabilityProfile": "04"
+    },
+    "FR-04-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-06",
+      "capabilityProfile": "04"
+    },
+    "FR-04-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-07",
+      "capabilityProfile": "04"
+    },
+    "FR-04-08": {
+      "scenario": "B01",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-04-08",
+      "capabilityProfile": "04"
+    },
+    "FR-04-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-09",
+      "capabilityProfile": "04"
+    },
+    "FR-04-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-04-10",
+      "capabilityProfile": "04"
+    },
+    "FR-05-01": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-01",
+      "capabilityProfile": "05"
+    },
+    "FR-05-02": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-02",
+      "capabilityProfile": "05"
+    },
+    "FR-05-03": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-03",
+      "capabilityProfile": "05"
+    },
+    "FR-05-04": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-04",
+      "capabilityProfile": "05"
+    },
+    "FR-05-05": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-05-05",
+      "capabilityProfile": "05"
+    },
+    "FR-05-06": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-06",
+      "capabilityProfile": "05"
+    },
+    "FR-05-07": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-05-07",
+      "capabilityProfile": "05"
+    },
+    "FR-05-08": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-05-08",
+      "capabilityProfile": "05"
+    },
+    "FR-05-09": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-05-09",
+      "capabilityProfile": "05"
+    },
+    "FR-05-10": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-05-10",
+      "capabilityProfile": "05"
+    },
+    "FR-06-01": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-01",
+      "capabilityProfile": "06"
+    },
+    "FR-06-02": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-02",
+      "capabilityProfile": "06"
+    },
+    "FR-06-03": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-03",
+      "capabilityProfile": "06"
+    },
+    "FR-06-04": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-04",
+      "capabilityProfile": "06"
+    },
+    "FR-06-05": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-05",
+      "capabilityProfile": "06"
+    },
+    "FR-06-06": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-06",
+      "capabilityProfile": "06"
+    },
+    "FR-06-07": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-07",
+      "capabilityProfile": "06"
+    },
+    "FR-06-08": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-08",
+      "capabilityProfile": "06"
+    },
+    "FR-06-09": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-09",
+      "capabilityProfile": "06"
+    },
+    "FR-06-10": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-10",
+      "capabilityProfile": "06"
+    },
+    "FR-06-11": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-11",
+      "capabilityProfile": "06"
+    },
+    "FR-06-12": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-12",
+      "capabilityProfile": "06"
+    },
+    "FR-06-13": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-06-13",
+      "capabilityProfile": "06"
+    },
+    "FR-06-14": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-06-14",
+      "capabilityProfile": "06"
+    },
+    "FR-07-01": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-01",
+      "capabilityProfile": "07"
+    },
+    "FR-07-02": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-02",
+      "capabilityProfile": "07"
+    },
+    "FR-07-03": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-03",
+      "capabilityProfile": "07"
+    },
+    "FR-07-04": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-04",
+      "capabilityProfile": "07"
+    },
+    "FR-07-05": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-07-05",
+      "capabilityProfile": "07"
+    },
+    "FR-07-06": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-06",
+      "capabilityProfile": "07"
+    },
+    "FR-07-07": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-07",
+      "capabilityProfile": "07"
+    },
+    "FR-07-08": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-07-08",
+      "capabilityProfile": "07"
+    },
+    "FR-07-09": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-09",
+      "capabilityProfile": "07"
+    },
+    "FR-07-10": {
+      "scenario": "B02",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-07-10",
+      "capabilityProfile": "07"
+    },
+    "FR-07-11": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-07-11",
+      "capabilityProfile": "07"
+    },
+    "FR-07-12": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-07-12",
+      "capabilityProfile": "07"
+    },
+    "FR-08-01": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-01",
+      "capabilityProfile": "08"
+    },
+    "FR-08-02": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-02",
+      "capabilityProfile": "08"
+    },
+    "FR-08-03": {
+      "scenario": "B02",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-08-03",
+      "capabilityProfile": "08"
+    },
+    "FR-08-04": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-04",
+      "capabilityProfile": "08"
+    },
+    "FR-08-05": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-05",
+      "capabilityProfile": "08"
+    },
+    "FR-08-06": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-06",
+      "capabilityProfile": "08"
+    },
+    "FR-08-07": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-07",
+      "capabilityProfile": "08"
+    },
+    "FR-08-08": {
+      "scenario": "B02",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-08-08",
+      "capabilityProfile": "08"
+    },
+    "FR-08-09": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-09",
+      "capabilityProfile": "08"
+    },
+    "FR-08-10": {
+      "scenario": "B02",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-08-10",
+      "capabilityProfile": "08"
+    },
+    "FR-08-11": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-08-11",
+      "capabilityProfile": "08"
+    },
+    "FR-09-01": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-01",
+      "capabilityProfile": "09"
+    },
+    "FR-09-02": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-02",
+      "capabilityProfile": "09"
+    },
+    "FR-09-03": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-03",
+      "capabilityProfile": "09"
+    },
+    "FR-09-04": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-04",
+      "capabilityProfile": "09"
+    },
+    "FR-09-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-05",
+      "capabilityProfile": "09"
+    },
+    "FR-09-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-06",
+      "capabilityProfile": "09"
+    },
+    "FR-09-07": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-07",
+      "capabilityProfile": "09"
+    },
+    "FR-09-08": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-08",
+      "capabilityProfile": "09"
+    },
+    "FR-09-09": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-09",
+      "capabilityProfile": "09"
+    },
+    "FR-09-10": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-09-10",
+      "capabilityProfile": "09"
+    },
+    "FR-10-01": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-01",
+      "capabilityProfile": "10"
+    },
+    "FR-10-02": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-02",
+      "capabilityProfile": "10"
+    },
+    "FR-10-03": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-03",
+      "capabilityProfile": "10"
+    },
+    "FR-10-04": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-04",
+      "capabilityProfile": "10"
+    },
+    "FR-10-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-05",
+      "capabilityProfile": "10"
+    },
+    "FR-10-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-06",
+      "capabilityProfile": "10"
+    },
+    "FR-10-07": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-07",
+      "capabilityProfile": "10"
+    },
+    "FR-10-08": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-08",
+      "capabilityProfile": "10"
+    },
+    "FR-10-09": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-09",
+      "capabilityProfile": "10"
+    },
+    "FR-10-10": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-10",
+      "capabilityProfile": "10"
+    },
+    "FR-10-11": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-11",
+      "capabilityProfile": "10"
+    },
+    "FR-10-12": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-10-12",
+      "capabilityProfile": "10"
+    },
+    "FR-11-01": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-01",
+      "capabilityProfile": "11"
+    },
+    "FR-11-02": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-02",
+      "capabilityProfile": "11"
+    },
+    "FR-11-03": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-03",
+      "capabilityProfile": "11"
+    },
+    "FR-11-04": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-04",
+      "capabilityProfile": "11"
+    },
+    "FR-11-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-05",
+      "capabilityProfile": "11"
+    },
+    "FR-11-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-06",
+      "capabilityProfile": "11"
+    },
+    "FR-11-07": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-07",
+      "capabilityProfile": "11"
+    },
+    "FR-11-08": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-08",
+      "capabilityProfile": "11"
+    },
+    "FR-11-09": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-09",
+      "capabilityProfile": "11"
+    },
+    "FR-11-10": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-10",
+      "capabilityProfile": "11"
+    },
+    "FR-11-11": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-11",
+      "capabilityProfile": "11"
+    },
+    "FR-11-12": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-11-12",
+      "capabilityProfile": "11"
+    },
+    "FR-12-01": {
+      "scenario": "B04",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-12-01",
+      "capabilityProfile": "12"
+    },
+    "FR-12-02": {
+      "scenario": "B04",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-12-02",
+      "capabilityProfile": "12"
+    },
+    "FR-12-03": {
+      "scenario": "B04",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-12-03",
+      "capabilityProfile": "12"
+    },
+    "FR-12-04": {
+      "scenario": "B04",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-12-04",
+      "capabilityProfile": "12"
+    },
+    "FR-12-05": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-05",
+      "capabilityProfile": "12"
+    },
+    "FR-12-06": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-06",
+      "capabilityProfile": "12"
+    },
+    "FR-12-07": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-07",
+      "capabilityProfile": "12"
+    },
+    "FR-12-08": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-08",
+      "capabilityProfile": "12"
+    },
+    "FR-12-09": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-09",
+      "capabilityProfile": "12"
+    },
+    "FR-12-10": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-10",
+      "capabilityProfile": "12"
+    },
+    "FR-12-11": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-11",
+      "capabilityProfile": "12"
+    },
+    "FR-12-12": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-12-12",
+      "capabilityProfile": "12"
+    },
+    "FR-13-01": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-01",
+      "capabilityProfile": "13"
+    },
+    "FR-13-02": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-02",
+      "capabilityProfile": "13"
+    },
+    "FR-13-03": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-03",
+      "capabilityProfile": "13"
+    },
+    "FR-13-04": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-04",
+      "capabilityProfile": "13"
+    },
+    "FR-13-05": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-05",
+      "capabilityProfile": "13"
+    },
+    "FR-13-06": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-06",
+      "capabilityProfile": "13"
+    },
+    "FR-13-07": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-07",
+      "capabilityProfile": "13"
+    },
+    "FR-13-08": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-08",
+      "capabilityProfile": "13"
+    },
+    "FR-13-09": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-09",
+      "capabilityProfile": "13"
+    },
+    "FR-13-10": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-10",
+      "capabilityProfile": "13"
+    },
+    "FR-13-11": {
+      "scenario": "B04",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-13-11",
+      "capabilityProfile": "13"
+    },
+    "FR-14-01": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-01",
+      "capabilityProfile": "14"
+    },
+    "FR-14-02": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-02",
+      "capabilityProfile": "14"
+    },
+    "FR-14-03": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-03",
+      "capabilityProfile": "14"
+    },
+    "FR-14-04": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-14-04",
+      "capabilityProfile": "14"
+    },
+    "FR-14-05": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-14-05",
+      "capabilityProfile": "14"
+    },
+    "FR-14-06": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-06",
+      "capabilityProfile": "14"
+    },
+    "FR-14-07": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-07",
+      "capabilityProfile": "14"
+    },
+    "FR-14-08": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-14-08",
+      "capabilityProfile": "14"
+    },
+    "FR-14-09": {
+      "scenario": "B02",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-14-09",
+      "capabilityProfile": "14"
+    },
+    "FR-14-10": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-10",
+      "capabilityProfile": "14"
+    },
+    "FR-14-11": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-11",
+      "capabilityProfile": "14"
+    },
+    "FR-14-12": {
+      "scenario": "B02",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-14-12",
+      "capabilityProfile": "14"
+    },
+    "FR-15-01": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-01",
+      "capabilityProfile": "15"
+    },
+    "FR-15-02": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-02",
+      "capabilityProfile": "15"
+    },
+    "FR-15-03": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-03",
+      "capabilityProfile": "15"
+    },
+    "FR-15-04": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-04",
+      "capabilityProfile": "15"
+    },
+    "FR-15-05": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-05",
+      "capabilityProfile": "15"
+    },
+    "FR-15-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-15-06",
+      "capabilityProfile": "15"
+    },
+    "FR-15-07": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-07",
+      "capabilityProfile": "15"
+    },
+    "FR-15-08": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-08",
+      "capabilityProfile": "15"
+    },
+    "FR-15-09": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-09",
+      "capabilityProfile": "15"
+    },
+    "FR-15-10": {
+      "scenario": "B03",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-15-10",
+      "capabilityProfile": "15"
+    },
+    "FR-15-11": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-15-11",
+      "capabilityProfile": "15"
+    },
+    "FR-16-01": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-01",
+      "capabilityProfile": "16"
+    },
+    "FR-16-02": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-02",
+      "capabilityProfile": "16"
+    },
+    "FR-16-03": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-03",
+      "capabilityProfile": "16"
+    },
+    "FR-16-04": {
+      "scenario": "B03",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-16-04",
+      "capabilityProfile": "16"
+    },
+    "FR-16-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-05",
+      "capabilityProfile": "16"
+    },
+    "FR-16-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-06",
+      "capabilityProfile": "16"
+    },
+    "FR-16-07": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-07",
+      "capabilityProfile": "16"
+    },
+    "FR-16-08": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-08",
+      "capabilityProfile": "16"
+    },
+    "FR-16-09": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-16-09",
+      "capabilityProfile": "16"
+    },
+    "FR-16-10": {
+      "scenario": "B03",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-16-10",
+      "capabilityProfile": "16"
+    },
+    "FR-16-11": {
+      "scenario": "B03",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-16-11",
+      "capabilityProfile": "16"
+    },
+    "FR-17-01": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-01",
+      "capabilityProfile": "17"
+    },
+    "FR-17-02": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-02",
+      "capabilityProfile": "17"
+    },
+    "FR-17-03": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-03",
+      "capabilityProfile": "17"
+    },
+    "FR-17-04": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-04",
+      "capabilityProfile": "17"
+    },
+    "FR-17-05": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-05",
+      "capabilityProfile": "17"
+    },
+    "FR-17-06": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-06",
+      "capabilityProfile": "17"
+    },
+    "FR-17-07": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-07",
+      "capabilityProfile": "17"
+    },
+    "FR-17-08": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-08",
+      "capabilityProfile": "17"
+    },
+    "FR-17-09": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-09",
+      "capabilityProfile": "17"
+    },
+    "FR-17-10": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-10",
+      "capabilityProfile": "17"
+    },
+    "FR-17-11": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-11",
+      "capabilityProfile": "17"
+    },
+    "FR-17-12": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-12",
+      "capabilityProfile": "17"
+    },
+    "FR-17-13": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-13",
+      "capabilityProfile": "17"
+    },
+    "FR-17-14": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-14",
+      "capabilityProfile": "17"
+    },
+    "FR-17-15": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-17-15",
+      "capabilityProfile": "17"
+    },
+    "FR-18-01": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-01",
+      "capabilityProfile": "18"
+    },
+    "FR-18-02": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-02",
+      "capabilityProfile": "18"
+    },
+    "FR-18-03": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-03",
+      "capabilityProfile": "18"
+    },
+    "FR-18-04": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-04",
+      "capabilityProfile": "18"
+    },
+    "FR-18-05": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-05",
+      "capabilityProfile": "18"
+    },
+    "FR-18-06": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-06",
+      "capabilityProfile": "18"
+    },
+    "FR-18-07": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-07",
+      "capabilityProfile": "18"
+    },
+    "FR-18-08": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-08",
+      "capabilityProfile": "18"
+    },
+    "FR-18-09": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-09",
+      "capabilityProfile": "18"
+    },
+    "FR-18-10": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-10",
+      "capabilityProfile": "18"
+    },
+    "FR-18-11": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-18-11",
+      "capabilityProfile": "18"
+    },
+    "FR-19-01": {
+      "scenario": "B07",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-19-01",
+      "capabilityProfile": "19"
+    },
+    "FR-19-02": {
+      "scenario": "B07",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-19-02",
+      "capabilityProfile": "19"
+    },
+    "FR-19-03": {
+      "scenario": "B07",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-19-03",
+      "capabilityProfile": "19"
+    },
+    "FR-19-04": {
+      "scenario": "B07",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-19-04",
+      "capabilityProfile": "19"
+    },
+    "FR-19-05": {
+      "scenario": "B07",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-19-05",
+      "capabilityProfile": "19"
+    },
+    "FR-19-06": {
+      "scenario": "B07",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-19-06",
+      "capabilityProfile": "19"
+    },
+    "FR-19-07": {
+      "scenario": "B07",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-19-07",
+      "capabilityProfile": "19"
+    },
+    "FR-19-08": {
+      "scenario": "B07",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-19-08",
+      "capabilityProfile": "19"
+    },
+    "FR-19-09": {
+      "scenario": "B07",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-19-09",
+      "capabilityProfile": "19"
+    },
+    "FR-19-10": {
+      "scenario": "B07",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-19-10",
+      "capabilityProfile": "19"
+    },
+    "FR-19-11": {
+      "scenario": "B07",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-19-11",
+      "capabilityProfile": "19"
+    },
+    "FR-19-12": {
+      "scenario": "B07",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-19-12",
+      "capabilityProfile": "19"
+    },
+    "FR-19-13": {
+      "scenario": "B07",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-19-13",
+      "capabilityProfile": "19"
+    },
+    "FR-20-01": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-01",
+      "capabilityProfile": "20"
+    },
+    "FR-20-02": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-02",
+      "capabilityProfile": "20"
+    },
+    "FR-20-03": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-03",
+      "capabilityProfile": "20"
+    },
+    "FR-20-04": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-04",
+      "capabilityProfile": "20"
+    },
+    "FR-20-05": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-05",
+      "capabilityProfile": "20"
+    },
+    "FR-20-06": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-06",
+      "capabilityProfile": "20"
+    },
+    "FR-20-07": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-07",
+      "capabilityProfile": "20"
+    },
+    "FR-20-08": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-08",
+      "capabilityProfile": "20"
+    },
+    "FR-20-09": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-09",
+      "capabilityProfile": "20"
+    },
+    "FR-20-10": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-10",
+      "capabilityProfile": "20"
+    },
+    "FR-20-11": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-11",
+      "capabilityProfile": "20"
+    },
+    "FR-20-12": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-20-12",
+      "capabilityProfile": "20"
+    },
+    "FR-21-01": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-01",
+      "capabilityProfile": "21"
+    },
+    "FR-21-02": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-02",
+      "capabilityProfile": "21"
+    },
+    "FR-21-03": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-03",
+      "capabilityProfile": "21"
+    },
+    "FR-21-04": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-04",
+      "capabilityProfile": "21"
+    },
+    "FR-21-05": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-05",
+      "capabilityProfile": "21"
+    },
+    "FR-21-06": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-06",
+      "capabilityProfile": "21"
+    },
+    "FR-21-07": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-07",
+      "capabilityProfile": "21"
+    },
+    "FR-21-08": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-08",
+      "capabilityProfile": "21"
+    },
+    "FR-21-09": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-09",
+      "capabilityProfile": "21"
+    },
+    "FR-21-10": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-10",
+      "capabilityProfile": "21"
+    },
+    "FR-21-11": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-21-11",
+      "capabilityProfile": "21"
+    },
+    "FR-22-01": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-01",
+      "capabilityProfile": "22"
+    },
+    "FR-22-02": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-02",
+      "capabilityProfile": "22"
+    },
+    "FR-22-03": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-03",
+      "capabilityProfile": "22"
+    },
+    "FR-22-04": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-04",
+      "capabilityProfile": "22"
+    },
+    "FR-22-05": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-05",
+      "capabilityProfile": "22"
+    },
+    "FR-22-06": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-06",
+      "capabilityProfile": "22"
+    },
+    "FR-22-07": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-07",
+      "capabilityProfile": "22"
+    },
+    "FR-22-08": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-08",
+      "capabilityProfile": "22"
+    },
+    "FR-22-09": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-09",
+      "capabilityProfile": "22"
+    },
+    "FR-22-10": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-10",
+      "capabilityProfile": "22"
+    },
+    "FR-22-11": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-22-11",
+      "capabilityProfile": "22"
+    },
+    "FR-23-01": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-01",
+      "capabilityProfile": "23"
+    },
+    "FR-23-02": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-02",
+      "capabilityProfile": "23"
+    },
+    "FR-23-03": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-03",
+      "capabilityProfile": "23"
+    },
+    "FR-23-04": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-04",
+      "capabilityProfile": "23"
+    },
+    "FR-23-05": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-05",
+      "capabilityProfile": "23"
+    },
+    "FR-23-06": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-06",
+      "capabilityProfile": "23"
+    },
+    "FR-23-07": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-07",
+      "capabilityProfile": "23"
+    },
+    "FR-23-08": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-08",
+      "capabilityProfile": "23"
+    },
+    "FR-23-09": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-09",
+      "capabilityProfile": "23"
+    },
+    "FR-23-10": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-23-10",
+      "capabilityProfile": "23"
+    },
+    "FR-24-01": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-01",
+      "capabilityProfile": "24"
+    },
+    "FR-24-02": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-02",
+      "capabilityProfile": "24"
+    },
+    "FR-24-03": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-24-03",
+      "capabilityProfile": "24"
+    },
+    "FR-24-04": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-24-04",
+      "capabilityProfile": "24"
+    },
+    "FR-24-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-05",
+      "capabilityProfile": "24"
+    },
+    "FR-24-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-06",
+      "capabilityProfile": "24"
+    },
+    "FR-24-07": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-07",
+      "capabilityProfile": "24"
+    },
+    "FR-24-08": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-24-08",
+      "capabilityProfile": "24"
+    },
+    "FR-24-09": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-09",
+      "capabilityProfile": "24"
+    },
+    "FR-24-10": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-24-10",
+      "capabilityProfile": "24"
+    },
+    "FR-25-01": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-01",
+      "capabilityProfile": "25"
+    },
+    "FR-25-02": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-02",
+      "capabilityProfile": "25"
+    },
+    "FR-25-03": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-03",
+      "capabilityProfile": "25"
+    },
+    "FR-25-04": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-04",
+      "capabilityProfile": "25"
+    },
+    "FR-25-05": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-05",
+      "capabilityProfile": "25"
+    },
+    "FR-25-06": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-06",
+      "capabilityProfile": "25"
+    },
+    "FR-25-07": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-07",
+      "capabilityProfile": "25"
+    },
+    "FR-25-08": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-08",
+      "capabilityProfile": "25"
+    },
+    "FR-25-09": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-09",
+      "capabilityProfile": "25"
+    },
+    "FR-25-10": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-25-10",
+      "capabilityProfile": "25"
+    },
+    "FR-26-01": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-01",
+      "capabilityProfile": "26"
+    },
+    "FR-26-02": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-02",
+      "capabilityProfile": "26"
+    },
+    "FR-26-03": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-03",
+      "capabilityProfile": "26"
+    },
+    "FR-26-04": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-04",
+      "capabilityProfile": "26"
+    },
+    "FR-26-05": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-05",
+      "capabilityProfile": "26"
+    },
+    "FR-26-06": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-06",
+      "capabilityProfile": "26"
+    },
+    "FR-26-07": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-07",
+      "capabilityProfile": "26"
+    },
+    "FR-26-08": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-08",
+      "capabilityProfile": "26"
+    },
+    "FR-26-09": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-09",
+      "capabilityProfile": "26"
+    },
+    "FR-26-10": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-26-10",
+      "capabilityProfile": "26"
+    },
+    "FR-27-01": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-01",
+      "capabilityProfile": "27"
+    },
+    "FR-27-02": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-02",
+      "capabilityProfile": "27"
+    },
+    "FR-27-03": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-03",
+      "capabilityProfile": "27"
+    },
+    "FR-27-04": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-04",
+      "capabilityProfile": "27"
+    },
+    "FR-27-05": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-05",
+      "capabilityProfile": "27"
+    },
+    "FR-27-06": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-06",
+      "capabilityProfile": "27"
+    },
+    "FR-27-07": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-07",
+      "capabilityProfile": "27"
+    },
+    "FR-27-08": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-08",
+      "capabilityProfile": "27"
+    },
+    "FR-27-09": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-09",
+      "capabilityProfile": "27"
+    },
+    "FR-27-10": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-10",
+      "capabilityProfile": "27"
+    },
+    "FR-27-11": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-11",
+      "capabilityProfile": "27"
+    },
+    "FR-27-12": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-12",
+      "capabilityProfile": "27"
+    },
+    "FR-27-13": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-13",
+      "capabilityProfile": "27"
+    },
+    "FR-27-14": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-27-14",
+      "capabilityProfile": "27"
+    },
+    "FR-28-01": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-01",
+      "capabilityProfile": "28"
+    },
+    "FR-28-02": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-02",
+      "capabilityProfile": "28"
+    },
+    "FR-28-03": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-03",
+      "capabilityProfile": "28"
+    },
+    "FR-28-04": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-04",
+      "capabilityProfile": "28"
+    },
+    "FR-28-05": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-28-05",
+      "capabilityProfile": "28"
+    },
+    "FR-28-06": {
+      "scenario": "B03",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-28-06",
+      "capabilityProfile": "28"
+    },
+    "FR-28-07": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-28-07",
+      "capabilityProfile": "28"
+    },
+    "FR-28-08": {
+      "scenario": "B03",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-28-08",
+      "capabilityProfile": "28"
+    },
+    "FR-28-09": {
+      "scenario": "B03",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-28-09",
+      "capabilityProfile": "28"
+    },
+    "FR-28-10": {
+      "scenario": "B03",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-28-10",
+      "capabilityProfile": "28"
+    },
+    "FR-28-11": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-28-11",
+      "capabilityProfile": "28"
+    },
+    "FR-28-12": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-12",
+      "capabilityProfile": "28"
+    },
+    "FR-28-13": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-13",
+      "capabilityProfile": "28"
+    },
+    "FR-28-14": {
+      "scenario": "B03",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-28-14",
+      "capabilityProfile": "28"
+    },
+    "FR-29-01": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-01",
+      "capabilityProfile": "29"
+    },
+    "FR-29-02": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-02",
+      "capabilityProfile": "29"
+    },
+    "FR-29-03": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-03",
+      "capabilityProfile": "29"
+    },
+    "FR-29-04": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-04",
+      "capabilityProfile": "29"
+    },
+    "FR-29-05": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-05",
+      "capabilityProfile": "29"
+    },
+    "FR-29-06": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-06",
+      "capabilityProfile": "29"
+    },
+    "FR-29-07": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-07",
+      "capabilityProfile": "29"
+    },
+    "FR-29-08": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-08",
+      "capabilityProfile": "29"
+    },
+    "FR-29-09": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-09",
+      "capabilityProfile": "29"
+    },
+    "FR-29-10": {
+      "scenario": "B04",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-29-10",
+      "capabilityProfile": "29"
+    },
+    "FR-30-01": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-01",
+      "capabilityProfile": "30"
+    },
+    "FR-30-02": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-02",
+      "capabilityProfile": "30"
+    },
+    "FR-30-03": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-03",
+      "capabilityProfile": "30"
+    },
+    "FR-30-04": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-04",
+      "capabilityProfile": "30"
+    },
+    "FR-30-05": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-05",
+      "capabilityProfile": "30"
+    },
+    "FR-30-06": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-06",
+      "capabilityProfile": "30"
+    },
+    "FR-30-07": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-07",
+      "capabilityProfile": "30"
+    },
+    "FR-30-08": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-08",
+      "capabilityProfile": "30"
+    },
+    "FR-30-09": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-09",
+      "capabilityProfile": "30"
+    },
+    "FR-30-10": {
+      "scenario": "B05",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-30-10",
+      "capabilityProfile": "30"
+    },
+    "FR-31-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-01",
+      "capabilityProfile": "31"
+    },
+    "FR-31-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-02",
+      "capabilityProfile": "31"
+    },
+    "FR-31-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-03",
+      "capabilityProfile": "31"
+    },
+    "FR-31-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-04",
+      "capabilityProfile": "31"
+    },
+    "FR-31-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-05",
+      "capabilityProfile": "31"
+    },
+    "FR-31-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-06",
+      "capabilityProfile": "31"
+    },
+    "FR-31-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-07",
+      "capabilityProfile": "31"
+    },
+    "FR-31-08": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-31-08",
+      "capabilityProfile": "31"
+    },
+    "FR-31-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-09",
+      "capabilityProfile": "31"
+    },
+    "FR-31-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-10",
+      "capabilityProfile": "31"
+    },
+    "FR-31-11": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-31-11",
+      "capabilityProfile": "31"
+    },
+    "FR-32-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-01",
+      "capabilityProfile": "32"
+    },
+    "FR-32-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-02",
+      "capabilityProfile": "32"
+    },
+    "FR-32-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-03",
+      "capabilityProfile": "32"
+    },
+    "FR-32-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-04",
+      "capabilityProfile": "32"
+    },
+    "FR-32-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-05",
+      "capabilityProfile": "32"
+    },
+    "FR-32-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-06",
+      "capabilityProfile": "32"
+    },
+    "FR-32-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-07",
+      "capabilityProfile": "32"
+    },
+    "FR-32-08": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-08",
+      "capabilityProfile": "32"
+    },
+    "FR-32-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-09",
+      "capabilityProfile": "32"
+    },
+    "FR-32-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-10",
+      "capabilityProfile": "32"
+    },
+    "FR-32-11": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-11",
+      "capabilityProfile": "32"
+    },
+    "FR-32-12": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-32-12",
+      "capabilityProfile": "32"
+    },
+    "FR-33-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-01",
+      "capabilityProfile": "33"
+    },
+    "FR-33-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-02",
+      "capabilityProfile": "33"
+    },
+    "FR-33-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-03",
+      "capabilityProfile": "33"
+    },
+    "FR-33-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-04",
+      "capabilityProfile": "33"
+    },
+    "FR-33-05": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-33-05",
+      "capabilityProfile": "33"
+    },
+    "FR-33-06": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-06",
+      "capabilityProfile": "33"
+    },
+    "FR-33-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-07",
+      "capabilityProfile": "33"
+    },
+    "FR-33-08": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-08",
+      "capabilityProfile": "33"
+    },
+    "FR-33-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-09",
+      "capabilityProfile": "33"
+    },
+    "FR-33-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-33-10",
+      "capabilityProfile": "33"
+    },
+    "FR-34-01": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-01",
+      "capabilityProfile": "34"
+    },
+    "FR-34-02": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-02",
+      "capabilityProfile": "34"
+    },
+    "FR-34-03": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-03",
+      "capabilityProfile": "34"
+    },
+    "FR-34-04": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-04",
+      "capabilityProfile": "34"
+    },
+    "FR-34-05": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-05",
+      "capabilityProfile": "34"
+    },
+    "FR-34-06": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-34-06",
+      "capabilityProfile": "34"
+    },
+    "FR-34-07": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-07",
+      "capabilityProfile": "34"
+    },
+    "FR-34-08": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-08",
+      "capabilityProfile": "34"
+    },
+    "FR-34-09": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-09",
+      "capabilityProfile": "34"
+    },
+    "FR-34-10": {
+      "scenario": "B01",
+      "fullStage": "E1",
+      "acceptanceTest": "AT-34-10",
+      "capabilityProfile": "34"
+    },
+    "FR-35-01": {
+      "scenario": "B08",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-35-01",
+      "capabilityProfile": "35"
+    },
+    "FR-35-02": {
+      "scenario": "B08",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-35-02",
+      "capabilityProfile": "35"
+    },
+    "FR-35-03": {
+      "scenario": "B08",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-35-03",
+      "capabilityProfile": "35"
+    },
+    "FR-35-04": {
+      "scenario": "B08",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-35-04",
+      "capabilityProfile": "35"
+    },
+    "FR-35-05": {
+      "scenario": "B08",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-35-05",
+      "capabilityProfile": "35"
+    },
+    "FR-35-06": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-35-06",
+      "capabilityProfile": "35"
+    },
+    "FR-35-07": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-35-07",
+      "capabilityProfile": "35"
+    },
+    "FR-35-08": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-35-08",
+      "capabilityProfile": "35"
+    },
+    "FR-35-09": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-35-09",
+      "capabilityProfile": "35"
+    },
+    "FR-35-10": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-35-10",
+      "capabilityProfile": "35"
+    },
+    "SUP-01": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-01",
+      "sourceText": "FR-06-13,32-10,33-06; E1–E3",
+      "linkedFrIds": [
+        "FR-06-13",
+        "FR-32-10",
+        "FR-33-06"
+      ],
+      "timing": "E1–E3"
+    },
+    "SUP-02": {
+      "scenario": "B01",
+      "fullStage": "E2",
+      "acceptanceTest": "AT-SUP-02",
+      "sourceText": "FR-01-01,01-04,35-05; E1–E2",
+      "linkedFrIds": [
+        "FR-01-01",
+        "FR-01-04",
+        "FR-35-05"
+      ],
+      "timing": "E1–E2"
+    },
+    "SUP-03": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-03",
+      "sourceText": "FR-11-10,32-09,33-04; E1–E3",
+      "linkedFrIds": [
+        "FR-11-10",
+        "FR-32-09",
+        "FR-33-04"
+      ],
+      "timing": "E1–E3"
+    },
+    "SUP-04": {
+      "scenario": "B01",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-04",
+      "sourceText": "FR-32-04,32-06,33-01/09; E1–E3",
+      "linkedFrIds": [
+        "FR-32-04",
+        "FR-32-06",
+        "FR-33-01",
+        "FR-33-09"
+      ],
+      "timing": "E1–E3"
+    },
+    "SUP-05": {
+      "scenario": "B08",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-05",
+      "sourceText": "FR-35-04/05/07/08; E2–E3",
+      "linkedFrIds": [
+        "FR-35-04",
+        "FR-35-05",
+        "FR-35-07",
+        "FR-35-08"
+      ],
+      "timing": "E2–E3"
+    },
+    "SUP-06": {
+      "scenario": "B03",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-06",
+      "sourceText": "FR-10-06/08/10/12,24-06/09,28-05; E3",
+      "linkedFrIds": [
+        "FR-10-06",
+        "FR-10-08",
+        "FR-10-10",
+        "FR-10-12",
+        "FR-24-06",
+        "FR-24-09",
+        "FR-28-05"
+      ],
+      "timing": "E3"
+    },
+    "SUP-07": {
+      "scenario": "B02",
+      "fullStage": "E3",
+      "acceptanceTest": "AT-SUP-07",
+      "sourceText": "FR-14-01/06/12,28-09,06-10; E2–E3",
+      "linkedFrIds": [
+        "FR-14-01",
+        "FR-14-06",
+        "FR-14-12",
+        "FR-28-09",
+        "FR-06-10"
+      ],
+      "timing": "E2–E3"
+    },
+    "SUP-08": {
+      "scenario": "B05",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-SUP-08",
+      "sourceText": "FR-22-02/09/10,20-01,08-09,10-06; E4",
+      "linkedFrIds": [
+        "FR-22-02",
+        "FR-22-09",
+        "FR-22-10",
+        "FR-20-01",
+        "FR-08-09",
+        "FR-10-06"
+      ],
+      "timing": "E4"
+    },
+    "SUP-09": {
+      "scenario": "B03",
+      "fullStage": "E4",
+      "acceptanceTest": "AT-SUP-09",
+      "sourceText": "FR-10-08/10/12,11-04/09,28-01; E4 после выбора провайдеров",
+      "linkedFrIds": [
+        "FR-10-08",
+        "FR-10-10",
+        "FR-10-12",
+        "FR-11-04",
+        "FR-11-09",
+        "FR-28-01"
+      ],
+      "timing": "E4 после выбора провайдеров"
+    },
+    "SUP-10": {
+      "scenario": "B06",
+      "fullStage": "E5",
+      "acceptanceTest": "AT-SUP-10",
+      "sourceText": "FR-17-09/10,14-04/05,32-10; E5",
+      "linkedFrIds": [
+        "FR-17-09",
+        "FR-17-10",
+        "FR-14-04",
+        "FR-14-05",
+        "FR-32-10"
+      ],
+      "timing": "E5"
+    },
+    "SUP-11": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-SUP-11",
+      "sourceText": "FR-27-03/12/13/14; E6",
+      "linkedFrIds": [
+        "FR-27-03",
+        "FR-27-12",
+        "FR-27-13",
+        "FR-27-14"
+      ],
+      "timing": "E6"
+    },
+    "SUP-12": {
+      "scenario": "B07",
+      "fullStage": "E6",
+      "acceptanceTest": "AT-SUP-12",
+      "sourceText": "FR-02-08,26-06,26-10; E6, раньше только по CR/результату нагрузки",
+      "linkedFrIds": [
+        "FR-02-08",
+        "FR-26-06",
+        "FR-26-10"
+      ],
+      "timing": "E6, раньше только по CR/результату нагрузки"
+    }
+  },
+  "workbook_transversal_test_declarations": {
+    "DD-01": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-05",
+        "FR-06-06",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-02": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-06",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-03": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-05",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-04": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-06",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-05": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-01",
+        "FR-06-10",
+        "FR-14-12",
+        "FR-28-06"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-06": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-01-07",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-07": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-28-02",
+        "FR-28-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-08": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-06",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-09": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-01",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-10": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-03",
+        "FR-07-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-11": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-07-03",
+        "FR-06-10",
+        "FR-22-04"
+      ],
+      "earlyAndRegression": "Есть FR с более поздней полной приёмкой: ранняя способность по тому I §4 / ограниченный объём; полный тест повторить после ввода FR; проверить E0"
+    },
+    "DD-12": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-07-03",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-13": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-07-03",
+        "FR-10-06"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-14": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-35-04",
+        "FR-35-05",
+        "FR-35-06",
+        "FR-06-14"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-15": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-07-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-16": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-06-09",
+        "FR-11-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-17": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-28-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-18": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-10-08",
+        "FR-10-12"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-19": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-06-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-20": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-32-02",
+        "FR-32-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-21": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-01-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-22": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-14-12"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-23": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-06-06"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-24": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-01-08",
+        "FR-01-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-25": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-19-02",
+        "FR-19-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-26": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-14-06",
+        "FR-06-01",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-27": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-14-06",
+        "FR-14-12"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-28": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-01-07",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-29": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-07-03",
+        "FR-22-04",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "Есть FR с более поздней полной приёмкой: ранняя способность по тому I §4 / ограниченный объём; полный тест повторить после ввода FR; проверить E0"
+    },
+    "DD-30": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-01",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-31": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-14-12",
+        "FR-01-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-32": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-06-03",
+        "FR-06-14",
+        "FR-35-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-33": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-06",
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-34": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-32-02",
+        "FR-32-03",
+        "FR-32-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-35": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-19-02",
+        "FR-19-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-36": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-07-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-37": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-28-02",
+        "FR-35-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-38": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-32-02",
+        "FR-28-14"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-39": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-06-11"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-40": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-11"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-41": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-42": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-03",
+        "FR-07-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-43": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-07-03",
+        "FR-10-06",
+        "FR-19-02"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-44": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-14-12",
+        "FR-06-01",
+        "FR-01-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-45": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-32-02",
+        "FR-32-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-46": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-14-06",
+        "FR-14-12"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-47": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-10-06",
+        "FR-10-12",
+        "FR-28-05"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-48": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-05",
+        "FR-06-06",
+        "FR-06-10",
+        "FR-12-01"
+      ],
+      "earlyAndRegression": "Есть FR с более поздней полной приёмкой: ранняя способность по тому I §4 / ограниченный объём; полный тест повторить после ввода FR; проверить E0"
+    },
+    "DD-49": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-01",
+        "FR-06-10",
+        "FR-14-10"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-50": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-07-03",
+        "FR-07-10"
+      ],
+      "earlyAndRegression": "Есть FR с более поздней полной приёмкой: ранняя способность по тому I §4 / ограниченный объём; полный тест повторить после ввода FR; проверить E0"
+    },
+    "DD-51": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-07-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-52": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-10-06",
+        "FR-06-03",
+        "FR-28-05",
+        "FR-01-07"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "DD-53": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-06-10",
+        "FR-19-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-01": {
+      "fullStage": "E6",
+      "linkedFrIds": [
+        "FR-01-05",
+        "FR-28-04",
+        "FR-32-05"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-02": {
+      "fullStage": "E6",
+      "linkedFrIds": [
+        "FR-06-12",
+        "FR-15-07",
+        "FR-31-06"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-03": {
+      "fullStage": "E6",
+      "linkedFrIds": [
+        "FR-01-08",
+        "FR-15-11",
+        "FR-08-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-04": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-19-01",
+        "FR-05-04",
+        "FR-18-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-05": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-10-03",
+        "FR-10-04",
+        "FR-12-01",
+        "FR-11-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-06": {
+      "fullStage": "E4",
+      "linkedFrIds": [
+        "FR-22-01",
+        "FR-22-04",
+        "FR-13-01",
+        "FR-20-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-07": {
+      "fullStage": "E6",
+      "linkedFrIds": [
+        "FR-03-01",
+        "FR-32-01",
+        "FR-32-02",
+        "FR-32-03"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-08": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-35-04",
+        "FR-35-05",
+        "FR-35-08"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-09": {
+      "fullStage": "E2",
+      "linkedFrIds": [
+        "FR-02-08",
+        "FR-06-10",
+        "FR-19-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-10": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-06-11",
+        "FR-33-08",
+        "FR-33-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-11": {
+      "fullStage": "E1",
+      "linkedFrIds": [
+        "FR-04-01",
+        "FR-31-03",
+        "FR-32-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-12": {
+      "fullStage": "E4",
+      "linkedFrIds": [
+        "FR-13-01",
+        "FR-22-04"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-13": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-10-05",
+        "FR-15-06"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-14": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-01-08",
+        "FR-01-09",
+        "FR-15-11",
+        "FR-16-08"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-15": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-06-13",
+        "FR-14-05",
+        "FR-17-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-16": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-18-01",
+        "FR-10-12",
+        "FR-19-02",
+        "FR-28-08"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-17": {
+      "fullStage": "E6",
+      "linkedFrIds": [
+        "FR-06-05",
+        "FR-06-06",
+        "FR-06-04",
+        "FR-12-01"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-18": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-33-03",
+        "FR-33-09",
+        "FR-01-09",
+        "FR-28-13"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-19": {
+      "fullStage": "E3",
+      "linkedFrIds": [
+        "FR-35-09",
+        "FR-35-10",
+        "FR-10-12"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    },
+    "OWN-20": {
+      "fullStage": "E5",
+      "linkedFrIds": [
+        "FR-06-13",
+        "FR-14-05",
+        "FR-17-09"
+      ],
+      "earlyAndRegression": "По этапу появления пути; уточнить E0"
+    }
+  },
+  "workbook_review_status": "DRAFT_E0"
 }

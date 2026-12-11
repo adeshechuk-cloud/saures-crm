@@ -184,6 +184,69 @@ def require(condition, detail):
         raise ValueError(detail)
 
 
+def declared_requirements(sources):
+    """Represent workbook declarations without promoting them to hard edges."""
+    module_profiles = {}
+    individual = {}
+    sup_pattern = re.compile(r'(\d{2})-(\d{2}(?:/\d{2})*)')
+
+    for key, row in sources.items():
+        declaration = row['Зависимости']
+        individual[key] = {
+            'scenario': row['Бизнес-сценарий'],
+            'fullStage': row['Этап'],
+            'acceptanceTest': row['AT'],
+        }
+        if row['Тип'] == 'FR':
+            module_id = key.split('-')[1]
+            clauses = declaration.split(', ') if module_id == '01' else declaration.split('; ')
+            capabilities = [clause for clause in clauses if 'не зависят' not in clause and clause not in sources]
+            supplements = [clause for clause in clauses if clause in sources]
+            profile = {
+                'module': row['Модуль'],
+                'sourceText': declaration,
+                'capabilities': capabilities,
+                'associatedSupplementIds': supplements,
+                'constraints': [clause for clause in clauses if 'не зависят' in clause],
+            }
+            existing = module_profiles.setdefault(module_id, profile)
+            require(existing == profile, f'Workbook declarations diverge within module {module_id}')
+            individual[key]['capabilityProfile'] = module_id
+            continue
+
+        references, timing = declaration.removeprefix('FR-').split('; ', 1)
+        covers = []
+        for reference in references.split(','):
+            parsed = sup_pattern.fullmatch(reference)
+            require(parsed is not None, f'Invalid supplemental trace for {key}: {reference}')
+            module_id, parts = parsed.groups()
+            covers.extend(f'FR-{module_id}-{part}' for part in parts.split('/'))
+        require(len(set(covers)) == len(covers) and all(target in sources for target in covers),
+                f'Duplicate or unknown target in supplemental trace for {key}')
+        individual[key].update({'sourceText': declaration, 'linkedFrIds': covers, 'timing': timing})
+
+    require(len(module_profiles) == 35, 'Source module coverage differs')
+    require({item['scenario'] for item in individual.values()} == {f'B{i:02}' for i in range(1, 9)},
+            'Source business-scenario coverage differs')
+    return module_profiles, individual
+
+
+def declared_tests(tests, sources):
+    links = {}
+    for test in tests:
+        key = test['Тест']
+        references = test['Основные FR (проектная трассировка)'].split(', ')
+        require(len(set(references)) == len(references) and
+                all(FR.fullmatch(target) and target in sources for target in references),
+                f'Duplicate or unknown requirement in transversal test {key}')
+        links[key] = {
+            'fullStage': test['Этап полной приёмки'],
+            'linkedFrIds': references,
+            'earlyAndRegression': test['Ранний контракт / регрессия'],
+        }
+    return links
+
+
 def generate():
     workbook = load_workbook(next(SPEC.glob('*.xlsx')), read_only=True, data_only=True)
     try:
@@ -281,6 +344,7 @@ def generate():
         writer.writerow([key, item['Название'], item['Этап'], item['MVP'], owners.get(key, ''), item['AT'],
                          status, code, note, inventory, item['DD (группа)'], item['OWN (группа)']])
 
+    module_profiles, individual_declarations = declared_requirements(sources)
     graph = {
         'verified_baseline': 'f80146e41366c410ffcc35575c2b7b260f91e3d4',
         'hard_prerequisites': prerequisites,
@@ -292,8 +356,10 @@ def generate():
             'analytics': ['FR-05-10', 'FR-19-03', 'FR-19-05', 'FR-19-11'],
         },
         'individual_w1_contract_edges': W1_CONTRACT_PREREQUISITES,
-        'workbook_capability_dependencies_pending_review': {k: v['Зависимости'] for k, v in sources.items()},
-        'test_links_pending_review': {t['Тест']: t['Основные FR (проектная трассировка)'] for t in tests},
+        'workbook_module_capability_profiles': module_profiles,
+        'workbook_individual_declarations': individual_declarations,
+        'workbook_transversal_test_declarations': declared_tests(tests, sources),
+        'workbook_review_status': 'DRAFT_E0',
     }
     return {
         DEST / 'trace-222.tsv': stream.getvalue(),
