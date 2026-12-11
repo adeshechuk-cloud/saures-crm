@@ -18,12 +18,12 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT CREATE, CONNECT ON DATABASE saures_demo TO saures_stage_owner;
 GRANT CONNECT ON DATABASE saures_demo TO saures_stage_migrator, saures_stage_backup, saures_demo;
 GRANT saures_stage_owner TO saures_stage_migrator;
-GRANT CREATE ON DATABASE saures_demo TO saures_demo;
+GRANT CREATE, TEMPORARY ON DATABASE saures_demo TO saures_demo;
 SET LOCAL ROLE saures_demo;
 \i /opt/saures/demo.sql
 RESET ROLE;
 REASSIGN OWNED BY saures_demo TO saures_stage_owner;
-REVOKE CREATE ON DATABASE saures_demo FROM saures_demo;
+REVOKE CREATE, TEMPORARY ON DATABASE saures_demo FROM saures_demo;
 
 SET LOCAL ROLE saures_stage_owner;
 REVOKE ALL ON SCHEMA saures_pilot FROM PUBLIC;
@@ -45,6 +45,7 @@ BEGIN
 END
 $grants$;
 GRANT INSERT ON saures_pilot.pilot_audit TO saures_demo;
+GRANT UPDATE (active) ON saures_pilot.users TO saures_demo;
 RESET ROLE;
 ALTER ROLE saures_demo LOGIN PASSWORD :'runtime_password';
 COMMIT;
