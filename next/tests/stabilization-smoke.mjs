@@ -1,5 +1,6 @@
 // Run only on fresh synthetic data after earlier integrated smoke tests.
 import assert from 'node:assert/strict';
+import {verifyRevocationDuringRequest} from './auth-session-transitions.mjs';
 const base='http://127.0.0.1:8790/api/pilot/';
 async function call(path,token,method='GET',body,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(10000)});assert.equal(r.status,expected,`${method} ${path}: ${await r.clone().text()}`);return r.json()}
 const log=async role=>(await call('auth/login',null,'POST',{login:role,password:process.env['PILOT_'+role.toUpperCase()+'_PASSWORD']})).token;
@@ -21,6 +22,10 @@ const securityLogin='security-test',original=process.env.PILOT_SECURITY_PASSWORD
 const testLogin=async (password,status=200)=>call('auth/login',null,'POST',{login:securityLogin,password},status);
 const testA=(await testLogin(original)).token,testB=(await testLogin(original)).token;
 assert.deepEqual(await call('clients?q='+encodeURIComponent('+70000000001'),testA),[]);
+const staleProbe=(await testLogin(original)).token;
+await verifyRevocationDuringRequest({
+  adminToken:admin,adminPeerToken:await log('admin'),userToken:staleProbe,userId:'987653',userPassword:original,
+});
 const replacement=original+'-rotated';
 await call('auth/password',testA,'POST',{current_password:'Synthetic-wrong-password',new_password:replacement},401);
 await call('auth/password',testA,'POST',{current_password:original,new_password:original},400);
