@@ -33,16 +33,25 @@ class Rehearsal:
         self.env = {key: value for key, value in os.environ.items() if not key.upper().startswith('PG')}
         self.env.update(PGPASSWORD=demo_database(os.environ['DATABASE_URL']), PGCONNECT_TIMEOUT='5',
                         PGCLIENTENCODING='UTF8')
-        port = os.environ.get('SAURES_CORE_REHEARSAL_PORT', '55432')
-        if not port.isascii() or not port.isdecimal() or not 1024 <= int(port) <= 65535:
-            raise ValueError('Expected a valid unprivileged loopback test port')
-        self.connection = ['-h', '127.0.0.1', '-p', port, '-U', 'saures_demo', '--no-password']
+        source_port = self.port('SAURES_CORE_REHEARSAL_PORT', '55432')
+        restore_port = self.port('SAURES_CORE_REHEARSAL_RESTORE_PORT', source_port)
+        self.ports = dict(zip(self.databases, (source_port, restore_port)))
         self.created_databases = []
         self.created_roles = []
 
-    def command(self, tool, args, **kwargs):
-        result = subprocess.run([tool, *self.connection, *args], env=self.env,
-                                capture_output=True, text=True, timeout=60, **kwargs)
+    @staticmethod
+    def port(key, default):
+        port = os.environ.get(key, default)
+        if not port.isascii() or not port.isdecimal() or not 1024 <= int(port) <= 65535:
+            raise ValueError('Expected a valid unprivileged loopback test port')
+        return port
+
+    def connection(self, db, port=None):
+        return ['-h', '127.0.0.1', '-p', port or self.ports[db], '-U', 'saures_demo', '--no-password']
+
+    def command(self, tool, db, args):
+        result = subprocess.run([tool, *self.connection(db), '-d', db, *args], env=self.env,
+                                capture_output=True, text=True, timeout=60)
         if result.returncode != 0:
             raise AssertionError(result.stderr)
         return result.stdout.strip()
@@ -50,10 +59,10 @@ class Rehearsal:
     def psql_options(self, db):
         return ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-d', db, '-f', '-']
 
-    def sql(self, db, query, *, role=None, fail=None):
+    def sql(self, db, query, *, role=None, fail=None, port=None):
         if role is not None:
             query = f'SET SESSION AUTHORIZATION {self.roles[role]};\n' + query
-        args = ['psql', *self.connection, *self.psql_options(db)]
+        args = ['psql', *self.connection(db, port), *self.psql_options(db)]
         run = subprocess.run(args, env=self.env, input=query, capture_output=True, text=True, timeout=20)
         if fail is None:
             assert run.returncode == 0, run.stderr
@@ -61,22 +70,25 @@ class Rehearsal:
             assert run.returncode == 3 and fail in run.stderr, run.stderr
         return run.stdout.strip()
 
-    def verify_server(self):
-        identity = self.sql('saures_demo', """
-            SELECT current_user,current_database(),rolsuper
-            FROM pg_catalog.pg_roles WHERE rolname=current_user;
-        """)
-        assert identity == 'saures_demo|saures_demo|t', 'Requires the disposable synthetic PostgreSQL cluster'
-        assert self.sql('saures_demo', "SELECT value FROM saures_pilot.meta WHERE key='mode';") == 'demo'
+    def verify_servers(self):
+        for port in set(self.ports.values()):
+            identity = self.sql('saures_demo', """
+                SELECT current_user,current_database(),rolsuper
+                FROM pg_catalog.pg_roles WHERE rolname=current_user;
+            """, port=port)
+            assert identity == 'saures_demo|saures_demo|t', 'Requires disposable synthetic PostgreSQL'
+            assert self.sql('saures_demo', "SELECT value FROM saures_pilot.meta WHERE key='mode';",
+                            port=port) == 'demo'
 
     def provision(self):
         owner = self.roles['owner']
-        for role in self.roles.values():
-            self.sql('saures_demo', f'CREATE ROLE {role} NOLOGIN NOINHERIT;')
-            self.created_roles.append(role)
-        self.sql('saures_demo', f"GRANT {owner} TO {self.roles['migrator']};")
-        for db in self.databases:
-            self.sql('saures_demo', f"CREATE DATABASE {db} OWNER {owner} TEMPLATE template0;")
+        for port in set(self.ports.values()):
+            for role in self.roles.values():
+                self.sql('saures_demo', f'CREATE ROLE {role} NOLOGIN NOINHERIT;', port=port)
+                self.created_roles.append((port, role))
+            self.sql('saures_demo', f"GRANT {owner} TO {self.roles['migrator']};", port=port)
+        for db, port in self.ports.items():
+            self.sql('saures_demo', f"CREATE DATABASE {db} OWNER {owner} TEMPLATE template0;", port=port)
             self.created_databases.append(db)
             self.sql(db, f"""
                 REVOKE ALL ON DATABASE {db} FROM PUBLIC;
@@ -91,9 +103,9 @@ class Rehearsal:
 
     def cleanup(self):
         for db in reversed(self.created_databases):
-            self.sql('saures_demo', f'DROP DATABASE {db} WITH (FORCE);')
-        for role in reversed(self.created_roles):
-            self.sql('saures_demo', f'DROP ROLE {role};')
+            self.sql('saures_demo', f'DROP DATABASE {db} WITH (FORCE);', port=self.ports[db])
+        for port, role in reversed(self.created_roles):
+            self.sql('saures_demo', f'DROP ROLE {role};', port=port)
 
     def migration(self, series=SERIES):
         return f"SET ROLE {self.roles['owner']};\n" + render(series, role_rehearsal=True)
@@ -113,7 +125,7 @@ class Rehearsal:
 
     def interrupted_migration(self, db, series, wait_event):
         application = 'saures-rehearsal-' + db
-        args = ['psql', *self.connection, *self.psql_options(db)]
+        args = ['psql', *self.connection(db), *self.psql_options(db)]
         with subprocess.Popen(args, env={**self.env, 'PGAPPNAME': application}, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as process:
             migration = f"SET SESSION AUTHORIZATION {self.roles['migrator']};\n" + self.migration(series)
@@ -155,14 +167,14 @@ class Rehearsal:
         return sums
 
     def backup(self, db, path):
-        self.command('pg_dump', ['-d', db, '--role', self.roles['backup'], '--format=custom',
+        self.command('pg_dump', db, ['--role', self.roles['backup'], '--format=custom',
                                  '--no-owner', '--no-acl', '--schema', SCHEMA, '--file', str(path)])
         return sha256(path.read_bytes()).hexdigest()
 
     def restore(self, db, path, expected):
         assert sha256(path.read_bytes()).hexdigest() == expected, 'Backup bytes changed before restore'
         assert self.sql(db, f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Expected empty restore target'
-        self.command('pg_restore', ['-d', db, '--role', self.roles['owner'], '--no-owner',
+        self.command('pg_restore', db, ['--role', self.roles['owner'], '--no-owner',
                                     '--no-acl', '--single-transaction', '--exit-on-error', str(path)])
         self.grant_runtime(db)
 
@@ -218,8 +230,10 @@ def test_lock_and_backup(rehearsal, work):
     archive = work / 'core.pgdump'
     digest = rehearsal.backup(source, archive)
 
-    # The source records an effect after the backup checkpoint. Dispatch stays off on restore.
+    # Model an independently committed provider receipt outside the restored schema.
+    sql(source, "CREATE TABLE saures_pilot.synthetic_provider_receipt (event_id uuid PRIMARY KEY);")
     assert sql(source, f"SELECT event_id FROM {SCHEMA}.claim('{SUCCESSOR}');", role='owner') == EXTERNAL
+    sql(source, f"INSERT INTO saures_pilot.synthetic_provider_receipt VALUES ('{EXTERNAL}');")
     assert sql(source, f"SELECT {SCHEMA}.finish('{EXTERNAL}','{SUCCESSOR}',1,'done');", role='owner') == 't'
     assert sql(source, f"SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});",
                role='runtime') == 't'
@@ -233,7 +247,7 @@ def test_lock_and_backup(rehearsal, work):
     assert sql(source, f"SELECT to_regclass('{SCHEMA}.generation_six') IS NULL;") == 't'
     assert sql(source, f'SELECT max(version) FROM {SCHEMA}.migration_history;') == str(VERSION)
 
-    args = ['psql', *rehearsal.connection, *rehearsal.psql_options(source)]
+    args = ['psql', *rehearsal.connection(source), *rehearsal.psql_options(source)]
     session = f"SET SESSION AUTHORIZATION {rehearsal.roles['runtime']};"
     lock = 'BEGIN; SELECT pg_advisory_xact_lock_shared(1533124402, 222); SELECT pg_sleep(22); COMMIT;'
     app = 'saures-role-lock-' + source
@@ -271,17 +285,19 @@ def test_lock_and_backup(rehearsal, work):
     assert sql(target, f"SELECT event_id,lease_generation FROM {SCHEMA}.claim('{SUCCESSOR}');",
                role='owner') == f'{ACTIVE}|3'
     assert sql(target, f"SELECT event_id FROM {SCHEMA}.claim('{SUCCESSOR}');", role='owner') == ''
+    assert sql(source, f"SELECT event_id FROM saures_pilot.synthetic_provider_receipt;") == EXTERNAL
     assert sql(target, f"SELECT {SCHEMA}.replay('{DONE}');", role='owner') == 't'
     assert sql(target, f"SELECT event_id FROM {SCHEMA}.claim_internal('{SUCCESSOR}',{VERSION});",
                role='runtime') == DONE
     assert sql(target, f"SELECT {SCHEMA}.receive_internal('{DONE}','{SUCCESSOR}',2,'restore-check',{VERSION});",
                role='runtime') == 'f'
-    print('Separate database restore, four table counts and SHA-256 checksums, receipt deduplication, stale fencing and external quarantine passed.')
+    target_kind = 'separate PostgreSQL instance' if len(set(rehearsal.ports.values())) == 2 else 'separate database'
+    print(f'Restore to {target_kind}, four table counts and SHA-256 checksums, receipt deduplication, stale fencing and external quarantine passed.')
 
 
 def main():
     rehearsal = Rehearsal()
-    rehearsal.verify_server()
+    rehearsal.verify_servers()
     try:
         rehearsal.provision()
         with tempfile.TemporaryDirectory(prefix='saures-core-role-') as tmp:
