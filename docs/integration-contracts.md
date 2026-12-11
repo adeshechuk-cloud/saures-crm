@@ -16,3 +16,7 @@ Source: synthetic pilot at 01ab308. No authorized external account confirmed. Al
 | Advertising | campaigns | BLOCKED_EXTERNAL | LEGAL | lawful operation and contract |
 
 Before enabling: accountScope, method/path, auth, idempotency, reconciliation, retention, license, confirmation actor/date, evidence, exact FR/SUP and blocker must be recorded. No production authorization.
+
+## Runtime development boundary
+
+The current CRM does not wire a model client, generic HTTP adapter or n8n trigger. Startup rejects excluded AI-provider settings, live model activation and unapproved integration transport settings. Rules and reviewed manual candidates remain available. Treat a local model process or webhook adapter as an external trust boundary until the build, model origin and network controls are independently verified.

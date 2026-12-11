@@ -57,19 +57,43 @@ jobs:
     if: always()
     needs: [local-regression, target, postgres-recovery]
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@v4
       - name: Record actual CI job results
         env:
           JOBS_JSON: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
-          import os, json
+          import os, json, hashlib, subprocess, re
+          from pathlib import Path
           jobs = json.loads(os.environ['JOBS_JSON'])
           result = {k:v['result'] for k,v in jobs.items()}
           passed = all(v == 'success' for v in result.values())
-          report = {'source_commit': os.environ['GITHUB_SHA'], 'synthetic_jobs':result,
+          def digest(path):
+            return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+          report = {'source_commit': os.environ['GITHUB_SHA'],
+                    'source_tree': subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], text=True).strip(),
+                    'lockfile_sha256': digest('next/package-lock.json'),
+                    'spec_manifest_sha256': digest('docs/spec/source-222.sha256'),
+                    'ci_run_id': int(os.environ['GITHUB_RUN_ID']), 'review': 'REVIEW_PENDING',
+                    'synthetic_jobs':result,
                     'synthetic_qualification_passed':passed, 'production_release':False, 'baseline_gate_passed':False, 'baseline':'2.2.1 / 2.2.2-TECH proposed',
                     'remaining_external_acceptance':['full scope and parity', 'web-only staging, ACL/Party/dedup and baseline FR verification', 'authorized provider integrations', 'live migration', 'independent security and user acceptance']}
+          try:
+            resource = 'repos/{}/actions/runs/{}/artifacts?per_page=100'.format(
+              os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID'])
+            artifacts = json.loads(subprocess.check_output(['gh', 'api', resource], text=True, timeout=30))
+            report['artifact_digests'] = [
+              {'id': a['id'], 'name': a['name'], 'digest': a['digest']} for a in artifacts['artifacts']
+              if not a['expired'] and re.fullmatch(r'sha256:[a-f0-9]{64}', a.get('digest') or '')
+            ]
+          except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            report['artifact_digests'] = []
+            report['artifact_evidence'] = 'GITHUB_DIGESTS_UNAVAILABLE'
           with open('qualification.json','w',encoding='utf-8') as f: json.dump(report,f,indent=2)
           print(json.dumps(report,indent=2))
           if not passed: raise SystemExit(1)

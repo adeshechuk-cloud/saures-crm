@@ -1,10 +1,11 @@
-import { Controller, Get, Header, NotFoundException, Param, StreamableFile } from '@nestjs/common';
+import { CanActivate, Controller, Get, Header, Injectable, NotFoundException, Param, StreamableFile, UseGuards } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const VERSIONED_API = 'api/v1';
 export const HEALTH_LIVE = 'health/live';
 export const HEALTH_READY = 'ready';
+export const CORE_DIAGNOSTICS = 'admin/core';
 
 const okResponse = {
   description: 'Компонент доступен',
@@ -20,9 +21,36 @@ const document = {
   info: {
     title: 'SAURES CRM',
     version: '1.0.0-dev',
-    description: 'Контракт W1.1 для маршрутов состояния платформы.',
+    description: 'Контракт синтетической диагностики W1.1.',
   },
+  components: { securitySchemes: { pilotBearer: { type: 'http', scheme: 'bearer' } } },
   paths: {
+    [`/${VERSIONED_API}/${CORE_DIAGNOSTICS}`]: {
+      get: {
+        operationId: 'coreDiagnostics',
+        security: [{ pilotBearer: [] }],
+        responses: {
+          200: {
+            description: 'Диагностика синтетического контура',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['scope', 'dependencyOrder', 'featureFlags'],
+                  properties: {
+                    scope: { type: 'string', enum: ['synthetic-core'] },
+                    dependencyOrder: { type: 'array', items: { type: 'string' } },
+                    featureFlags: { type: 'object', additionalProperties: { type: 'boolean', enum: [false] } },
+                  },
+                },
+              },
+            },
+          },
+          401: { description: 'Требуется активная сессия' },
+          403: { description: 'Требуются полномочия администратора пилота' },
+        },
+      },
+    },
     [`/${VERSIONED_API}/${HEALTH_LIVE}`]: {
       get: { operationId: 'healthLive', responses: { 200: okResponse } },
     },
@@ -54,7 +82,16 @@ const swaggerAssets = {
 };
 const swaggerDirectory = dirname(require.resolve('swagger-ui-dist/package.json'));
 
+@Injectable()
+export class ApiDocumentationGuard implements CanActivate {
+  canActivate() {
+    if (process.env.SAURES_PILOT_DOCS !== '1') throw new NotFoundException();
+    return true;
+  }
+}
+
 @Controller(VERSIONED_API)
+@UseGuards(ApiDocumentationGuard)
 export class ApiDocumentationController {
   @Get('openapi.json')
   schema() {

@@ -72,7 +72,6 @@ await call('sales/deals/'+deal.id,manager,'PATCH',{...dbody,stage:'Проигр�
 await call('sales/deals/'+deal.id,manager,'PATCH',{...dbody,stage:'Проиграна',reason:'Тест'});
 await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,409);
 console.log('Integrated demo sales smoke passed');
-await call('auth/logout',manager,'POST');await call('summary',manager,'GET',undefined,401);console.log('Integrated demo core smoke passed');
 
 await import('./health-api.cjs');
 // W1.1 development contract. The legacy URLs exercise the same service.
@@ -88,7 +87,7 @@ const schemaResponse = await fetch(platform + 'openapi.json');
 assert.equal(schemaResponse.status, 200);
 const schema = await schemaResponse.json();
 assert.equal(schema.openapi, '3.0.3');
-assert.deepEqual(Object.keys(schema.paths).sort(), ['/api/v1/health/live','/api/v1/ready']);
+assert.deepEqual(Object.keys(schema.paths).sort(), ['/api/v1/admin/core','/api/v1/health/live','/api/v1/ready']);
 assert.equal(schema.paths['/api/v1/ready'].get.responses[503].content['application/json'].schema.properties.statusCode.enum[0], 503);
 const docs = await fetch(platform + 'docs');
 assert.equal(docs.status, 200);
@@ -100,3 +99,24 @@ for (const asset of ['swagger-ui.css','swagger-ui-bundle.js','init.js']) {
   assert((await response.arrayBuffer()).byteLength > 30);
 }
 assert.equal((await fetch(platform + 'docs/package.json')).status, 404);
+const diagnosticsUrl = platform + 'admin/core';
+assert.equal((await fetch(diagnosticsUrl)).status, 401);
+for (const token of [manager, viewer]) {
+  assert.equal((await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer '+token}})).status, 403);
+}
+const diagnostics = await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer '+admin}});
+assert.equal(diagnostics.status, 200);
+assert.match(diagnostics.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+assert.deepEqual(await diagnostics.json(), {
+  scope:'synthetic-core',
+  dependencyOrder:['database','health','auth','core-diagnostics'],
+  featureFlags:{liveModelTransport:false,genericHttpTransport:false,externalDispatch:false},
+});
+const {dependencyOrder} = await import('../dist/api/apps/api/src/core-diagnostics.js');
+for (const [manifests, reason] of [
+  [[{id:'one',dependsOn:['missing']}], /Missing/],
+  [[{id:'one',dependsOn:['two']},{id:'two',dependsOn:['one']}], /cycle/],
+  [[{id:'one',dependsOn:[]},{id:'one',dependsOn:[]}], /Duplicate/],
+]) assert.throws(() => dependencyOrder(manifests), reason);
+
+await call('auth/logout',manager,'POST');await call('summary',manager,'GET',undefined,401);console.log('Integrated demo core smoke passed');

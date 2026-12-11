@@ -57,6 +57,7 @@ jobs:
             next/packages/database/schema.prisma
             next/migration/*.sql
             next/migration/updates/*.sql
+            next/migration/core-dev/*.sql
           if-no-files-found: error
       - name: Collect redacted stage evidence
         if: always()

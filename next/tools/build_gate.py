@@ -144,7 +144,7 @@ def execute(mode,install):
         if mode=='full' and not check['playwright']:raise GateError('Install Python playwright and Chromium before full gate')
         ensure_free_port()
     else: env['DATABASE_URL']='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_demo?schema=saures_pilot'
-    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0')
+    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0')
     for role in ROLES: env['PILOT_'+role+'_PASSWORD']=secrets.token_urlsafe(24)
     logdir=NEXT/'.build-gate'/('run-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3));g=Gate(env,logdir)
     print('Evidence:',logdir,flush=True)
@@ -191,6 +191,9 @@ def execute(mode,install):
                 g.command('verify-business-fixture',psql+['-f','tests/verify_migration_business.sql'],env=pg_env)
                 verify="SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='DEMO MIGRATION CONTACT' AND c.email='demo-migration@example.invalid' AND r.inn='0000000000' AND r.kpp='000000000';"
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
+        if mode=='full':
+            g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
+            g.command('core-dev-worker',[node,'--test','tests/core-worker-pg.cjs'],timeout=60)
         for i,role in enumerate(ROLES,1):
             g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
         if mode=='full':

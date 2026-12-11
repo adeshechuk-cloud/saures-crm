@@ -126,6 +126,23 @@ def generate():
     require(set(reviewed) == {key for key in mvp if sources[key]['Этап'] == 'E1'},
             'Individual review must cover all 85 E1 FR for option A')
 
+    reviewed.update({
+        'FR-01-04': ('PARTIAL', 'next/tools/core_migrate.py; next/tests/core_dev_pg.py',
+                     'Журнал и сессионная блокировка проверены в изолированной схеме. Целевой staging и исторический upgrade открыты.'),
+        'FR-01-05': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts; next/tests/smoke.mjs',
+                     'Синтетический статический реестр Core проверяет missing ID, повтор и цикл. Полный состав модулей открыт.'),
+        'FR-01-06': ('PARTIAL', 'next/apps/api/src/core-diagnostics.ts',
+                     'Публикуются закрывающие флаги без записи настроек. Версии, зависимости и аудит изменения открыты.'),
+        'FR-01-08': ('PARTIAL', 'next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py',
+                     'Атомарность на синтетической операции и неизменяемость envelope проверены. Доменные интеграции открыты.'),
+        'FR-01-09': ('PARTIAL', 'next/migration/core-dev/002_outbox_transitions.sql; next/tests/core_dev_pg.py',
+                     'Lease, generation, replay, DLQ и UNKNOWN проверены. Worker lifecycle и сверка провайдеров открыты.'),
+        'FR-34-05': ('PARTIAL', 'next/migration/core-dev/003_queue_metrics.sql; next/tests/core_dev_pg.py',
+                     'Счётчики и возраст очереди доступны в прототипе. Сбор, пороги и алармы остаются открыты.'),
+        'FR-34-08': ('PARTIAL', 'next/apps/api/src/request-evidence.ts',
+                     'HTTP requestId и JSON-лог статуса без содержимого запроса. Сквозная трассировка и хранилище логов открыты.'),
+    })
+
     stream = io.StringIO(newline='')
     writer = csv.writer(stream, delimiter='\t', lineterminator='\n')
     writer.writerow(['ID', 'Функция', 'Этап', 'MVP A', 'Пакет', 'AT', 'Статус аудита',
@@ -152,6 +169,17 @@ def generate():
             'n8n': [f'FR-16-{i:02}' for i in (1, 2, 3, 5, 6, 7, 8, 9)],
             'administration': ['FR-31-04', 'FR-31-08', 'FR-31-11'],
             'analytics': ['FR-05-10', 'FR-19-03', 'FR-19-05', 'FR-19-11'],
+        },
+        'individual_w1_contract_edges': {
+            'FR-01-05': ['FR-01-01'],
+            'FR-01-06': ['FR-01-05', 'FR-32-04'],
+            'FR-01-08': ['FR-01-04'],
+            'FR-01-09': ['FR-01-08'],
+            'FR-03-03': ['FR-03-02'],
+            'FR-03-06': ['FR-03-05'],
+            'FR-28-12': ['FR-28-02', 'FR-01-09'],
+            'FR-28-14': ['FR-28-02', 'FR-01-09'],
+            'FR-34-09': ['FR-01-08', 'FR-34-08'],
         },
         'workbook_capability_dependencies_pending_review': {k: v['Зависимости'] for k, v in sources.items()},
         'test_links_pending_review': {t['Тест']: t['Основные FR (проектная трассировка)'] for t in tests},
