@@ -138,6 +138,7 @@ def test_signals():
                 until(active_write)
                 proc.send_signal(sig)
                 until(lambda: http(PORT, READY)[0] == 503)
+                assert http(PORT, '/api/pilot/auth/login', {})[0] == 503
                 pending = enqueue()
             assert proc.wait(timeout=5) == 0
             assert state(event, 'done') and state(pending, 'pending')
