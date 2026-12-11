@@ -189,7 +189,7 @@ def test_signal_during_claim():
         with sql_lock(f'LOCK TABLE {SCHEMA}.outbox IN SHARE MODE'):
             proc = app_context.enter_context(app())
             until(lambda: psql("""SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-                WHERE wait_event_type='Lock' AND query LIKE '%FROM saures_core_dev.claim(%'
+                WHERE wait_event_type='Lock' AND query LIKE '%FROM saures_core_dev.claim_internal(%'
                   AND pid <> pg_backend_pid());""") == 't')
             proc.send_signal(signal.SIGTERM)
             until(lambda: http(PORT, READY)[0] == 503)
