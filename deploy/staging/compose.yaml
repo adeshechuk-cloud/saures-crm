@@ -1,0 +1,138 @@
+name: saures-closed-stage
+x-guards: &guards
+  security_opt: [no-new-privileges:true]
+  restart: "no"
+  logging:
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  db:
+    <<: *guards
+    build:
+      context: ../..
+      dockerfile: deploy/staging/Dockerfile
+      target: db
+    image: saures-stage-postgres:local
+    environment:
+      POSTGRES_DB: saures_demo
+      POSTGRES_USER: saures_stage_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [db_admin, db_runtime, db_migrator, db_backup]
+    volumes: [database:/var/lib/postgresql/data, archive:/archive]
+    networks:
+      data:
+        ipv4_address: 172.30.241.2
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=saures-archive-wal %p %f
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, saures_stage_admin, -d, saures_demo]
+      start_period: 30s
+      interval: 5s
+      timeout: 3s
+      retries: 16
+
+  api:
+    <<: *guards
+    build:
+      context: ../..
+      dockerfile: deploy/staging/Dockerfile
+      target: api
+    image: saures-stage-api:local
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    depends_on:
+      db: {condition: service_healthy}
+    environment: &api_environment
+      SAURES_PILOT_DEMO: "1"
+      SAURES_PILOT_WEB: "1"
+      SAURES_PILOT_DOCS: "0"
+      SAURES_OLLAMA_ENABLED: "0"
+      SAURES_SYNTHETIC_OUTBOX: "0"
+    secrets: [db_runtime]
+    networks: [data, ingress]
+    ports:
+      - "127.0.0.1:${SAURES_STAGE_PORT:-18443}:8443"
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8790/api/v1/ready').then(r=>{if(!r.ok) process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      start_period: 15s
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  nginx:
+    <<: *guards
+    image: nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    network_mode: service:api
+    depends_on:
+      api: {condition: service_healthy}
+    entrypoint: [nginx, -g, daemon off;]
+    volumes: [./nginx.conf:/etc/nginx/nginx.conf:ro]
+    secrets: [tls_cert, tls_key]
+
+  bootstrap:
+    <<: *guards
+    profiles: [operations]
+    image: saures-stage-api:local
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    environment: *api_environment
+    command: [node, start-api.cjs, bootstrap]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [data]
+    secrets: [db_runtime, demo_admin]
+
+  backup:
+    <<: *guards
+    profiles: [operations]
+    image: saures-stage-postgres:local
+    user: postgres
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    depends_on:
+      db: {condition: service_healthy}
+    entrypoint: [saures-base-backup]
+    networks: [data]
+    volumes: [archive:/archive]
+    secrets: [db_backup]
+
+networks:
+  data:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.241.0/24
+          gateway: 172.30.241.1
+  ingress:
+    internal: true
+
+volumes:
+  database:
+  archive:
+
+secrets:
+  db_admin: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/db-admin"}
+  db_runtime: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/db-runtime"}
+  db_migrator: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/db-migrator"}
+  db_backup: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/db-backup"}
+  demo_admin: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/demo-admin"}
+  tls_cert: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/tls-cert.pem"}
+  tls_key: {file: "${SAURES_STAGE_SECRETS:?Set stage secret directory}/tls-key.pem"}
