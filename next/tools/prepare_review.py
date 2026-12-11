@@ -12,7 +12,6 @@ SOURCE = '085912b028d2af9d3db1f2179c8970b00b618bf7'
 EVIDENCE = '512997127aa5870931b521cbfcfdd133156ccfc4'
 RANGE_START = 'c089ed302f86c20b43cdb6462fb00eeb5f85da2b'
 EVIDENCE_DIR = 'docs/current-qualification'
-MANIFESTS = ('evidence-085912b.json', 'evidence-085912b-e0.json')
 REPORTS = ('review-c089ed3.md', 'review-085912b.md')
 
 
@@ -24,29 +23,39 @@ def sha256(content):
     return hashlib.sha256(content).hexdigest()
 
 
-def prepare(directory):
-    git('merge-base', '--is-ancestor', SOURCE, EVIDENCE)
-    tree = git('rev-parse', f'{SOURCE}^{{tree}}').decode().strip()
-    source = git('archive', '--format=tar', SOURCE)
+def revision(value):
+    return git('rev-parse', '--verify', '--end-of-options', f'{value}^{{commit}}').decode().strip()
+
+
+def prepare(directory, *, source_revision=SOURCE, evidence_revision=EVIDENCE, range_start=RANGE_START):
+    source_commit = revision(source_revision)
+    evidence_commit = revision(evidence_revision)
+    start = revision(range_start)
+    git('merge-base', '--is-ancestor', start, source_commit)
+    git('merge-base', '--is-ancestor', source_commit, evidence_commit)
+    tree = git('rev-parse', f'{source_commit}^{{tree}}').decode().strip()
+    source = git('archive', '--format=tar', source_commit)
     review = {name: git('show', f'{EVIDENCE}:{EVIDENCE_DIR}/{name}') for name in REPORTS}
-    for name in MANIFESTS:
-        manifest = git('show', f'{EVIDENCE}:{EVIDENCE_DIR}/{name}')
+    short = source_commit[:7]
+    manifests = (f'evidence-{short}.json', f'evidence-{short}-e0.json')
+    for name in manifests:
+        manifest = git('show', f'{evidence_commit}:{EVIDENCE_DIR}/{name}')
         checksum_name = f'{name}.sha256'
-        checksum = git('show', f'{EVIDENCE}:{EVIDENCE_DIR}/{checksum_name}')
+        checksum = git('show', f'{evidence_commit}:{EVIDENCE_DIR}/{checksum_name}')
         if checksum != f'{sha256(manifest)}  {name}\n'.encode():
             raise ValueError(f'Stored checksum mismatch: {name}')
         identity = json.loads(manifest)
-        if (identity['commit'], identity['tree'], identity['ci_head_sha']) != (SOURCE, tree, SOURCE):
+        if (identity['commit'], identity['tree'], identity['ci_head_sha']) != (source_commit, tree, source_commit):
             raise ValueError(f'Stored source identity mismatch: {name}')
         review.update({name: manifest, checksum_name: checksum})
     review.update({
         'source.tar': source,
-        'source.patch': git('diff', '--no-ext-diff', '--no-textconv', RANGE_START, SOURCE),
+        'source.patch': git('diff', '--no-ext-diff', '--no-textconv', start, source_commit),
         'identity.json': (json.dumps({
-            'source_commit': SOURCE,
+            'source_commit': source_commit,
             'source_tree': tree,
-            'review_range_start': RANGE_START,
-            'evidence_commit': EVIDENCE,
+            'review_range_start': start,
+            'evidence_commit': evidence_commit,
             'review_status': 'REVIEW_PENDING',
         }, indent=2) + '\n').encode(),
     })
@@ -66,4 +75,9 @@ def prepare(directory):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, help='new package directory')
-    prepare(parser.parse_args().output)
+    parser.add_argument('--source', default=SOURCE)
+    parser.add_argument('--evidence-revision', default=EVIDENCE)
+    parser.add_argument('--range-start', default=RANGE_START)
+    args = parser.parse_args()
+    prepare(args.output, source_revision=args.source, evidence_revision=args.evidence_revision,
+            range_start=args.range_start)
