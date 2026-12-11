@@ -184,8 +184,9 @@ def test_signals():
 
 def test_signal_during_claim():
     first = enqueue()
-    with app() as proc:
+    with contextlib.ExitStack() as app_context:
         with sql_lock(f'LOCK TABLE {SCHEMA}.outbox IN SHARE MODE'):
+            proc = app_context.enter_context(app())
             until(lambda: psql("""SELECT EXISTS (SELECT 1 FROM pg_stat_activity
                 WHERE wait_event_type='Lock' AND query LIKE '%FROM saures_core_dev.claim(%'
                   AND pid <> pg_backend_pid());""") == 't')
