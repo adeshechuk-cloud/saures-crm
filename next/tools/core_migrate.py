@@ -40,6 +40,37 @@ COMMIT;
 """
 
 
+# This series executes checked-in SQL. Recognize top-level transaction controls,
+# preserving PostgreSQL function bodies and quoted literals as opaque text.
+SQL_WORDS = re.compile(
+    r"--[^\n]*|/\*.*?\*/|\$(?P<tag>[a-zA-Z_0-9]*)\$.*?\$(?P=tag)\$"
+    r"|(?:[eE])?'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|[a-zA-Z_][a-zA-Z_0-9]*|;",
+    re.S,
+)
+TRANSACTION_HEADS = {'BEGIN', 'START', 'COMMIT', 'END', 'ABORT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE', 'PREPARE'}
+
+
+def validate_sql(content: str) -> None:
+    if not content.strip() or '\\' in content:
+        raise GateError('Core migrations must contain SQL without psql commands')
+    first = True
+    for match in SQL_WORDS.finditer(content):
+        token = match[0]
+        if token.startswith('/*') and '/*' in token[2:]:
+            raise GateError('Nested block comments are unsupported in Core migrations')
+        if token.startswith(('--', '/*')):
+            continue
+        if token == ';':
+            first = True
+        elif first:
+            if token.upper() in TRANSACTION_HEADS:
+                raise GateError('Core migration transactions are controlled by the runner')
+            first = False
+    if not first:
+        raise GateError('Core migration must terminate with a semicolon')
+
+
+
 def render(directory: Path = SERIES) -> str:
     """Snapshot bytes once so the applied content and checksum cannot diverge."""
     files = sorted(directory.glob('*.sql'))
@@ -53,10 +84,7 @@ def render(directory: Path = SERIES) -> str:
             raise GateError('Core migration versions must be unique and contiguous from 001')
         raw = path.read_bytes()
         content = raw.decode('utf-8')
-        if not content.strip() or re.search(r'^\s*\\', content, re.M):
-            raise GateError('Core migrations must contain SQL without psql commands')
-        if re.search(r'\b(?:COMMIT|ROLLBACK|ABORT|PREPARE\s+TRANSACTION|START\s+TRANSACTION)\s*(?:WORK\s*|TRANSACTION\s*)?;', content, re.I):
-            raise GateError('Core migration transactions are controlled by the runner')
+        validate_sql(content)
         digest = hashlib.sha256(raw).hexdigest()
         manifest.append({'version': version, 'filename': path.name, 'sha256': digest})
         changes.append(rf"""

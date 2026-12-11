@@ -24,6 +24,15 @@ class BuildGate(unittest.TestCase):
             with self.assertRaises(GateError):
                 prepare_atomic_import(Path(d)/'invalid.sql',base,profile)
 
+    def test_core_series_rejects_transaction_and_psql_escape(self):
+        from core_migrate import validate_sql
+        validate_sql("CREATE FUNCTION f() RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RETURN 1; END; $$;")
+        validate_sql("SELECT 'commit'; /* reference */ SELECT 1;")
+        for raw in ("SELECT 1; END;", "SELECT 1; COMMIT AND CHAIN;",
+                    "SELECT 1; /* transactional */ rollback;", "SELECT 1; \\gexec", "SELECT 1"):
+            with self.subTest(sql=raw), self.assertRaises(GateError):
+                validate_sql(raw)
+
     def test_stage_logs_and_failure(self):
         with tempfile.TemporaryDirectory() as d:
             gate=Gate({**os.environ,'PILOT_ADMIN_PASSWORD':'synthetic-secret-123'},Path(d)/'evidence')
