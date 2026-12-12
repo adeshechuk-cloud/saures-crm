@@ -22,7 +22,7 @@ BEGIN
  SELECT admitted_timeline INTO STRICT prior_timeline FROM saures_pilot.pilot_auth_fence
  WHERE singleton FOR UPDATE;
  restored_timeline := left(pg_walfile_name(pg_current_wal_lsn()),8);
- IF restored_timeline = prior_timeline THEN
+ IF restored_timeline = '00000001' OR restored_timeline = prior_timeline THEN
    RAISE EXCEPTION 'Auth quarantine requires a newly promoted timeline';
  END IF;
  -- Remove all restored authentication proofs before admitting this timeline.

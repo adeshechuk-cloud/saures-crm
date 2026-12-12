@@ -98,10 +98,12 @@ class AuthRestoreChecks:
             COMMIT;
         """)
         assert self.sql('SELECT saures_pilot.auth_restore_ready();') == 't'
-        self.sql(
-            "SET saures.auth_restore = 'operator-confirmed';\n" + self.quarantine_sql(),
-            fail='requires a newly promoted timeline',
-        )
+        quarantine = "SET saures.auth_restore = 'operator-confirmed';\n" + self.quarantine_sql()
+        self.sql(quarantine, fail='requires a newly promoted timeline')
+        # Installing 003 on an old populated primary would record the same blocked sentinel.
+        self.sql("UPDATE saures_pilot.pilot_auth_fence SET admitted_timeline='00000000';")
+        self.sql(quarantine, fail='requires a newly promoted timeline')
+        self.sql("UPDATE saures_pilot.pilot_auth_fence SET admitted_timeline='00000001';")
 
     def quarantine_sql(self):
         return (self.migration / 'auth-dev-ops/quarantine_restore.sql').read_text()

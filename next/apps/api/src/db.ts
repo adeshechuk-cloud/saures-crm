@@ -10,7 +10,7 @@ export class Database extends PrismaClient implements OnModuleInit,OnModuleDestr
    const [state] = await this.$queryRaw<{hasAuth:boolean; hasFence:boolean}[]>`
     SELECT to_regclass('saures_pilot.pilot_auth_challenges') IS NOT NULL AS "hasAuth",
            to_regprocedure('saures_pilot.auth_restore_ready()') IS NOT NULL AS "hasFence"`;
-   if (!state?.hasAuth && !state?.hasFence && process.env.SAURES_SYNTHETIC_AUTH_REQUIRE_FENCE !== '1') return;
+   if (state && !state.hasAuth && !state.hasFence && process.env.SAURES_SYNTHETIC_AUTH_REQUIRE_FENCE !== '1') return;
    if (state?.hasFence) {
     const [fence] = await this.$queryRaw<{ready:boolean}[]>`
      SELECT saures_pilot.auth_restore_ready() AS ready`;
