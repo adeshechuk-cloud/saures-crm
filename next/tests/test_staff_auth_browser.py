@@ -142,7 +142,7 @@ class StaffAuthBrowser(unittest.TestCase):
         page.get_by_role('button', name='Восстановить доступ').click()
         page.get_by_label('Логин').fill('synthetic')
         page.get_by_role('button', name='Запросить инструкцию').click()
-        expect(page.get_by_text('Если восстановление доступно', exact=False)).to_be_visible()
+        expect(page.get_by_text('Запрос принят', exact=False)).to_be_visible()
         page.get_by_role('button', name='Назад ко входу').click()
         page.get_by_role('button', name='У меня есть токен восстановления').click()
         page.get_by_label('Одноразовый токен').fill(token)

@@ -237,7 +237,7 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'next/tools/gate_policy.py', 'next/tools/candidate_evidence.py',
         'next/tools/spec_trace.py',
     }
-    verification_paths.update(command('git', 'ls-files', 'next/tests', 'tests').splitlines())
+    verification_paths.update(command('git', 'ls-files', 'next/tests', 'tests', 'deploy/staging').splitlines())
     verification_files = {path: digest(path) for path in sorted(verification_paths)}
     controls_hash = report_digest(verification_files)
     observed = Observations(

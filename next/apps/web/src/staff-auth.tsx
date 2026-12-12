@@ -95,7 +95,7 @@ export function StaffLogin({ request, onLogin }: { request: RequestFn; onLogin: 
     const response = await request<{ok?: boolean}>('auth/' + operation, undefined, 'POST',
       mode === 'request' ? { login: inputs.get('login') } : { token: inputs.get('token'), password: inputs.get('password') });
     if (response.ok !== true) throw new Error('Операция не подтверждена.');
-    if (mode === 'request') setMessage('Если восстановление доступно, инструкция появится в тестовом канале.');
+    if (mode === 'request') setMessage('Запрос принят. Доставка инструкций в этом профиле отключена.');
     else {
       setMode('login');
       setMessage(mode === 'invite' ? 'Приглашение активировано. Войдите в CRM.' : 'Пароль изменён. Войдите в CRM.');
