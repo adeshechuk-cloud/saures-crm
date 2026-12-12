@@ -151,7 +151,7 @@ for (const key of ['OPENAI_API_KEY', 'CHATGPT_TOKEN', 'AZURE_OPENAI_ENDPOINT', '
 }
 NODE
 if [ "${SAURES_STAGE_CORE_WORKER:-0}" = 1 ]; then
-  sh "$(dirname "$0")/check-core-worker.sh"
+  sh ./check-core-worker.sh
   [ "$(web -o /dev/null -w '%{http_code}' "$url/api/v1/admin/core")" = 401 ]
   printf 'Authorization: Bearer %s\n' "$stage_token" |
     web --fail -H @- "$url/api/v1/admin/core" |
