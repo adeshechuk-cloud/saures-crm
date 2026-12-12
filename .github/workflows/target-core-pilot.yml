@@ -48,17 +48,37 @@ jobs:
           set -euo pipefail
           stage_root="$(mktemp -d)"
           export SAURES_STAGE_SECRETS="$stage_root/secrets"
+          export SAURES_STAGE_CORE_WORKER=1 SAURES_STAGE_HOST_GUARD_TEST=1
           export COMPOSE_PROJECT_NAME="saures-stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           compose() { docker compose -f deploy/staging/compose.yaml "$@"; }
+          guard() {
+            sudo iptables "$1" INPUT -i "$ingress_bridge" -s 172.30.242.0/24 \
+              -m conntrack --ctstate NEW -j DROP
+          }
           cleanup() {
             if [[ -n "${relay_pid:-}" ]]; then kill "$relay_pid" 2>/dev/null || true; fi
+            if [[ -n "${canary_pid:-}" ]]; then kill "$canary_pid" 2>/dev/null || true; fi
+            if [[ -n "${guard_installed:-}" ]]; then guard -D || true; fi
             compose down -v || true
             rm -rf -- "$stage_root"
           }
           trap cleanup EXIT
           sh deploy/staging/create-test-secrets.sh "$SAURES_STAGE_SECRETS"
           compose config --quiet
-          if ! compose up --build -d --wait --wait-timeout 120; then
+          compose build
+          compose up -d --wait --wait-timeout 120 db
+          compose --profile operations run --rm -T core-migrate | tee next/.build-gate/closed-stage-core-migrate.log
+          compose --profile operations run --rm -T core-migrate >/dev/null
+          compose create api
+          network_id="$(docker network inspect -f '{{.Id}}' "${COMPOSE_PROJECT_NAME}_ingress")"
+          ingress_bridge="br-${network_id:0:12}"
+          guard -I
+          guard_installed=1
+          mkdir -m 700 "$stage_root/canary"
+          python3 -m http.server 18880 --bind 172.30.242.1 --directory "$stage_root/canary" >"$stage_root/canary.log" 2>&1 &
+          canary_pid=$!
+          curl --noproxy '*' --fail --silent --retry 5 --retry-connrefused --retry-delay 1 http://172.30.242.1:18880/ >/dev/null
+          if ! compose up -d --wait --wait-timeout 120; then
             compose ps -a
             compose logs --no-color --tail 100 db api nginx |
               sed -E '/STATEMENT:|DETAIL:|PASSWORD|password|postgresql:\/\//d'
@@ -69,6 +89,10 @@ jobs:
           relay_pid=$!
           sh deploy/staging/check-stage.sh | tee next/.build-gate/closed-staging-check.log
           compose --profile operations run --rm backup 2>&1 | tee next/.build-gate/closed-staging-backup.log
+          api_id="$(compose ps -q api)"
+          compose stop nginx api
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$api_id")" = 0
+          printf '%s\n' 'Staged API shutdown exited cleanly' | tee next/.build-gate/closed-stage-shutdown.log
       - name: Verify the committed dependency graph against npm advisories
         if: always()
         working-directory: next

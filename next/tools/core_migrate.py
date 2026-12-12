@@ -22,7 +22,7 @@ SET statement_timeout = '45s';
 SELECT pg_advisory_lock(1533124402, 222);
 DO $guard$
 BEGIN
- IF NOT (__CORE_SCOPE__)
+ IF (__CORE_SCOPE__) IS DISTINCT FROM TRUE
     OR (SELECT value FROM saures_pilot.meta WHERE key = 'mode') IS DISTINCT FROM 'demo' THEN
    RAISE EXCEPTION 'Core prototype requires the dedicated synthetic CRM database';
  END IF;
@@ -52,6 +52,28 @@ REHEARSAL_SCOPE = """
  AND session_user ~ '^saures_core_migrator_[a-f0-9]{12}$'
  AND right(current_user, 12) = right(current_database(), 12)
  AND right(session_user, 12) = right(current_database(), 12)
+"""
+
+STAGE_SCOPE = """
+ current_database() = 'saures_demo'
+ AND current_user = 'saures_stage_owner'
+ AND session_user = 'saures_stage_migrator'
+ AND (SELECT value FROM saures_pilot.meta WHERE key = 'stage_core') = 'isolated-synthetic-v1'
+"""
+
+STAGE_GRANTS = """
+BEGIN;
+REVOKE ALL ON SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
+REVOKE ALL ON ALL TABLES IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
+GRANT USAGE ON SCHEMA saures_core_dev TO saures_demo;
+GRANT SELECT ON saures_core_dev.runtime_projection TO saures_demo;
+GRANT EXECUTE ON FUNCTION saures_core_dev.require_runtime_version(integer),
+ saures_core_dev.claim_internal(uuid,integer),
+ saures_core_dev.receive_internal(uuid,uuid,bigint,text,integer),
+ saures_core_dev.finish_internal(uuid,uuid,bigint,text,integer),
+ saures_core_dev.write_runtime_projection(uuid,uuid,bigint,integer) TO saures_demo;
+COMMIT;
 """
 
 # This series executes checked-in SQL. Recognize top-level transaction controls,
@@ -85,7 +107,7 @@ def validate_sql(content: str) -> None:
 
 
 
-def render(directory: Path = SERIES, *, role_rehearsal: bool = False) -> str:
+def render(directory: Path = SERIES, *, role_rehearsal: bool = False, closed_stage: bool = False) -> str:
     """Snapshot bytes once so the applied content and checksum cannot diverge."""
     files = sorted(directory.glob('*.sql'))
     if not files:
@@ -115,8 +137,15 @@ COMMIT;
 """)
     # Filenames and digests above are limited to ASCII and cannot terminate the literal.
     expected = json.dumps(manifest, separators=(',', ':'))
-    scope = REHEARSAL_SCOPE if role_rehearsal else DEMO_SCOPE
-    return BOOTSTRAP.replace('__CORE_SCOPE__', scope) + f"""
+    if role_rehearsal and closed_stage:
+        raise GateError('Select exactly one explicit Core migration scope')
+    if closed_stage:
+        scope = STAGE_SCOPE
+    else:
+        scope = REHEARSAL_SCOPE if role_rehearsal else DEMO_SCOPE
+    setup = 'SET ROLE saures_stage_owner;\n' if closed_stage else ''
+    grants = STAGE_GRANTS if closed_stage else ''
+    return setup + BOOTSTRAP.replace('__CORE_SCOPE__', scope) + f"""
 DO $verify$
 BEGIN
  IF EXISTS (
@@ -129,7 +158,7 @@ BEGIN
  END IF;
 END
 $verify$;
-""" + ''.join(changes) + '\nSELECT pg_advisory_unlock(1533124402, 222);\n'
+""" + ''.join(changes) + grants + '\nSELECT pg_advisory_unlock(1533124402, 222);\n'
 
 
 def apply(url: str, directory: Path = SERIES) -> None:

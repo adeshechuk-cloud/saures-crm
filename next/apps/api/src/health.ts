@@ -17,7 +17,10 @@ export class HealthService {
     if (this.outbox.draining) throw new ServiceUnavailableException('Приложение завершает работу');
     try {
       const mode = await this.db.meta.findUnique({ where: { key: 'mode' }, select: { value: true } });
-      if (mode?.value === 'demo' && !this.outbox.draining) return healthResponse;
+      if (mode?.value === 'demo') {
+        await this.outbox.verifyReady();
+        if (!this.outbox.draining) return healthResponse;
+      }
     } catch {
       // Keep database diagnostics out of the unauthenticated response.
     }

@@ -21,8 +21,7 @@ export class OutboxLifecycle implements OnApplicationBootstrap {
     if (enabled !== '1' || process.env.SAURES_PILOT_DEMO !== '1') {
       throw new Error('Worker requires an explicit synthetic opt-in');
     }
-    await this.db.$queryRaw`
-      SELECT 1 FROM saures_core_dev.require_runtime_version(${syntheticCoreVersion}::int)`;
+    await this.checkSchema();
     await this.db.$queryRaw`SELECT event_id FROM saures_core_dev.runtime_projection LIMIT 0`;
     if (this.draining) return;
     this.worker = new InternalOutboxWorker(this.db, new Map([
@@ -38,6 +37,15 @@ export class OutboxLifecycle implements OnApplicationBootstrap {
       }],
     ]));
     this.schedule(intervalMs);
+  }
+
+  async verifyReady() {
+    if (this.worker) await this.checkSchema();
+  }
+
+  private async checkSchema() {
+    await this.db.$queryRaw`
+      SELECT 1 FROM saures_core_dev.require_runtime_version(${syntheticCoreVersion}::int)`;
   }
 
   get status() {

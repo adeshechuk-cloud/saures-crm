@@ -36,22 +36,26 @@ for network in $(docker inspect -f '{{range $key, $value := .NetworkSettings.Net
   [ "$(docker network inspect -f '{{.Internal}}' "$network")" = true ]
 done
 [ "$(docker inspect -f '{{len .NetworkSettings.Networks}}' "$api")" = 2 ]
-compose exec -T api node - <<'NODE'
+if compose exec -T db bash -ec 'timeout 2 bash -c "</dev/tcp/172.30.241.3/8443"'; then
+  printf '%s\n' 'TLS unexpectedly reachable from data network' >&2
+  exit 1
+fi
+compose exec -T -e SAURES_STAGE_HOST_GUARD_TEST="${SAURES_STAGE_HOST_GUARD_TEST:-0}" api node - <<'NODE'
 const fs = require('node:fs');
 const net = require('node:net');
 const dns = require('node:dns').promises;
 
-function blocked() {
+function assertUnreachable(host, port, errors) {
   return new Promise((resolve, reject) => {
-    const socket = net.connect(443, '192.0.2.10');
-    socket.setTimeout(1500, () => socket.destroy(new Error('Unexpected routed destination')));
+    const socket = net.connect(port, host);
+    socket.setTimeout(1200, () => socket.destroy(Object.assign(new Error('Probe timed out'), {code: 'ETIMEDOUT'})));
     socket.once('error', error => {
-      if (['ENETUNREACH', 'EHOSTUNREACH', 'EACCES', 'EPERM'].includes(error.code)) resolve();
-      else reject(error);
+      if (errors.includes(error.code)) resolve();
+      else reject(new Error(`Unexpected network result at ${host}:${port}: ${error.code}`));
     });
     socket.once('connect', () => {
       socket.destroy();
-      reject(new Error('Unexpected egress'));
+      reject(new Error(`Unexpected connection to ${host}:${port}`));
     });
   });
 }
@@ -72,7 +76,40 @@ async function check() {
   } catch (error) {
     if (!['ETIMEOUT', 'EREFUSED', 'ESERVFAIL', 'ENOTFOUND', 'ECONNREFUSED'].includes(error.code)) throw error;
   }
-  await blocked();
+  if (fs.existsSync('/var/run/docker.sock') || fs.existsSync('/run/docker.sock')) {
+    throw new Error('Docker socket mounted');
+  }
+  if (Object.keys(process.env).some(key => /^(?:https?_proxy|all_proxy|node_use_env_proxy)$/i.test(key))) {
+    throw new Error('Proxy transport configured');
+  }
+  const unreachable = ['ENETUNREACH', 'EHOSTUNREACH', 'EACCES', 'EPERM'];
+  await Promise.all([
+    assertUnreachable('192.0.2.10', 443, unreachable),
+    assertUnreachable('2001:db8::10', 443, unreachable),
+    assertUnreachable('192.0.2.11', 3128, unreachable),
+    assertUnreachable('172.30.242.2', 8790, ['ECONNREFUSED']),
+  ]);
+  if (process.env.SAURES_STAGE_HOST_GUARD_TEST === '1') {
+    await assertUnreachable('172.30.242.1', 18880, [...unreachable, 'ETIMEDOUT']);
+  }
+  const http = require('node:http');
+  const server = http.createServer((_, reply) => reply.writeHead(302, {Location: 'http://192.0.2.12/'}).end());
+  try {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    const first = await fetch(url, {redirect: 'manual'});
+    if (first.status !== 302) throw new Error('Synthetic redirect not reached');
+    try {
+      const followed = await fetch(url, {signal: AbortSignal.timeout(1800)});
+      await followed.body?.cancel();
+      throw new Error('Unexpected routable redirect');
+    } catch (error) {
+      if (!unreachable.includes(error.cause?.code)) throw error;
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
 }
 check().catch(error => { console.error(error.message); process.exitCode = 1; });
 NODE
@@ -113,4 +150,7 @@ for (const key of ['OPENAI_API_KEY', 'CHATGPT_TOKEN', 'AZURE_OPENAI_ENDPOINT', '
   assert.throws(() => assertRuntimePolicy({[key]: 'stage-probe'}));
 }
 NODE
+if [ "${SAURES_STAGE_CORE_WORKER:-0}" = 1 ]; then
+  sh "$(dirname "$0")/check-core-worker.sh"
+fi
 printf '%s\n' 'Closed staging TLS, React, API, Swagger, PostgreSQL ACL and egress checks passed'

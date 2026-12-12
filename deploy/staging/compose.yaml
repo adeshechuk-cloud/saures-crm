@@ -60,10 +60,11 @@ services:
       SAURES_PILOT_WEB: "1"
       SAURES_PILOT_DOCS: "0"
       SAURES_OLLAMA_ENABLED: "0"
-      SAURES_SYNTHETIC_OUTBOX: "0"
+      SAURES_SYNTHETIC_OUTBOX: "${SAURES_STAGE_CORE_WORKER:-0}"
     secrets: [db_runtime]
     networks:
-      data: {}
+      data:
+        ipv4_address: 172.30.241.3
       ingress:
         ipv4_address: 172.30.242.2
     healthcheck:
@@ -100,6 +101,20 @@ services:
     networks: [data]
     secrets: [db_runtime, demo_admin]
 
+  core-migrate:
+    <<: *guards
+    profiles: [operations]
+    image: saures-stage-postgres:local
+    user: postgres
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    depends_on:
+      db: {condition: service_healthy}
+    entrypoint: [saures-core-migrate]
+    networks: [data]
+    secrets: [db_migrator]
+
   backup:
     <<: *guards
     profiles: [operations]
@@ -118,6 +133,8 @@ services:
 networks:
   data:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
     ipam:
       config:
         - subnet: 172.30.241.0/24
