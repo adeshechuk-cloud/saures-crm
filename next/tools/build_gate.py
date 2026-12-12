@@ -203,7 +203,8 @@ def execute(mode,install, *, pitr=False):
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
             if pitr:
-                g.command('core-pitr-postgres',[sys.executable,'tests/core_pitr_pg.py'],timeout=180)
+                g.command('core-pitr-postgres', [sys.executable, 'tests/core_pitr_pg.py'],
+                          env={**env, 'SAURES_PITR_ASSERT_API': '1'}, timeout=180)
             g.command('core-dev-worker',[node,'--test','tests/core-worker-pg.cjs'],timeout=60)
         for i,role in enumerate(ROLES,1):
             g.command('bootstrap-'+role.lower(),[node,'dist/api/apps/api/src/bootstrap.js',str(i),role.lower()],env={**env,'PILOT_USER_PASSWORD':env['PILOT_'+role+'_PASSWORD']})
