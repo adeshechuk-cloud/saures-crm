@@ -126,7 +126,7 @@ class StaffAuthLive(unittest.TestCase):
         self.assertIn('no-store', response.headers.get('cache-control', ''))
 
     def assert_no_secret_persistence(self, pages, values):
-        self.assertFalse(self.errors, 'Uncaught browser error')
+        self.assertTrue(not self.errors, 'Uncaught browser error')
         observed = self.console + self.urls
         for page in pages:
             observed.append(page.url)
@@ -141,7 +141,7 @@ class StaffAuthLive(unittest.TestCase):
         admin_password = self.admin_password
         admin_begin = self.login(admin, ADMIN_LOGIN, admin_password)
         self.assertTrue(admin_begin.get('enrollment_required') is True, 'Admin first login must enroll MFA')
-        self.assertNotIn('token', admin_begin)
+        self.assertTrue('token' not in admin_begin, 'Pre-MFA response contained a session')
         expect(admin.get_by_role('heading', name='Обязательная настройка MFA')).to_be_visible()
         admin.get_by_label('Код подтверждения', exact=True).fill(totp(admin_begin['secret'], int(time.time()) // 30))
         admin_auth = self.observed_submit(admin, 'Подтвердить вход', 'auth/mfa/verify')
@@ -182,7 +182,7 @@ class StaffAuthLive(unittest.TestCase):
 
         staff = self.page()
         challenge = self.login(staff, STAFF_LOGIN, initial_password)
-        self.assertNotIn('token', challenge)
+        self.assertTrue('token' not in challenge, 'Pre-MFA response contained a session')
         self.protected(staff, challenge['challenge'], 401)
         valid = totp(setup['secret'], int(time.time()) // 30)
         candidates = {totp(setup['secret'], int(time.time()) // 30 + shift) for shift in range(-2, 3)}
@@ -195,7 +195,7 @@ class StaffAuthLive(unittest.TestCase):
 
         peer = self.page()
         peer_challenge = self.login(peer, STAFF_LOGIN, initial_password)
-        self.assertNotIn('token', peer_challenge)
+        self.assertTrue('token' not in peer_challenge, 'Pre-MFA response contained a session')
         peer_session = self.second_factor(peer, recovery[0])['token']
         self.protected(peer, peer_session, 200)
         with staff.expect_response(lambda reply: reply.url == API + f'security/users/{STAFF_ID}/sessions') as loaded:
@@ -231,7 +231,7 @@ class StaffAuthLive(unittest.TestCase):
         self.protected(staff, staff_session, 401)
         self.login(reset, STAFF_LOGIN, initial_password, expected=401)
         recovered = self.login(reset, STAFF_LOGIN, new_password)
-        self.assertNotIn('token', recovered)
+        self.assertTrue('token' not in recovered, 'Pre-MFA response contained a session')
         reset_session = self.second_factor(reset, recovery[1])['token']
         self.protected(reset, reset_session, 200)
         expect(reset.get_by_role('heading', name='Главная', exact=True)).to_be_visible()
