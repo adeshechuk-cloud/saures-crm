@@ -144,7 +144,7 @@ def execute(mode,install, *, pitr=False):
         if mode=='full' and not check['playwright']:raise GateError('Install Python playwright and Chromium before full gate')
         ensure_free_port()
     else: env['DATABASE_URL']='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_demo?schema=saures_pilot'
-    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0', SAURES_SYNTHETIC_OUTBOX='0', SAURES_PILOT_PORT='8790')
+    env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0', SAURES_SYNTHETIC_OUTBOX='0', SAURES_SYNTHETIC_AUTH='0', SAURES_PILOT_PORT='8790')
     for role in ROLES: env['PILOT_'+role+'_PASSWORD']=secrets.token_urlsafe(24)
     logdir=NEXT/'.build-gate'/('run-'+time.strftime('%Y%m%d-%H%M%S')+'-'+secrets.token_hex(3));g=Gate(env,logdir)
     print('Evidence:',logdir,flush=True)
@@ -162,6 +162,8 @@ def execute(mode,install, *, pitr=False):
         g.command('candidate-evidence-tests',[sys.executable,'tests/test_candidate_evidence.py'])
         g.command('full-build',[npm,'run','build'],timeout=600)
         if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
+        if mode == 'full':
+            g.command('staff-auth-browser', [sys.executable, 'tests/test_staff_auth_browser.py'], timeout=120)
         if mode=='build':g.record('BUILD_GATE','PASSED','No PostgreSQL or browser tests executed');return 0
         pg_env={k:v for k,v in env.items() if not k.startswith('PG')};pg_env['PGPASSWORD']=password
         psql=[shutil.which('psql') or 'psql','-X','--no-password','-h','127.0.0.1','-p','55432','-U','saures_demo','-d','saures_demo','-v','ON_ERROR_STOP=1']
@@ -182,7 +184,10 @@ def execute(mode,install, *, pitr=False):
             g.command('export-profiles',[sys.executable,'migration/export_profiles.py',str(source),str(profile_sql)])
             import_sql=Path(tmp)/'atomic-import.sql'
             guard = NEXT/'migration/initialize_guard.sql'
-            prepare_atomic_import(import_sql,guard,sql,NEXT/'migration/core.sql',profile_sql)
+            scripts = [guard, sql, NEXT/'migration/core.sql', profile_sql]
+            if mode == 'full':
+                scripts.append(NEXT/'migration/auth-dev/001_security_challenges.sql')
+            prepare_atomic_import(import_sql, *scripts)
             import_command = psql+['--single-transaction','-f',str(import_sql)]
             if mode=='full':
                 g.command('import-demo-atomically',
@@ -217,6 +222,20 @@ def execute(mode,install, *, pitr=False):
         g.command('core-lifecycle-postgres',[sys.executable,'tests/core_lifecycle_pg.py'],timeout=160)
         for suite in SUITES:
             with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
+        auth_env = {
+            'SAURES_SYNTHETIC_AUTH': '1',
+            'SAURES_SYNTHETIC_AUTH_KEY_VERSION': 'fixture-1',
+            'SAURES_SYNTHETIC_AUTH_KEYS': json.dumps({'fixture-1': secrets.token_hex(32)}),
+        }
+        g.secret_values.extend(json.loads(auth_env['SAURES_SYNTHETIC_AUTH_KEYS']).values())
+        env.update(auth_env)
+        try:
+            with g.api('auth-challenges'):
+                g.command('auth-challenges', [node, 'tests/auth-challenges.mjs'], timeout=120)
+        finally:
+            env.update(SAURES_SYNTHETIC_AUTH='0')
+            env.pop('SAURES_SYNTHETIC_AUTH_KEYS', None)
+            env.pop('SAURES_SYNTHETIC_AUTH_KEY_VERSION', None)
         with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)
         with g.api('load'):g.command('load-readonly',[sys.executable,'tests/load_readonly.py'],timeout=180)
         g.command('verify-integrations',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
