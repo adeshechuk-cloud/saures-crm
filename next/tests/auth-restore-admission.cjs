@@ -12,6 +12,7 @@ async function main() {
   process.env.SAURES_PILOT_DEMO = '1';
   process.env.SAURES_SYNTHETIC_AUTH_REQUIRE_FENCE = '1';
   const url = new URL(approved);
+  url.port = '5432';
   url.searchParams.set('host', socket);
   const db = new Database({ datasourceUrl: url.href });
   try {
