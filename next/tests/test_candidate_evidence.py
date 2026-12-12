@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
-from candidate_evidence import archive_evidence, required_gate_evidence, verify_archive_copy
+from candidate_evidence import archive_evidence, required_gate_evidence, synthetic_bindings, verify_archive_copy
 
 
 class ArchiveEvidenceTests(unittest.TestCase):
@@ -42,6 +42,17 @@ class ArchiveEvidenceTests(unittest.TestCase):
             handle.write(b'tampered')
         with self.assertRaisesRegex(ValueError, 'digest mismatch'):
             verify_archive_copy(manifest, copied)
+
+    def test_synthetic_bindings_require_observed_success(self):
+        failed = {'steps': [{'name': 'Rehearse closed staging on an ephemeral runner',
+                            'conclusion': 'failure'}]}
+        self.assertEqual(synthetic_bindings([{'stage': 'core-pitr-postgres', 'status': 'FAILED'}],
+                                            failed), [])
+        success = {'steps': [{'name': 'Rehearse closed staging on an ephemeral runner',
+                             'conclusion': 'success'}]}
+        bindings = synthetic_bindings([{'stage': 'core-pitr-postgres', 'status': 'PASSED'}], success)
+        self.assertEqual([entry['ids'][-1] for entry in bindings], ['NFR-07', 'B01'])
+        self.assertTrue(all('remains open' in entry['limits'] for entry in bindings))
 
     def test_foundation_uses_design_conditions_without_e1_scope(self):
         scope, tests = required_gate_evidence('G-E0-FOUNDATION')

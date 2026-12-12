@@ -151,6 +151,31 @@ def verify_archive_copy(manifest_path: Path, archive_dir: Path):
     return len(observed)
 
 
+def synthetic_bindings(results, target_job):
+    """Map observed synthetic evidence to applicable IDs without granting coverage."""
+    passed = {row['stage'] for row in results if row['status'] == 'PASSED'}
+    checks = []
+    if 'core-pitr-postgres' in passed:
+        checks.append({
+            'stage': 'core-pitr-postgres', 'ids': ['FR-33-03', 'AT-33-03', 'NFR-07'],
+            'limits': 'Disposable PostgreSQL physical recovery; target NFR-07 remains open.',
+        })
+    if 'core-lifecycle-postgres' in passed:
+        checks.append({
+            'stage': 'core-lifecycle-postgres',
+            'ids': ['FR-01-09', 'AT-01-09', 'FR-01-10', 'AT-01-10', 'FR-01-11', 'AT-01-11'],
+            'limits': 'Synthetic worker and fault coverage; target operational acceptance remains open.',
+        })
+    for step in target_job.get('steps', []):
+        if (step.get('name') == 'Rehearse closed staging on an ephemeral runner'
+                and step.get('conclusion') == 'success'):
+            checks.append({
+                'step': step['name'], 'ids': ['FR-01-01', 'AT-01-01', 'FR-01-03', 'AT-01-03', 'B01'],
+                'limits': 'Ephemeral Docker host with synthetic data; target B01 remains open.',
+            })
+    return checks
+
+
 def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
@@ -225,6 +250,7 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
                         'runner': [j.get('runner_name') for j in required.values()]},
         'ci_head_sha': run['head_sha'],
         'test_results': results,
+        'observed_synthetic_bindings': synthetic_bindings(results, required.get('target / core', {})),
         'coverage': {},
         'owner_decision': None,
         'n_a_reasons': {},
