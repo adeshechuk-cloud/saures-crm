@@ -68,3 +68,62 @@ export function nextAdministrationVersion(current: number, expected: number): nu
   }
   return current + 1;
 }
+
+type OwnedRecord = Readonly<{
+  id: string;
+  ownerId: string;
+  authorId: string;
+  version: number;
+  closed: boolean;
+}>;
+
+/** Builds one atomic batch for a single domain owner from its scoped snapshot. */
+export function prepareTransferBatch(
+  records: readonly OwnedRecord[],
+  preview: readonly { id: string; version: number }[],
+  from: string,
+  to: string,
+): readonly OwnedRecord[] {
+  if (!from || !to || from === to || preview.length === 0) throw Error('Invalid transfer batch');
+  const byId = new Map(records.map(record => [record.id, record]));
+  if (byId.size !== records.length || new Set(preview.map(item => item.id)).size !== preview.length) {
+    throw Error('Duplicate transfer record');
+  }
+  return preview.map(item => {
+    const record = byId.get(item.id);
+    if (!record || record.ownerId !== from || record.closed || record.version !== item.version) {
+      throw Error('Transfer preview conflict');
+    }
+    return { ...record, ownerId: to, version: nextAdministrationVersion(record.version, item.version) };
+  });
+}
+
+type DictionaryEntry = Readonly<{
+  id: string;
+  code: string;
+  name: string;
+  version: number;
+  active: boolean;
+}>;
+
+export function reviseDictionaryEntry(
+  current: DictionaryEntry,
+  expected: number,
+  update: Readonly<Pick<DictionaryEntry, 'name' | 'active'>>,
+  audit: Readonly<{ actorId: string; correlationId: string }>,
+) {
+  const version = nextAdministrationVersion(current.version, expected);
+  const name = update.name.trim();
+  if (!name || !audit.actorId || !audit.correlationId) throw Error('Invalid dictionary revision');
+  return {
+    entry: { ...current, name, active: update.active, version },
+    audit: {
+      action: 'dictionary.revise',
+      entryId: current.id,
+      actorId: audit.actorId,
+      correlationId: audit.correlationId,
+      fromVersion: current.version,
+      toVersion: version,
+    },
+  };
+}

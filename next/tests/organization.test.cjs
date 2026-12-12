@@ -36,3 +36,34 @@ test('administration versions reject stale publication and overflow', () => {
   assert.throws(() => nextAdministrationVersion(0, 0), /version conflict/);
   assert.throws(() => nextAdministrationVersion(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER), /version conflict/);
 });
+
+test('transfer batches preserve authors and reject all changes after a preview conflict', () => {
+  const { prepareTransferBatch } = require('../dist/core/organization.js');
+  const records = [
+    Object.freeze({ id: 'task-1', ownerId: 'old', authorId: 'original', version: 2, closed: false }),
+    Object.freeze({ id: 'task-2', ownerId: 'old', authorId: 'old', version: 1, closed: true }),
+  ];
+  const selected = { id: 'task-1', version: 2 };
+  assert.deepEqual(prepareTransferBatch(records, [selected], 'old', 'new'), [
+    { ...records[0], ownerId: 'new', version: 3 },
+  ]);
+  for (const conflict of [{ id: 'task-2', version: 1 }, { id: 'missing', version: 1 }]) {
+    assert.throws(() => prepareTransferBatch(records, [selected, conflict], 'old', 'new'), /preview conflict/);
+  }
+  assert.throws(() => prepareTransferBatch(records, [{ ...selected, version: 1 }], 'old', 'new'), /preview conflict/);
+  assert.throws(() => prepareTransferBatch(records, [selected, selected], 'old', 'new'), /Duplicate/);
+  assert.equal(records[0].ownerId, 'old');
+});
+
+test('dictionary revision retains stable identity and produces auditable versions', () => {
+  const { reviseDictionaryEntry } = require('../dist/core/organization.js');
+  const current = Object.freeze({ id: 'position-1', code: 'engineer', name: 'Engineer', version: 2, active: true });
+  const audit = { actorId: 'admin', correlationId: 'request-1' };
+  assert.deepEqual(reviseDictionaryEntry(current, 2, { name: ' Senior Engineer ', active: false }, audit), {
+    entry: { ...current, name: 'Senior Engineer', active: false, version: 3 },
+    audit: { ...audit, action: 'dictionary.revise', entryId: current.id, fromVersion: 2, toVersion: 3 },
+  });
+  assert.throws(() => reviseDictionaryEntry(current, 1, current, audit), /version conflict/);
+  assert.throws(() => reviseDictionaryEntry(current, 2, { ...current, name: ' ' }, audit), /Invalid/);
+  assert.throws(() => reviseDictionaryEntry(current, 2, current, { ...audit, actorId: '' }), /Invalid/);
+});
