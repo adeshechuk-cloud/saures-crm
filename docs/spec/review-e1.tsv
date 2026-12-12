@@ -48,13 +48,13 @@ FR-31-09	PARTIAL	next/packages/core/organization.ts; next/tests/organization.tes
 FR-31-10	GAP	next/apps/api/src/main.ts	Есть закрытый demo runtime. Авторизованный режим обслуживания и fencing не выявлены.
 FR-31-11	PARTIAL	next/apps/api/src/health.ts; next/apps/api/src/openapi.ts	Публичны минимальные self-hosted health-сигналы. Защищённые build info и журнал обновлений открыты.
 FR-32-01	PARTIAL	next/packages/core/index.ts; next/apps/api/src/auth.ts	Есть правила фиксированных ролей пилота. Корпоративная матрица default deny и запреты над разрешениями требуют реализации.
-FR-32-02	PARTIAL	next/apps/api/src/client-profile.ts; next/apps/api/src/sales.ts; next/tests/isolation-smoke.mjs	Есть отдельные owner/portal-проверки. Поиск, агрегаты, записи и все роли должны использовать согласованные области.
-FR-32-03	PARTIAL	next/apps/api/src/client-profile.ts; next/apps/api/src/main.ts	Часть полей скрыта по маршрутам и роли. Централизованная серверная полевая политика открыта.
+FR-32-02	PARTIAL	next/apps/api/src/order-access.ts; next/tests/order-acl-smoke.mjs	Проверены область заказа, поиск, вложенные записи, агрегаты и существующие клиентские/партнёрские ограничения. Целевая матрица открыта.
+FR-32-03	PARTIAL	next/apps/api/src/order-export.ts; next/tests/order-acl-smoke.mjs	Синтетические CSV/XLSX используют фиксированную безопасную проекцию и повторную проверку при выдаче. Целевая политика экспорта открыта.
 FR-32-04	PARTIAL	next/apps/api/src/auth.ts; next/packages/database/schema.prisma	Есть PilotAudit для ряда транзакций. Полнота событий, защита от изменения и retention открыты.
 FR-32-05	GAP	next/apps/api/src/integration.ts	Scoped identities для сервисных учётных записей, отзыв и ротация не выявлены.
-FR-32-06	PARTIAL	next/apps/api/src/db.ts; next/packages/core/runtime-policy.ts	Есть конфигурация через окружение и ограничения AI. Версионирование секретов, ротация и закрытое хранилище открыты.
+FR-32-06	PARTIAL	next/apps/api/src/auth-factors.ts; next/tests/auth-challenges.mjs	Синтетическая проверка KEK/DEK, версии ключей и перешифрования. Целевой секретный контур и управление доступом открыты.
 FR-32-07	PARTIAL	deploy/nginx-staging.conf.template; next/apps/api/src/main.ts	Есть шаблон proxy для исторического staging и loopback-guard целевого API. TLS целевого стека с точными доверенными proxy не подтверждён.
-FR-32-08	PARTIAL	next/apps/api/src/main.ts; next/apps/api/src/auth.ts; next/tests/isolation-smoke.mjs	Есть origins/Host, лимит JSON, заголовки и локальная защита входа. Прокси, MFA и многопользовательский rate limit открыты.
+FR-32-08	PARTIAL	next/apps/api/src/auth-rate-limit.ts; next/tests/auth-challenges.mjs	PostgreSQL хранит лимиты между процессами и перезапусками. Целевые proxy, нагрузка и распределённая политика открыты.
 FR-32-09	GAP	next/apps/api/src/partner.ts; next/apps/api/src/communication.ts	Есть пилотные маршруты медиа. Общий карантин, S3 ACL и подписанные ссылки не выявлены.
 FR-32-10	BLOCKED_EXTERNAL	docs/WEB-ONLY-TRANSITION.md	Правовые основания, утверждённые сроки и механизмы согласия требуют решений и испытания.
 FR-32-11	PARTIAL	.github/workflows/release-validation.yml; .github/workflows/target-core-pilot.yml; next/licenses	CI проверяет advisories, имеются лицензии UI. Полный перечень лицензий, SBOM и независимое ревью открыты.
