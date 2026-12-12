@@ -26,7 +26,7 @@ export class DashboardController {
     r.actor.role==='admin'?t.cloudTelemetry.count():Promise.resolve(null)
    ]):[[],[],[],0,0,0,0,[],null,[],[],null] as const;
    const ids=[...new Set([...tasks,...recentTasks,...calls,...mail,...chat,...tickets].map(x=>x.client_id).filter((x):x is bigint=>x!==null))];
-   const clients=await t.client.findMany({where:{id:{in:ids}},select:{id:true,name:true}}),names=new Map(clients.map(c=>[c.id,c.name]));const name=(id:bigint|null)=>id===null?'Клиент не указан':names.get(id)??'Клиент #'+id;
+   const clients=await t.client.findMany({where:{id:{in:ids},merged_into:null,...scope},select:{id:true,name:true}}),names=new Map(clients.map(c=>[c.id,c.name]));const name=(id:bigint|null)=>id===null?'Клиент не указан':names.get(id)??'Клиент недоступен';
    const task=(x:typeof tasks[number])=>({id:String(x.id),title:x.title,client:name(x.client_id),due:x.due,status:x.status});
    const messages:DashboardMessage[]=[...calls.map(x=>({id:String(x.id),channel:'phone' as const,client:name(x.client_id),title:x.direction+' · '+x.outcome,at:x.occurred})),...mail.map(x=>({id:String(x.id),channel:'mail' as const,client:name(x.client_id),title:x.subject,at:x.received_at.toISOString()})),...chat.map(x=>({id:String(x.id),channel:x.channel==='telegram'?'telegram' as const:'max' as const,client:name(x.client_id),title:'Входящее сообщение',at:x.received_at.toISOString()}))];
    messages.sort((a,b)=>b.at.localeCompare(a.at)||a.channel.localeCompare(b.channel)||b.id.localeCompare(a.id));

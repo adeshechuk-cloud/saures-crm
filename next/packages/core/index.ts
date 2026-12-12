@@ -88,7 +88,11 @@ export function sessionHandle(digest:string){if(!/^[a-f0-9]{64}$/.test(digest))t
 export function sessionScope(actor:Actor,target:bigint){return actor.role==='admin'||actor.id===target}
 
 // Tasks are private to the assigned employee; administrators retain oversight.
-export function taskReadScope(actor:Actor):{owner_id?:bigint}{return actor.role==='admin'?{}:{owner_id:actor.id}}
+export function ownedObjectScope(actor:Actor):{owner_id?:bigint}{
+ if(!allowed(actor.role,'read'))throw Error('Недопустимая роль');
+ return actor.role==='admin'?{}:{owner_id:actor.id};
+}
+export { ownedObjectScope as taskReadScope };
 // Changing the client would break references from calls, orders, deals and messages.
 export function taskClientUnchanged(before:bigint|null,after:bigint|null){return before===after}
 // Calendar month in UTC, bounded to the same range as the calendar grid.

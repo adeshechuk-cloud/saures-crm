@@ -8,7 +8,8 @@ const s=await call('summary',admin);assert.equal(s.mode,'demo');assert.equal(s.c
 const profile=await call('clients/1/profile',manager);
 assert.equal(profile.details.phone,'+70000000001');
 assert.equal(profile.dealerDetails.website,'https://example.invalid/dealer');
-assert(!('phone' in (await call('clients/1/360',viewer)).client));
+assert(!('phone' in (await call('clients/1/360',manager)).client));
+await call('clients/1/360',viewer,'GET',undefined,404);
 await call('clients/1/profile',viewer,'GET',undefined,403);
 const byPhone='clients?q='+encodeURIComponent('+7 (000) 000-00-01');
 assert.deepEqual((await call(byPhone,manager)).map(c=>c.id),['1']);

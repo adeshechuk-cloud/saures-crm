@@ -20,3 +20,14 @@ test('analytics range, RFM boundaries and monthly plan',()=>{assert.throws(()=>c
 
 test('customer identity cannot access another client or merged/disabled client',()=>{const {customerScope}=require('../dist/core/index.js');const a={client_id:1n,active:1n};assert.deepEqual(customerScope(a,null),{client_id:1n});assert.throws(()=>customerScope(a,null,2n));assert.throws(()=>customerScope({...a,active:0n},null));assert.throws(()=>customerScope(a,2n));});
 test('session handles are separate from bearer digests and limited by role',()=>{const {sessionHandle,sessionScope}=require('../dist/core/index.js');const d='a'.repeat(64);assert.notEqual(sessionHandle(d),d);assert.equal(sessionHandle(d),sessionHandle(d));assert.notEqual(sessionHandle(d),sessionHandle('b'.repeat(64)));assert.throws(()=>sessionHandle('invalid'));assert.equal(sessionScope({id:1n,role:'manager'},2n),false);assert.equal(sessionScope({id:1n,role:'viewer'},1n),true);assert.equal(sessionScope({id:1n,role:'admin'},2n),true);});
+
+test('owned object scope limits pilot staff and rejects unknown roles', () => {
+ const actor = {id: 42n, name: 'Demo'};
+ assert.deepEqual(c.ownedObjectScope({...actor, role: 'admin'}), {});
+ for (const role of ['manager', 'viewer']) {
+  assert.deepEqual(c.ownedObjectScope({...actor, role}), {owner_id: 42n});
+ }
+ for (const role of ['', 'owner', 'partner', undefined]) {
+  assert.throws(() => c.ownedObjectScope({...actor, role}));
+ }
+});
