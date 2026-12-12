@@ -101,7 +101,15 @@ function decoratorCall(node, name) {
 }
 
 test('API endpoints have a recognized guard unless explicitly public', () => {
+  const syntheticChallenges = new Set([
+    'AuthController.acceptInvite',
+    'AuthController.requestReset',
+    'AuthController.confirmReset',
+    'AuthController.verifyMfa',
+  ]);
   const publicRoutes = new Set([
+    ...syntheticChallenges,
+    'AuthController.capabilities',
     'AuthController.login',
     'CustomerAuthController.login',
     'PartnerAuthController.login',
@@ -125,6 +133,9 @@ test('API endpoints have a recognized guard unless explicitly public', () => {
         if (guarded(node) || guarded(member)) continue;
         const identifier = node.name.getText() + '.' + member.name.getText();
         assert(publicRoutes.has(identifier), identifier);
+        if (syntheticChallenges.has(identifier)) {
+          assert.equal(member.body?.statements[0]?.getText(), 'requireSyntheticAuth();', identifier);
+        }
         actualPublic.add(identifier);
       }
     }
