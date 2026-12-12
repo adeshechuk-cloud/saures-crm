@@ -308,6 +308,12 @@ def generate():
             'Individual review must cover all 85 E1 FR for option A')
 
     reviewed.update({
+        'FR-01-01': ('PARTIAL', 'deploy/staging/compose.yaml; deploy/staging/check-stage.sh',
+                     'Закрытый Docker staging прошёл в CI 48954024845. Целевой запуск и B01 открыты.'),
+        'FR-01-03': ('PARTIAL', 'deploy/staging/init-db.sh; next/tests/core_role_upgrade_pg.py',
+                     'Проверены раздельные роли PostgreSQL синтетического staging и Core. Целевая квалификация открыта.'),
+        'FR-33-03': ('PARTIAL', 'next/tests/core_pitr_pg.py; docs/restore-runbook.md',
+                     'Физическое PITR и измерения RTO/RPO подтверждены в CI 48954024845 для синтетического сценария. Полный NFR-07 открыт.'),
         'FR-01-04': ('PARTIAL', 'next/tools/core_migrate.py; next/tests/core_dev_pg.py',
                      'Журнал и общий fence импорта и worker проверяются в изолированной схеме. Целевой staging и upgrade открыты.'),
         'FR-01-07': ('PARTIAL', 'next/apps/api/src/openapi.ts; next/tests/smoke.mjs',
