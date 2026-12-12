@@ -21,7 +21,9 @@ def seed(output: Path):
         export(server.DB, demo)
         export_profiles(server.DB, profiles)
         prepare_atomic_import(output, migration / 'initialize_guard.sql', demo,
-                              migration / 'core.sql', profiles)
+                              migration / 'core.sql', profiles,
+                              migration / 'auth-dev/002_rate_limits.sql',
+                              migration / 'auth-dev/003_restore_fence.sql')
 
 
 if __name__ == '__main__':

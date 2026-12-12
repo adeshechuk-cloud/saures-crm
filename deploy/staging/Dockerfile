@@ -34,6 +34,7 @@ RUN install -d -o postgres -g postgres -m 700 /archive /archive/base
 COPY --from=builder --chmod=0444 /build/demo.sql /opt/saures/demo.sql
 COPY --from=builder --chmod=0444 /build/core-stage.sql /opt/saures/core-stage.sql
 COPY --chmod=0444 next/migration/core-dev-ops/fence_restore.sql /opt/saures/fence-restore.sql
+COPY --chmod=0444 next/migration/auth-dev-ops/quarantine_restore.sql /opt/saures/auth-quarantine.sql
 COPY --chmod=755 deploy/staging/core-migrate.sh /usr/local/bin/saures-core-migrate
 COPY --chmod=755 deploy/staging/init-db.sh /docker-entrypoint-initdb.d/10-saures-staging.sh
 COPY --chmod=755 deploy/staging/archive-wal.sh /usr/local/bin/saures-archive-wal

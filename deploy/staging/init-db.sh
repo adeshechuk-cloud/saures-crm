@@ -34,12 +34,14 @@ REVOKE ALL ON ALL FUNCTIONS IN SCHEMA saures_pilot FROM PUBLIC;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 GRANT USAGE ON SCHEMA saures_pilot TO saures_demo;
 GRANT SELECT ON ALL TABLES IN SCHEMA saures_pilot TO saures_demo;
+REVOKE ALL ON saures_pilot.pilot_auth_fence FROM saures_demo;
+GRANT EXECUTE ON FUNCTION saures_pilot.auth_restore_ready() TO saures_demo;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA saures_pilot TO saures_demo;
 DO $grants$
 DECLARE entry record;
 BEGIN
  FOR entry IN SELECT tablename FROM pg_catalog.pg_tables
- WHERE schemaname = 'saures_pilot' AND tablename NOT IN ('meta', 'users', 'pilot_audit')
+ WHERE schemaname = 'saures_pilot' AND tablename NOT IN ('meta', 'users', 'pilot_audit', 'pilot_auth_fence')
  LOOP
   EXECUTE format('GRANT INSERT, UPDATE, DELETE ON saures_pilot.%I TO saures_demo', entry.tablename);
  END LOOP;
