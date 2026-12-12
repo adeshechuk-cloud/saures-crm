@@ -1,4 +1,4 @@
-import {BadRequestException,Body,CanActivate,Controller,ExecutionContext,ForbiddenException,Get,NotFoundException,Param,HttpCode,Injectable,Post,Req,UnauthorizedException,UseGuards,HttpException} from '@nestjs/common';
+import {BadRequestException,ConflictException,Body,CanActivate,Controller,ExecutionContext,ForbiddenException,Get,NotFoundException,Param,HttpCode,Injectable,Post,Req,UnauthorizedException,UseGuards,HttpException} from '@nestjs/common';
 import type {Prisma} from '@prisma/client';
 import {Database} from './db';
 import {Actor,Role,allowed,bearer,loginName,newToken,tokenHash,passwordHash,verifyPassword,obj,id,sessionScope,sessionHandle} from '../../../packages/core';
@@ -26,8 +26,17 @@ export async function lockAndAuthorize(tx: Prisma.TransactionClient, request: Re
   await lockCredentialAccounts(tx, [request.actor.id, target]);
   // A locking read rejects a revoked row even when a Serializable domain
   // command established its snapshot before revocation acquired the account.
-  const sessions = await tx.$queryRaw<{digest: string}[]>`
-    SELECT digest FROM pilot_sessions WHERE digest=${request.digest} FOR SHARE`;
+  let sessions: {digest: string}[];
+  try {
+    sessions = await tx.$queryRaw<{digest: string}[]>`
+      SELECT digest FROM pilot_sessions WHERE digest=${request.digest} FOR SHARE`;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2010' && error.meta?.code === '40001') {
+      throw new ConflictException('Сессия изменилась. Повторите вход.');
+    }
+    throw error;
+  }
   if (!sessions.length) throw new UnauthorizedException('Сессия истекла');
   const actor = await activeActor(tx, request.digest);
   if (actor.id !== request.actor.id) throw new UnauthorizedException('Доступ закрыт');
