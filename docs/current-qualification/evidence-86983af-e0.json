@@ -1,0 +1,991 @@
+{
+  "baseline": "b1baad77f2b131219fb73721f49da4419726df3c",
+  "baseline_id": "2.2.1 FINAL / 2.2.2-TECH",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "mvp_option": "A-provisional",
+  "stage": "E1/W1.1 synthetic",
+  "requested_gate": "G-E0-FOUNDATION",
+  "intent": "technical",
+  "scopeIds": [
+    "baseline",
+    "W1/FR graph",
+    "applicable ADR",
+    "environment structure",
+    "Threat Model and ACL",
+    "applicable E0 decisions",
+    "blocker register"
+  ],
+  "requiredTestIds": [],
+  "environment": {
+    "profile": "disposable synthetic PostgreSQL / GitHub Actions",
+    "runner": [
+      "GitHub Actions 1000000227",
+      "GitHub Actions 1000000228",
+      "GitHub Actions 1000000229",
+      "GitHub Actions 1000000230"
+    ]
+  },
+  "ci_head_sha": "86983afa51e91d8b35d309ad8c212c3fe70c2a22",
+  "test_results": [
+    {
+      "stage": "npm-install",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/npm ci --no-audit --no-fund"
+    },
+    {
+      "stage": "npm-install",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "local-tests",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/npm run test:all-local"
+    },
+    {
+      "stage": "local-tests",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "gate-policy-tests",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/test_gate_policy.py"
+    },
+    {
+      "stage": "gate-policy-tests",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "candidate-evidence-tests",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/test_candidate_evidence.py"
+    },
+    {
+      "stage": "candidate-evidence-tests",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "full-build",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/npm run build"
+    },
+    {
+      "stage": "full-build",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "staff-auth-browser",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/test_staff_auth_browser.py"
+    },
+    {
+      "stage": "staff-auth-browser",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "database-identity",
+      "status": "RUNNING",
+      "detail": "/usr/lib/postgresql/16/bin/psql -X --no-password -h 127.0.0.1 -p 55432 -U saures_demo -d saures_demo -v ON_ERROR_STOP=1 -At -c 'SELECT current_database(),current_user,EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='\"'\"'saures_pilot'\"'\"');'"
+    },
+    {
+      "stage": "database-identity",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "seed-demo",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python -c 'import sys,server; from pathlib import Path; server.DB=Path(sys.argv[1]); server.init(True)' /tmp/saures-gate-3c_681y7/demo.sqlite3"
+    },
+    {
+      "stage": "seed-demo",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "seed-profile-fixture",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python -c 'import sqlite3,sys; from contextlib import closing; c=sqlite3.connect(sys.argv[1]); c.execute(\"INSERT INTO contacts(id,client_id,name,position,phone,email,notes,created,updated) VALUES(987654,1,'\"'\"'DEMO MIGRATION CONTACT'\"'\"','\"'\"'DEMO role'\"'\"','\"'\"''\"'\"','\"'\"'demo-migration@example.invalid'\"'\"','\"'\"'DEMO note'\"'\"','\"'\"'2026-01-01T10:00:00+00:00'\"'\"','\"'\"'2026-01-02T10:00:00+00:00'\"'\"')\"); c.execute(\"UPDATE clients SET inn='\"'\"'0000000000'\"'\"',kpp='\"'\"'000000000'\"'\"' WHERE id=1\"); c.commit(); c.close()' /tmp/saures-gate-3c_681y7/demo.sqlite3"
+    },
+    {
+      "stage": "seed-profile-fixture",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "seed-business-fixture",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python -c 'import sqlite3,sys; from pathlib import Path; c=sqlite3.connect(sys.argv[1]); c.executescript(Path('\"'\"'tests/fixtures_migration_business.sql'\"'\"').read_text(encoding='\"'\"'utf-8'\"'\"')); c.close()' /tmp/saures-gate-3c_681y7/demo.sqlite3"
+    },
+    {
+      "stage": "seed-business-fixture",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "migration-coverage",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python migration/migration_coverage.py /tmp/saures-gate-3c_681y7/demo.sqlite3"
+    },
+    {
+      "stage": "migration-coverage",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "export-demo",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python migration/export_demo.py /tmp/saures-gate-3c_681y7/demo.sqlite3 /tmp/saures-gate-3c_681y7/demo.sql"
+    },
+    {
+      "stage": "export-demo",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "export-profiles",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python migration/export_profiles.py /tmp/saures-gate-3c_681y7/demo.sqlite3 /tmp/saures-gate-3c_681y7/profiles.sql"
+    },
+    {
+      "stage": "export-profiles",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "import-demo-atomically",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/concurrent_demo_import.py /usr/lib/postgresql/16/bin/psql -X --no-password -h 127.0.0.1 -p 55432 -U saures_demo -d saures_demo -v ON_ERROR_STOP=1 --single-transaction -f /tmp/saures-gate-3c_681y7/atomic-import.sql"
+    },
+    {
+      "stage": "import-demo-atomically",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "verify-business-fixture",
+      "status": "RUNNING",
+      "detail": "/usr/lib/postgresql/16/bin/psql -X --no-password -h 127.0.0.1 -p 55432 -U saures_demo -d saures_demo -v ON_ERROR_STOP=1 -f tests/verify_migration_business.sql"
+    },
+    {
+      "stage": "verify-business-fixture",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "verify-profile-fixture",
+      "status": "RUNNING",
+      "detail": "/usr/lib/postgresql/16/bin/psql -X --no-password -h 127.0.0.1 -p 55432 -U saures_demo -d saures_demo -v ON_ERROR_STOP=1 -At -c 'SELECT count(*) FROM saures_pilot.pilot_client_contacts c JOIN saures_pilot.pilot_client_requisites r ON r.client_id=c.client_id WHERE c.id=987654 AND c.client_id=1 AND c.name='\"'\"'DEMO MIGRATION CONTACT'\"'\"' AND c.email='\"'\"'demo-migration@example.invalid'\"'\"' AND r.inn='\"'\"'0000000000'\"'\"' AND r.kpp='\"'\"'000000000'\"'\"';'"
+    },
+    {
+      "stage": "verify-profile-fixture",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "core-dev-postgres",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/core_dev_pg.py"
+    },
+    {
+      "stage": "core-dev-postgres",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "core-dev-role-upgrade",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/core_role_upgrade_pg.py"
+    },
+    {
+      "stage": "core-dev-role-upgrade",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "core-pitr-postgres",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/core_pitr_pg.py"
+    },
+    {
+      "stage": "core-pitr-postgres",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "core-dev-worker",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node --test tests/core-worker-pg.cjs"
+    },
+    {
+      "stage": "core-dev-worker",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bootstrap-admin",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node dist/api/apps/api/src/bootstrap.js 1 admin"
+    },
+    {
+      "stage": "bootstrap-admin",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bootstrap-manager",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node dist/api/apps/api/src/bootstrap.js 2 manager"
+    },
+    {
+      "stage": "bootstrap-manager",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bootstrap-viewer",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node dist/api/apps/api/src/bootstrap.js 3 viewer"
+    },
+    {
+      "stage": "bootstrap-viewer",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bootstrap-security-test",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node dist/api/apps/api/src/bootstrap.js 987653 security-test"
+    },
+    {
+      "stage": "bootstrap-security-test",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "core-lifecycle-postgres",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/core_lifecycle_pg.py"
+    },
+    {
+      "stage": "core-lifecycle-postgres",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/smoke.mjs"
+    },
+    {
+      "stage": "smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "partner-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "partner-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "partner-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/partner-smoke.mjs"
+    },
+    {
+      "stage": "partner-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "service-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "service-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "service-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/service-smoke.mjs"
+    },
+    {
+      "stage": "service-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "communication-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "communication-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "communication-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/communication-smoke.mjs"
+    },
+    {
+      "stage": "communication-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "stabilization-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "stabilization-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "stabilization-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/stabilization-smoke.mjs"
+    },
+    {
+      "stage": "stabilization-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "integration-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "integration-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "integration-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/integration-smoke.mjs"
+    },
+    {
+      "stage": "integration-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "unf-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "unf-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "unf-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/unf-smoke.mjs"
+    },
+    {
+      "stage": "unf-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bitrix-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "bitrix-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "bitrix-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/bitrix-smoke.mjs"
+    },
+    {
+      "stage": "bitrix-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "cloud-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "cloud-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "cloud-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/cloud-smoke.mjs"
+    },
+    {
+      "stage": "cloud-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "telephony-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "telephony-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "telephony-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/telephony-smoke.mjs"
+    },
+    {
+      "stage": "telephony-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "mail-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "mail-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "mail-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/mail-smoke.mjs"
+    },
+    {
+      "stage": "mail-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "messenger-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "messenger-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "messenger-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/messenger-smoke.mjs"
+    },
+    {
+      "stage": "messenger-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "cdek-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "cdek-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "cdek-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/cdek-smoke.mjs"
+    },
+    {
+      "stage": "cdek-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "ai-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "ai-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "ai-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/ai-smoke.mjs"
+    },
+    {
+      "stage": "ai-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "isolation-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "isolation-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "isolation-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/isolation-smoke.mjs"
+    },
+    {
+      "stage": "isolation-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "dashboard-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "dashboard-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "dashboard-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/dashboard-smoke.mjs"
+    },
+    {
+      "stage": "dashboard-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "workspace-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "workspace-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "workspace-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/workspace-smoke.mjs"
+    },
+    {
+      "stage": "workspace-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "client-profile-smoke-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "client-profile-smoke-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "client-profile-smoke",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/client-profile-smoke.mjs"
+    },
+    {
+      "stage": "client-profile-smoke",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "auth-challenges-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "auth-challenges-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "auth-challenges",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/node/22.23.5/x64/bin/node tests/auth-challenges.mjs"
+    },
+    {
+      "stage": "auth-challenges",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "browser-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "browser-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "browser-live",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/live_browser.py"
+    },
+    {
+      "stage": "browser-live",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "load-api",
+      "status": "RUNNING",
+      "detail": ""
+    },
+    {
+      "stage": "load-api",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "load-readonly",
+      "status": "RUNNING",
+      "detail": "/opt/hostedtoolcache/Python/3.12.16/x64/bin/python tests/load_readonly.py"
+    },
+    {
+      "stage": "load-readonly",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "verify-integrations",
+      "status": "RUNNING",
+      "detail": "/usr/lib/postgresql/16/bin/psql -X --no-password -h 127.0.0.1 -p 55432 -U saures_demo -d saures_demo -v ON_ERROR_STOP=1 -f /home/runner/work/saures-crm/saures-crm/next/migration/verify_integrations.sql"
+    },
+    {
+      "stage": "verify-integrations",
+      "status": "PASSED",
+      "detail": ""
+    },
+    {
+      "stage": "FULL_GATE",
+      "status": "PASSED",
+      "detail": "Synthetic local database only; no external provider or production security verification"
+    }
+  ],
+  "observed_synthetic_bindings": [
+    {
+      "stage": "core-pitr-postgres",
+      "ids": [
+        "FR-33-03",
+        "AT-33-03",
+        "NFR-07"
+      ],
+      "limits": "Disposable PostgreSQL physical recovery; target NFR-07 remains open."
+    },
+    {
+      "stage": "core-lifecycle-postgres",
+      "ids": [
+        "FR-01-09",
+        "AT-01-09",
+        "FR-01-10",
+        "AT-01-10",
+        "FR-01-11",
+        "AT-01-11"
+      ],
+      "limits": "Synthetic worker and fault coverage; target operational acceptance remains open."
+    },
+    {
+      "stage": "auth-challenges",
+      "ids": [
+        "FR-03-02",
+        "AT-03-02",
+        "FR-03-03",
+        "AT-03-03",
+        "FR-03-04",
+        "AT-03-04",
+        "FR-03-05",
+        "AT-03-05",
+        "FR-03-06",
+        "AT-03-06",
+        "FR-03-09",
+        "AT-03-09"
+      ],
+      "limits": "Opt-in synthetic employee Auth and mock delivery; operational acceptance remains open."
+    },
+    {
+      "stage": "isolation-smoke",
+      "ids": [
+        "FR-32-02",
+        "AT-32-02",
+        "FR-32-03",
+        "AT-32-03"
+      ],
+      "limits": "Pilot ACL cases; full policy matrix and export acceptance remain open."
+    },
+    {
+      "step": "Rehearse closed staging on an ephemeral runner",
+      "ids": [
+        "FR-01-01",
+        "AT-01-01",
+        "FR-01-03",
+        "AT-01-03",
+        "B01"
+      ],
+      "limits": "Ephemeral Docker host with synthetic data; target B01 remains open."
+    }
+  ],
+  "coverage": {},
+  "owner_decision": null,
+  "n_a_reasons": {},
+  "commit": "86983afa51e91d8b35d309ad8c212c3fe70c2a22",
+  "tree": "eb4d54486241aae2d05903855fccd6076fe01be9",
+  "lockfile_sha256": "8149aadb0981aedc5924dae02b18617d2dfe7c37f4f0d92b7c641bca28661053",
+  "source_manifest_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "ci_run_id": 48985948984,
+  "ci_attempt": 1,
+  "candidate_verification_files": {
+    ".github/workflows/pilot-backup-restore.yml": "b28cb761bd6cb02728249e444bea39c15cba3930b4000ef86d10c0a0f35a3b53",
+    ".github/workflows/release-validation.yml": "55d75ad21068088ee2280602cd9c98ec521a17c170710179b6d79f93c77cd046",
+    ".github/workflows/target-core-pilot.yml": "84ff00f36ec0396a888075d3960a6ae94b06f84a2fa9f35cf4650c565c8059e9",
+    "deploy/staging/Dockerfile": "a0cd5dc19d3d9b9487633fb0d012f460ccc5c8d0bf97b621908e56b483cfea82",
+    "deploy/staging/Dockerfile.dockerignore": "00f9fbce00b3f280f4d54ad2de74d7cf3bb7514c2a5879a2c37e55c320dc1f2b",
+    "deploy/staging/archive-wal.sh": "bb3f60059b93e44e353ed220e518b7f74b4d76419945e70640809480d6c00a69",
+    "deploy/staging/base-backup.sh": "6967f2b70934fe464c442c6c3a1279b2c807abbcd2ddc1f874f81d03812c6494",
+    "deploy/staging/check-core-worker.sh": "da95e19f3f081a430c697bc37e6c35a4ae3249b5a1ea2b9339fe2fa6b5fee2b9",
+    "deploy/staging/check-stage.sh": "fe7b6149a7e0988512b8ce91a7bf3be3a37a0f4e45c38e3a8ed90734a05c9877",
+    "deploy/staging/compose.yaml": "db16e3f3ccdfa081a64b1bb330c434f87c3f3f8e40016b92e483f3e3df44859a",
+    "deploy/staging/core-migrate.sh": "90abdfd2bf24a1d80bdf612d8ef0aa19a4fb97189d643f66e1f2ceb70fb59b9b",
+    "deploy/staging/create-test-secrets.sh": "b282856468c0de8512271d63666896961e24faf41463443288b85c50dd759743",
+    "deploy/staging/init-db.sh": "3e12b36f24e66c804a7c051ddf74d193692ca7ba99eebebd3e6f865058141760",
+    "deploy/staging/nginx.conf": "f82535913d6132cf71899335a912fffc5dac4b715685d3c3aad6641af1993864",
+    "deploy/staging/seed.py": "fe619a7308a4f500ac08fe659aa7ad839c892a74a1925367da875b0a523173d5",
+    "deploy/staging/start-api.cjs": "b53ca5b91e620f5170386a21274dc7c6c2ac7be2a17cd82cd6647d349b64e939",
+    "next/tests/ai-smoke.mjs": "304367d2d2134ece5096d78771f6af471853f00390da8711f5b56118e1de053f",
+    "next/tests/ai.test.cjs": "3037e93fa6daa74eb524ccc8c3e65d7f602d65ebd43f9287af92eddaa344c123",
+    "next/tests/auth-challenges.mjs": "50efa8fa269664216ce8fd18ce880879f5a0ddcb15b552eb1f7932a9f403d8a6",
+    "next/tests/auth-session-transitions.mjs": "5623aa906849ae09437abb0b6e9a57eaadc9f72797347d42e5d979ed3c8a87e6",
+    "next/tests/automation.test.cjs": "e9b5c152aa3018ec86fbc426226413f8dd216653188417dc90ed1939fa47a4af",
+    "next/tests/backup_postgres_smoke.py": "97b8d24b15bb34b400e892a17e5726e3879f4e110f96496b2e0b5709842e675d",
+    "next/tests/bitrix-adapter.test.cjs": "e140fbfe56686df2112129aabd3e48950b593c2a4565c39270526f2dcb4535cf",
+    "next/tests/bitrix-smoke.mjs": "c625b9694c13989626fa7a44db3aa17e3a5171eb7c58c277c084625b0a8b9c13",
+    "next/tests/bitrix.test.cjs": "2a266e22a91876fb331825ec784d2c316c5cb6c1028977ce0811bda5148e9b92",
+    "next/tests/cdek-adapter.test.cjs": "37612e66f8ee67bc5c939c2cb64e320ae56b9ef9b5ac8e7ca50c2b3b6c8ee94d",
+    "next/tests/cdek-smoke.mjs": "7566e74064fced1b97042fa79f82aff67c00c0879f5e31534e0c2cf568d07f3c",
+    "next/tests/cdek.test.cjs": "aa24296fc467eda2642eeeb2dca7370b1f5925300515b1fc2a87538cb2451ca2",
+    "next/tests/client-profile-smoke.mjs": "2aeb7c3c8de14f37a2d880c4795386a890d60bce1c4baddce829570f232585e5",
+    "next/tests/client-profile.test.cjs": "55f0a8a448ce6dc42477972e4eea0473639a242b9ec73fa6233eefcb5751e44f",
+    "next/tests/cloud-adapter.test.cjs": "de29b974a79ddf4e4bd7c9c4da67a91a56ee5c64fe198cec1ec517d879aad444",
+    "next/tests/cloud-smoke.mjs": "cebc68c1cdb82ef0316ff4cc680c65cc56f91366cf1a92d78c8e70f59c7af9f3",
+    "next/tests/cloud.test.cjs": "2dfa3ac8561144d0b2906c57abda1d6350afbdf705d93c1c571b6695aacec716",
+    "next/tests/communication-smoke.mjs": "c497ee5f9321fe5d9f29022d63a409561f8da15bf288c8b154c065e0fe85389c",
+    "next/tests/concurrent_demo_import.py": "bbce28273756c91eb0196478b4867915e000f808a9947ecc385e39b5b14ee80f",
+    "next/tests/contracts.test.cjs": "ba9496b910aafa417e46915922856bcf9ef42867d94148f0c2aa1fe0ed319375",
+    "next/tests/core-worker-pg.cjs": "36f29b3847293a3823909b747d13df204565694b0d7917c405c73f529c745982",
+    "next/tests/core.test.cjs": "c2658e295d02df0b5b0105bf048ac5c789f64791358ccceee98813d858a28642",
+    "next/tests/core_dev_pg.py": "de77db2cfb22c7df73df5bfb3bbe3980fb6732c536e89171758d061951da9f35",
+    "next/tests/core_lifecycle_pg.py": "65fc9140c974ec3d6ed4afec0ef4b112ec7fb7ed870ea4a299d1f161ac13d5e9",
+    "next/tests/core_pitr_pg.py": "c188ca2b44784bd8a14e7eae30cd8a460d8c0e07b453f5e9f3677231a1191a02",
+    "next/tests/core_role_upgrade_pg.py": "1ed9fcf7fcad97b427d5feceafb99ec7356960aca5f34a1a26e0ac635dd7b3c4",
+    "next/tests/dashboard-smoke.mjs": "7704a9447ef3ee49373be6a649d3ef7fcbf1be4af1d12ebbcd55853448ec3c4b",
+    "next/tests/dashboard.test.cjs": "235130a22ed442b594c725948767970787a84551d585271edc483080adbc8281",
+    "next/tests/demo-db.test.cjs": "1438dfb0fb2cc5f32f84b28f3915db9f22a2577605cf45e07e4b75ea7de5d4ae",
+    "next/tests/fixtures_migration_business.sql": "89e02c4c973fbcd4d2e0a527b9155b899780e1afbc42607afb334bd9aa0be32b",
+    "next/tests/health-api.cjs": "990a20ef4a0846de26d9fca9c153254b549db54a5145c6d2f00b98f95adabd5d",
+    "next/tests/integration-smoke.mjs": "754b160880fdcb4947dba3bf620538e4cfd13999f360012aa50867032366a1f9",
+    "next/tests/integration.test.cjs": "1884f69e0621ffde0433f81ae593c5bf5e99748140ad808bc331140f694f2773",
+    "next/tests/internal-action-adapter.test.cjs": "8f6ac6b4664aa970065c2cf3090d55d2aba836de011beca9f8394d7ff4d1165c",
+    "next/tests/internal-actions.test.cjs": "828bc103de1898fa603e221945897cf79de51afbbb5110a15bbba7516f602d6a",
+    "next/tests/isolation-smoke.mjs": "02f3a7392abf5afb333c8ef7f79f8ec7803c9d6c78dcad799ff5006227dd5e9c",
+    "next/tests/knowledge-search.test.cjs": "8e8db7a12688ff9a66f1709b48b20b9157357f6f64603b1cc12159ceadb5f30e",
+    "next/tests/live_browser.py": "7fb8d777296f1840d714dcdf44bab94ec775a4c5434a8a0905bf918f880e622e",
+    "next/tests/load_readonly.py": "93ed228a16d447a21795fde27b574a8a2b0c7f6ae06d771243494496dfb4732d",
+    "next/tests/mail-adapter.test.cjs": "0c1722e9afa8458f9f9050d3388d1a8c2c6d46f0cec050e4a6bc371c601bd6c7",
+    "next/tests/mail-smoke.mjs": "dde01a0fe8837040860fd11c0c3c8b6f8413bc7973c6e0f4d448a04c578808b9",
+    "next/tests/mail.test.cjs": "98a9591edc32cfcb4cd1521d4a4de2ede4e7ee03c202483c6c21a121970ab4fb",
+    "next/tests/messenger-adapter.test.cjs": "c4016e71038b0ceee4e4122779278934ca91647963beeca2eea590819bc1eea5",
+    "next/tests/messenger-smoke.mjs": "0234b6d21b2641a93d5b1a1a31bcc4c1a9f278405f9cc9f251d1d660332db009",
+    "next/tests/messenger.test.cjs": "a8dc0763f200f1565388ae0a2b95a0c1256ec92f9a513a089d426ed866dca843",
+    "next/tests/ollama.test.cjs": "27773f20489f34a1ecc94f7468e3ab73746de2c7e5f5c76cc9eae01a067ef328",
+    "next/tests/order-editor.test.cjs": "6125342821e658fd7d0d25021a166ae7af9cd291440af3f86ae3becb6c023955",
+    "next/tests/organization.test.cjs": "50fc55455414929f3393822cb19b4b80db10350d82d8f2a7ff666a5b35c89f9a",
+    "next/tests/partner-smoke.mjs": "41e6073f103a240ce89ff672cf84a2ab090812a17adf6bc1bb1ea4cc710dc282",
+    "next/tests/preflight.py": "65eae9a91aff73748597e90f7d8515f059731ceceddb9af6289c3f225cbcef93",
+    "next/tests/release-hardening.test.cjs": "e2a3ffbb51b202753417c3f2391c907ee36515c7d04cdb5956d6e2d50e2d3c49",
+    "next/tests/release-shell.test.cjs": "f46fd5c86171a81ff5615c11cf0e61cbc1f595467fa2bd9ced3c3376ff0bd4e2",
+    "next/tests/runtime-boundaries.test.cjs": "1d99901fa077784715c502268bf66542d23f2807e19af6d157b81b7d40c24a5e",
+    "next/tests/runtime-policy.test.cjs": "bb6cda3064f60f5048b8c3edd3567070f81fa2b6e4f61cf54c7851f9142f8402",
+    "next/tests/service-smoke.mjs": "0b06adbadfc426653f0554b9cd67b05e7d0e488166c73764d12696211e295a0f",
+    "next/tests/smoke.mjs": "8fb5d27386e42ef8b07ea2e034b8b061ec3ec05e4ee11be72a8e48d2867a44ce",
+    "next/tests/stabilization-smoke.mjs": "44ca2602c4104ce8cd9d0333111ceec5418683bd42d142d115082dfb3efe1994",
+    "next/tests/tailadmin-layout.test.cjs": "e2ec5161b0e7aa1479b223a5e2e56001ba8436f0388d991ec14365246268d1fc",
+    "next/tests/tailadmin.test.cjs": "aaabf7c9c83e7d24582ac2766220dee53609ff23a6e9796213918b83853e2840",
+    "next/tests/telephony-adapter.test.cjs": "e7dc8836962f3be1b240cd02bb0e303d9e10e9af05cbc38d1e2dbc6b1a497255",
+    "next/tests/telephony-smoke.mjs": "e63998991b7eee92a86d2bc22cadc3195691f71b9d01db90562e8b50b443a0d9",
+    "next/tests/telephony.test.cjs": "ad7deb04b81762daee3c566373046e0b3ebe7dd6583fcbe08b16edd32fe8443c",
+    "next/tests/test_build_gate.py": "301dba8b05339ccc4c6a08f3e894bb3197032dd612c38122ab74691067bc0cc8",
+    "next/tests/test_candidate_evidence.py": "b66406185e9cad507176d44f4ef5ef1040a102b26c655d246bbc470d568a74f6",
+    "next/tests/test_dashboard_preview.py": "375aa4e3fbee9c14724513aa27fc1ab4e9f0c36e742b424164f743d0cd7b5d65",
+    "next/tests/test_export.py": "6cc48dd81f5889e27fc4beb75ebdf088520bb420f3354f0942669478516e430b",
+    "next/tests/test_export_profiles.py": "c6f387fff3d71e19c6d304e847c2c81f01e19b80cfded21d1c671c782b2392b4",
+    "next/tests/test_gate_policy.py": "992cce85277dc1fad119a12abababafc6b49d3359935f2a635ea04dfb8e7de17",
+    "next/tests/test_migration_coverage.py": "5c34acf525d670fa4a4172ede49d022420f6e2172de7b429a2cd042daa3a6ee1",
+    "next/tests/test_pilot_backup.py": "132cf2373682671b8e1b3a7f751089bf86d489a090f1f69da21e56a7b3d7e0b2",
+    "next/tests/test_pilot_launch.py": "8bcdaac7ac2055a01caa413266646ae69de2b25880a2957e1a213fa6f44744b6",
+    "next/tests/test_plan_import.py": "ed14d5d738ab65f7abec14de475cc6d8253b5520697002859941433c94d95942",
+    "next/tests/test_quote_preview.py": "896941eebb5d790a6689f93e33d4ec72ca62cbff60c304e403fbc17578d556b2",
+    "next/tests/test_schema.py": "d367e2eefdea2dbbd311f333e0da8057a50a069f11679942807ddb3861904374",
+    "next/tests/test_staff_auth_browser.py": "6e36a0d3984937c6785f8f5f7ceabdf66adfeb2f11464991a8cb2cacad56c0b2",
+    "next/tests/test_transcribe_demo.py": "bbc5e33cdf54df3857ff1e043b45a590bc9c9386be561a0bc9713e7c3f2c2067",
+    "next/tests/test_ui_preview.py": "03c061ee516130e70c8ccd9045d5cee884e94278e6c9b7030ec27887c242a98b",
+    "next/tests/test_workspace_preview.py": "997a17bc3640c2d0a6a7a3fef0f419d88a141d69296d7cc84d6e5e57f21c2f74",
+    "next/tests/ui-completion.test.cjs": "d72520e0f8482e8aca0cb21410128d72533cebfaea1e9a4db6e43c53add74a12",
+    "next/tests/unf-smoke.mjs": "53cea6cd14d5e05dadaa05b58b3b8e1638e8bc511bc0091fd02c90e3098b5f63",
+    "next/tests/unf.test.cjs": "de3acd7d59455be3f920f5e81ec03d4d669272ebc48095476fec35400f11f8b6",
+    "next/tests/verify_migration_business.sql": "b5477459b29639d758e428f4417a98301b67f80c3ecaeac47004e5742084f6d2",
+    "next/tests/workspace-smoke.mjs": "c688ee337a3b4cb4aa27721cc2ec16bd772c71b2ef3b0ad2aa31fd6d11311ff0",
+    "next/tests/workspace.test.cjs": "62d7bcd3baaff3e39c55810d7d55320380eee3e2a61a59502f2a6c969ee34f2a",
+    "next/tools/build_gate.py": "956b75d7f6a5d23e8b20785090789d7b67ddabe953cc6593ffcd7095782d2b1e",
+    "next/tools/candidate_evidence.py": "e5c9e0614ea9edef12f9247ead14cdbc1f9c97756cb3cbdcc0278560e9eff03b",
+    "next/tools/gate_policy.py": "89820d57707ac134dd6adf59323fa9a37b285032706a6bd99756037c963161ec",
+    "next/tools/spec_trace.py": "aac000ad60e446f6ed5d9e54d32adfcd993b1ca42804b3b5b349c28511ffb543",
+    "tests/browser_runtime.py": "2e151243dd233f6a8832121a73b9eaf7c3e1654b520bd5d5054efb7ef785d19f",
+    "tests/process_cleanup.py": "07bc5915ed28ac2d728444ada8f08b058c0f9027d73beac05e338fbc5444e7d4",
+    "tests/reference/test_tailadmin_import.py": "bc977e4d93ceca2519ec793b46703591396594d1266aab3445e85cd3ed0cd4f2",
+    "tests/test_api.py": "4fbf047d736106bdfb0b7164e91678c93758ba9beb96fa6decbbd8797ed82c23",
+    "tests/test_delivery_extensions.py": "c820d244efa1bf0c5b56994cfc8898f8f4e7a797eca51ccf1aaf16fcdc4e6580",
+    "tests/test_delivery_extensions_ui.py": "68c88f7fad548945a26bf9683110ca4411be3b93e2010b56f2edf4d69c63dcdc",
+    "tests/test_final_demo.py": "8c142639055cf6c3ed6278dd06721d9925a67191c43e92c99e15ddfd47ffb19f",
+    "tests/test_local_access.py": "26bd578812f37058e0ac4b711a7102487103b7fbeadd0720340ac313e273b71b",
+    "tests/test_local_control.py": "27b3d13f7b386b3a70667be95772dbc5a9659887ee18fea79cc52fdbe540b1d1",
+    "tests/test_local_pricing.py": "5618fff89b707416dc629749da3a32197e7670777bc0c20ea4f636b5bf2042ad",
+    "tests/test_local_projects.py": "54c5e40481e87fab8925eb14cbbe0fae6aaef882c9345f0e7c1b94dedbaa61bc",
+    "tests/test_local_review.py": "017488702162dba5f7d25a6951f16f6a202e9228192c819ac925d5fc45fc904a",
+    "tests/test_password_rotation.py": "8d7f81884a4b72aa471b1916f731ed0ca71c00ac1a4f4c03a10b5fd29c79b8ef",
+    "tests/test_prebeta.py": "ed8601617ad387cc202549da482990aa4b88cecec8385cf2f6448bd672e28d9b",
+    "tests/test_pricing_ui.py": "a363b52e73ce95fb7787b5b84094590c52adec979e6486c631ff324dfa7fe5ab",
+    "tests/test_print_preview.py": "8140dc1fe6a2d8b6c4aabd0281d6f6d4ca56df059e9d2a3166d5e7ac4d5156ed",
+    "tests/test_projects_ui.py": "0d67c6e8f434feb3e71f4fe3eebbb66682e10862206e5fdb2d1175a55403f11e",
+    "tests/test_quote_revisions.py": "2fc7addbd45107aa472215df52abab4e61af0a6e101249e56428df53e026b3fe",
+    "tests/test_release_pipeline.py": "8ea985d217ea2633555aead95fe3c8e0204d9570a607c799deb0b9f7974c018b",
+    "tests/test_training_customer.py": "42152c5b363417ec25b950923d2305da076babb49486c7e1fe242a5e1125811f",
+    "tests/test_training_customer_ui.py": "f99e725569f5b010285a0f758be1fded733ff22a2f968e08e13c38d404f7f9d3",
+    "tests/test_v10.py": "353f27d0f98bbac4fb3630ae186b2beb09867215593125ef8b56a89981f2f49b",
+    "tests/test_v11.py": "24c80e07b9f02eda56301db1cd82c04d54ce6f4143f13dd679cb17af9c57756d",
+    "tests/test_v12.py": "40803183b84af9f096d9a0f8c7e2ee822a6f178da5d61cab7841f6429f1d595c",
+    "tests/test_v13.py": "7a0d5e8947aa1ef5bf34faf9b591750356f2869b4b36ac8c81d57043048669a5",
+    "tests/test_v2.py": "f151d35de833fe265aecab69287d61bb2cda66983b8dc21bb81cff7ab326eb15",
+    "tests/test_v3.py": "5b8c98691f0aac68b29c878433ca136563236f3a5eab6946ff804dda634180f5",
+    "tests/test_v4.py": "7a144784db0b680f63dec2358d3f10a68e1ede16fda1db188afac9d6b394a2c4",
+    "tests/test_v5.py": "710621cbf6e25d9bc29a130d70d182ea529a29b2c0265dcc7b31595dd255d290",
+    "tests/test_v6.py": "e0053c755b7096986ca59a69e0c7004e3e14cf9ebb245ca241c1f680b708bac3",
+    "tests/test_v7.py": "d380a59da9aeb2060307f324173b1074c424559544a75a65d3a9f059e2ba472b",
+    "tests/test_v8.py": "ec5bcf57cba42aaccccca87548fc486e0ce7d20564fcb19824b89b5f784e8553",
+    "tests/test_v9.py": "e51f0f98d5159a1ad6b8a57b80365aa05b74645fb463041d4b62768376ed45cd"
+  },
+  "controls_sha256": "a72b7c1d9f76b036ac15a2fe17ed42cb20585f61414aa5ef4e3ef19b5aee40ad",
+  "jobs": [
+    {
+      "id": 150669322993,
+      "name": "local-regression",
+      "conclusion": "success"
+    },
+    {
+      "id": 150669323468,
+      "name": "postgres-recovery / backup-restore",
+      "conclusion": "success"
+    },
+    {
+      "id": 150669323508,
+      "name": "target / core",
+      "conclusion": "success"
+    },
+    {
+      "id": 150670624304,
+      "name": "qualification",
+      "conclusion": "success"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 16622155771,
+      "name": "saures-local-regression-evidence",
+      "github_digest": "sha256:d0ab8137bb583070f3f847939b2a635da71f9efaa9f04841d65e1e856d549b17",
+      "downloaded_sha256": "d0ab8137bb583070f3f847939b2a635da71f9efaa9f04841d65e1e856d549b17"
+    },
+    {
+      "id": 16621911491,
+      "name": "saures-build-gate-evidence",
+      "github_digest": "sha256:8590e4f9164b1b5ab07ff315dee0f2d5d70ff1eccb7207c5cb8b2d9959140401",
+      "downloaded_sha256": "8590e4f9164b1b5ab07ff315dee0f2d5d70ff1eccb7207c5cb8b2d9959140401"
+    },
+    {
+      "id": 16621662099,
+      "name": "saures-postgresql-pilot-build",
+      "github_digest": "sha256:232570c7275d4bf0f28ae8dc0c45eec0b7d549abdb6c0eafbb8da0ec19731255",
+      "downloaded_sha256": "232570c7275d4bf0f28ae8dc0c45eec0b7d549abdb6c0eafbb8da0ec19731255"
+    },
+    {
+      "id": 16621019836,
+      "name": "saures-qualification-result",
+      "github_digest": "sha256:633f83b744474587d88014e8132d9295f767a9101bbb6b20755f033a49ebe4be",
+      "downloaded_sha256": "633f83b744474587d88014e8132d9295f767a9101bbb6b20755f033a49ebe4be"
+    }
+  ],
+  "synthetic_ci_ok": true,
+  "reviewer_report": null,
+  "open_gates": [
+    "G-E0-FOUNDATION",
+    "G-E1"
+  ],
+  "blockers": [
+    "REVIEW_PENDING",
+    "E0_INDIVIDUAL_DEPENDENCIES_AND_ADR_OPEN"
+  ],
+  "findings": [
+    "REQUIRED_TEST_OR_SCOPE_ID_MISSING",
+    "REQUIRED_EVIDENCE_UNATTESTED",
+    "BLOCKERS_OR_FINDINGS_OPEN",
+    "REVIEW_PENDING"
+  ]
+}
