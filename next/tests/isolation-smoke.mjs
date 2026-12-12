@@ -109,6 +109,8 @@ try{
  assert.equal(await db.pilotAudit.count(),audit);
 
  const racing=await authorize(await log('manager'));
+ // Login is audited. Capture the baseline after creating the racing session.
+ const racingAudit=await db.pilotAudit.count();
  const {pending,waited}=await db.$transaction(async tx=>{
   const [{pid}]=await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
   await tx.$queryRaw`SELECT user_id FROM pilot_credentials WHERE user_id=${racing.actor.id} FOR UPDATE`;
@@ -132,7 +134,7 @@ try{
  assert.equal(waited,true,'domain write must have reached the credential lock before revocation');
  assert([401,409].includes(racingStatus),'revoked write must fail closed');
  assert.equal(await db.deal.count(),count);
- assert.equal(await db.pilotAudit.count(),audit);
+ assert.equal(await db.pilotAudit.count(),racingAudit);
 
  // Change the synthetic authorization between guard and transaction. Restore
  // the test-only fixture user immediately even if the denial check fails.
@@ -144,7 +146,7 @@ try{
   await db.user.update({where:{id:downgraded.actor.id},data:{role:'manager'}});
  }
  assert.equal(await db.deal.count(),count);
- assert.equal(await db.pilotAudit.count(),audit);
+ assert.equal(await db.pilotAudit.count(),racingAudit);
 }finally{
  await db.$disconnect();
 }
