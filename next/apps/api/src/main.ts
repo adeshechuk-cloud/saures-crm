@@ -29,6 +29,8 @@ import {allowed,clientInput,productInput,taskInput,orderInput,orderHash,priceLin
 import {Database,requireDemo} from './db';
 import {AuthController,AuthGuard,SecurityController,Request} from './auth';
 import {verifyWriteActor} from './domain-authority';
+import {canReadOrderDelivery, orderListFields, orderLineFields} from './order-access';
+import {OrderExportController} from './order-export';
 import {SalesController} from './sales';
 function validate<T>(fn:()=>T):T{try{return fn()}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Некорректные данные')}}
 function permit(r:Request,operation:'write'|'catalog'){if(!allowed(r.actor.role,operation))throw new ForbiddenException('Недостаточно прав')}
@@ -38,7 +40,7 @@ const timestamp=()=>new Date().toISOString();
 class Pilot {
  constructor(private readonly db:Database){}
  private page(raw:unknown){return validate(()=>({skip:(pageNumber(raw,1,100000)-1)*50,take:50}))}
- @Get('summary') async summary(@Req() r:Request):Promise<Summary>{const [clients,products,orders]=await this.db.$transaction([this.db.client.count({where:{merged_into:null,...ownedObjectScope(r.actor)}}),this.db.product.count(),this.db.order.aggregate({_count:true,_sum:{total:true}})]);return {mode:'demo',clients:String(clients),products:String(products),orders:String(orders._count),orderTotal:decimal(orders._sum.total??0n)}}
+ @Get('summary') async summary(@Req() r:Request):Promise<Summary>{const [clients,products,orders]=await this.db.$transaction([this.db.client.count({where:{merged_into:null,...ownedObjectScope(r.actor)}}),this.db.product.count(),this.db.order.aggregate({where:ownedObjectScope(r.actor),_count:true,_sum:{total:true}})]);return {mode:'demo',clients:String(clients),products:String(products),orders:String(orders._count),orderTotal:decimal(orders._sum.total??0n)}}
  @Get('clients') async clients(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
   const q=validate(()=>{
    if(raw===undefined)return '';
@@ -80,21 +82,20 @@ class Pilot {
    return raw.trim();
   });
   const {skip,take}=this.page(p);
-  if(!q)return transport(await this.db.order.findMany({
-   orderBy:{id:'desc'},skip,take,
-   select:{id:true,client_id:true,source:true,owner_id:true,status:true,payment:true,total:true,created:true},
-  }));
+  const scope=ownedObjectScope(r.actor);
   const number=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
   return transport(await this.db.$queryRaw`
-   SELECT id,client_id,source,owner_id,status,payment,total,created
-   FROM orders
-   WHERE id=${number}
-      OR strpos(lower(status),lower(${q}))>0
-      OR strpos(lower(payment),lower(${q}))>0
-      OR strpos(lower(source),lower(${q}))>0
-      OR ((${r.actor.role==='admin'} OR (${r.actor.role==='manager'} AND owner_id=${r.actor.id}))
-          AND lower(external_id)=lower(${q}))
-   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+   SELECT o.id, c.id AS client_id, o.source, o.owner_id, o.status, o.payment, o.total, o.created
+   FROM orders o
+   LEFT JOIN clients c ON c.id=o.client_id AND c.merged_into IS NULL
+    AND (${scope.owner_id===undefined} OR c.owner_id=${scope.owner_id??null})
+   WHERE (${scope.owner_id===undefined} OR o.owner_id=${scope.owner_id??null})
+     AND (${q===''} OR o.id=${number}
+      OR strpos(lower(o.status),lower(${q}))>0
+      OR strpos(lower(o.payment),lower(${q}))>0
+      OR strpos(lower(o.source),lower(${q}))>0
+      OR (${canReadOrderDelivery(r.actor)} AND lower(o.external_id)=lower(${q})))
+   ORDER BY o.id DESC OFFSET ${skip} LIMIT ${take}`);
  }
  @Get('tasks') async tasks(@Req() r:Request,@Query('page') p?:string){return transport(await this.db.task.findMany({where:taskReadScope(r.actor),orderBy:{id:'desc'},...this.page(p)}))}
  @Get('tasks/calendar') async calendar(@Req() r:Request,@Query('month') raw?:string,@Query('page') p?:string){const due=validate(()=>calendarMonth(raw));const where={...taskReadScope(r.actor),due};const page=validate(()=>pageNumber(p,1,100000)),size=200;const [count,rows]=await this.db.$transaction([this.db.task.count({where}),this.db.task.findMany({where,orderBy:[{due:'asc'},{id:'asc'}],skip:(page-1)*size,take:size})]);return transport({month:raw,count,page,pageSize:size,rows})}
@@ -107,7 +108,7 @@ class Pilot {
    const owned={client_id:cid,...scope};
    const latest={orderBy:{id:'desc'} as const,take:50};
    const [orders,tasks,leads,deals]=await Promise.all([
-    tx.order.findMany({where:{client_id:cid},...latest,select:{id:true,status:true,total:true,created:true}}),
+    tx.order.findMany({where:owned,...latest,select:{id:true,status:true,total:true,created:true}}),
     tx.task.findMany({where:owned,...latest}),
     tx.lead.findMany({where:owned,...latest}),
     tx.deal.findMany({where:owned,...latest}),
@@ -139,15 +140,22 @@ class Pilot {
  }
  @Get('orders/:id') async order(@Req() r:Request,@Param('id') raw:string){
   const oid=validate(()=>id(raw));
-  const order=await this.db.order.findUnique({where:{id:oid},select:{id:true,client_id:true,owner_id:true,source:true,status:true,payment:true,shipping:true,total:true,delivery_fee:true,created:true,address:true,delivery_method:true,notes:true,updated:true}});
-  if(!order)throw new NotFoundException();
-  const {owner_id,address,delivery_method,notes,updated,...summary}=order;
-  const mayViewDelivery=r.actor.role==='admin'||(r.actor.role==='manager'&&owner_id===r.actor.id);
-  const delivery=mayViewDelivery?Object.fromEntries(Object.entries({address,delivery_method,notes,updated}).filter(([,value])=>value)):{};
-  const history=mayViewDelivery?await this.db.orderHistory.findMany({where:{order_id:oid},orderBy:{id:'desc'},take:50,
-   select:{id:true,actor_id:true,action:true,detail:true,created:true}}):undefined;
-  return transport({order:{...summary,...delivery},items:await this.db.orderItem.findMany({where:{order_id:oid},orderBy:{id:'asc'}}),
-   ...(history?.length?{history}:{})});
+  const scope=ownedObjectScope(r.actor);
+  return transport(await this.db.$transaction(async tx=>{
+   const order=await tx.order.findFirst({
+    where:{id:oid,...scope},
+    select:{...orderListFields,shipping:true,delivery_fee:true,address:true,delivery_method:true,notes:true,updated:true},
+   });
+   if(!order)throw new NotFoundException();
+   const {owner_id,client_id,address,delivery_method,notes,updated,...summary}=order;
+   const client=await tx.client.findFirst({where:{id:client_id,merged_into:null,...scope},select:{id:true}});
+   const mayViewDelivery=canReadOrderDelivery(r.actor);
+   const delivery=mayViewDelivery?Object.fromEntries(Object.entries({address,delivery_method,notes,updated}).filter(([,value])=>value)):{};
+   const history=mayViewDelivery?await tx.orderHistory.findMany({where:{order_id:oid},orderBy:{id:'desc'},take:50,
+    select:{id:true,actor_id:true,action:true,detail:true,created:true}}):undefined;
+   const items=await tx.orderItem.findMany({where:{order_id:oid},orderBy:{id:'asc'},select:orderLineFields});
+   return {order:{...summary,client_id:client?.id??null,...delivery},items,...(history?.length?{history}:{})};
+  },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
  }
  @Post('clients') async createClient(@Req() r:Request,@Body() raw:unknown){permit(r,'write');const data=validate(()=>clientInput(raw));return transport(await this.db.$transaction(async tx=>{await verifyWriteActor(tx,r);const c=await tx.client.create({data:{...data,owner_id:r.actor.id}});await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.create',entity_id:c.id}});return c}))}
  @Patch('clients/:id') async editClient(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){permit(r,'write');const cid=validate(()=>id(raw)),data=validate(()=>clientInput(body));try{return transport(await this.db.$transaction(async tx=>{await verifyWriteActor(tx,r);const scope=ownedObjectScope(r.actor);const previous=await tx.client.findFirst({where:{id:cid,merged_into:null,...scope}});if(!previous)throw new NotFoundException();if(previous.kind!==data.kind&&await tx.clientRequisite.findUnique({where:{client_id:cid}}))throw new ConflictException('Изменение типа клиента с реквизитами требует отдельной процедуры');const result=await tx.client.updateMany({where:{id:cid,merged_into:null,...scope},data});if(!result.count)throw new NotFoundException();await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'client.update',entity_id:cid}});return tx.client.findUnique({where:{id:cid}})},{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}))}catch(e){dbConflict(e)}}
@@ -190,7 +198,7 @@ class Pilot {
  }
  @Patch('orders/:id') async editOrder(@Req() r:Request,@Param('id') raw:string,@Body() body:unknown){permit(r,'write');const oid=validate(()=>id(raw)),status=validate(()=>choice(obj(body,['status']).status,orderStatus));return transport(await this.db.$transaction(async tx=>{await verifyWriteActor(tx,r);const old=await tx.order.findUnique({where:{id:oid}});if(!old)throw new NotFoundException();if(old.source!=='manual-pilot'||(old.owner_id!==r.actor.id&&r.actor.role!=='admin'))throw new ForbiddenException('Импортированные и чужие заказы недоступны для изменений');if(old.status==='Отменён'&&status!=='Отменён')throw new ConflictException('Заказ отменён');const changed=await tx.order.updateMany({where:{id:oid,status:old.status,source:'manual-pilot',...ownedObjectScope(r.actor)},data:{status}});if(!changed.count)throw new ConflictException('Статус изменился');await tx.pilotAudit.create({data:{actor_id:r.actor.id,action:'order.status',entity_id:oid}});return{id:oid,status}}))}
 }
-@Module({controllers:[ApiDocumentationController,CoreDiagnosticsController,PilotHealthController,PlatformHealthController,ClientProfileController,AutomationController,DashboardController,AiController,LogisticsController,MessengerController,MailController,IntegrationController,SecurityController,CustomerAdminController,CustomerAuthController,CustomerController,CommunicationController,AnalyticsController,ServiceController,Pilot,AuthController,SalesController,DispatchController,PartnerAuthController,PartnerController],providers:[Database,OutboxLifecycle,HealthService,AuthGuard,PartnerGuard,CustomerGuard]}) class AppModule{}
+@Module({controllers:[OrderExportController,ApiDocumentationController,CoreDiagnosticsController,PilotHealthController,PlatformHealthController,ClientProfileController,AutomationController,DashboardController,AiController,LogisticsController,MessengerController,MailController,IntegrationController,SecurityController,CustomerAdminController,CustomerAuthController,CustomerController,CommunicationController,AnalyticsController,ServiceController,Pilot,AuthController,SalesController,DispatchController,PartnerAuthController,PartnerController],providers:[Database,OutboxLifecycle,HealthService,AuthGuard,PartnerGuard,CustomerGuard]}) class AppModule{}
 async function main(){requireDemo();
 const graceMs = syntheticGraceMs();
 const port = process.env.SAURES_PILOT_PORT === '8791' && process.env.SAURES_SYNTHETIC_OUTBOX === '1' ? 8791 : 8790;

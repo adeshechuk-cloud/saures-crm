@@ -54,10 +54,17 @@ const makeDeal=(client_id,amount)=>({client_id,deal:{
 }});
 const initialSales=await call('sales/summary',manager);
 const initialAdminSales=await call('sales/summary',admin);
-const privateDeal=await call('sales/deals',admin,'POST',makeDeal(own.id,'880000'),201);
+const privateDealInput=makeDeal(own.id,'880000');
+privateDealInput.deal.title='DEMO PRIVATE DEAL SEARCH';
+const privateDeal=await call('sales/deals',admin,'POST',privateDealInput,201);
 const managerDeal=await call('sales/deals',manager,'POST',makeDeal(own.id,'4200'),201);
 await call('sales/deals',manager,'POST',makeDeal(foreign.id,'9999'),400);
 await call('sales/deals/'+privateDeal.id,manager,'GET',undefined,404);
+for(const query of [privateDeal.id,privateDealInput.deal.title]){
+ assert.deepEqual(await call('sales/deals?q='+encodeURIComponent(query),manager),[]);
+ assert.deepEqual((await call('sales/deals?q='+encodeURIComponent(query),admin)).map(row=>row.id),[privateDeal.id]);
+}
+assert.deepEqual((await call('sales/deals?q='+managerDeal.id,manager)).map(row=>row.id),[managerDeal.id]);
 await call('sales/deals/'+privateDeal.id,manager,'PATCH',makeDeal(own.id,'1').deal,404);
 await call('sales/deals/'+managerDeal.id,viewer,'GET',undefined,404);
 const own360=await call('clients/'+own.id+'/360',manager);

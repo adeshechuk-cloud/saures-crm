@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 
 NEXT = Path(__file__).resolve().parents[1]
 ROOT = NEXT.parent
-SUITES = ('smoke','partner-smoke','service-smoke','communication-smoke','stabilization-smoke','integration-smoke','unf-smoke','bitrix-smoke','cloud-smoke','telephony-smoke','mail-smoke','messenger-smoke','cdek-smoke','ai-smoke','isolation-smoke','dashboard-smoke','workspace-smoke','client-profile-smoke')
+SUITES = ('smoke','partner-smoke','service-smoke','communication-smoke','stabilization-smoke','integration-smoke','unf-smoke','bitrix-smoke','cloud-smoke','telephony-smoke','mail-smoke','messenger-smoke','cdek-smoke','ai-smoke','isolation-smoke','order-acl-smoke','dashboard-smoke','workspace-smoke','client-profile-smoke')
 BASE = 'http://127.0.0.1:8790'
 ROLES = ('ADMIN','MANAGER','VIEWER')
 class GateError(RuntimeError): pass

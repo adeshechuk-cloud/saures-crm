@@ -21,7 +21,19 @@ export class SalesController {
  private async transaction<T>(r:Request,fn:(tx:Prisma.TransactionClient)=>Promise<T>){try{return transport(await this.db.$transaction(async tx=>{await verifyWriteActor(tx,r);return fn(tx)},{isolationLevel:Prisma.TransactionIsolationLevel.Serializable}))}catch(e){if(e instanceof Prisma.PrismaClientKnownRequestError&&['P2002','P2034','P2003'].includes(e.code))throw new ConflictException('Конфликт данных. Повторите после обновления.');throw e}}
  @Get('summary') async summary(@Req() r:Request){const scope=ownedObjectScope(r.actor);const data=await this.db.$queryRaw<{count:bigint;amount:bigint;weighted:bigint}[]>`SELECT count(*)::bigint AS count,coalesce(sum(amount),0)::bigint AS amount,coalesce(sum(floor((amount::numeric*probability+50)/100)),0)::bigint AS weighted FROM saures_pilot.deals WHERE stage NOT IN ('Успешна','Проиграна') AND (${r.actor.role==='admin'} OR owner_id=${scope.owner_id ?? null})`;return transport(data[0])}
  @Get('leads') async leads(@Req() r:Request,@Query('page') p?:string){return transport(await this.db.lead.findMany({where:ownedObjectScope(r.actor),orderBy:{id:'desc'},...this.page(p)}))}
- @Get('deals') async deals(@Req() r:Request,@Query('page') p?:string){return transport(await this.db.deal.findMany({where:ownedObjectScope(r.actor),orderBy:{id:'desc'},...this.page(p)}))}
+ @Get('deals') async deals(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
+  const q=val(()=>txt(raw??'',100,false));
+  const {skip,take}=this.page(p);
+  const scope=ownedObjectScope(r.actor);
+  if(!q)return transport(await this.db.deal.findMany({where:scope,orderBy:{id:'desc'},skip,take}));
+  const did=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
+  return transport(await this.db.$queryRaw`
+   SELECT * FROM saures_pilot.deals
+   WHERE (${scope.owner_id===undefined} OR owner_id=${scope.owner_id??null})
+    AND (id=${did} OR strpos(lower(title),lower(${q}))>0
+      OR strpos(lower(pipeline),lower(${q}))>0 OR strpos(lower(stage),lower(${q}))>0)
+   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+ }
  @Get('deals/:id') async detail(@Req() r:Request,@Param('id') raw:string){
   const did=val(()=>id(raw));
   const scope=ownedObjectScope(r.actor);

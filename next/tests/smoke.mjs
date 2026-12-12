@@ -16,7 +16,7 @@ assert.deepEqual((await call(byPhone,manager)).map(c=>c.id),['1']);
 assert.deepEqual((await call('clients?q=0000000000',admin)).map(c=>c.id),['1']);
 assert.deepEqual(await call(byPhone,viewer),[]);
 assert.deepEqual((await call('clients?q='+encodeURIComponent('8 (000) 000-00-01'),manager)).map(c=>c.id),['1']);
-assert.deepEqual((await call('orders?q=1',viewer)).map(o=>o.id),['1']);
+assert.deepEqual(await call('orders?q=1',viewer),[]);
 assert.deepEqual((await call('orders?q=demo-1',admin)).map(o=>o.id),['1']);
 assert.deepEqual(await call('orders?q=demo-1',manager),[]);
 assert.deepEqual(await call('orders?q=demo-1',viewer),[]);
@@ -31,12 +31,7 @@ const imported=importedDetail.order;
 assert.deepEqual(importedDetail.history[0],{id:'987654',actor_id:'1',action:'demo_history',detail:'{"заказ":"сверен"}',created:'2026-01-03T10:00:00+00:00'});
 assert.equal(imported.delivery_method,'Самовывоз');
 assert.equal(imported.notes,'Синтетический заказ');
-for(const restricted of [manager,viewer]){
-  const detail=await call('orders/1',restricted);
-  assert(!('history' in detail));
-  const {order}=detail;
-  for(const field of ['address','delivery_method','notes','updated'])assert(!(field in order));
-}
+for(const restricted of [manager,viewer])await call('orders/1',restricted,'GET',undefined,404);
 assert.match((await call('products',admin))[0].description,/демонстрационная позиция/);
 const payload={name:'Демо Smoke',kind:'ИП',city:'Москва',status:'Потенциальный'};
 await call('clients',viewer,'POST',payload,403);const client=await call('clients',manager,'POST',payload,201);await call('clients/'+client.id,manager,'PATCH',{...payload,status:'Активный'});assert.equal((await call('clients/'+client.id+'/360',manager)).client.status,'Активный');
