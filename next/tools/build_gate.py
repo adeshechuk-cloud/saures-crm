@@ -187,6 +187,7 @@ def execute(mode,install, *, pitr=False):
             scripts = [guard, sql, NEXT/'migration/core.sql', profile_sql]
             if mode == 'full':
                 scripts.append(NEXT/'migration/auth-dev/001_security_challenges.sql')
+            scripts.extend(NEXT/'migration/auth-dev'/name for name in ('002_rate_limits.sql', '003_restore_fence.sql'))
             prepare_atomic_import(import_sql, *scripts)
             import_command = psql+['--single-transaction','-f',str(import_sql)]
             if mode=='full':
@@ -222,20 +223,25 @@ def execute(mode,install, *, pitr=False):
         g.command('core-lifecycle-postgres',[sys.executable,'tests/core_lifecycle_pg.py'],timeout=160)
         for suite in SUITES:
             with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
-        auth_env = {
-            'SAURES_SYNTHETIC_AUTH': '1',
-            'SAURES_SYNTHETIC_AUTH_KEY_VERSION': 'fixture-1',
-            'SAURES_SYNTHETIC_AUTH_KEYS': json.dumps({'fixture-1': secrets.token_hex(32)}),
-        }
-        g.secret_values.extend(json.loads(auth_env['SAURES_SYNTHETIC_AUTH_KEYS']).values())
-        env.update(auth_env)
-        try:
-            with g.api('auth-challenges'):
-                g.command('auth-challenges', [node, 'tests/auth-challenges.mjs'], timeout=120)
-        finally:
-            env.update(SAURES_SYNTHETIC_AUTH='0')
-            env.pop('SAURES_SYNTHETIC_AUTH_KEYS', None)
-            env.pop('SAURES_SYNTHETIC_AUTH_KEY_VERSION', None)
+        with tempfile.TemporaryDirectory(prefix='saures-auth-mock-', dir='/tmp') as mock_dir:
+            auth_env = {
+                'SAURES_SYNTHETIC_AUTH': '1',
+                'SAURES_SYNTHETIC_AUTH_KEY_VERSION': 'fixture-1',
+                'SAURES_SYNTHETIC_AUTH_KEYS': json.dumps({'fixture-1': secrets.token_hex(32)}),
+                'SAURES_SYNTHETIC_AUTH_RATE_KEY': secrets.token_hex(32),
+                'SAURES_SYNTHETIC_AUTH_MOCK_DIR': mock_dir,
+            }
+            g.secret_values.extend(json.loads(auth_env['SAURES_SYNTHETIC_AUTH_KEYS']).values())
+            g.secret_values.append(auth_env['SAURES_SYNTHETIC_AUTH_RATE_KEY'])
+            env.update(auth_env)
+            try:
+                with g.api('auth-challenges'):
+                    g.command('auth-challenges', [node, 'tests/auth-challenges.mjs'], timeout=120)
+                g.command('staff-auth-live', [sys.executable, 'tests/staff_auth_live.py'], timeout=180)
+            finally:
+                env.update(SAURES_SYNTHETIC_AUTH='0')
+                for key in set(auth_env) - {'SAURES_SYNTHETIC_AUTH'}:
+                    env.pop(key, None)
         with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)
         with g.api('load'):g.command('load-readonly',[sys.executable,'tests/load_readonly.py'],timeout=180)
         g.command('verify-integrations',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)

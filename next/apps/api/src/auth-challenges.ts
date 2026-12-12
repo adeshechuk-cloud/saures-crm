@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { Prisma, User } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
 import { allowed, newToken, tokenHash } from '../../../packages/core';
@@ -37,18 +37,6 @@ export function tokenInput(value: unknown, field = 'token') {
 
 export function activeUser(user: User | null): user is User {
   return Boolean(user && user.active === 1n && allowed(user.role, 'read'));
-}
-
-const limits = new Map<string, {started: number; attempts: number}>();
-// Bounded by the fixed operation names at the call sites, with no account lookup.
-export function limitRequests(operation: 'login' | 'verify' | 'reset' | 'accept' | 'confirm', max: number) {
-  const now = Date.now();
-  const window = limits.get(operation);
-  if (!window || now - window.started >= 60_000) {
-    limits.set(operation, {started: now, attempts: 1});
-  } else if (++window.attempts > max) {
-    throw new HttpException('Слишком много попыток', 429);
-  }
 }
 
 export function refused(): never {
@@ -182,12 +170,42 @@ export async function replaceRecoveryCodes(tx: Store, userId: bigint) {
 export async function verifyLoginFactor(tx: Store, userId: bigint, code: string) {
   const factor = await authFactor(tx, userId);
   if (!factor) return false;
+  const ring = FactorKeyring.fromEnvironment(process.env);
+  const secret = ring.decrypt(userId, factor);
+  let step = factor.last_step;
   if (/^[a-f0-9]{64}$/.test(code)) {
-    return (await tx.$executeRaw`
-      DELETE FROM pilot_auth_recovery WHERE user_id=${userId} AND digest=${tokenHash(code)}`) === 1;
+    const consumed = await tx.$executeRaw`
+      DELETE FROM pilot_auth_recovery WHERE user_id=${userId} AND digest=${tokenHash(code)}`;
+    if (consumed !== 1) return false;
+  } else {
+    const accepted = freshTotpStep(secret, code, step);
+    if (accepted === null) return false;
+    step = accepted;
   }
-  const step = verifyFactor(userId, factor, code, factor.last_step);
-  if (step === null) return false;
-  await tx.$executeRaw`UPDATE pilot_auth_factors SET last_step=${step} WHERE user_id=${userId}`;
+  const rewrapped = ring.rewrap(userId, factor);
+  await tx.$executeRaw`
+    UPDATE pilot_auth_factors
+      SET last_step=${step},key_version=${rewrapped.key_version},encrypted_factor=${rewrapped.encrypted_factor}
+      WHERE user_id=${userId}`;
+  if (rewrapped !== factor) {
+    await tx.pilotAudit.create({data: {actor_id: userId, action: 'mfa.factor.rewrap'}});
+  }
   return true;
+}
+
+export async function finishEnrollment(tx: Store, challenge: Challenge, code: string, currentSession: string | null) {
+  const userId = challenge.user_id;
+  if (!challenge.key_version || !challenge.encrypted_factor || await authFactor(tx, userId)) return null;
+  const step = verifyFactor(userId, {
+    key_version: challenge.key_version, encrypted_factor: challenge.encrypted_factor,
+  }, code, -1n);
+  if (step === null) return null;
+  await tx.$executeRaw`
+    INSERT INTO pilot_auth_factors (user_id,key_version,encrypted_factor,last_step)
+    VALUES (${userId},${challenge.key_version},${challenge.encrypted_factor},${step})`;
+  await consumeChallenge(tx, challenge);
+  const retained = currentSession ? {digest: {not: currentSession}} : {};
+  await tx.pilotSession.deleteMany({where: {user_id: userId, ...retained}});
+  await tx.pilotAudit.create({data: {actor_id: userId, action: 'mfa.enroll'}});
+  return replaceRecoveryCodes(tx, userId);
 }

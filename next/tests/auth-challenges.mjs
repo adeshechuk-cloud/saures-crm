@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
+import http from 'node:http';
 import { AuthController } from '../dist/api/apps/api/src/auth.js';
 import { bootstrapFirstAdmin } from '../dist/api/apps/api/src/auth-bootstrap.js';
 import { FactorKeyring, displayFactor, totp } from '../dist/api/apps/api/src/auth-factors.js';
@@ -38,6 +41,80 @@ function decodeBase32(encoded) {
   }
   return Buffer.from(bytes);
 }
+async function initialAdmin(login, password) {
+  const setup = statusOnly(await post('login', {login, password}), 200);
+  assert.equal(setup.enrollment_required, true);
+  assert.equal('token' in setup, false);
+  statusOnly(await request('auth/me', {token: setup.challenge}), 401);
+  const step = BigInt(Math.floor(Date.now() / 30000));
+  const result = statusOnly(await post('mfa/verify', {
+    challenge: setup.challenge, code: totp(decodeBase32(setup.secret), step),
+  }), 200);
+  assert.equal(result.recovery_codes.length, 8);
+  return result.token;
+}
+
+async function startSecondApi() {
+  const child = fork(new URL('./auth-rate-instance.cjs', import.meta.url), [], {
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  const port = await Promise.race([
+    once(child, 'message', {signal: AbortSignal.timeout(12000)}).then(([value]) => value),
+    once(child, 'exit').then(() => { throw Error('Second Auth process failed to start'); }),
+  ]);
+  assert.equal(typeof port, 'number');
+  return {
+    port,
+    async close() {
+      child.send('stop');
+      const [code] = await once(child, 'exit', {signal: AbortSignal.timeout(12000)});
+      assert.equal(code, 0);
+    },
+  };
+}
+
+function probeLogin(port, login, source = '127.0.0.1') {
+  const payload = JSON.stringify({login, password: 'Synthetic incorrect password'});
+  return new Promise((resolve, reject) => {
+    const probe = http.request({
+      host: '127.0.0.1', port, path: '/api/pilot/auth/login', method: 'POST', localAddress: source,
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload),
+        'X-Forwarded-For': '192.0.2.' + Math.floor(1 + 100 * Math.random()),
+        'X-Real-IP': '198.51.100.10',
+      },
+    }, response => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    });
+    probe.setTimeout(12000, () => probe.destroy(Error('Auth API probe timed out')));
+    probe.on('error', reject);
+    probe.end(payload);
+  });
+}
+
+async function verifySharedRateLimit() {
+  const login = 'rate-probe-' + randomBytes(4).toString('hex');
+  let second = await startSecondApi();
+  try {
+    const remaining = 60_000 - Date.now() % 60_000;
+    if (remaining < 12_000) await new Promise(resolve => setTimeout(resolve, remaining + 100));
+    const replies = await Promise.all(Array.from({length: 20}, (_, i) =>
+      probeLogin(i % 2 ? second.port : 8790, login)));
+    assert.equal(replies.filter(code => code === 401).length, 12);
+    assert.equal(replies.filter(code => code === 429).length, 8);
+    await second.close();
+    second = null;
+    second = await startSecondApi();
+    assert.equal(await probeLogin(second.port, login), 429);
+    assert.equal(await probeLogin(second.port, login, '127.0.0.2'), 401);
+    assert.equal(await probeLogin(second.port, 'other-' + login), 401);
+  } finally {
+    await second?.close();
+  }
+}
+
 async function bootstrapOnEmptyFixture(db, env) {
   const url = new URL(process.env.DATABASE_URL);
   url.searchParams.set('schema', 'saures_auth_bootstrap_fixture');
@@ -99,29 +176,41 @@ assert.equal(encrypted.key_version, originalVersion);
 assert.deepEqual(rotatedKeyring.decrypt(1n, encrypted), sampleFactor);
 assert.throws(() => rotatedKeyring.decrypt(2n, encrypted));
 assert.equal(rotatedKeyring.encrypt(1n, sampleFactor).key_version, 'rotated');
+const rewrapped = rotatedKeyring.rewrap(1n, encrypted);
+assert.equal(rewrapped.key_version, 'rotated');
+assert.equal(rewrapped.encrypted_factor.split('.')[2], encrypted.encrypted_factor.split('.')[2]);
+const retiredKeyring = FactorKeyring.fromEnvironment({
+  SAURES_SYNTHETIC_AUTH_KEYS: JSON.stringify({rotated: otherKey}),
+  SAURES_SYNTHETIC_AUTH_KEY_VERSION: 'rotated',
+});
+assert.deepEqual(retiredKeyring.decrypt(1n, rewrapped), sampleFactor);
+assert.throws(() => retiredKeyring.decrypt(1n, encrypted));
 assert.equal(totp(Buffer.from('12345678901234567890'), 1n), '287082');
 
 const db = new Database();
 await db.onModuleInit();
 try {
-  const adminPassword = process.env.PILOT_ADMIN_PASSWORD;
   const fixturePassword = randomBytes(24).toString('base64url');
   const targetId = 987660n;
   const issuerId = 987661n;
   const extraTarget = 987662n;
+  const adminId = 987663n;
+  const adminLogin = 'auth-challenge-admin';
   const login = 'auth-challenge-user';
   const issuerLogin = 'auth-challenge-issuer';
   await db.user.createMany({data: [
     {id: targetId, role: 'manager', name: 'Synthetic recipient', active: 1n},
     {id: issuerId, role: 'admin', name: 'Synthetic issuer', active: 1n},
     {id: extraTarget, role: 'viewer', name: 'Synthetic spare recipient', active: 1n},
+    {id: adminId, role: 'admin', name: 'Synthetic administrator', active: 1n},
   ]});
-  await db.pilotCredential.create({data: {
-    user_id: issuerId, login: issuerLogin, digest: passwordHash(fixturePassword),
-  }});
+  await db.pilotCredential.createMany({data: [
+    {user_id: issuerId, login: issuerLogin, digest: passwordHash(fixturePassword)},
+    {user_id: adminId, login: adminLogin, digest: passwordHash(fixturePassword)},
+  ]});
   assert.deepEqual(statusOnly(await request('auth/capabilities'), 200), {syntheticAuth: true});
-  const admin = statusOnly(await post('login', {login: 'admin', password: adminPassword}), 200).token;
-  const issuer = statusOnly(await post('login', {login: issuerLogin, password: fixturePassword}), 200).token;
+  const admin = await initialAdmin(adminLogin, fixturePassword);
+  const issuer = await initialAdmin(issuerLogin, fixturePassword);
   const manager = statusOnly(await post('login', {login: 'manager', password: process.env.PILOT_MANAGER_PASSWORD}), 200).token;
   statusOnly(await post('invitations', {user_id: String(targetId), login}, manager), 403);
   statusOnly(await post('invitations', {user_id: String(targetId), login, role: 'admin'}, admin), 400);
@@ -241,6 +330,8 @@ try {
   };
   await assert.rejects(() => db.$transaction(tx => bootstrapFirstAdmin(tx, bootstrapEnv, 'first-admin')), /Bootstrap already closed/);
   await bootstrapOnEmptyFixture(db, bootstrapEnv);
+
+  await verifySharedRateLimit();
 
   process.env.SAURES_SYNTHETIC_AUTH = '0';
   await assert.rejects(() => mock.login({login, password: replacementPassword}), /Запрос не подтверждён/);

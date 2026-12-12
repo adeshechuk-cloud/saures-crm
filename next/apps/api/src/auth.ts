@@ -4,12 +4,15 @@ import {Database} from './db';
 import {Actor,Role,allowed,bearer,loginName,newToken,tokenHash,passwordHash,verifyPassword,obj,id,sessionScope,sessionHandle} from '../../../packages/core';
 import {
   activeUser, attemptChallenge, authFactor, authorizedChallengeUser, consumeChallenge, createPilotSession,
-  issueChallenge, limitRequests, locateChallenge, lockCredentialAccounts, newFactor, refused, replaceRecoveryCodes,
-  requireSyntheticAuth, syntheticAuthEnabled, tokenInput, verifyFactor, verifyLoginFactor,
+  finishEnrollment, issueChallenge, locateChallenge, lockCredentialAccounts, newFactor, refused, replaceRecoveryCodes,
+  requireSyntheticAuth, syntheticAuthEnabled, tokenInput, verifyLoginFactor,
 } from './auth-challenges';
 import { FactorKeyring } from './auth-factors';
+import { AuthPeer, limitRequests, rateKey } from './auth-rate-limit';
+import { syntheticResetDelivery } from './auth-reset-mock';
 
-export type Request = {headers: Record<string, unknown>; actor: Actor; digest: string};
+export type Request = AuthPeer & {headers: Record<string, unknown>; actor: Actor; digest: string};
+const firstFactor = 'password-proven-first-factor';
 
 async function activeActor(store: Prisma.TransactionClient, digest: string): Promise<Actor> {
   const session = await store.pilotSession.findUnique({where: {digest}});
@@ -19,6 +22,7 @@ async function activeActor(store: Prisma.TransactionClient, digest: string): Pro
   if (!user || user.active !== 1n || !allowed(user.role, 'read')) {
     throw new UnauthorizedException('Доступ закрыт');
   }
+  if (syntheticAuthEnabled() && user.role === 'admin' && !await authFactor(store, user.id)) refused();
   return {id: user.id, name: user.name, role: user.role as Role};
 }
 
@@ -65,6 +69,7 @@ const dummy=passwordHash(newToken());
 @Controller('api/pilot/auth')
 export class AuthController {
  constructor(private db: Database) {
+  rateKey(process.env);
   if (syntheticAuthEnabled()) FactorKeyring.fromEnvironment(process.env);
  }
 
@@ -74,8 +79,7 @@ export class AuthController {
  }
 
  @Post('login') @HttpCode(200)
- async login(@Body() raw: unknown) {
-  limitRequests('login', 30);
+ async login(@Body() raw: unknown, @Req() request?: AuthPeer) {
   let data: Record<string, unknown>, login: string;
   try {
    data = obj(raw, ['login', 'password']);
@@ -83,6 +87,7 @@ export class AuthController {
   } catch {
    throw new BadRequestException('Некорректные данные');
   }
+  await limitRequests(this.db, 'login', login, request);
   const credential = await this.db.pilotCredential.findUnique({where: {login}});
   if (!verifyPassword(data.password, credential?.digest ?? dummy) || !credential) {
    throw new UnauthorizedException('Неверные данные');
@@ -106,6 +111,14 @@ export class AuthController {
      if (!issue) throw new HttpException('Слишком много попыток', 429);
      return {challenge: issue.token, expires_at: issue.expires_at};
     }
+   }
+   if (enabled && user.role === 'admin') {
+    const factor = newFactor(user.id);
+    const issue = await issueChallenge(tx, 'mfa-enroll', user, {
+      sessionDigest: firstFactor, credentialDigest: credential.digest, factor: factor.encrypted,
+    });
+    if (!issue) refused();
+    return {challenge: issue.token, expires_at: issue.expires_at, enrollment_required: true, secret: factor.secret};
    }
    return createPilotSession(tx, user);
   });
@@ -136,10 +149,11 @@ export class AuthController {
  }
 
  @Post('invite/accept') @HttpCode(200)
- async acceptInvite(@Body() raw: unknown) {
+ async acceptInvite(@Body() raw: unknown, @Req() request?: AuthPeer) {
   requireSyntheticAuth();
-  limitRequests('accept', 20);
-  const {token, password} = this.passwordTransition(raw);
+  const {token, password: rawPassword} = this.passwordTransition(raw);
+  await limitRequests(this.db, 'accept', token, request);
+  const password = passwordHash(rawPassword);
   const result = await this.db.$transaction(async tx => {
     const pending = await locateChallenge(tx, 'invite', token);
     if (!pending?.issuer_id) return false;
@@ -161,37 +175,45 @@ export class AuthController {
  }
 
  @Post('reset/request') @HttpCode(200)
- async requestReset(@Body() raw: unknown) {
+ async requestReset(@Body() raw: unknown, @Req() request?: AuthPeer) {
   requireSyntheticAuth();
-  limitRequests('reset', 15);
   let login: string;
   try {
     login = loginName(obj(raw, ['login']).login);
   } catch {
     throw new BadRequestException('Некорректный логин');
   }
+  await limitRequests(this.db, 'reset', login, request);
+  const firstDeadline = new Promise<void>(resolve => setTimeout(resolve, 120));
   const issued = await this.db.$transaction(async tx => {
     const credential = await tx.pilotCredential.findUnique({where: {login}});
-    if (!credential) return null;
-    await lockCredentialAccounts(tx, [credential.user_id]);
-    const current = await tx.pilotCredential.findUnique({where: {user_id: credential.user_id}});
-    const user = await tx.user.findUnique({where: {id: credential.user_id}});
+    const userId = credential?.user_id ?? 0n;
+    await lockCredentialAccounts(tx, [userId]);
+    const current = await tx.pilotCredential.findUnique({where: {user_id: userId}});
+    const user = await tx.user.findUnique({where: {id: userId}});
     if (!current || current.login !== login || !activeUser(user)) return null;
     return issueChallenge(tx, 'reset', user, {credentialDigest: current.digest});
   });
-  if (issued) this.deliverSyntheticReset(login, issued.token);
+  // Same minimum processing time for valid and unknown accounts. This is a
+  // synthetic bound, not an assertion of indistinguishability on loaded hosts.
+  await Promise.all([
+    firstDeadline,
+    issued ? this.deliverSyntheticReset(login, issued.token) : undefined,
+  ]);
   return {ok: true};
  }
 
- // No live provider or in-app retrieval endpoint. Test doubles can capture
- // the one-time value without introducing recoverable token storage.
- protected deliverSyntheticReset(_login: string, _token: string) {}
+ // Read only by a private disposable test sink. Never returned over HTTP.
+ protected deliverSyntheticReset(login: string, token: string) {
+  return syntheticResetDelivery(login, token);
+ }
 
  @Post('reset/confirm') @HttpCode(200)
- async confirmReset(@Body() raw: unknown) {
+ async confirmReset(@Body() raw: unknown, @Req() request?: AuthPeer) {
   requireSyntheticAuth();
-  limitRequests('confirm', 20);
-  const {token, password} = this.passwordTransition(raw);
+  const {token, password: rawPassword} = this.passwordTransition(raw);
+  await limitRequests(this.db, 'confirm', token, request);
+  const password = passwordHash(rawPassword);
   const result = await this.db.$transaction(async tx => {
     const pending = await locateChallenge(tx, 'reset', token);
     if (!pending) return false;
@@ -213,7 +235,8 @@ export class AuthController {
  private passwordTransition(raw: unknown) {
   try {
     const data = obj(raw, ['token', 'password']);
-    return {token: tokenInput(data.token), password: passwordHash(data.password as string)};
+    if (typeof data.password !== 'string' || data.password.length < 12 || data.password.length > 128) throw Error();
+    return {token: tokenInput(data.token), password: data.password};
   } catch {
     throw new BadRequestException('Некорректный запрос');
   }
@@ -222,9 +245,9 @@ export class AuthController {
  @Post('mfa/setup') @HttpCode(200) @UseGuards(AuthGuard)
  async setupMfa(@Req() request: Request, @Body() raw: unknown) {
   requireSyntheticAuth();
-  limitRequests('verify', 35);
   const password = this.fields(raw, ['password']).password;
   const userId = request.actor.id;
+  await limitRequests(this.db, 'verify', String(userId), request);
   return this.db.$transaction(async tx => {
     const actor = await lockAndAuthorize(tx, request, userId);
     const user = await tx.user.findUnique({where: {id: actor.id}});
@@ -243,45 +266,43 @@ export class AuthController {
  @Post('mfa/enroll') @HttpCode(200) @UseGuards(AuthGuard)
  async enrollMfa(@Req() request: Request, @Body() raw: unknown) {
   requireSyntheticAuth();
-  limitRequests('verify', 35);
   const {challenge: token, code} = this.mfaInput(raw);
   const userId = request.actor.id;
+  await limitRequests(this.db, 'verify', token, request);
   const result = await this.db.$transaction(async tx => {
     await lockAndAuthorize(tx, request, userId);
     const pending = await locateChallenge(tx, 'mfa-enroll', token);
     if (!pending || pending.session_digest !== request.digest || pending.user_id !== userId) return null;
     const challenge = await attemptChallenge(tx, 'mfa-enroll', token);
-    if (!challenge || !challenge.key_version || !challenge.encrypted_factor ||
-        !await authorizedChallengeUser(tx, challenge) || await authFactor(tx, userId)) return null;
-    const step = verifyFactor(userId, {
-      key_version: challenge.key_version, encrypted_factor: challenge.encrypted_factor,
-    }, code, -1n);
-    if (step === null) return null;
-    await tx.$executeRaw`
-      INSERT INTO pilot_auth_factors (user_id,key_version,encrypted_factor,last_step)
-      VALUES (${userId},${challenge.key_version},${challenge.encrypted_factor},${step})`;
-    await consumeChallenge(tx, challenge);
-    await tx.pilotSession.deleteMany({where: {user_id: userId, digest: {not: request.digest}}});
-    await tx.pilotAudit.create({data: {actor_id: userId, action: 'mfa.enroll'}});
-    return replaceRecoveryCodes(tx, userId);
+    if (!challenge || !await authorizedChallengeUser(tx, challenge)) return null;
+    return finishEnrollment(tx, challenge, code, request.digest);
   });
   if (!result) refused();
   return {recovery_codes: result};
  }
 
  @Post('mfa/verify') @HttpCode(200)
- async verifyMfa(@Body() raw: unknown) {
+ async verifyMfa(@Body() raw: unknown, @Req() request?: AuthPeer) {
   requireSyntheticAuth();
-  limitRequests('verify', 35);
   const {challenge: token, code} = this.mfaInput(raw);
+  await limitRequests(this.db, 'verify', token, request);
   const result = await this.db.$transaction(async tx => {
-    const pending = await locateChallenge(tx, 'mfa-login', token);
-    if (!pending) return null;
+    const login = await locateChallenge(tx, 'mfa-login', token);
+    const enrollment = login ? undefined : await locateChallenge(tx, 'mfa-enroll', token);
+    const pending = login ?? enrollment;
+    if (!pending || enrollment && enrollment.session_digest !== firstFactor) return null;
     await lockCredentialAccounts(tx, [pending.user_id]);
-    const challenge = await attemptChallenge(tx, 'mfa-login', token);
+    const challenge = await attemptChallenge(tx, enrollment ? 'mfa-enroll' : 'mfa-login', token);
     if (!challenge) return null;
     const user = await authorizedChallengeUser(tx, challenge);
-    if (!user || !await verifyLoginFactor(tx, user.id, code)) return null;
+    if (!user) return null;
+    if (enrollment) {
+      if (user.role !== 'admin') return null;
+      const recovery_codes = await finishEnrollment(tx, challenge, code, null);
+      if (!recovery_codes) return null;
+      return {...await createPilotSession(tx, user), recovery_codes};
+    }
+    if (!await verifyLoginFactor(tx, user.id, code)) return null;
     await consumeChallenge(tx, challenge);
     await tx.pilotAudit.create({data: {actor_id: user.id, action: 'mfa.verify'}});
     return createPilotSession(tx, user);
@@ -293,10 +314,10 @@ export class AuthController {
  @Post('mfa/recovery-codes') @HttpCode(200) @UseGuards(AuthGuard)
  async regenerateRecovery(@Req() request: Request, @Body() raw: unknown) {
   requireSyntheticAuth();
-  limitRequests('verify', 35);
   const {password, code} = this.fields(raw, ['password', 'code']);
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('Некорректный код');
   const userId = request.actor.id;
+  await limitRequests(this.db, 'verify', String(userId), request);
   return this.db.$transaction(async tx => {
     await lockAndAuthorize(tx, request, userId);
     const credential = await tx.pilotCredential.findUnique({where: {user_id: userId}});

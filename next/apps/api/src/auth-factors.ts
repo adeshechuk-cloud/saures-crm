@@ -40,6 +40,22 @@ export function freshTotpStep(secret: Buffer, code: string, lastStep: bigint, no
   return null;
 }
 
+function seal(key: Buffer, aad: string, plaintext: Buffer) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, nonce);
+  cipher.setAAD(Buffer.from(aad));
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString('base64url');
+}
+
+function open(key: Buffer, aad: string, packet: string) {
+  const bytes = Buffer.from(packet, 'base64url');
+  const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
+  decipher.setAAD(Buffer.from(aad));
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+}
+
 export class FactorKeyring {
   constructor(private readonly current: string, private readonly keys: Map<string, Buffer>) {}
 
@@ -61,23 +77,39 @@ export class FactorKeyring {
   }
 
   encrypt(userId: bigint, secret: Buffer): EncryptedFactor {
-    const nonce = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.keys.get(this.current)!, nonce);
-    cipher.setAAD(Buffer.from(`saures-pilot-totp:${userId}:${this.current}`));
-    const ciphertext = Buffer.concat([cipher.update(secret), cipher.final()]);
-    return {
-      key_version: this.current,
-      encrypted_factor: Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString('base64url'),
-    };
+    const dek = randomBytes(32);
+    const body = seal(dek, `saures-pilot-totp:factor:${userId}`, secret);
+    return this.wrapKey(userId, dek, body);
   }
 
   decrypt(userId: bigint, value: EncryptedFactor) {
     const key = this.keys.get(value.key_version);
     if (!key) throw Error('Synthetic Auth factor key unavailable');
-    const bytes = Buffer.from(value.encrypted_factor, 'base64url');
-    const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
-    decipher.setAAD(Buffer.from(`saures-pilot-totp:${userId}:${value.key_version}`));
-    decipher.setAuthTag(bytes.subarray(12, 28));
-    return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
+    if (!value.encrypted_factor.startsWith('v2.')) {
+      return open(key, `saures-pilot-totp:${userId}:${value.key_version}`, value.encrypted_factor);
+    }
+    const {dek, body} = this.unwrapKey(userId, key, value);
+    return open(dek, `saures-pilot-totp:factor:${userId}`, body);
+  }
+
+  rewrap(userId: bigint, value: EncryptedFactor): EncryptedFactor {
+    if (!value.encrypted_factor.startsWith('v2.')) return this.encrypt(userId, this.decrypt(userId, value));
+    if (value.key_version === this.current) return value;
+    const key = this.keys.get(value.key_version);
+    if (!key) throw Error('Synthetic Auth factor key unavailable');
+    const {dek, body} = this.unwrapKey(userId, key, value);
+    return this.wrapKey(userId, dek, body);
+  }
+
+  private wrapKey(userId: bigint, dek: Buffer, body: string): EncryptedFactor {
+    const wrapped = seal(this.keys.get(this.current)!, `saures-pilot-totp:dek:${userId}:${this.current}`, dek);
+    return {key_version: this.current, encrypted_factor: `v2.${wrapped}.${body}`};
+  }
+
+  private unwrapKey(userId: bigint, key: Buffer, value: EncryptedFactor) {
+    const [, wrapped, body, extra] = value.encrypted_factor.split('.');
+    if (!wrapped || !body || extra !== undefined) throw Error('Invalid synthetic Auth envelope');
+    const dek = open(key, `saures-pilot-totp:dek:${userId}:${value.key_version}`, wrapped);
+    return {dek, body};
   }
 }
