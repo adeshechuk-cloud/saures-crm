@@ -57,7 +57,12 @@ jobs:
           trap cleanup EXIT
           sh deploy/staging/create-test-secrets.sh "$SAURES_STAGE_SECRETS"
           compose config --quiet
-          compose up --build -d --wait --wait-timeout 120
+          if ! compose up --build -d --wait --wait-timeout 120; then
+            compose ps -a
+            compose logs --no-color --tail 100 db api nginx |
+              sed -E '/STATEMENT:|DETAIL:|PASSWORD|password|postgresql:\/\//d'
+            exit 1
+          fi
           compose --profile operations run --rm bootstrap
           sh deploy/staging/check-stage.sh | tee next/.build-gate/closed-staging-check.log
           compose --profile operations run --rm backup 2>&1 | tee next/.build-gate/closed-staging-backup.log

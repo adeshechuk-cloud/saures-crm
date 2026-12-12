@@ -30,7 +30,7 @@ CMD ["node", "start-api.cjs"]
 
 FROM postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS db
 RUN install -d -o postgres -g postgres -m 700 /archive /archive/base
-COPY --from=builder /build/demo.sql /opt/saures/demo.sql
+COPY --from=builder --chmod=0444 /build/demo.sql /opt/saures/demo.sql
 COPY --chmod=755 deploy/staging/init-db.sh /docker-entrypoint-initdb.d/10-saures-staging.sh
 COPY --chmod=755 deploy/staging/archive-wal.sh /usr/local/bin/saures-archive-wal
 COPY --chmod=755 deploy/staging/base-backup.sh /usr/local/bin/saures-base-backup
