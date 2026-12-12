@@ -5,6 +5,7 @@ type RequestFn = <T>(path: string, token?: string, method?: string, body?: unkno
 type Staff = { id: string; name: string; role: 'admin' | 'manager' | 'viewer' };
 export type Session = { token: string; user: Staff };
 type Challenge = { challenge: string; expires_at: string };
+type LoginChallenge = Challenge & { enrollment_required?: boolean; secret?: string };
 
 export function useSyntheticAuth(request: RequestFn) {
   const [enabled, setEnabled] = useState(false);
@@ -44,13 +45,22 @@ function useSubmission() {
   return { ...notice, submit, clear: () => setNotice({ busy: false, error: '' }) };
 }
 
+function RecoveryCodes({ codes, onDismiss }: { codes: string[]; onDismiss: () => void }) {
+  return <>
+    <p>Сохраните резервные коды в безопасном месте. Повторно они здесь не отображаются.</p>
+    <ul aria-label="Резервные коды">{codes.map(code => <li key={code}><code className="staff-auth-secret">{code}</code></li>)}</ul>
+    <button type="button" onClick={onDismiss}>Скрыть резервные коды</button>
+  </>;
+}
+
 function AuthNotice({ busy, error }: { busy: boolean; error: string }) {
   return <>{busy && <p role="status">Проверка…</p>}{error && <p role="alert">{error}</p>}</>;
 }
 
 export function StaffLogin({ request, onLogin }: { request: RequestFn; onLogin: (session: Session) => void }) {
   const enabled = useSyntheticAuth(request);
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
+  const [firstUse, setFirstUse] = useState<{session: Session; codes: string[]} | null>(null);
   const [mode, setMode] = useState<'login' | 'invite' | 'request' | 'reset'>('login');
   const [message, setMessage] = useState('');
   const [login, setLogin] = useState('');
@@ -61,7 +71,7 @@ export function StaffLogin({ request, onLogin }: { request: RequestFn; onLogin: 
     setMessage('');
     setChallenge(null);
   }
-  const heading = challenge ? 'Подтверждение входа' : {
+  const heading = challenge?.enrollment_required ? 'Обязательная настройка MFA' : challenge ? 'Подтверждение входа' : {
     login: 'Вход в CRM', invite: 'Активация приглашения', request: 'Восстановление доступа', reset: 'Новый пароль',
   }[mode];
 
@@ -72,20 +82,23 @@ export function StaffLogin({ request, onLogin }: { request: RequestFn; onLogin: 
         setChallenge(null);
         throw new Error('Срок подтверждения истёк. Войдите ещё раз.');
       }
-      const result = await request<Session>('auth/mfa/verify', undefined, 'POST', {
+      const result = await request<Session & {recovery_codes?: string[]}>('auth/mfa/verify', undefined, 'POST', {
         challenge: challenge.challenge, code: String(inputs.get('code')).trim(),
       });
       if (!isSession(result)) throw new Error('Вход не подтверждён.');
+      if (challenge.enrollment_required) {
+        setFirstUse({session: {token: result.token, user: result.user}, codes: recoveryCodes(result)});
+      } else onLogin(result);
       setChallenge(null);
-      onLogin(result);
       return;
     }
     if (mode === 'login') {
-      const result = await request<Session | Challenge>('auth/login', undefined, 'POST', {
+      const result = await request<Session | LoginChallenge>('auth/login', undefined, 'POST', {
         login: inputs.get('login'), password: inputs.get('password'),
       });
       if (isSession(result)) onLogin(result);
       else if ('challenge' in result && result.challenge && Number.isFinite(Date.parse(result.expires_at))) {
+        if (result.enrollment_required && !result.secret) throw new Error('Сервер не подтвердил настройку MFA.');
         setChallenge(result);
       } else throw new Error('Вход не подтверждён.');
       return;
@@ -102,12 +115,23 @@ export function StaffLogin({ request, onLogin }: { request: RequestFn; onLogin: 
     }
   }
 
+  if (firstUse) return <main><header><Brand/></header><section className="editor">
+    <h1>Резервные коды</h1>
+    <RecoveryCodes codes={firstUse.codes} onDismiss={() => {
+      const {session} = firstUse;
+      setFirstUse(null);
+      onLogin(session);
+    }}/>
+  </section></main>;
+
   return <main><header><Brand/></header><aside>Пилот. Только синтетические данные.</aside>
     <form key={challenge ? 'challenge' : mode} className="editor" onSubmit={event => void task.submit(event, perform)}>
       <h1>{heading}</h1>
       <fieldset className="staff-auth-fields" disabled={task.busy}>
         {challenge ? <>
-          <p>Введите код из приложения-аутентификатора или одноразовый резервный код.</p>
+          {challenge.enrollment_required
+            ? <p>Ключ для приложения-аутентификатора <code className="staff-auth-secret">{challenge.secret}</code></p>
+            : <p>Введите код из приложения-аутентификатора или одноразовый резервный код.</p>}
           <label>Код подтверждения<input name="code" autoComplete="one-time-code" spellCheck={false} maxLength={128} required/></label>
         </> : <>
           {(mode === 'login' || mode === 'request') && <label>Логин<input name="login" autoComplete="username" value={login} onChange={event => setLogin(event.target.value)} required/></label>}
@@ -187,11 +211,7 @@ function StaffMfa({ request, token }: { request: RequestFn; token: string }) {
   const task = useSubmission();
   return <section className="editor"><h2>Двухфакторная защита</h2>
     {setup && <p>Ключ для приложения-аутентификатора <code className="staff-auth-secret">{setup.secret}</code></p>}
-    {codes.length > 0 ? <>
-      <p>Сохраните резервные коды в безопасном месте. Повторно они здесь не отображаются.</p>
-      <ul aria-label="Резервные коды">{codes.map(code => <li key={code}><code className="staff-auth-secret">{code}</code></li>)}</ul>
-      <button onClick={() => setCodes([])}>Скрыть резервные коды</button>
-    </> : <form onSubmit={event => void task.submit(event, async fields => {
+    {codes.length > 0 ? <RecoveryCodes codes={codes} onDismiss={() => setCodes([])}/> : <form onSubmit={event => void task.submit(event, async fields => {
       if (setup) {
         const result = await request<{recovery_codes: string[]}>('auth/mfa/enroll', token, 'POST', {
           challenge: setup.challenge, code: String(fields.get('code')).trim(),

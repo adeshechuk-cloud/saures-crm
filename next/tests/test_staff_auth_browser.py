@@ -88,6 +88,32 @@ class StaffAuthBrowser(unittest.TestCase):
             self.assertNotIn(secret, storage)
             self.assertNotIn(secret, page.url)
 
+    def test_first_admin_login_requires_enrollment_and_displays_recovery_codes(self):
+        page = self.page()
+        page.route('**/api/pilot/auth/login', lambda route: route.fulfill(json={
+            'challenge': 'synthetic-first-use', 'expires_at': '2099-01-01T00:00:00Z',
+            'enrollment_required': True, 'secret': 'SYNTHETICENROLLMENT',
+        }))
+        page.route('**/api/pilot/auth/mfa/verify', lambda route: route.fulfill(json={
+            'token': 'synthetic-admin-bearer',
+            'user': {'id': '1', 'name': 'Test', 'role': 'admin'},
+            'recovery_codes': ['e' * 64],
+        }))
+        page.route('**/api/pilot/dashboard**', lambda route: route.fulfill(status=403))
+        page.get_by_label('Логин').fill('admin')
+        page.get_by_label('Пароль').fill('synthetic-password')
+        page.get_by_role('button', name='Войти').click()
+        expect(page.get_by_role('heading', name='Обязательная настройка MFA')).to_be_visible()
+        expect(page.get_by_text('SYNTHETICENROLLMENT', exact=True)).to_be_visible()
+        expect(page.get_by_role('heading', name='Главная', exact=True)).to_have_count(0)
+        page.get_by_label('Код подтверждения').fill('123456')
+        page.get_by_role('button', name='Подтвердить вход').click()
+        expect(page.get_by_role('list', name='Резервные коды')).to_be_visible()
+        expect(page.get_by_role('heading', name='Главная', exact=True)).to_have_count(0)
+        expect(page.get_by_text('SYNTHETICENROLLMENT', exact=True)).to_have_count(0)
+        page.get_by_role('button', name='Скрыть резервные коды').click()
+        expect(page.get_by_role('heading', name='Главная', exact=True)).to_be_visible()
+
     def test_security_can_enroll_mfa_and_dismiss_recovery_codes(self):
         page = self.page()
         recovery_code = 'f' * 64
