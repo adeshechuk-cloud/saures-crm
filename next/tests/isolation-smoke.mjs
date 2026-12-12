@@ -108,6 +108,32 @@ try{
  assert.equal(await db.deal.count(),count);
  assert.equal(await db.pilotAudit.count(),audit);
 
+ const racing=await authorize(await log('manager'));
+ const {pending,waited}=await db.$transaction(async tx=>{
+  const [{pid}]=await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+  await tx.$queryRaw`SELECT user_id FROM pilot_credentials WHERE user_id=${racing.actor.id} FOR UPDATE`;
+  const pending=salesController.createDeal(racing,makeDeal(own.id,'8')).then(
+   ()=>201,error=>error.status,
+  );
+  let waited=false;
+  const deadline=Date.now()+3500;
+  while(Date.now()<deadline && !waited){
+   await tx.$queryRaw`SELECT pg_stat_clear_snapshot()::text`;
+   const [probe]=await tx.$queryRaw`
+    SELECT EXISTS(SELECT FROM pg_stat_activity
+     WHERE ${pid}=ANY(pg_blocking_pids(pid))) AS waited`;
+   waited=probe.waited;
+   if(!waited)await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  await tx.pilotSession.deleteMany({where:{digest:racing.digest}});
+  return {pending,waited};
+ },{timeout:6000});
+ const racingStatus=await pending;
+ assert.equal(waited,true,'domain write must have reached the credential lock before revocation');
+ assert([401,409].includes(racingStatus),'revoked write must fail closed');
+ assert.equal(await db.deal.count(),count);
+ assert.equal(await db.pilotAudit.count(),audit);
+
  // Change the synthetic authorization between guard and transaction. Restore
  // the test-only fixture user immediately even if the denial check fails.
  const downgraded=await authorize(manager);
