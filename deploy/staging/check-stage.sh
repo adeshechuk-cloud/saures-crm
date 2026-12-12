@@ -19,9 +19,9 @@ done
 [ "$(web -o /dev/null -w '%{http_code}' "$url/api/pilot/clients")" = 401 ]
 [ "$(web -H "Origin: $url" -o /dev/null -w '%{http_code}' "$url/api/pilot/clients")" = 401 ]
 [ "$(web -H "Origin: https://untrusted.invalid" -o /dev/null -w '%{http_code}' "$url/api/pilot/clients")" = 403 ]
-python3 -c 'import json, pathlib, sys; print(json.dumps({"login":"admin","password":pathlib.Path(sys.argv[1]).read_text().strip()}))' "$SAURES_STAGE_SECRETS/demo-admin" |
+stage_token=$(python3 -c 'import json, pathlib, sys; print(json.dumps({"login":"admin","password":pathlib.Path(sys.argv[1]).read_text().strip()}))' "$SAURES_STAGE_SECRETS/demo-admin" |
   web --fail -H "Origin: $url" -H 'Content-Type: application/json' --data-binary @- "$url/api/pilot/auth/login" |
-  python3 -c 'import json,sys; reply=json.load(sys.stdin); assert reply["user"]["role"]=="admin" and reply["token"]'
+  python3 -c 'import json,sys; reply=json.load(sys.stdin); assert reply["user"]["role"]=="admin" and reply["token"]; print(reply["token"])')
 for protocol in tls1_2 tls1_3; do
   timeout 8 openssl s_client -"$protocol" -connect "127.0.0.1:$port" \
     -servername stage.saures.invalid -verify_hostname stage.saures.invalid -verify_return_error \
@@ -152,5 +152,9 @@ for (const key of ['OPENAI_API_KEY', 'CHATGPT_TOKEN', 'AZURE_OPENAI_ENDPOINT', '
 NODE
 if [ "${SAURES_STAGE_CORE_WORKER:-0}" = 1 ]; then
   sh "$(dirname "$0")/check-core-worker.sh"
+  [ "$(web -o /dev/null -w '%{http_code}' "$url/api/v1/admin/core")" = 401 ]
+  printf 'Authorization: Bearer %s\n' "$stage_token" |
+    web --fail -H @- "$url/api/v1/admin/core" |
+    python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["queue"]["state"]=="polling" and any(v["state"]=="done" and v["events"]>=1 for v in r["queue"]["counts"]); assert r["featureFlags"]["externalDispatch"] is False'
 fi
 printf '%s\n' 'Closed staging TLS, React, API, Swagger, PostgreSQL ACL and egress checks passed'

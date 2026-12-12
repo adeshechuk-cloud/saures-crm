@@ -58,7 +58,7 @@ STAGE_SCOPE = """
  current_database() = 'saures_demo'
  AND current_user = 'saures_stage_owner'
  AND session_user = 'saures_stage_migrator'
- AND (SELECT value FROM saures_pilot.meta WHERE key = 'stage_core') = 'isolated-synthetic-v1'
+ AND (SELECT value FROM saures_pilot.meta WHERE key = 'stage_core') = 'demo'
 """
 
 STAGE_GRANTS = """
@@ -67,7 +67,7 @@ REVOKE ALL ON SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_back
 REVOKE ALL ON ALL TABLES IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
 GRANT USAGE ON SCHEMA saures_core_dev TO saures_demo;
-GRANT SELECT ON saures_core_dev.runtime_projection TO saures_demo;
+GRANT SELECT ON saures_core_dev.runtime_projection, saures_core_dev.queue_metrics TO saures_demo;
 GRANT EXECUTE ON FUNCTION saures_core_dev.require_runtime_version(integer),
  saures_core_dev.claim_internal(uuid,integer),
  saures_core_dev.receive_internal(uuid,uuid,bigint,text,integer),

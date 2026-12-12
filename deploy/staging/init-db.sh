@@ -22,7 +22,7 @@ GRANT CREATE, TEMPORARY ON DATABASE saures_demo TO saures_demo;
 SET LOCAL ROLE saures_demo;
 \i /opt/saures/demo.sql
 RESET ROLE;
-INSERT INTO saures_pilot.meta (key, value) VALUES ('stage_core', 'isolated-synthetic-v1');
+INSERT INTO saures_pilot.meta (key, value) VALUES ('stage_core', 'demo');
 REASSIGN OWNED BY saures_demo TO saures_stage_owner;
 REVOKE CREATE, TEMPORARY ON DATABASE saures_demo FROM saures_demo;
 

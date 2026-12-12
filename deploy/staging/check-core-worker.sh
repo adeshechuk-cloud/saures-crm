@@ -38,5 +38,5 @@ done
 [ "$(db -c "SELECT state FROM saures_core_dev.outbox WHERE event_id='$external';")" = pending ]
 [ "$(db -c "SELECT count(*) FROM saures_core_dev.runtime_projection WHERE event_id='$internal';")" = 1 ]
 [ "$(db -c "SELECT count(*) FROM saures_core_dev.consumer_receipt WHERE event_id='$internal';")" = 1 ]
-db -c 'SELECT state, events FROM saures_core_dev.queue_metrics ORDER BY state;'
+db -c 'SET ROLE saures_demo; SELECT state, events FROM saures_core_dev.queue_metrics ORDER BY state;'
 printf '%s\n' 'Staged Core ACL, projection, receipt and external dispatch denial passed'
