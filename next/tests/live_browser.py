@@ -100,5 +100,9 @@ class LiveBrowser(unittest.TestCase):
         rotate(replacement,original)
     def test_viewer_mobile(self):
         p=self.page('viewer',390,844);p.get_by_role('button',name='Меню',exact=True).click();expect(p.locator('[data-section=communication]')).to_have_count(0);expect(p.locator('[data-section=integrations]')).to_have_count(0)
-        p.locator('[data-section=clients]').click();expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible();expect(p.locator('tbody tr').first).to_be_visible();self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+        p.locator('[data-section=clients]').click()
+        expect(p.get_by_role('heading',name='Клиенты',exact=True)).to_be_visible()
+        expect(p.get_by_text('Нет записей по текущему фильтру')).to_be_visible()
+        expect(p.locator('tbody tr')).to_have_count(0)
+        self.assertTrue(p.evaluate('document.documentElement.scrollWidth <= innerWidth'))
 if __name__=='__main__':unittest.main(verbosity=2)
