@@ -16,7 +16,14 @@ CREATE TABLE saures_pilot.pilot_auth_fence (
  reset_at timestamptz
 );
 INSERT INTO saures_pilot.pilot_auth_fence(singleton,admitted_timeline)
- VALUES (true, left(pg_walfile_name(pg_current_wal_lsn()),8));
+ SELECT true, CASE WHEN left(pg_walfile_name(pg_current_wal_lsn()),8) = '00000001'
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_credentials)
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_partner_credentials)
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_customer_accounts)
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_sessions)
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_partner_sessions)
+       AND NOT EXISTS (SELECT 1 FROM saures_pilot.pilot_customer_sessions)
+   THEN '00000001' ELSE '00000000' END;
 REVOKE ALL ON TABLE saures_pilot.pilot_auth_fence FROM PUBLIC;
 CREATE FUNCTION saures_pilot.auth_restore_ready()
  RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $fence$

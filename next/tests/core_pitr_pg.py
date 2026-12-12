@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 
+from auth_restore_pitr import AuthRestoreChecks
 from core_role_upgrade_pg import ACTIVE, DONE, EXTERNAL, SCHEMA, SERIES, SUCCESSOR, VERSION, WORKER
 from core_role_upgrade_pg import Rehearsal, test_acl
 
@@ -216,6 +217,7 @@ def main():
     if os.geteuid() == 0:
         raise SystemExit('Run the disposable PITR under an unprivileged OS account')
     bindir = os.environ.get('SAURES_PG_BINDIR')
+    assert_nest_admission = os.environ.get('SAURES_PITR_ASSERT_API') == '1'
     if not bindir:
         bindir = subprocess.check_output(['pg_config', '--bindir'], text=True, timeout=10).strip()
     with tempfile.TemporaryDirectory(prefix='saures-pitr-') as folder:
@@ -227,18 +229,34 @@ def main():
         try:
             rehearsal.create_source()
             base = work / 'base'
+            auth = AuthRestoreChecks(rehearsal, SERIES.parent)
+            auth.before_target()
             rehearsal.snapshot(base)
             hashes, saved_at, lsn = rehearsal.prepare_restore_point()
             ledger = work / 'provider-ledger'
+            auth.after_target()
             cutoff, segment = rehearsal.record_after_target(ledger)
+            # Simulate loss of the stopped source. The checked backup and WAL remain intact.
+            shutil.rmtree(rehearsal.source_data)
             rto_start = time.monotonic()
             rehearsal.restore_cluster(base)
             rehearsal.block_runtime()
             rehearsal.verify_restored_security()
             rehearsal.validate_data(hashes)
             rehearsal.fence_and_admit(ledger)
-            print(json.dumps({
+            auth.check_restored(assert_nest_admission)
+            report = json.dumps({
                 'scenario': 'synthetic Core physical PITR', 'postgres': version,
+                'auth_restore': {
+                    'parallel_admission_checks_denied': 4,
+                    'nest_startup_refusal_checked': assert_nest_admission,
+                    'recovered_stale_artifacts_then_revoked': [
+                        'invite', 'reset', 'mfa-enrollment', 'mfa-login', 'recovery-code', 'totp-factor',
+                        'staff-bearer', 'partner-bearer', 'customer-bearer', 'old-password',
+                    ],
+                    'restored_subjects_remain_disabled': True,
+                    'plaintext_secret_checks': ['archived-wal', 'backup-manifest', 'evidence', 'postgresql-logs'],
+                },
                 'restore_point_lsn': lsn, 'archived_wal_segment': segment,
                 'archived_wal_sha256': sha256((rehearsal.archive / segment).read_bytes()).hexdigest(),
                 'base_backup_manifest_sha256': sha256((base / 'backup_manifest').read_bytes()).hexdigest(),
@@ -247,7 +265,12 @@ def main():
                 'rpo_seconds_checkpoint_to_source_cutoff': (cutoff - saved_at).total_seconds(),
                 'known_excluded_after_target': {'outbox_insert': 1, 'outbox_transition': 1, 'session_insert': 1},
                 'recovered_table_counts_and_sha256_before_fencing': hashes,
-            }, indent=2, sort_keys=True))
+            }, indent=2, sort_keys=True)
+            evidence = work / 'pitr-evidence.json'
+            evidence.write_text(report, encoding='utf-8')
+            auth.check_no_plaintext([base / 'backup_manifest', evidence, work / 'source.log',
+                                     work / 'restore.log', *rehearsal.archive.iterdir()])
+            print(report)
         finally:
             try:
                 rehearsal.stop(rehearsal.target_data)
