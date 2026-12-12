@@ -238,7 +238,8 @@ def execute(mode,install, *, pitr=False):
             try:
                 with g.api('auth-challenges'):
                     g.command('auth-challenges', [node, 'tests/auth-challenges.mjs'], timeout=120)
-                g.command('staff-auth-live', [sys.executable, 'tests/staff_auth_live.py'], timeout=180)
+                with g.api('staff-auth-live'):
+                    g.command('staff-auth-live', [sys.executable, 'tests/staff_auth_live.py'], timeout=180)
             finally:
                 env.update(SAURES_SYNTHETIC_AUTH='0')
                 for key in set(auth_env) - {'SAURES_SYNTHETIC_AUTH'}:
