@@ -11,7 +11,7 @@ web() {
     --resolve "stage.saures.invalid:$port:127.0.0.1" "$@"
 }
 url="https://stage.saures.invalid:$port"
-web --fail "$url/api/v1/ready" | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"ok":True}'
+web --fail --retry 5 --retry-connrefused --retry-delay 1 "$url/api/v1/ready" | python3 -c 'import json,sys; assert json.load(sys.stdin)=={"ok":True}'
 web --fail "$url/" | python3 -c 'import sys; assert "<html" in sys.stdin.read().lower()'
 for route in /api/v1/docs /api/v1/docs/swagger-ui.css /api/v1/openapi.json; do
   [ "$(web -o /dev/null -w '%{http_code}' "$url$route")" = 404 ]

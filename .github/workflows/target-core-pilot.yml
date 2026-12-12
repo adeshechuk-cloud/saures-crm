@@ -33,7 +33,7 @@ jobs:
       - name: Install PostgreSQL server, client and browser test runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-16 postgresql-client-16 ffmpeg
+          sudo apt-get install -y postgresql-16 postgresql-client-16 ffmpeg socat
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
           python -m pip install playwright==1.57.0
           python -m playwright install --with-deps chromium
@@ -51,6 +51,7 @@ jobs:
           export COMPOSE_PROJECT_NAME="saures-stage-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           compose() { docker compose -f deploy/staging/compose.yaml "$@"; }
           cleanup() {
+            if [[ -n "${relay_pid:-}" ]]; then kill "$relay_pid" 2>/dev/null || true; fi
             compose down -v || true
             rm -rf -- "$stage_root"
           }
@@ -64,6 +65,8 @@ jobs:
             exit 1
           fi
           compose --profile operations run --rm bootstrap
+          socat TCP-LISTEN:18443,bind=127.0.0.1,reuseaddr,fork TCP:172.30.242.2:8443 &
+          relay_pid=$!
           sh deploy/staging/check-stage.sh | tee next/.build-gate/closed-staging-check.log
           compose --profile operations run --rm backup 2>&1 | tee next/.build-gate/closed-staging-backup.log
       - name: Verify the committed dependency graph against npm advisories

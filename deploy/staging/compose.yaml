@@ -62,9 +62,10 @@ services:
       SAURES_OLLAMA_ENABLED: "0"
       SAURES_SYNTHETIC_OUTBOX: "0"
     secrets: [db_runtime]
-    networks: [data, ingress]
-    ports:
-      - "127.0.0.1:${SAURES_STAGE_PORT:-18443}:8443"
+    networks:
+      data: {}
+      ingress:
+        ipv4_address: 172.30.242.2
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:8790/api/v1/ready').then(r=>{if(!r.ok) process.exitCode=1}).catch(()=>process.exitCode=1)"]
       start_period: 15s
@@ -123,6 +124,10 @@ networks:
           gateway: 172.30.241.1
   ingress:
     internal: true
+    ipam:
+      config:
+        - subnet: 172.30.242.0/24
+          gateway: 172.30.242.1
 
 volumes:
   database:
