@@ -10,15 +10,15 @@ FR-02-04	PARTIAL	next/apps/web/src/vendor/tailadmin/table.tsx; next/apps/web/src
 FR-02-06	PARTIAL	next/apps/web/src/order-editor.tsx; next/apps/web/src/quote-editor.tsx	Есть редакторы и отдельные проверки. Унификация ошибок, валидации и разрешённых полей открыта.
 FR-02-10	PARTIAL	next/apps/web/src/main.tsx; next/apps/web/src/vendor/tailadmin/skeleton.tsx	Есть отдельные состояния ожидания и ошибок. Обязательные состояния всех рабочих экранов требуют проверки.
 FR-02-11	PARTIAL	next/apps/web/src/ui.tsx; next/tests/live_browser.py	Есть aria-метки и автоматизация через роли элементов. Полный сценарий клавиатуры, контраста и восстановления фокуса открыт.
-FR-03-01	PARTIAL	next/apps/api/src/bootstrap.ts	CLI назначает пароль существующему пользователю демо-БД. Одноразовый защищённый bootstrap платформы открыт.
-FR-03-02	GAP	next/apps/api/src/auth.ts	Маршрут приглашения с ограниченным сроком и аудиторским следом не выявлен.
-FR-03-03	GAP	next/apps/api/src/auth.ts	Атомарная активация приглашения и проверка его однократности не выявлены.
+FR-03-01	PARTIAL	next/apps/api/src/auth-bootstrap.ts; next/tests/auth-challenges.mjs	Синтетический первый bootstrap сериализован. Допуск целевого bootstrap открыт.
+FR-03-02	PARTIAL	next/apps/api/src/auth.ts; next/tests/auth-challenges.mjs	Хеш, TTL и проверка полномочий при приглашении. Доставка разрешена только через синтетический контур.
+FR-03-03	PARTIAL	next/apps/api/src/auth.ts; next/tests/auth-challenges.mjs	Атомарное однократное принятие приглашения проверено на синтетической PostgreSQL. Целевые AT открыты.
 FR-03-04	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Есть вход с паролем, ограничитель и аудит. MFA и общая политика корпоративного входа открыты.
-FR-03-05	GAP	next/apps/api/src/auth.ts	В целевом контуре нет шага MFA для входа сотрудника.
-FR-03-06	GAP	next/apps/api/src/auth.ts	Выдача и однократное применение резервных кодов MFA не выявлены.
-FR-03-07	GAP	next/apps/api/src/auth.ts	Есть токен с фиксированным TTL. Refresh и обнаружение повторного использования не выявлены.
+FR-03-05	PARTIAL	next/apps/api/src/auth-factors.ts; next/tests/auth-challenges.mjs	Проверка TOTP, шифрование с версией ключа и отсутствие CRM-сессии до второго фактора. Целевая политика ключей открыта.
+FR-03-06	PARTIAL	next/apps/api/src/auth-challenges.ts; next/tests/auth-challenges.mjs	Хеши и конкурирующее однократное потребление кодов проверены. Смена профиля и восстановление требуют целевых AT.
+FR-03-07	PARTIAL	next/apps/api/src/auth.ts; next/tests/auth-challenges.mjs	Bearer-сессия ротируется и отзывается с проверкой старого значения. Полный нормативный жизненный цикл открыт.
 FR-03-08	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Выход отзывает bearer-сессию и пишет аудит. Полный сценарий приёмки корпоративного входа открыт.
-FR-03-09	GAP	next/apps/api/src/auth.ts	Контракт восстановления пароля с одноразовым секретом не выявлен.
+FR-03-09	PARTIAL	next/apps/api/src/auth.ts; next/tests/auth-challenges.mjs	Нейтральный ответ и однократное восстановление сохраняют MFA. Целевой канал доставки и полномочия восстановления открыты.
 FR-03-10	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Смена своего пароля отзывает сессии. Корпоративные политики и MFA-контекст открыты.
 FR-03-11	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Список сессий и отзыв доступны в пилоте. Недостаёт правил области полномочий корпоративного администратора.
 FR-03-12	PARTIAL	next/apps/api/src/auth.ts	Отключение отзывает сессии. Процесс увольнения и передача ответственности остаются открыты.
