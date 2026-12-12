@@ -1,5 +1,5 @@
 import {BadRequestException,ConflictException,Body,CanActivate,Controller,ExecutionContext,ForbiddenException,Get,NotFoundException,Param,HttpCode,Injectable,Post,Req,UnauthorizedException,UseGuards,HttpException} from '@nestjs/common';
-import type {Prisma} from '@prisma/client';
+import {Prisma} from '@prisma/client';
 import {Database} from './db';
 import {Actor,Role,allowed,bearer,loginName,newToken,tokenHash,passwordHash,verifyPassword,obj,id,sessionScope,sessionHandle} from '../../../packages/core';
 import {
