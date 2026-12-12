@@ -172,6 +172,18 @@ def synthetic_bindings(results, target_job):
             'ids': [f'{kind}-03-{n:02}' for n in (2, 3, 4, 5, 6, 9) for kind in ('FR', 'AT')],
             'limits': 'Opt-in synthetic employee Auth and mock delivery; operational acceptance remains open.',
         })
+    if 'staff-auth-live' in passed:
+        checks.append({
+            'stage': 'staff-auth-live',
+            'ids': ['FR-03-03', 'AT-03-03', 'FR-03-05', 'AT-03-05', 'FR-03-07', 'AT-03-07',
+                    'FR-03-09', 'AT-03-09'],
+            'limits': 'Chromium, NestJS and disposable PostgreSQL; only reset delivery is synthetic.',
+        })
+    if 'order-acl-smoke' in passed:
+        checks.append({
+            'stage': 'order-acl-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
+            'limits': 'Synthetic order scope and bounded export; owner-approved production ACL remains open.',
+        })
     if 'isolation-smoke' in passed:
         checks.append({
             'stage': 'isolation-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
