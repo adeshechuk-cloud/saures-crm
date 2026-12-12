@@ -22,10 +22,10 @@ FR-03-09	GAP	next/apps/api/src/auth.ts	Контракт восстановлен
 FR-03-10	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Смена своего пароля отзывает сессии. Корпоративные политики и MFA-контекст открыты.
 FR-03-11	PARTIAL	next/apps/api/src/auth.ts; next/tests/smoke.mjs	Список сессий и отзыв доступны в пилоте. Недостаёт правил области полномочий корпоративного администратора.
 FR-03-12	PARTIAL	next/apps/api/src/auth.ts	Отключение отзывает сессии. Процесс увольнения и передача ответственности остаются открыты.
-FR-04-01	GAP	next/packages/database/schema.prisma	Структура отделов с ограничениями целостности не выявлена.
+FR-04-01	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетический прототип проверяет уникальность структуры, существование родителя и отсутствие цикла. PostgreSQL, API и полные AT открыты.
 FR-04-03	GAP	next/packages/database/schema.prisma	Версионируемого справочника должностей не выявлено.
 FR-04-04	PARTIAL	next/packages/database/schema.prisma; next/apps/api/src/auth.ts	Есть минимальный User и карточка текущей сессии. Организационной карточки сотрудника нет.
-FR-04-05	GAP	next/packages/database/schema.prisma	Связь руководителя с отделом и проверка циклов не выявлены.
+FR-04-05	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетический прототип проверяет членство руководителя и непересечение периодов. Постоянное хранение, область прав и AT открыты.
 FR-04-06	PARTIAL	next/packages/database/schema.prisma; next/packages/core/index.ts	Есть фиксированная роль User. Управляемого делегирования ролей в области и SoD нет.
 FR-04-07	GAP	next/apps/api/src/auth.ts	Есть чтение текущего пользователя и обращение по идентификатору для управления сессиями. Справочник сотрудников не выявлен.
 FR-04-09	GAP	next/apps/api/src/auth.ts; next/apps/api/src/main.ts	Есть owner_id и отключение учётной записи. Атомарный сценарий передачи ответственности не выявлен.
@@ -44,7 +44,7 @@ FR-31-04	GAP	next/apps/api/src/main.ts	Модули подключаются с�
 FR-31-05	GAP	next/packages/core/index.ts	Списки допустимых значений в коде. Управление общими справочниками с историей не выявлено.
 FR-31-06	GAP	next/packages/database/schema.prisma	Типизированная конфигурация пользовательских полей и связанных ACL не выявлена.
 FR-31-07	PARTIAL	next/apps/web/src/ui.tsx; next/packages/core/index.ts	Есть русская оболочка и отдельные вычисления дат. Управляемые локали, календари и версии открыты.
-FR-31-09	GAP	next/apps/api/src/auth.ts	Аудит отдельных действий присутствует. История значений конфигурации и контролируемый rollback не выявлены.
+FR-31-09	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетический прототип отклоняет устаревшую версию настроек. Журнал, восстановление новой версией и ACL записи открыты.
 FR-31-10	GAP	next/apps/api/src/main.ts	Есть закрытый demo runtime. Авторизованный режим обслуживания и fencing не выявлены.
 FR-31-11	PARTIAL	next/apps/api/src/health.ts; next/apps/api/src/openapi.ts	Публичны минимальные self-hosted health-сигналы. Защищённые build info и журнал обновлений открыты.
 FR-32-01	PARTIAL	next/packages/core/index.ts; next/apps/api/src/auth.ts	Есть правила фиксированных ролей пилота. Корпоративная матрица default deny и запреты над разрешениями требуют реализации.
