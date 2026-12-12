@@ -166,6 +166,17 @@ def synthetic_bindings(results, target_job):
             'ids': ['FR-01-09', 'AT-01-09', 'FR-01-10', 'AT-01-10', 'FR-01-11', 'AT-01-11'],
             'limits': 'Synthetic worker and fault coverage; target operational acceptance remains open.',
         })
+    if 'auth-challenges' in passed:
+        checks.append({
+            'stage': 'auth-challenges',
+            'ids': [f'{kind}-03-{n:02}' for n in (2, 3, 4, 5, 6, 9) for kind in ('FR', 'AT')],
+            'limits': 'Opt-in synthetic employee Auth and mock delivery; operational acceptance remains open.',
+        })
+    if 'isolation-smoke' in passed:
+        checks.append({
+            'stage': 'isolation-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
+            'limits': 'Pilot ACL cases; full policy matrix and export acceptance remain open.',
+        })
     for step in target_job.get('steps', []):
         if (step.get('name') == 'Rehearse closed staging on an ephemeral runner'
                 and step.get('conclusion') == 'success'):
