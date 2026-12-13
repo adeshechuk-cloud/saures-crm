@@ -58,7 +58,7 @@ FR-32-08	PARTIAL	next/apps/api/src/auth-rate-limit.ts; next/tests/auth-challenge
 FR-32-09	PARTIAL	next/packages/core/synthetic-file-storage.ts; next/tests/synthetic-file-storage.test.cjs; next/migration/storage-dev/001_metadata.sql	Синтетические подписанные ссылки учитывают действующий ACL, срок и карантин. Ограничены размер, тип и целостность. Целевой сервис и антивирус открыты.
 FR-32-10	BLOCKED_EXTERNAL	docs/WEB-ONLY-TRANSITION.md	Правовые основания, утверждённые сроки и механизмы согласия требуют решений и испытания.
 FR-32-11	PARTIAL	.github/workflows/release-validation.yml; .github/workflows/target-core-pilot.yml; next/licenses	CI проверяет advisories, имеются лицензии UI. Полный перечень лицензий, SBOM и независимое ревью открыты.
-FR-32-12	GAP	docs/SECURITY-WORKFLOW.md	Исторические материалы есть. Целевой процесс реагирования, оповещения и проверка упражнения не подтверждены.
+FR-32-12	PARTIAL	next/packages/core/synthetic-incident.ts; next/tests/synthetic-incident.test.cjs; deploy/staging/monitor.py	Синтетический автомат проверяет область, полномочие локализации, версии и закрытие с результатом и SHA-256. Хранилище, рабочий API, подтверждение полномочий и эксплуатационное учение открыты.
 FR-33-01	PARTIAL	next/tools/pilot_backup.py; .github/workflows/pilot-backup-restore.yml	Есть политика синтетических дампов. Расписание, retention и ответственность для целевого стека открыты.
 FR-33-02	PARTIAL	next/tools/pilot_backup.py	Пилот делает логический pg_dump. Непрерывная цепочка базовой копии для PITR остаётся открытой.
 FR-33-03	GAP	next/compose.yaml; next/tools/pilot_backup.py	Архивирование WAL и восстановление на заданный момент не выявлены.
