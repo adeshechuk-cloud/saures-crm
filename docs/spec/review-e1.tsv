@@ -28,7 +28,7 @@ FR-04-04	PARTIAL	next/packages/database/schema.prisma; next/apps/api/src/auth.ts
 FR-04-05	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетический прототип проверяет членство руководителя и непересечение периодов. Постоянное хранение, область прав и AT открыты.
 FR-04-06	PARTIAL	next/packages/database/schema.prisma; next/packages/core/index.ts	Есть фиксированная роль User. Управляемого делегирования ролей в области и SoD нет.
 FR-04-07	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетическая проекция проверяет область видимости и исключает посторонние поля. Серверная фильтрация и пагинация открыты.
-FR-04-09	GAP	next/apps/api/src/auth.ts; next/apps/api/src/main.ts	Есть owner_id и отключение учётной записи. Атомарный сценарий передачи ответственности не выявлен.
+FR-04-09	PARTIAL	next/packages/core/synthetic-transfer.ts; next/tests/synthetic-transfer.test.cjs; next/tests/synthetic_transfer_pg.py	Проверены версии, полномочия и повтор. На PostgreSQL транзакция синтетического владельца задач сохраняет ответственность, аудит и Core Outbox. Рабочий API и адаптеры доменов открыты.
 FR-04-10	PARTIAL	next/apps/api/src/auth.ts	Неактивность хранится без удаления пользователя. Архивирование с кадровыми инвариантами открыто.
 FR-28-01	PARTIAL	next/apps/api/src/integration.ts	Реестр показывает поставщиков симуляции. Рабочие наборы возможностей и реальные подключения не подтверждены.
 FR-28-02	PARTIAL	next/migration/integration-dev/001_inbox_foundation.sql; next/tests/core_inbox_pg.py	Есть схема подключения с версиями и синтетическими credential ref, ротация и отзыв. Прикладной API, vault и провайдеры открыты.
@@ -39,7 +39,7 @@ FR-28-13	PARTIAL	next/apps/api/src/integration.ts; next/tests/integration-smoke.
 FR-28-14	PARTIAL	next/migration/integration-dev/001_inbox_foundation.sql; next/tests/core_inbox_pg.py	Отзыв блокирует ожидающую доставку, ротация отменяет прежнее поколение. Целевой диспетчер открыт.
 FR-31-01	PARTIAL	next/tools/build_gate.py; next/apps/api/src/bootstrap.ts	Есть начальная загрузка синтетической БД. Настройки организации и корпоративный bootstrap открыты.
 FR-31-02	PARTIAL	next/apps/api/src/bootstrap.ts; next/apps/api/src/auth.ts	Есть привязка учётных данных и отключение. Полный цикл управления пользователем открыт.
-FR-31-03	GAP	next/packages/core/index.ts	Роли фиксированы в коде. Управляемая матрица, области выдачи и SoD не выявлены.
+FR-31-03	PARTIAL	next/packages/core/synthetic-rbac.ts; next/tests/synthetic-rbac.test.cjs	Синтетические preview и CAS привязаны к актору, области и версии. Проверены запрет самоповышения, последний администратор, изоляция назначений, аудит и версия кеша. PostgreSQL и API открыты.
 FR-31-04	PARTIAL	next/packages/core/synthetic-administration.ts; next/tests/synthetic_administration_pg.py	Проверены ограниченные настройки, проверка сессии, конфликт версий и атомарность аудита на PostgreSQL. Целевой API и управление зависимостями открыты.
 FR-31-05	PARTIAL	next/packages/core/organization.ts; next/tests/organization.test.cjs	Синтетические команды меняют версии справочника и сохраняют ссылки проекции на исторические должности. Эксплуатационный каталог открыт.
 FR-31-06	PARTIAL	next/packages/core/custom-field-schema.ts; next/tests/custom-field-schema.test.cjs	Синтетическая схема проверяет типы, версии, несовместимые значения при dry-run и закрытую проекцию полей. Хранилище, миграция значений и API открыты.
@@ -74,5 +74,5 @@ FR-34-04	PARTIAL	deploy/staging/monitor.py; next/tests/test_staging_monitor.py	�
 FR-34-05	PARTIAL	next/apps/api/src/integration.ts	Есть просмотр очереди симуляции. Метрики возраста и размера универсального outbox открыты.
 FR-34-07	PARTIAL	deploy/staging/monitor.py; next/tests/test_staging_monitor.py	Локальная проверка возраста копии, архива WAL и TLS, синтетические негативные измерения. Реальная эксплуатация открыта.
 FR-34-08	PARTIAL	next/tools/build_gate.py; next/apps/api/src/main.ts	Этапы CI фиксируются с редактированием секретов. Единые runtime-логи с requestId остаются открыты.
-FR-34-09	GAP	next/apps/api/src/main.ts; next/apps/api/src/integration.ts	Сквозная трассировка API, миграций и outbox по correlationId не выявлена.
+FR-34-09	PARTIAL	next/apps/api/src/request-evidence.ts; next/apps/api/src/db.ts; next/tests/smoke.mjs	Защищённая корреляция HTTP и Prisma по ID запроса без SQL, параметров и текстов ошибок. Связь с Outbox и внешними вызовами открыта.
 FR-34-10	PARTIAL	deploy/staging/monitor.py; next/tests/test_staging_monitor.py	Локальные OPEN и RESOLVED, подавление повторов и сохранение события при потере метрики. Реальная доставка и реакция оператора открыты.

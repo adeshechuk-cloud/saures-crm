@@ -207,6 +207,12 @@ def synthetic_bindings(results, target_job):
             'ids': ['FR-32-09', 'AT-32-09', 'FR-33-04', 'AT-33-04', 'SUP-03'],
             'limits': 'Disposable databases and filesystem object fixture; provider and target NFR-07 remain open.',
         })
+    if 'synthetic-transfer-postgres' in passed:
+        checks.append({
+            'stage': 'synthetic-transfer-postgres',
+            'ids': ['FR-04-09', 'AT-04-09'],
+            'limits': 'One disposable task owner and Core outbox; live domain owners and endpoint remain open.',
+        })
     if 'synthetic-administration-postgres' in passed:
         checks.append({
             'stage': 'synthetic-administration-postgres',
