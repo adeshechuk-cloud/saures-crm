@@ -163,6 +163,7 @@ def execute(mode,install, *, pitr=False):
         g.command('gate-policy-tests',[sys.executable,'tests/test_gate_policy.py'])
         g.command('candidate-evidence-tests',[sys.executable,'tests/test_candidate_evidence.py'])
         g.command('full-build',[npm,'run','build'],timeout=600)
+        g.command('auth-break-glass-files', [node, '--test', 'tests/auth-break-glass-files.cjs'])
         if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
         if mode == 'full':
             g.command('staff-auth-browser', [sys.executable, 'tests/test_staff_auth_browser.py'], timeout=120)
