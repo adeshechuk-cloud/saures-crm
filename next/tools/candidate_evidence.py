@@ -153,7 +153,11 @@ def verify_archive_copy(manifest_path: Path, archive_dir: Path):
 
 def synthetic_bindings(results, target_job):
     """Map observed synthetic evidence to applicable IDs without granting coverage."""
-    passed = {row['stage'] for row in results if row['status'] == 'PASSED'}
+    conclusions = {}
+    for row in results:
+        if row['status'] != 'RUNNING':
+            conclusions.setdefault(row['stage'], []).append(row['status'])
+    passed = {stage for stage, statuses in conclusions.items() if statuses == ['PASSED']}
     checks = []
     if 'core-pitr-postgres' in passed:
         checks.append({

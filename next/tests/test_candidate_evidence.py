@@ -54,6 +54,17 @@ class ArchiveEvidenceTests(unittest.TestCase):
         self.assertEqual([entry['ids'][-1] for entry in bindings], ['NFR-07', 'B01'])
         self.assertTrue(all('remains open' in entry['limits'] for entry in bindings))
 
+    def test_synthetic_bindings_reject_ambiguous_conclusions(self):
+        stage = 'core-pitr-postgres'
+        for statuses in [('PASSED', 'FAILED'), ('FAILED', 'PASSED'), ('PASSED', 'PASSED')]:
+            with self.subTest(statuses=statuses):
+                self.assertEqual(synthetic_bindings(
+                    [{'stage': stage, 'status': status} for status in ('RUNNING', *statuses)], {},
+                ), [])
+        self.assertEqual(len(synthetic_bindings(
+            [{'stage': stage, 'status': status} for status in ('RUNNING', 'PASSED')], {},
+        )), 1)
+
     def test_foundation_uses_design_conditions_without_e1_scope(self):
         scope, tests = required_gate_evidence('G-E0-FOUNDATION')
         self.assertIn('Threat Model and ACL', scope)
