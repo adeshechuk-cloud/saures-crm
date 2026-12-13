@@ -168,3 +168,11 @@ G-E0-FOUNDATION и G-E1 открыты. Нужны независимая атт
 Первый интеграционный CI 49061610583 подтвердил функциональные и staging-проверки, но остановил квалификацию по npm advisory для fflate 0.8.2. Версия 0.8.4 закреплена в lock-файле. Повторный локальный npm audit с порогом moderate прошёл.
 
 В CI 49062077461 наблюдался сбой восстановления readiness после отключения PostgreSQL. В тесте добавлена явная проверка SQL перед опросом readiness, прежний предел ожидания сохранён. CI 49062417848 по точному SHA 9e10ca3 прошёл все четыре задачи, включая physical PITR, живой браузер, scoped export, закрытый Docker staging и npm audit. Сверены SHA-256 четырёх ZIP. [E0](current-qualification/evidence-9e10ca3-e0.json) · [E1](current-qualification/evidence-9e10ca3.json) · [ZIP](current-qualification/archives/9e10ca3/).
+
+## Break Glass и квалификация цепочки поставки
+
+Исходный SHA `9c9ba370da92c3522df456e056aa4d6f156e0ffc`, tree `a61dece2ebd05450dadc49aaa1aca593a3b77b81`. CI 49087408799 прошёл все четыре задачи. В физическом PITR PostgreSQL проверены запреты без текущего fence, без отдельного согласования, при истечении и повторе разрешения. В гонке двух операторов восстановлена одна запись. Через NestJS подтверждены отказ старого пароля, bearer, TOTP и recovery code и вход с новым MFA. Операторский CLI проверен отдельно на защищённых файлах и сокете. Полная цепочка CLI в физическом тесте остаётся открытой. FR-03-05/09, AT-03-05/09 и AT-33-03 получают синтетические свидетельства. [Ревью](current-qualification/review-9c9ba37.md) остаётся REVIEW_PENDING.
+
+`order-acl-smoke` проверил реально выданные CSV/XLSX с 21 синтетическим пограничным значением и независимым чтением csv/openpyxl. `core-inbox-postgres` проверил атомарность Inbox, курсора и эффекта, конфликты и отзыв. Нормативная приёмка этих сценариев открыта.
+
+Сверены SHA-256 четырёх ZIP, включая SBOM, Gitleaks и Trivy. [E0](current-qualification/evidence-9c9ba37-e0.json) · [E1](current-qualification/evidence-9c9ba37.json) · [Находки по образам](SECURITY-WORKFLOW.md#наблюдение-сканеров-для-9c9ba37).
