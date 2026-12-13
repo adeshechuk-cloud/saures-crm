@@ -250,6 +250,11 @@ def main():
                 'auth_restore': {
                     'parallel_admission_checks_denied': 4,
                     'nest_startup_refusal_checked': assert_nest_admission,
+                    'break_glass': {
+                        'one_authorized_recovery_after_operator_race': True,
+                        'other_accounts_remain_disabled': True,
+                        'controlled_nest_http_with_mfa': assert_nest_admission,
+                    },
                     'recovered_stale_artifacts_then_revoked': [
                         'invite', 'reset', 'mfa-enrollment', 'mfa-login', 'recovery-code', 'totp-factor',
                         'staff-bearer', 'partner-bearer', 'customer-bearer', 'old-password',
