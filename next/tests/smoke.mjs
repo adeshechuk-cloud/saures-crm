@@ -105,6 +105,15 @@ const unmatched = await fetch(platform + 'no-handler-' + telemetryFixture + '?to
   {headers:{'X-Request-Id':telemetryFixture}});
 assert.equal(unmatched.status, 404);
 assert.notEqual(unmatched.headers.get('x-request-id'), telemetryFixture);
+const tracedSummary = await Promise.all([admin, manager].map(token =>
+  fetch(platform.replace('/v1/', '/pilot/') + 'summary?trace=' + telemetryFixture,
+    {headers:{Authorization:'Bearer '+token}})));
+const traceIds = new Set(tracedSummary.map(response => response.headers.get('x-request-id')));
+assert.equal(traceIds.size, 2);
+for (const response of tracedSummary) {
+  assert.equal(response.status, 200);
+  await response.json();
+}
 const diagnostics = await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer '+admin}});
 assert.equal(diagnostics.status, 200);
 assert.match(diagnostics.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
@@ -124,6 +133,16 @@ assert.equal(summaryMetric.latencyCount.reduce((sum, count) => sum + count), sum
 assert(monitoring.http.routes.length <= monitoring.http.groupLimit);
 assert(monitoring.http.routes.some(row => row.route === 'OTHER' && row.clientErrors > 0));
 assert(!JSON.stringify(monitoring).includes(telemetryFixture));
+assert(monitoring.traces.recent.length <= monitoring.traces.limit);
+for (const requestId of traceIds) {
+  const trace = monitoring.traces.recent.find(entry => entry.requestId === requestId);
+  assert.equal(trace.route, '/api/pilot/summary');
+  assert.equal(trace.statusCode, 200);
+  assert(trace.database.operations > 0);
+  assert.equal(trace.database.errors, 0);
+  assert(trace.database.workMicros >= 0);
+  assert.deepEqual(Object.keys(trace.database).sort(), ['errors', 'operations', 'workMicros']);
+}
 const {dependencyOrder} = await import('../dist/api/apps/api/src/core-diagnostics.js');
 for (const [manifests, reason] of [
   [[{id:'one',dependsOn:['missing']}], /Missing/],

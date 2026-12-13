@@ -41,7 +41,7 @@ const document = {
                     scope: { type: 'string', enum: ['synthetic-core'] },
                     monitoring: {
                       type: 'object',
-                      description: 'Агрегаты процесса, HTTP и PostgreSQL без входных данных запросов',
+                      description: 'Агрегаты процесса, HTTP и PostgreSQL и последние HTTP→DB связи без входных данных',
                     },
                     queue: {
                       type: 'object', required: ['state', 'counts'],

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -5,6 +6,39 @@ const buckets = [10, 50, 100, 250, 500, 1000, 5000];
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 const routeLimit = 128;
 const fallback = 'OTHER';
+const traceLimit = 64;
+type DatabaseWork = { operations: number; errors: number; workMicros: number };
+type Trace = {
+  requestId: string; route: string; method: string; statusCode: number;
+  durationMs: number; database: DatabaseWork;
+};
+const context = new AsyncLocalStorage<DatabaseWork>();
+const recentTraces: Trace[] = [];
+
+// Prisma passes only an operation callback. This layer never receives query
+// names, SQL, bind parameters, model names or database error details.
+export async function traceDatabaseOperation<T>(operation: () => Promise<T>): Promise<T> {
+  const work = context.getStore();
+  if (!work) return operation();
+  const started = process.hrtime.bigint();
+  work.operations++;
+  try {
+    return await operation();
+  } catch (error) {
+    work.errors++;
+    throw error;
+  } finally {
+    work.workMicros += Number((process.hrtime.bigint() - started) / 1000n);
+  }
+}
+
+export function requestTraces() {
+  return {
+    limit: traceLimit,
+    recent: recentTraces.map(trace => ({ ...trace, database: { ...trace.database } })),
+  };
+}
+
 const measures = new Map<string, {
   route: string;
   method: string;
@@ -37,6 +71,7 @@ export function requestMetrics() {
 export function requestEvidence(request: IncomingMessage, response: ServerResponse, next: () => void) {
   const requestId = randomUUID();
   const started = process.hrtime.bigint();
+  const work: DatabaseWork = { operations: 0, errors: 0, workMicros: 0 };
   response.setHeader('X-Request-Id', requestId);
   response.once('finish', () => {
     const durationMs = Number((process.hrtime.bigint() - started) / 1000000n);
@@ -52,12 +87,16 @@ export function requestEvidence(request: IncomingMessage, response: ServerRespon
     else if (response.statusCode >= 400) measure.clientErrors++;
     measures.set(key, measure);
 
+    const trace = { requestId, route, method, statusCode: response.statusCode, durationMs, database: { ...work } };
+    // Keep only completed requests that entered the database client. Metric
+    // collection stays available for requests without database work.
+    if (work.operations) {
+      if (recentTraces.length === traceLimit) recentTraces.shift();
+      recentTraces.push(trace);
+    }
     if (process.env.SAURES_PILOT_HTTP_LOG === '1') {
-      process.stdout.write(JSON.stringify({
-        event: 'http.request.completed', requestId, route, method,
-        statusCode: response.statusCode, durationMs,
-      }) + '\n');
+      process.stdout.write(JSON.stringify({ event: 'http.request.completed', ...trace }) + '\n');
     }
   });
-  next();
+  context.run(work, next);
 }

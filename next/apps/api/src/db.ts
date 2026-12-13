@@ -1,10 +1,15 @@
-import {Injectable,OnModuleInit,OnModuleDestroy} from '@nestjs/common';
+import {Injectable,OnModuleInit,OnModuleDestroy,Optional} from '@nestjs/common';
 import {PrismaClient} from '@prisma/client';
 import {demoDatabaseUrl} from '../../../packages/core/demo-db';
+import {traceDatabaseOperation} from './request-evidence';
 import {assertRuntimePolicy} from '../../../packages/core/runtime-policy';
 export function requireDemo(){assertRuntimePolicy(process.env);if(process.env.SAURES_PILOT_DEMO!=='1')throw Error('Set SAURES_PILOT_DEMO=1 for synthetic demo only');demoDatabaseUrl(process.env.DATABASE_URL)}
 @Injectable()
 export class Database extends PrismaClient implements OnModuleInit,OnModuleDestroy {
+ constructor(@Optional() options?: ConstructorParameters<typeof PrismaClient>[0]) {
+  super(options);
+  this.$use((parameters, next) => traceDatabaseOperation(() => next(parameters)));
+ }
  private async requireAuthRestoreFence() {
   try {
    const [state] = await this.$queryRaw<{hasAuth:boolean; hasFence:boolean}[]>`

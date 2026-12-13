@@ -2,7 +2,7 @@ import { Controller, ForbiddenException, Get, Req, UseGuards } from '@nestjs/com
 import { Database } from './db';
 import { OutboxLifecycle } from './outbox-lifecycle';
 import { AuthGuard, Request } from './auth';
-import { requestMetrics } from './request-evidence';
+import { requestMetrics, requestTraces } from './request-evidence';
 import { CORE_DIAGNOSTICS, VERSIONED_API } from './openapi';
 
 type Manifest = Readonly<{
@@ -75,6 +75,7 @@ export class CoreDiagnosticsController {
       queue: {state, counts},
       monitoring: {
         http: requestMetrics(),
+        traces: requestTraces(),
         postgres,
         process: {
           rssBytes: memory.rss, heapUsedBytes: memory.heapUsed,
