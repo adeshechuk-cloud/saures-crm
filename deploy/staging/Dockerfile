@@ -74,5 +74,6 @@ COPY --chmod=755 deploy/staging/base-backup.sh /usr/local/bin/saures-base-backup
 FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS nginx
 RUN apk upgrade --no-cache \
     && apk add --no-cache 'nginx>=1.30.7-r0' \
+    && test -r /etc/nginx/mime.types \
     && nginx -V 2>&1 | grep -F -- --with-http_ssl_module
 USER 101:101
