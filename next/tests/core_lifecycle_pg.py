@@ -229,6 +229,33 @@ def test_replica_and_backoff():
                 assert diagnostics['queue']['state'] == 'polling'
                 assert any(row['state'] == 'dead' for row in diagnostics['queue']['counts'])
                 assert SENTINEL not in json.dumps(diagnostics)
+                # The worker can run on either replica. Protected traces are
+                # process-local and must contain only the immutable envelope.
+                traced = str(uuid.uuid4())
+                correlation = str(uuid.uuid4())
+                causation = str(uuid.uuid4())
+                psql(f"""INSERT INTO {SCHEMA}.outbox
+                    (event_id,event_type,schema_version,aggregate_id,aggregate_version,
+                     correlation_id,causation_id,payload,delivery)
+                    VALUES ('{traced}','{HANDLER}',1,'synthetic',1,
+                            '{correlation}','{causation}','{{"marker":"{SENTINEL}"}}','internal');""")
+                until(lambda: state(traced, 'done'))
+                def collected():
+                    result = []
+                    for port in (PORT, 8791):
+                        code, reply = http(port, admin_route, token=body['token'])
+                        if code != 200:
+                            return []
+                        traces = reply['monitoring']['coreEvents']
+                        assert traces['scope'] == 'process-local'
+                        assert len(traces['recent']) <= traces['limit'] == 64
+                        assert SENTINEL not in json.dumps(traces)
+                        result.extend(row for row in traces['recent'] if row['eventId'] == traced)
+                    return result
+                assert until(collected) == [{
+                    'eventId': traced, 'correlationId': correlation, 'causationId': causation,
+                    'leaseGeneration': '1', 'outcome': 'committed',
+                }]
 
         control = list(CMD)
         control[control.index('saures_demo')] = 'postgres'

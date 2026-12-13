@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { recordCoreEventTrace } from './core-event-evidence';
 
 export const syntheticCoreVersion = 6;
 
@@ -8,6 +9,8 @@ type Event = {
   event_type: string;
   schema_version: number;
   lease_generation: bigint;
+  correlation_id: string;
+  causation_id: string | null;
   payload: Prisma.JsonValue;
 };
 
@@ -45,7 +48,7 @@ export class InternalOutboxWorker {
 
   private async dispatch() {
     const [event] = await this.db.$queryRaw<Event[]>`
-      SELECT event_id, event_type, schema_version, lease_generation, payload
+      SELECT event_id, event_type, schema_version, lease_generation, correlation_id, causation_id, payload
       FROM saures_core_dev.claim_internal(${this.owner}::uuid, ${syntheticCoreVersion}::int)`;
     if (!event) return false;
 
@@ -64,8 +67,17 @@ export class InternalOutboxWorker {
       });
     } catch {
       // The former business transaction has rolled back before requesting a retry.
-      await this.db.$transaction(tx => this.finish(tx, event, 'retry'));
+      try {
+        const applied = await this.db.$transaction(tx => this.finish(tx, event, 'retry'));
+        recordCoreEventTrace(event, applied ? 'retry-transition-committed' : 'lease-not-applied');
+      } catch (error) {
+        recordCoreEventTrace(event, 'retry-transition-failed');
+        throw error;
+      }
+      return true;
     }
+    // Only report the completion after the enclosing transaction resolves.
+    recordCoreEventTrace(event, 'committed');
     return true;
   }
 

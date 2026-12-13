@@ -3,6 +3,7 @@ import { Database } from './db';
 import { OutboxLifecycle } from './outbox-lifecycle';
 import { AuthGuard, Request } from './auth';
 import { requestMetrics, requestTraces } from './request-evidence';
+import { coreEventTraces } from './core-event-evidence';
 import { CORE_DIAGNOSTICS, VERSIONED_API } from './openapi';
 
 type Manifest = Readonly<{
@@ -76,6 +77,7 @@ export class CoreDiagnosticsController {
       monitoring: {
         http: requestMetrics(),
         traces: requestTraces(),
+        coreEvents: coreEventTraces(),
         postgres,
         process: {
           rssBytes: memory.rss, heapUsedBytes: memory.heapUsed,
