@@ -106,8 +106,9 @@ jobs:
           set -euo pipefail
           mkdir -p next/.build-gate/supply-chain
           git diff --quiet HEAD -- next/package.json next/package-lock.json
+          python next/tests/test_supply_chain.py
           python next/tools/supply_chain.py lock next next/.build-gate/supply-chain/npm-inventory.json
-          (cd next && npm sbom --package-lock-only --sbom-format=cyclonedx)             > next/.build-gate/supply-chain/npm-cyclonedx.json
+          (cd next && npm sbom --package-lock-only --sbom-format=cyclonedx) > next/.build-gate/supply-chain/npm-cyclonedx.json
       - name: Scan tracked source and built staging images
         timeout-minutes: 9
         run: bash next/tools/supply_chain_scan.sh next/.build-gate/supply-chain
