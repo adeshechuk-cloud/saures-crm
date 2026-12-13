@@ -18,6 +18,7 @@ import tempfile
 import time
 
 from core_pitr_pg import PhysicalRehearsal, SERIES
+from storage_integrity import IntegrityError, SNAPSHOT_SQL as MANIFEST, audit_bundle, manifest_bytes
 
 FILE = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'
 FIRST = 'a' * 32
@@ -26,12 +27,7 @@ CONTENT = b'Synthetic building fixture: version one'
 UPDATED = b'Synthetic building fixture: version two'
 ORDER = 90001
 SCHEMA = 'saures_storage_dev'
-MANIFEST = f"""
- SELECT coalesce(jsonb_agg(jsonb_build_object('id',f.id,'order',f.order_id,'owner',o.owner_id,'uploader',f.uploaded_by,
- 'version',v.version,'key',v.object_key,'bytes',v.bytes,'sha256',v.sha256,'state',v.state,'type',v.detected_type)
- ORDER BY f.id,v.version),'[]'::jsonb) FROM {SCHEMA}.files f JOIN {SCHEMA}.versions v ON v.file_id=f.id
- JOIN saures_pilot.orders o ON o.id=f.order_id;
-"""
+
 
 
 class StoredObjectError(RuntimeError):
@@ -46,7 +42,7 @@ def verify(data, row):
 def check_denied(action, reason):
     try:
         action()
-    except StoredObjectError as error:
+    except (StoredObjectError, IntegrityError) as error:
         assert reason in str(error), str(error)
     else:
         raise AssertionError(f'Expected storage refusal: {reason}')
@@ -190,7 +186,7 @@ def run(rehearsal, work, rclone):
         dump = work / 'database.pgdump'
         rehearsal.tool('pg_dump', '-h', rehearsal.source_socket, '-U', 'saures_demo', '-d', 'saures_demo',
                        '--format=custom', '--file', dump)
-        archive = work / 'archive'
+        archive = work / 'objects'
         archive.mkdir(mode=0o700)
         for row in expected:
             content = store.get(row['key'])
@@ -198,6 +194,10 @@ def run(rehearsal, work, rclone):
             (archive / row['key']).write_bytes(content)
         assert json.loads(source(MANIFEST)) == expected
         db_sha = sha256(dump.read_bytes()).hexdigest()
+        payload = manifest_bytes(expected, db_sha)
+        proof = work / 'storage-manifest.json'
+        proof.write_bytes(payload)
+        manifest_sha = sha256(payload).hexdigest()
         source(f"UPDATE {SCHEMA}.versions SET state='available' WHERE file_id='{FILE}' AND version=2;")
         assert json.loads(source(MANIFEST)) != expected
         # This models separate backup custody: changing the source leaves the copy untouched.
@@ -206,7 +206,21 @@ def run(rehearsal, work, rclone):
     assert sha256(dump.read_bytes()).hexdigest() == db_sha
     rehearsal.tool('pg_restore', '-h', rehearsal.target_socket, '-U', 'saures_demo', '-d', 'saures_demo',
                    '--single-transaction', '--exit-on-error', dump)
-    assert json.loads(target(MANIFEST)) == expected
+    restored_snapshot = json.loads(target(MANIFEST))
+    assert restored_snapshot == expected
+    assert audit_bundle(work, manifest_sha, restored_snapshot)['verified_versions'] == 2
+    check_denied(lambda: audit_bundle(work, manifest_sha, [{**expected[0], 'state': 'deleted'}, expected[1]]),
+                 'PostgreSQL snapshot differs')
+    check_denied(lambda: audit_bundle(work, '0' * 64, restored_snapshot), 'manifest digest differs')
+    original_archive = dump.read_bytes()
+    dump.write_bytes(original_archive + b'altered')
+    check_denied(lambda: audit_bundle(work, manifest_sha, restored_snapshot), 'archive digest differs')
+    dump.write_bytes(original_archive)
+    (archive / FIRST).unlink()
+    (archive / FIRST).symlink_to(archive / SECOND)
+    check_denied(lambda: audit_bundle(work, manifest_sha, restored_snapshot), 'entry unavailable')
+    (archive / FIRST).unlink()
+    (archive / FIRST).write_bytes(CONTENT)
     assert target(f"SELECT count(*) FROM {SCHEMA}.readable_version(1,'{FILE}',2);") == '0'
 
     def activate_from_backup(row, destination):
@@ -235,7 +249,7 @@ def run(rehearsal, work, rclone):
             activate_from_backup(row, restored)
     print(json.dumps({'database_sha256': db_sha, 'verified_versions': len(expected),
                       'store_profile': 'private-loopback-S3-SigV4' if rclone else 'local-file-fixture',
-                      'restored_quarantine_preserved': True,
+                      'restored_quarantine_preserved': True, 'read_only_restore_audit_manifest_sha256': manifest_sha,
                       'synthetic_only': True}, sort_keys=True))
 
 
