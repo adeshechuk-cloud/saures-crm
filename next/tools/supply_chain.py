@@ -4,6 +4,8 @@ import base64
 import hashlib
 import json
 import re
+import zipfile
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -109,25 +111,251 @@ def secret_evidence(root, report, output):
     return bool(findings)
 
 
-def container_summary(paths, output):
-    images = []
-    for path in paths:
-        report = read_json(path)
-        totals = {severity: 0 for severity in ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL')}
-        unresolved = []
-        for result in report.get('Results', []):
-            for vulnerability in result.get('Vulnerabilities', []):
-                severity = vulnerability['Severity']
-                totals[severity] += 1
-                if severity in {'HIGH', 'CRITICAL'}:
-                    unresolved.append({key: vulnerability.get(key) for key in
-                                       ('VulnerabilityID', 'PkgName', 'InstalledVersion', 'FixedVersion', 'Severity')})
-        image_id = report['Metadata']['ImageID']
-        if not image_id.startswith('sha256:') or not report.get('Results'):
-            raise ValueError('Container report lacks image identity or package analysis')
-        images.append({'name': path.stem, 'image_id': image_id,
-                       'severity_counts': totals, 'high_or_critical_for_review': unresolved})
-    save_json(output, {'assessment': 'REVIEW_REQUIRED', 'images': images})
+IMAGE_ANALYSES = {
+    'staged-api': {'os-pkgs', 'node-pkg'},
+    'staged-postgres': {'os-pkgs', 'gobinary'},
+    'staged-nginx': {'os-pkgs'},
+}
+SEVERITIES = ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL')
+IMAGE_DIGEST = re.compile(r'sha256:[a-f0-9]{64}')
+SHA256 = re.compile(r'[a-f0-9]{64}')
+VULNERABILITY_ID = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._-]{2,119}')
+BASELINE_ARCHIVE = 'docs/current-qualification/archives/9c9ba37/16665127947.zip'
+BASELINE_ARCHIVE_SHA256 = '6a5697e940b760385244b32029e94a8095da1f34c3095293eb876eaaa17245db'
+BASELINE_COMMIT = '9c9ba370da92c3522df456e056aa4d6f156e0ffc'
+BASELINE_RUN = 49087408799
+EXCEPTION_FIELDS = {
+    'vulnerability_id', 'image', 'image_digest', 'package', 'installed_version',
+    'basis', 'rationale', 'evidence', 'reviewer', 'created_at', 'review_by',
+}
+
+
+def text_value(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def candidate_match(entry):
+    return (entry['image'], entry['vulnerability_id'], entry['package'], entry['installed_version'])
+
+
+def exact_match(entry):
+    return (*candidate_match(entry), entry['image_digest'])
+
+
+def file_digest(path):
+    with path.open('rb') as handle:
+        return hashlib.file_digest(handle, 'sha256').hexdigest()
+
+
+def parse_container_report(report, label, expected_digest=None):
+    """Ensure the report describes a fully analyzed image before scoring its CVEs."""
+    if not isinstance(report, dict) or report.get('SchemaVersion') != 2 or report.get('ArtifactType') != 'container_image':
+        raise ValueError('UNSUPPORTED_REPORT_SCHEMA')
+    if report.get('Error') or report.get('Errors'):
+        raise ValueError('REPORT_SCANNER_ERROR')
+    metadata = report.get('Metadata')
+    image_digest = metadata.get('ImageID') if isinstance(metadata, dict) else None
+    if not isinstance(image_digest, str) or not IMAGE_DIGEST.fullmatch(image_digest):
+        raise ValueError('MISSING_IMAGE_IDENTITY')
+    operating_system = metadata.get('OS')
+    family = operating_system.get('Family') if isinstance(operating_system, dict) else None
+    if not text_value(family):
+        raise ValueError('INCOMPLETE_OS_ANALYSIS')
+    if expected_digest is not None and image_digest != expected_digest:
+        raise ValueError('IMAGE_DIGEST_MISMATCH')
+    results = report.get('Results')
+    if not isinstance(results, list) or not results:
+        raise ValueError('INCOMPLETE_PACKAGE_ANALYSIS')
+    analyses = set()
+    totals = dict.fromkeys(SEVERITIES, 0)
+    findings = []
+    for result in results:
+        if (not isinstance(result, dict) or not text_value(result.get('Class'))
+                or not text_value(result.get('Type')) or not text_value(result.get('Target'))):
+            raise ValueError('INCOMPLETE_PACKAGE_ANALYSIS')
+        packages = result.get('Packages')
+        if (not isinstance(packages, list) or not packages
+                or any(not isinstance(pkg, dict) or not text_value(pkg.get('Name'))
+                       or not text_value(pkg.get('Version')) for pkg in packages)):
+            raise ValueError('INCOMPLETE_PACKAGE_INVENTORY')
+        vulnerabilities = result.get('Vulnerabilities', [])
+        if not isinstance(vulnerabilities, list):
+            raise ValueError('INVALID_VULNERABILITY_INVENTORY')
+        if result['Class'] == 'os-pkgs' and result['Type'] == family:
+            analyses.add('os-pkgs')
+        if result['Class'] == 'lang-pkgs':
+            analyses.add(result['Type'])
+        for vulnerability in vulnerabilities:
+            if not isinstance(vulnerability, dict):
+                raise ValueError('INVALID_VULNERABILITY_INVENTORY')
+            severity, ident = vulnerability.get('Severity'), vulnerability.get('VulnerabilityID')
+            name, version = vulnerability.get('PkgName'), vulnerability.get('InstalledVersion')
+            fixed_version = vulnerability.get('FixedVersion', '')
+            if (severity not in SEVERITIES or not isinstance(ident, str) or not VULNERABILITY_ID.fullmatch(ident)
+                    or not text_value(name) or not text_value(version) or not isinstance(fixed_version, str)):
+                raise ValueError('INVALID_VULNERABILITY_INVENTORY')
+            totals[severity] += 1
+            if severity in {'HIGH', 'CRITICAL'}:
+                findings.append({
+                    'image': label, 'image_digest': image_digest, 'vulnerability_id': ident,
+                    'package': name, 'installed_version': version, 'fixed_version': fixed_version,
+                    'severity': severity, 'target': result['Target'], 'package_type': result['Type'],
+                })
+    if not IMAGE_ANALYSES[label] <= analyses:
+        raise ValueError('REQUIRED_IMAGE_ANALYSIS_MISSING')
+    return {'name': label, 'image_digest': image_digest, 'severity_counts': totals, 'findings': findings}
+
+
+def historic_critical(root):
+    path = root / BASELINE_ARCHIVE
+    if file_digest(path) != BASELINE_ARCHIVE_SHA256:
+        raise ValueError('BASELINE_ARCHIVE_MISMATCH')
+    with zipfile.ZipFile(path) as archive:
+        baseline = set()
+        for label in IMAGE_ANALYSES:
+            member = f'supply-chain/{label}.json'
+            if archive.namelist().count(member) != 1:
+                raise ValueError('BASELINE_IMAGE_REPORT_MISSING')
+            image = parse_container_report(json.loads(archive.read(member)), label)
+            baseline.update(candidate_match(entry) for entry in image['findings'] if entry['severity'] == 'CRITICAL')
+    return baseline
+
+
+def exception_status(registry, images, today, trusted_review_hashes):
+    """The checked-in registry only proposes exceptions. Trust is external to it."""
+    if (not isinstance(registry, dict) or set(registry) != {'schema_version', 'exceptions'}
+            or registry['schema_version'] != 1 or not isinstance(registry['exceptions'], list)):
+        raise ValueError('INVALID_EXCEPTION_REGISTRY')
+    current = {exact_match(entry) for image in images for entry in image['findings']}
+    matched = {}
+    reviews = []
+    errors = []
+    observed_keys = set()
+    for index, entry in enumerate(registry['exceptions']):
+        try:
+            if not isinstance(entry, dict) or set(entry) != EXCEPTION_FIELDS:
+                raise ValueError('INCOMPLETE_EXCEPTION')
+            if (not all(text_value(entry[key]) for key in EXCEPTION_FIELDS - {'evidence'})
+                    or entry['image'] not in IMAGE_ANALYSES or not IMAGE_DIGEST.fullmatch(entry['image_digest'])
+                    or not re.fullmatch(r'CVE-\d{4}-\d{4,}', entry['vulnerability_id'])
+                    or entry['basis'] not in {'not_applicable', 'temporary_risk'}):
+                raise ValueError('INVALID_EXCEPTION_FIELDS')
+            evidence = entry['evidence']
+            if not isinstance(evidence, list) or not evidence or any(
+                not isinstance(item, dict) or set(item) != {'ref', 'sha256'} or not text_value(item['ref'])
+                or not isinstance(item['sha256'], str) or not SHA256.fullmatch(item['sha256'])
+                for item in evidence
+            ):
+                raise ValueError('MISSING_EXCEPTION_EVIDENCE')
+            if any(not re.fullmatch(r'\d{4}-\d{2}-\d{2}', entry[field]) for field in ('created_at', 'review_by')):
+                raise ValueError('INVALID_EXCEPTION_DATES')
+            try:
+                created, deadline = (date.fromisoformat(entry[field]) for field in ('created_at', 'review_by'))
+            except ValueError:
+                raise ValueError('INVALID_EXCEPTION_DATES') from None
+            if created > today or deadline <= created:
+                raise ValueError('INVALID_EXCEPTION_DATES')
+            if deadline <= today:
+                raise ValueError('EXPIRED_EXCEPTION')
+            key = exact_match(entry)
+            if key not in current:
+                raise ValueError('EXCEPTION_IMAGE_OR_PACKAGE_MISMATCH')
+            if key in observed_keys:
+                raise ValueError('DUPLICATE_EXCEPTION')
+            observed_keys.add(key)
+            digest = hashlib.sha256(json.dumps(entry, sort_keys=True, separators=(',', ':'),
+                                               ensure_ascii=False).encode('utf-8')).hexdigest()
+            trusted = digest in trusted_review_hashes
+            reviews.append({'index': index, 'sha256': digest, 'status': 'TRUSTED' if trusted else 'UNVERIFIED'})
+            if trusted:
+                matched[key] = entry['basis']
+        except ValueError as error:
+            errors.append({'exception_index': index, 'problem': str(error)})
+    return matched, reviews, errors
+
+
+def container_summary(root, scan_state, registry, report_dir, output, *, today=None, trusted_review_hashes=frozenset()):
+    report = {'scan_execution': 'FAILED', 'report_integrity': 'INVALID',
+              'vulnerability_assessment': 'NOT_ASSESSED',
+              'technical_qualification': 'BLOCKED', 'production_security_readiness': 'BLOCKED',
+              'production_release_authorized': False, 'images': [], 'errors': []}
+    analyses = report['images']
+    errors = report['errors']
+    try:
+        state = read_json(scan_state)
+        if not isinstance(state, dict) or set(state) != set(IMAGE_ANALYSES):
+            raise ValueError('SCAN_STATE_INCOMPLETE')
+    except (OSError, ValueError):
+        state = {}
+        errors.append({'problem': 'SCAN_STATE_INCOMPLETE'})
+    if all(isinstance(state.get(label), dict) and state[label].get('status') == 'completed'
+           for label in IMAGE_ANALYSES):
+        report['scan_execution'] = 'COMPLETED'
+    for label in IMAGE_ANALYSES:
+        try:
+            execution = state.get(label)
+            if not isinstance(execution, dict) or execution.get('status') != 'completed':
+                raise ValueError('SCANNER_EXECUTION_FAILED_OR_MISSING')
+            digest = execution.get('image_digest')
+            if not isinstance(digest, str) or not IMAGE_DIGEST.fullmatch(digest):
+                raise ValueError('MISSING_IMAGE_IDENTITY')
+            path = report_dir / f'{label}.json'
+            report_sha256 = file_digest(path)
+            if report_sha256 != execution.get('report_sha256'):
+                raise ValueError('SCAN_REPORT_HASH_MISMATCH')
+            analysis = parse_container_report(read_json(path), label, digest)
+            analyses.append({**analysis, 'report_sha256': report_sha256})
+        except OSError:
+            errors.append({'image': label, 'problem': 'SCAN_REPORT_MISSING'})
+        except (TypeError, ValueError) as error:
+            errors.append({'image': label, 'problem': str(error) if not isinstance(error, json.JSONDecodeError)
+                           else 'INVALID_REPORT_JSON'})
+    if errors:
+        save_json(output, report)
+        return False
+
+    report['report_integrity'] = 'VERIFIED'
+    try:
+        historic = historic_critical(root)
+        reviewed, reviews, exception_errors = exception_status(
+            read_json(registry), analyses, today or date.today(), trusted_review_hashes,
+        )
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        errors.append({'problem': 'VULNERABILITY_POLICY_INPUT_UNAVAILABLE', 'kind': type(error).__name__})
+        save_json(output, report)
+        return False
+
+    report['baseline'] = {'source_commit': BASELINE_COMMIT, 'ci_run_id': BASELINE_RUN,
+                          'artifact_sha256': BASELINE_ARCHIVE_SHA256, 'critical_keys': len(historic)}
+    report['exception_reviews'] = reviews
+    errors.extend(exception_errors)
+    open_high = 0
+    open_critical = 0
+    new_critical = 0
+    for image in analyses:
+        for entry in image['findings']:
+            approved = reviewed.get(exact_match(entry))
+            entry['applicability'] = 'NOT_APPLICABLE_REVIEWED' if approved == 'not_applicable' else 'PENDING_REVIEW'
+            entry['exception'] = approved
+            is_critical = entry['severity'] == 'CRITICAL'
+            entry['new_critical'] = is_critical and candidate_match(entry) not in historic
+            if approved == 'not_applicable':
+                continue
+            if is_critical:
+                open_critical += 1
+                new_critical += bool(entry['new_critical'] and approved != 'temporary_risk')
+            else:
+                open_high += 1
+    report['summary'] = {'open_critical': open_critical, 'open_high': open_high,
+                         'new_critical_without_reviewed_exception': new_critical}
+    report['vulnerability_assessment'] = ('INVALID_EXCEPTIONS' if errors else
+                                          'REVIEW_REQUIRED' if open_critical or open_high else 'NO_OPEN_HIGH_CRITICAL')
+    if not errors and not new_critical:
+        report['technical_qualification'] = 'ELIGIBLE_FOR_OTHER_CHECKS'
+    if not errors and not (open_critical or open_high):
+        report['production_security_readiness'] = 'NO_OPEN_HIGH_CRITICAL'
+    save_json(output, report)
+    return report['technical_qualification'] == 'ELIGIBLE_FOR_OTHER_CHECKS'
 
 
 def main():
@@ -142,7 +370,10 @@ def main():
     scan.add_argument('output', type=Path)
     images = commands.add_parser('images')
     images.add_argument('output', type=Path)
-    images.add_argument('reports', nargs='+', type=Path)
+    images.add_argument('--root', required=True, type=Path)
+    images.add_argument('--scan-state', required=True, type=Path)
+    images.add_argument('--exceptions', required=True, type=Path)
+    images.add_argument('--report-dir', required=True, type=Path)
     args = parser.parse_args()
     if args.operation == 'lock':
         lock_inventory(args.project, args.output)
@@ -150,7 +381,8 @@ def main():
         if secret_evidence(args.root, args.report, args.output):
             raise SystemExit('Secret scan matched findings; use the redacted file/line/rule report')
     else:
-        container_summary(args.reports, args.output)
+        if not container_summary(args.root, args.scan_state, args.exceptions, args.report_dir, args.output):
+            raise SystemExit('Container vulnerability qualification blocked. See redacted assessment.')
 
 
 if __name__ == '__main__':

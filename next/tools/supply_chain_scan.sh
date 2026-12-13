@@ -14,7 +14,7 @@ run_local() {
   docker run --rm --pull=never --network none --security-opt no-new-privileges     --cap-drop ALL --read-only --user "$(id -u):$(id -g)" "$@"
 }
 
-mkdir "$work/source" "$work/secret-report" "$work/container" "$work/db"
+mkdir "$work/source" "$work/secret-report" "$work/container" "$work/db" "$work/image-reports"
 git archive HEAD | tar -x -C "$work/source"
 docker pull "$gitleaks"
 status=0
@@ -35,15 +35,31 @@ docker pull "$trivy"
 docker run --rm --pull=never --security-opt no-new-privileges --cap-drop ALL   --user "$(id -u):$(id -g)" -v "$work/db:/cache" "$trivy" image --cache-dir /cache --download-db-only
 labels=(staged-api staged-postgres staged-nginx)
 images=(saures-stage-api:local saures-stage-postgres:local saures-stage-nginx:local)
-scans=()
+printf '{}\n' >"$output/container-scan-state.json"
+scan_failed=0
 for i in "${!images[@]}"; do
   label=${labels[$i]}
   image=${images[$i]}
-  docker image inspect "$image" --format '{{.Id}}' >"$work/container/$label.id"
+  image_digest=$(docker image inspect "$image" --format '{{.Id}}')
   docker save -o "$work/container/image.tar" "$image"
-  run_local --tmpfs /tmp -v "$work/container:/input:ro" -v "$work/db:/cache"     -v "$output:/output" "$trivy" image --input /input/image.tar --cache-dir /cache       --scanners vuln --skip-db-update --skip-java-db-update --offline-scan       --format json --output "/output/$label.json"
-  jq -e --arg image_id "$(cat "$work/container/$label.id")"     '.Metadata.ImageID == $image_id' "$output/$label.json" >/dev/null
+  report_sha256=
+  if run_local --tmpfs /tmp -v "$work/container:/input:ro" -v "$work/db:/cache" \
+       -v "$work/image-reports:/output" "$trivy" image --input /input/image.tar --cache-dir /cache \
+       --scanners vuln --list-all-pkgs --skip-db-update --skip-java-db-update --offline-scan \
+       --format json --output "/output/$label.json" && [[ -s "$work/image-reports/$label.json" ]]; then
+    mv "$work/image-reports/$label.json" "$output/$label.json"
+    status=completed
+    report_sha256=$(sha256sum "$output/$label.json")
+    report_sha256=${report_sha256%% *}
+  else
+    status=failed
+    scan_failed=1
+  fi
+  jq --arg label "$label" --arg status "$status" --arg image_digest "$image_digest" \
+     --arg report_sha256 "$report_sha256" \
+     '.[$label] = {status:$status, image_digest:$image_digest, report_sha256:$report_sha256}' \
+     "$output/container-scan-state.json" >"$work/scan-state.json"
+  mv "$work/scan-state.json" "$output/container-scan-state.json"
   rm "$work/container/image.tar"
-  scans+=("$output/$label.json")
 done
-python next/tools/supply_chain.py images "$output/container-summary.json" "${scans[@]}"
+exit "$scan_failed"

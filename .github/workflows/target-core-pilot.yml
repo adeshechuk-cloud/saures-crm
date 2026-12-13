@@ -112,6 +112,14 @@ jobs:
       - name: Scan tracked source and built staging images
         timeout-minutes: 9
         run: bash next/tools/supply_chain_scan.sh next/.build-gate/supply-chain
+      - name: Apply container vulnerability qualification policy
+        if: always()
+        run: |
+          evidence=next/.build-gate/supply-chain
+          mkdir -p "$evidence"
+          python next/tools/supply_chain.py images "$evidence/container-summary.json" \
+            --root . --report-dir "$evidence" --scan-state "$evidence/container-scan-state.json" \
+            --exceptions docs/current-qualification/container-exceptions.json
       - name: Save tested web build and server code
         uses: actions/upload-artifact@v4
         with:
