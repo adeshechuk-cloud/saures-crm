@@ -12,14 +12,23 @@ type Trace = {
   requestId: string; route: string; method: string; statusCode: number;
   durationMs: number; database: DatabaseWork;
 };
-const context = new AsyncLocalStorage<DatabaseWork>();
+type RequestContext = { requestId: string; work: DatabaseWork; open: boolean };
+const context = new AsyncLocalStorage<RequestContext>();
+
+// Only the ID generated at our HTTP boundary is trusted. Never accept a
+// caller header as a command correlation ID or use it for authorization.
+export function currentRequestCorrelationId(): string | undefined {
+  const scope = context.getStore();
+  return scope?.open ? scope.requestId : undefined;
+}
 const recentTraces: Trace[] = [];
 
 // Prisma passes only an operation callback. This layer never receives query
 // names, SQL, bind parameters, model names or database error details.
 export async function traceDatabaseOperation<T>(operation: () => Promise<T>): Promise<T> {
-  const work = context.getStore();
-  if (!work) return operation();
+  const scope = context.getStore();
+  if (!scope?.open) return operation();
+  const { work } = scope;
   const started = process.hrtime.bigint();
   work.operations++;
   try {
@@ -72,8 +81,11 @@ export function requestEvidence(request: IncomingMessage, response: ServerRespon
   const requestId = randomUUID();
   const started = process.hrtime.bigint();
   const work: DatabaseWork = { operations: 0, errors: 0, workMicros: 0 };
+  const scope: RequestContext = { requestId, work, open: true };
   response.setHeader('X-Request-Id', requestId);
+  response.once('close', () => { scope.open = false; });
   response.once('finish', () => {
+    scope.open = false;
     const durationMs = Number((process.hrtime.bigint() - started) / 1000000n);
     const { key, route, method } = routeMetric(request);
     const measure = measures.get(key) ?? {
@@ -98,5 +110,5 @@ export function requestEvidence(request: IncomingMessage, response: ServerRespon
       process.stdout.write(JSON.stringify({ event: 'http.request.completed', ...trace }) + '\n');
     }
   });
-  context.run(work, next);
+  context.run(scope, next);
 }

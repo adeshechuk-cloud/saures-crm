@@ -62,18 +62,21 @@ test('transfer repeats retain author, audit and completion event once', async ()
   const f = fixture();
   const preview = await previewTransfer(f.owner, principal, plan);
   assert.equal(preview.count, 2);
-  const outcome = await applyTransfer(f.owner, principal, preview.plan, 'request-1');
+  const correlation = 'c3010000-0000-4000-8000-000000000001';
+  const outcome = await applyTransfer(f.owner, principal, preview.plan, 'request-1', correlation);
   assert.deepEqual(outcome, { status: 'applied', count: 2 });
   assert.deepEqual(await applyTransfer(f.owner, principal, {
     ...preview.plan, items: [...preview.plan.items].reverse(),
-  }, 'request-1'), outcome);
+  }, 'request-1', 'c3010000-0000-4000-8000-000000000002'), outcome);
   assert.deepEqual(f.state().records.map(item => [item.ownerId, item.authorId, item.version]), [
     ['recipient', 'original', 2], ['recipient', 'original', 5],
   ]);
   assert.equal(f.state().audit.length, 1);
   assert.equal(f.state().receipts.size, 1);
+  assert.equal(f.state().audit[0].correlationId, correlation);
   assert.deepEqual(f.state().events, [{
     kind: 'organization.transfer.completed', scope: 'dept-a', domain: 'tasks', previewId: 'preview-a', count: 2,
+    correlationId: correlation,
   }]);
 });
 
@@ -128,4 +131,107 @@ test('receipt write fault rolls back domain writes, audit and outbox', async () 
   assert.equal(f.state().events.length, 0);
   f.controls.failReceipt = false;
   assert.deepEqual(await applyTransfer(f.owner, principal, plan, 'request-1'), { status: 'applied', count: 2 });
+});
+
+test('invalid correlation fails before domain writes', async () => {
+  const f = fixture();
+  await previewTransfer(f.owner, principal, plan);
+  await assert.rejects(applyTransfer(f.owner, principal, plan, 'request-1', 'SYNTHETIC_SECRET'), /correlation ID/);
+  assert.equal(f.state().events.length, 0);
+  assert.equal(f.state().audit.length, 0);
+  assert.equal(f.state().receipts.size, 0);
+});
+
+// Compile the actual HTTP adapter before the full NestJS build, as in the
+// existing local test gate. Reuse the compiled Core sources, not a second implementation.
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+const { EventEmitter, once } = require('node:events');
+const ts = require('typescript');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'saures-request-transfer-'));
+let evidence, applyRequestTransfer;
+try {
+  const api = path.join(work, 'apps/api/src');
+  const core = path.join(work, 'packages/core');
+  fs.mkdirSync(api, { recursive: true });
+  fs.mkdirSync(core, { recursive: true });
+  for (const name of ['organization', 'synthetic-transfer']) {
+    fs.copyFileSync(path.join(__dirname, '../dist/core', name + '.js'), path.join(core, name + '.js'));
+  }
+  for (const name of ['request-evidence', 'request-transfer']) {
+    const source = fs.readFileSync(path.join(__dirname, '../apps/api/src', name + '.ts'), 'utf8');
+    const output = ts.transpileModule(source, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+      reportDiagnostics: true,
+    });
+    assert.deepEqual(output.diagnostics, []);
+    fs.writeFileSync(path.join(api, name + '.js'), output.outputText);
+  }
+  evidence = require(path.join(api, 'request-evidence.js'));
+  ({ applyRequestTransfer } = require(path.join(api, 'request-transfer.js')));
+} finally {
+  fs.rmSync(work, { recursive: true, force: true });
+}
+
+test('real loopback HTTP attempts link server correlation to one synthetic domain event', { timeout: 5000 }, async () => {
+  const f = fixture();
+  await previewTransfer(f.owner, principal, plan);
+  const active = [];
+  const afterFinish = [];
+  const server = http.createServer((request, response) => {
+    request.route = { path: '/api/pilot/synthetic-transfer' };
+    evidence.requestEvidence(request, response, () => {
+      const id = evidence.currentRequestCorrelationId();
+      active.push(id);
+      response.once('finish', () => afterFinish.push(evidence.currentRequestCorrelationId()));
+      evidence.traceDatabaseOperation(() => applyRequestTransfer(f.owner, principal, plan, 'http-key'))
+        .then(result => response.end(JSON.stringify(result)), () => { response.statusCode = 500; response.end(); });
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  try {
+    await once(server, 'listening');
+    const forged = 'c3010000-0000-4000-8000-000000000099';
+    const invoke = () => new Promise((resolve, reject) => {
+      http.request({ method: 'POST', host: '127.0.0.1', port: server.address().port,
+        headers: { 'X-Request-Id': forged, 'X-Correlation-Id': forged } }, response => {
+        let body = '';
+        response.on('data', chunk => body += chunk);
+        response.on('end', () => resolve({ id: response.headers['x-request-id'], status: response.statusCode, body }));
+        response.on('error', reject);
+      }).on('error', reject).end();
+    });
+    const replies = await Promise.all([invoke(), invoke()]);
+    assert(replies.every(reply => reply.status === 200 && JSON.parse(reply.body).status === 'applied'));
+    assert.equal(new Set(active).size, 2);
+    assert(replies.every(reply => active.includes(reply.id) && reply.id !== forged));
+    assert.deepEqual(afterFinish, [undefined, undefined]);
+    assert.equal(f.state().events.length, 1);
+    assert.equal(f.state().receipts.size, 1);
+    assert.equal(f.state().events[0].correlationId, active[0]);
+    assert.equal(f.state().audit[0].correlationId, active[0]);
+    const traces = evidence.requestTraces().recent;
+    assert(active.every(id => traces.some(trace => trace.requestId === id && trace.database.operations === 1)));
+    assert(!JSON.stringify(traces).includes(forged));
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('closed request contexts and out-of-request commands fail closed in the HTTP adapter', async () => {
+  const f = fixture();
+  await previewTransfer(f.owner, principal, plan);
+  const response = new EventEmitter();
+  response.setHeader = () => {};
+  evidence.requestEvidence({ method: 'POST' }, response, () => {
+    assert(evidence.currentRequestCorrelationId());
+    response.emit('close');
+    assert.equal(evidence.currentRequestCorrelationId(), undefined);
+    assert.throws(() => applyRequestTransfer(f.owner, principal, plan, 'closed'), /Active request/);
+  });
+  assert.throws(() => applyRequestTransfer(f.owner, principal, plan, 'outside'), /Active request/);
+  assert.equal(f.state().events.length, 0);
 });

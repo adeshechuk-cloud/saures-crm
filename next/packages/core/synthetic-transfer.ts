@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { prepareTransferBatch, type OwnedRecord } from './organization';
 
 type Domain = 'crm' | 'tasks' | 'projects';
@@ -13,10 +13,11 @@ type Outcome = Applied | Readonly<{ status: 'conflict'; unresolved: readonly str
 type Receipt = Readonly<{ fingerprint: string; result: Applied }>;
 type Audit = Readonly<{
   action: 'responsibility.transfer'; scope: string; actorId: string; previewId: string;
-  from: string; to: string; domain: Domain; count: number;
+  from: string; to: string; domain: Domain; count: number; correlationId: string;
 }>;
 type CompletionEvent = Readonly<{
   kind: 'organization.transfer.completed'; scope: string; domain: Domain; previewId: string; count: number;
+  correlationId: string;
 }>;
 type Tx = Readonly<{
   /** Reload active Auth session and transfer rights. Validate both employees and scope. */
@@ -77,7 +78,15 @@ export async function applyTransfer(
   request: Context,
   selection: Plan,
   idempotencyKey: string,
+  correlationId: string = randomUUID(),
 ): Promise<Outcome> {
+  if (typeof correlationId !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(correlationId)) {
+    throw Error('Invalid transfer correlation ID');
+  }
+  // Diagnostic metadata is not part of the idempotency fingerprint. A new
+  // HTTP attempt must not replace the first committed event's correlation.
+  const correlation = correlationId.toLowerCase();
   const context = { ...request };
   const plan = copyPlan(selection);
   ownerContext(owner, context, plan);
@@ -106,10 +115,11 @@ export async function applyTransfer(
     const audit: Audit = {
       action: 'responsibility.transfer', scope: context.scope, actorId: context.actorId,
       previewId: plan.previewId, from: plan.from, to: plan.to, domain: plan.domain, count: changed.length,
+      correlationId: correlation,
     };
     await tx.commit(changed, audit, {
       kind: 'organization.transfer.completed', scope: context.scope, domain: plan.domain,
-      previewId: plan.previewId, count: changed.length,
+      previewId: plan.previewId, count: changed.length, correlationId: correlation,
     });
     const result: Applied = { status: 'applied', count: changed.length };
     await tx.saveReceipt(context.scope, context.actorId, idempotencyKey, { fingerprint: digest, result });
