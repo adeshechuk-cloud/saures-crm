@@ -147,6 +147,25 @@ def file_digest(path):
         return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 
+def package_index(packages):
+    """Bind Trivy findings to exact package identities, including Debian epoch and release."""
+    indexed = {}
+    if not isinstance(packages, list) or not packages:
+        raise ValueError('INCOMPLETE_PACKAGE_INVENTORY')
+    for package in packages:
+        if not isinstance(package, dict) or not all(
+            text_value(package.get(key)) for key in ('ID', 'Name', 'Version')
+        ):
+            raise ValueError('INCOMPLETE_PACKAGE_INVENTORY')
+        epoch, release = package.get('Epoch', 0), package.get('Release', '')
+        source = package.get('SrcName') or package['Name']
+        if type(epoch) is not int or epoch < 0 or not isinstance(release, str) or not text_value(source):
+            raise ValueError('INVALID_PACKAGE_IDENTITY')
+        version = (f'{epoch}:' if epoch else '') + package['Version'] + (f'-{release}' if release else '')
+        indexed[package['ID'], package['Name'], version] = source
+    return indexed
+
+
 def parse_container_report(report, label, expected_digest=None):
     """Ensure the report describes a fully analyzed image before scoring its CVEs."""
     if not isinstance(report, dict) or report.get('SchemaVersion') != 2 or report.get('ArtifactType') != 'container_image':
@@ -173,11 +192,7 @@ def parse_container_report(report, label, expected_digest=None):
         if (not isinstance(result, dict) or not text_value(result.get('Class'))
                 or not text_value(result.get('Type')) or not text_value(result.get('Target'))):
             raise ValueError('INCOMPLETE_PACKAGE_ANALYSIS')
-        packages = result.get('Packages')
-        if (not isinstance(packages, list) or not packages
-                or any(not isinstance(pkg, dict) or not text_value(pkg.get('Name'))
-                       or not text_value(pkg.get('Version')) for pkg in packages)):
-            raise ValueError('INCOMPLETE_PACKAGE_INVENTORY')
+        packages = package_index(result.get('Packages'))
         vulnerabilities = result.get('Vulnerabilities', [])
         if not isinstance(vulnerabilities, list):
             raise ValueError('INVALID_VULNERABILITY_INVENTORY')
@@ -194,12 +209,18 @@ def parse_container_report(report, label, expected_digest=None):
             if (severity not in SEVERITIES or not isinstance(ident, str) or not VULNERABILITY_ID.fullmatch(ident)
                     or not text_value(name) or not text_value(version) or not isinstance(fixed_version, str)):
                 raise ValueError('INVALID_VULNERABILITY_INVENTORY')
+            package_id = vulnerability.get('PkgID')
+            if not isinstance(package_id, str) or (package_id, name, version) not in packages:
+                raise ValueError('VULNERABILITY_PACKAGE_MISMATCH')
             totals[severity] += 1
             if severity in {'HIGH', 'CRITICAL'}:
                 findings.append({
                     'image': label, 'image_digest': image_digest, 'vulnerability_id': ident,
                     'package': name, 'installed_version': version, 'fixed_version': fixed_version,
                     'severity': severity, 'target': result['Target'], 'package_type': result['Type'],
+                    'source_package': packages[package_id, name, version],
+                    'scanner_status': vulnerability.get('Status'),
+                    'scanner_advisory_url': vulnerability.get('PrimaryURL'),
                 })
     if not IMAGE_ANALYSES[label] <= analyses:
         raise ValueError('REQUIRED_IMAGE_ANALYSIS_MISSING')

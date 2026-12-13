@@ -75,7 +75,7 @@ class VulnerabilityPolicyTests(unittest.TestCase):
                 'Results': [{'Class': 'os-pkgs' if kind == 'os-pkgs' else 'lang-pkgs',
                              'Type': 'debian' if kind == 'os-pkgs' else kind,
                              'Target': 'synthetic target',
-                             'Packages': [{'Name': 'probe', 'Version': '42'}]}
+                             'Packages': [{'ID': 'probe@42', 'Name': 'probe', 'Version': '42'}]}
                             for kind in sorted(analyses, reverse=True)],
             }
             self.write_report(image)
@@ -86,8 +86,12 @@ class VulnerabilityPolicyTests(unittest.TestCase):
         self.states[image] = {'status': 'completed', 'image_digest': self.digest, 'report_sha256': file_digest(path)}
 
     def finding(self, ident='CVE-2030-4242', version='42', package='probe', severity='CRITICAL'):
-        self.reports['staged-api']['Results'][0]['Vulnerabilities'] = [{
-            'Severity': severity, 'VulnerabilityID': ident, 'PkgName': package, 'InstalledVersion': version,
+        result = self.reports['staged-api']['Results'][0]
+        package_id = f'{package}@{version}'
+        result['Packages'] = [{'ID': package_id, 'Name': package, 'Version': version}]
+        result['Vulnerabilities'] = [{
+            'Severity': severity, 'VulnerabilityID': ident, 'PkgID': package_id,
+            'PkgName': package, 'InstalledVersion': version, 'Status': 'affected',
         }]
         self.write_report('staged-api')
 
@@ -190,6 +194,28 @@ class VulnerabilityPolicyTests(unittest.TestCase):
         self.assertEqual(report['scan_execution'], 'COMPLETED')
         self.assertEqual(report['report_integrity'], 'INVALID')
         self.assertEqual(report['errors'][0]['problem'], 'INCOMPLETE_PACKAGE_INVENTORY')
+
+    def test_finding_version_must_correspond_to_package_inventory(self):
+        self.finding()
+        report = self.reports['staged-api']['Results'][0]
+        report['Packages'][0].update({'Epoch': 1, 'Release': '2', 'SrcName': 'synthetic-source'})
+        report['Vulnerabilities'][0]['InstalledVersion'] = '1:42-2'
+        self.write_report('staged-api')
+        assessed = self.assess()[1]
+        self.assertEqual(assessed['report_integrity'], 'VERIFIED')
+        finding = assessed['images'][0]['findings'][0]
+        self.assertEqual(finding['source_package'], 'synthetic-source')
+        self.assertEqual(finding['scanner_status'], 'affected')
+
+        for changes in ({'InstalledVersion': '1:42-3'}, {'PkgID': 'different-package-id'}):
+            with self.subTest(changes=changes):
+                original = report['Vulnerabilities'][0].copy()
+                report['Vulnerabilities'][0].update(changes)
+                self.write_report('staged-api')
+                qualified, assessed = self.assess()
+                self.assertFalse(qualified)
+                self.assertEqual(assessed['errors'][0]['problem'], 'VULNERABILITY_PACKAGE_MISMATCH')
+                report['Vulnerabilities'][0] = original
 
     def test_report_image_mismatch_and_post_scan_substitution(self):
         self.reports['staged-api']['Metadata']['ImageID'] = 'sha256:' + 'c' * 64
