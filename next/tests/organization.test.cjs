@@ -67,3 +67,19 @@ test('dictionary revision retains stable identity and produces auditable version
   assert.throws(() => reviseDictionaryEntry(current, 2, { ...current, name: ' ' }, audit), /Invalid/);
   assert.throws(() => reviseDictionaryEntry(current, 2, current, { ...audit, actorId: '' }), /Invalid/);
 });
+
+test('staff directory preserves position history and projects no unapproved fields', () => {
+  const { projectEmployeeDirectory } = require('../dist/core/organization.js');
+  const member = {
+    id: 'member', displayName: 'Synthetic employee', departmentId: 'child',
+    positionId: 'lead', positionVersion: 1, active: true, privateContact: 'hidden',
+  };
+  const history = [{ id: 'lead', version: 1, name: 'Original title' }, { id: 'lead', version: 2, name: 'New title' }];
+  const employees = [member, { ...member, id: 'other' }, { ...member, id: 'archived', active: false }];
+  assert.deepEqual(projectEmployeeDirectory(employees, history, new Set(['member', 'archived'])), [
+    { id: 'member', displayName: 'Synthetic employee', departmentId: 'child', position: 'Original title' },
+  ]);
+  assert.deepEqual(projectEmployeeDirectory(employees, [], new Set()), []);
+  assert.throws(() => projectEmployeeDirectory(employees, history.slice(1), new Set(['member'])), /Missing/);
+  assert.throws(() => projectEmployeeDirectory(employees, [...history, history[0]], new Set(['member'])), /Duplicate/);
+});

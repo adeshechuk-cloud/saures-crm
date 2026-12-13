@@ -127,3 +127,31 @@ export function reviseDictionaryEntry(
     },
   };
 }
+
+type DirectoryEmployee = Readonly<{
+  id: string;
+  displayName: string;
+  departmentId: string;
+  positionId: string;
+  positionVersion: number;
+  active: boolean;
+}>;
+
+/** Projects only employee IDs and position revisions authorized by the caller's Security boundary. */
+export function projectEmployeeDirectory(
+  employees: readonly DirectoryEmployee[],
+  positionHistory: readonly Pick<DictionaryEntry, 'id' | 'version' | 'name'>[],
+  visibleIds: ReadonlySet<string>,
+) {
+  const positions = new Map<string, string>();
+  for (const position of positionHistory) {
+    const key = JSON.stringify([position.id, position.version]);
+    if (positions.has(key)) throw Error('Duplicate position revision');
+    positions.set(key, position.name);
+  }
+  return employees.filter(employee => employee.active && visibleIds.has(employee.id)).map(employee => {
+    const position = positions.get(JSON.stringify([employee.positionId, employee.positionVersion]));
+    if (position === undefined) throw Error('Missing employee position revision');
+    return { id: employee.id, displayName: employee.displayName, departmentId: employee.departmentId, position };
+  });
+}
