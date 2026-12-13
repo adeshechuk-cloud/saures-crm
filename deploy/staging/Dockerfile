@@ -37,20 +37,19 @@ RUN ! command -v npm \
 USER 1000:1000
 CMD ["node", "start-api.cjs"]
 
-# Rebuild the PostgreSQL entrypoint's existing privilege-drop helper with a
-# patched stable Go toolchain. Keep the upstream 1.19 source and checksum.
+# Pin gosu's upstream commit and signed module checksum. Installing the
+# versioned module retains its identity in Go build information for Trivy.
 FROM golang:1.26-trixie@sha256:d4ca7b1da911392371dfaa6475e733b7a6426da36ab8d28ccc7b0899c8191cf9 AS gosu_build
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
 WORKDIR /src
-RUN curl --fail --silent --show-error --location \
-      https://codeload.github.com/tianon/gosu/tar.gz/6456aaa0f3c854d199d0f037f068eb97515b7513 \
-      --output /tmp/gosu.tar.gz \
-    && printf '%s  %s\n' '33d7537d588ea49458b9509bcf4554bdf5ceacc66da71e5caa1058ea3b689c3b' /tmp/gosu.tar.gz | sha256sum --check --strict \
-    && tar -xzf /tmp/gosu.tar.gz --strip-components=1 \
-    && go mod download \
-    && go mod verify \
-    && go build -mod=readonly -buildvcs=false -trimpath -o /go/bin/gosu . \
-    && go version -m /go/bin/gosu | grep -F 'go1.26.12'
+RUN set -eu; \
+    module=github.com/tianon/gosu@v0.0.0-20250923190938-6456aaa0f3c8; \
+    go mod download -json "$module" > /tmp/gosu-module.json; \
+    grep -F '"Sum": "h1:HIpXk5mGBQGfOqcaBbRT4Vnss8NPICnMGlD5xTlPBdQ="' /tmp/gosu-module.json; \
+    go install -trimpath "$module"; \
+    go version -m /go/bin/gosu > /tmp/gosu-build-info; \
+    grep -F 'go1.26.12' /tmp/gosu-build-info; \
+    grep -F 'v0.0.0-20250923190938-6456aaa0f3c8' /tmp/gosu-build-info
 
 FROM postgres:16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS db
 COPY --from=gosu_build /go/bin/gosu /usr/local/bin/gosu
