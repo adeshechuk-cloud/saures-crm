@@ -233,6 +233,13 @@ class BreakGlassChecks:
         args, rejected_handoff = self.restore_args('wrong-authentication', one)
         self.cli(EXECUTOR, 'restore', *args, password=self.identity_passwords[OPERATOR], expected=1)
         self.secret_values += self.handoff_secrets(rejected_handoff)
+        self.query(f'REVOKE saures_auth_recovery_reviewer FROM {REVIEWER};')
+        args, revoked_handoff = self.restore_args('revoked-reviewer', one)
+        self.cli(EXECUTOR, 'restore', *args, expected=1)
+        self.secret_values += self.handoff_secrets(revoked_handoff)
+        assert self.query(f"SELECT count(*) FROM saures_pilot.users WHERE active=1 AND id={TARGET};") == '0'
+        assert self.query(f"SELECT consumed_at IS NULL FROM saures_pilot.pilot_break_glass_grants WHERE id='{one[2]}';") == 't'
+        self.query(f'GRANT saures_auth_recovery_reviewer TO {REVIEWER};')
         self.incomplete(one, kill_cli=True)
         self.incomplete(one, kill_cli=False)
         winner, handoff, executor = self.race(one, two)
@@ -263,6 +270,7 @@ class BreakGlassChecks:
         rejected = [
             reason for reason, message in (
                 ('unreconciled', 'Break Glass issuance rejected'),
+                ('reviewer-revoked', 'Break Glass reviewer admission rejected'),
                 ('expired', 'Break Glass permit rejected'),
                 ('late-or-repeat', 'Break Glass already closed'),
                 ('direct-sql', 'permission denied for function consume_break_glass'),
@@ -270,7 +278,7 @@ class BreakGlassChecks:
                 ('cli-crash', 'Break Glass CLI crash observed before commit'),
             ) if message in runtime_log
         ]
-        assert len(rejected) == 6
+        assert len(rejected) == 7
         export = self.root / 'audit-export.json'
         record = {'accepted': accepted, 'rejected_observed_categories': rejected,
                   'cli_records': [json.loads(line) for chunk in self.cli_responses for line in chunk.splitlines()]}

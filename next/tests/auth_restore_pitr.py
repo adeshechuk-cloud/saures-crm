@@ -15,6 +15,7 @@ MIGRATIONS = (
     'schema.sql', 'core.sql', 'auth-dev/001_security_challenges.sql',
     'auth-dev/002_rate_limits.sql', 'auth-dev/003_restore_fence.sql',
     'auth-dev/004_break_glass.sql', 'auth-dev/005_break_glass_executor.sql',
+    'auth-dev/006_break_glass_reviewer_admission.sql',
 )
 ENCRYPT_FACTOR = """
 const {createCipheriv,randomBytes}=require('node:crypto');
