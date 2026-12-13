@@ -1,9 +1,7 @@
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node_runtime
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl && rm -rf /var/lib/apt/lists/*
-
-FROM node_runtime AS builder
+# Stage keeps build tooling out of the API runtime. All bases are stable releases.
+FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS builder
 WORKDIR /build/next
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl python3 && rm -rf /var/lib/apt/lists/*
 COPY next/package.json next/package-lock.json /build/next/
 RUN npm ci --no-audit --no-fund
 COPY next/apps ./apps
@@ -21,16 +19,47 @@ RUN DATABASE_URL='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_dem
     && mv /build/generated-prisma node_modules/.prisma \
     && node -e 'new (require("@prisma/client").PrismaClient)()'
 
-FROM node_runtime AS api
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS api
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates libatomic1 libstdc++6 openssl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY --from=builder /build/next/dist ./dist
 COPY --from=builder /build/next/node_modules ./node_modules
 COPY deploy/staging/start-api.cjs .
+RUN ! command -v npm \
+    && ! command -v npx \
+    && ! command -v yarn \
+    && ! command -v gcc \
+    && node -e 'new (require("@prisma/client").PrismaClient)()'
 USER 1000:1000
 CMD ["node", "start-api.cjs"]
 
-FROM postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS db
-RUN install -d -o postgres -g postgres -m 700 /archive /archive/base
+# Rebuild the PostgreSQL entrypoint's existing privilege-drop helper with a
+# patched stable Go toolchain. Keep the upstream 1.19 source and checksum.
+FROM golang:1.26-trixie@sha256:d4ca7b1da911392371dfaa6475e733b7a6426da36ab8d28ccc7b0899c8191cf9 AS gosu_build
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
+WORKDIR /src
+RUN curl --fail --silent --show-error --location \
+      https://codeload.github.com/tianon/gosu/tar.gz/6456aaa0f3c854d199d0f037f068eb97515b7513 \
+      --output /tmp/gosu.tar.gz \
+    && printf '%s  %s\n' '33d7537d588ea49458b9509bcf4554bdf5ceacc66da71e5caa1058ea3b689c3b' /tmp/gosu.tar.gz | sha256sum --check --strict \
+    && tar -xzf /tmp/gosu.tar.gz --strip-components=1 \
+    && go mod download \
+    && go mod verify \
+    && go build -mod=readonly -buildvcs=false -trimpath -o /go/bin/gosu . \
+    && go version -m /go/bin/gosu | grep -F 'go1.26.12'
+
+FROM postgres:16-trixie@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a AS db
+COPY --from=gosu_build /go/bin/gosu /usr/local/bin/gosu
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && postgres --version | grep -E '^postgres \(PostgreSQL\) 16[.]' \
+    && test "$(gosu postgres id -un)" = postgres \
+    && install -d -o postgres -g postgres -m 700 /archive /archive/base
 COPY --from=builder --chmod=0444 /build/demo.sql /opt/saures/demo.sql
 COPY --from=builder --chmod=0444 /build/core-stage.sql /opt/saures/core-stage.sql
 COPY --chmod=0444 next/migration/core-dev-ops/fence_restore.sql /opt/saures/fence-restore.sql
@@ -39,3 +68,11 @@ COPY --chmod=755 deploy/staging/core-migrate.sh /usr/local/bin/saures-core-migra
 COPY --chmod=755 deploy/staging/init-db.sh /docker-entrypoint-initdb.d/10-saures-staging.sh
 COPY --chmod=755 deploy/staging/archive-wal.sh /usr/local/bin/saures-archive-wal
 COPY --chmod=755 deploy/staging/base-backup.sh /usr/local/bin/saures-base-backup
+
+# Use Alpine's signed main package. The project configuration does not
+# load the optional modules or entrypoint scripts from the upstream bundle.
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS nginx
+RUN apk upgrade --no-cache \
+    && apk add --no-cache 'nginx>=1.30.7-r0' \
+    && nginx -V 2>&1 | grep -F -- --with-http_ssl_module
+USER 101:101

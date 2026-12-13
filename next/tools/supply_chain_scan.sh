@@ -33,9 +33,8 @@ docker pull "$trivy"
 # Only the vulnerability database download has networking. It sees no checkout
 # or image archive. Scans use a locally pinned tool and isolated image inputs.
 docker run --rm --pull=never --security-opt no-new-privileges --cap-drop ALL   --user "$(id -u):$(id -g)" -v "$work/db:/cache" "$trivy" image --cache-dir /cache --download-db-only
-nginx=$(SAURES_STAGE_SECRETS="$work" docker compose -f deploy/staging/compose.yaml config --images | grep '^nginxinc/nginx-unprivileged:')
 labels=(staged-api staged-postgres staged-nginx)
-images=(saures-stage-api:local saures-stage-postgres:local "$nginx")
+images=(saures-stage-api:local saures-stage-postgres:local saures-stage-nginx:local)
 scans=()
 for i in "${!images[@]}"; do
   label=${labels[$i]}
