@@ -21,3 +21,18 @@
 Точный SHA `0ab3c89226b7056113b07aefe4527d7f50340c5e`, tree `bb3f3f12aac1c744f95f986ffa47b02814c30672`, GitHub Actions 48954024845. Из проверенного ZIP `16608107216` извлечён `closed-staging-check.log`. На одноразовом Docker runner API работал на внутренних сетях. Проверка подтвердила отсутствие внешних маршрутов IPv4/IPv6, отказ публичного DNS и запрещённой внешней TCP-связи, отказ конфигураций OpenAI, GPT, n8n и generic HTTP. Swagger и OpenAPI закрыты на внешней границе Nginx, собственный OpenAPI сохранён в API. Результаты подтверждают синтетический контур с loopback-релеем. Целевой firewall, изоляция сервисов хоста и метаданных, DNS и proxy-политика разрешённой инфраструктуры, а также внешняя конфигурация n8n остаются открытыми.
 
 [Архив runner](current-qualification/archives/0ab3c89/16608107216.zip) · [Манифест](current-qualification/evidence-0ab3c89.json)
+
+## Проверка входного состояния 13 декабря 2026 года
+
+Код `9e10ca3cae01f1ac423e85b959f38c8ecd290fe5`, сохранённый HEAD `d6ae8db`, GitHub Actions 49062417848. Сохранённые ZIP сверены с манифестом. Факты по целевому firewall отдельно открыты.
+
+| Область | Наблюдение |
+|---|---|
+| Исходники | `node --test next/tests/runtime-boundaries.test.cjs` прошёл. Проверены прямой исходящий HTTP, запрещённые адаптеры и допустимые обращения браузера к CRM API. |
+| SDK и lockfile | Разбор `next/package-lock.json` дал 231 запись, совпадений по названиям OpenAI/ChatGPT/Azure OpenAI SDK нет. Сканирование lockfile по имени не устанавливает поведение всех его зависимостей. |
+| Env | Сверены запреты в `next/packages/core/runtime-policy.ts` и синтетические пробы `deploy/staging/check-stage.sh`. Значения конфигурации не выгружались. |
+| Workflows и Docker | Поиск имён интеграций через `rg -il` в workflows и staging нашёл проверки политики в `check-stage.sh`. В сохранённом Docker-прогоне Core обработал внутреннее событие, внешнее осталось pending. |
+| Сеть | `unzip -p .../16654611329.zip closed-staging-check.log` подтвердил синтетические проверки закрытого Docker-контура, TLS и egress. Целевой DNS, proxy, firewall и cloud metadata требуют стенда E1. |
+| Generic HTTP и n8n | Синтетические запреты активны. Настройки отдельных экземпляров, разрешённые направления и изоляция исполнения остаются предметом этапных испытаний. |
+
+[Проверенный архив CI](current-qualification/archives/9e10ca3/16654611329.zip) · [Манифест](current-qualification/evidence-9e10ca3.json)
