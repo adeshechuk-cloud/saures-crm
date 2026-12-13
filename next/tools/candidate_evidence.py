@@ -253,7 +253,7 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         WORKFLOW, '.github/workflows/target-core-pilot.yml',
         '.github/workflows/pilot-backup-restore.yml', 'next/tools/build_gate.py',
         'next/tools/gate_policy.py', 'next/tools/candidate_evidence.py',
-        'next/tools/spec_trace.py',
+        'next/tools/spec_trace.py', 'next/tools/supply_chain.py', 'next/tools/supply_chain_scan.sh',
     }
     verification_paths.update(command('git', 'ls-files', 'next/tests', 'tests', 'deploy/staging').splitlines())
     verification_files = {path: digest(path) for path in sorted(verification_paths)}
