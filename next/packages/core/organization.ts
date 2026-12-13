@@ -69,7 +69,7 @@ export function nextAdministrationVersion(current: number, expected: number): nu
   return current + 1;
 }
 
-type OwnedRecord = Readonly<{
+export type OwnedRecord = Readonly<{
   id: string;
   ownerId: string;
   authorId: string;
