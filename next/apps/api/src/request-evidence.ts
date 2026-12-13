@@ -1,19 +1,63 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-export function requestEvidence(_request: IncomingMessage, response: ServerResponse, next: () => void) {
-  const requestId = randomUUID();
-  response.setHeader('X-Request-Id', requestId);
-  if (process.env.SAURES_PILOT_HTTP_LOG === '1') {
-    const started = process.hrtime.bigint();
-    response.once('finish', () => {
-      process.stdout.write(JSON.stringify({
-        event: 'http.request.completed',
-        requestId,
-        statusCode: response.statusCode,
-        durationMs: Number((process.hrtime.bigint() - started) / 1000000n),
-      }) + '\n');
-    });
+const buckets = [10, 50, 100, 250, 500, 1000, 5000];
+const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+const routeLimit = 128;
+const fallback = 'OTHER';
+const measures = new Map<string, {
+  route: string;
+  method: string;
+  requests: number;
+  clientErrors: number;
+  serverErrors: number;
+  latencyCount: number[];
+}>();
+
+function routeMetric(request: IncomingMessage & { route?: { path?: unknown } }) {
+  // Express supplies route.path from the registered handler. Neither req.url
+  // nor inherited request IDs are suitable for persistent telemetry.
+  const path = request.route?.path;
+  const method = methods.has(request.method ?? '') ? request.method! : fallback;
+  if (typeof path === 'string' && /^\/api\/(pilot|v1)\/[a-zA-Z0-9_:\-/]{1,100}$/.test(path)) {
+    const key = method + ' ' + path;
+    if (measures.size < routeLimit || measures.has(key)) return { key, route: path, method };
   }
+  return { key: fallback, route: fallback, method: fallback };
+}
+
+export function requestMetrics() {
+  return {
+    latencyUpperBoundsMs: [...buckets],
+    groupLimit: routeLimit + 1,
+    routes: Array.from(measures.values(), measure => ({ ...measure, latencyCount: [...measure.latencyCount] })),
+  };
+}
+
+export function requestEvidence(request: IncomingMessage, response: ServerResponse, next: () => void) {
+  const requestId = randomUUID();
+  const started = process.hrtime.bigint();
+  response.setHeader('X-Request-Id', requestId);
+  response.once('finish', () => {
+    const durationMs = Number((process.hrtime.bigint() - started) / 1000000n);
+    const { key, route, method } = routeMetric(request);
+    const measure = measures.get(key) ?? {
+      route, method, requests: 0, clientErrors: 0, serverErrors: 0,
+      latencyCount: Array.from({ length: buckets.length + 1 }, () => 0),
+    };
+    const bucket = buckets.findIndex(upper => durationMs <= upper);
+    measure.latencyCount[bucket < 0 ? buckets.length : bucket]++;
+    measure.requests++;
+    if (response.statusCode >= 500) measure.serverErrors++;
+    else if (response.statusCode >= 400) measure.clientErrors++;
+    measures.set(key, measure);
+
+    if (process.env.SAURES_PILOT_HTTP_LOG === '1') {
+      process.stdout.write(JSON.stringify({
+        event: 'http.request.completed', requestId, route, method,
+        statusCode: response.statusCode, durationMs,
+      }) + '\n');
+    }
+  });
   next();
 }

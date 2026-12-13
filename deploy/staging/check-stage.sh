@@ -155,6 +155,6 @@ if [ "${SAURES_STAGE_CORE_WORKER:-0}" = 1 ]; then
   [ "$(web -o /dev/null -w '%{http_code}' "$url/api/v1/admin/core")" = 401 ]
   printf 'Authorization: Bearer %s\n' "$stage_token" |
     web --fail -H @- "$url/api/v1/admin/core" |
-    python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["queue"]["state"]=="polling" and any(v["state"]=="done" and v["events"]>=1 for v in r["queue"]["counts"]); assert r["featureFlags"]["externalDispatch"] is False'
+    python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["queue"]["state"]=="polling" and any(v["state"]=="done" and v["events"]>=1 for v in r["queue"]["counts"]); assert r["featureFlags"]["externalDispatch"] is False; assert r["monitoring"]["postgres"]["connections"] > 0 and r["monitoring"]["process"]["rssBytes"] > 0 and r["monitoring"]["http"]["routes"]'
 fi
 printf '%s\n' 'Closed staging TLS, React, API, Swagger, PostgreSQL ACL and egress checks passed'

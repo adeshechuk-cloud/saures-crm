@@ -100,15 +100,30 @@ assert.equal((await fetch(diagnosticsUrl)).status, 401);
 for (const token of [manager, viewer]) {
   assert.equal((await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer '+token}})).status, 403);
 }
+const telemetryFixture = 'DEMO-UNTRUSTED-REQUEST-FIXTURE';
+const unmatched = await fetch(platform + 'no-handler-' + telemetryFixture + '?token=' + telemetryFixture,
+  {headers:{'X-Request-Id':telemetryFixture}});
+assert.equal(unmatched.status, 404);
+assert.notEqual(unmatched.headers.get('x-request-id'), telemetryFixture);
 const diagnostics = await fetch(diagnosticsUrl, {headers:{Authorization:'Bearer '+admin}});
 assert.equal(diagnostics.status, 200);
 assert.match(diagnostics.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
-assert.deepEqual(await diagnostics.json(), {
+const {monitoring, ...coreDiagnostics} = await diagnostics.json();
+assert.deepEqual(coreDiagnostics, {
   queue:{state:'disabled',counts:null},
   scope:'synthetic-core',
   dependencyOrder:['database','health','auth','core-diagnostics'],
   featureFlags:{liveModelTransport:false,genericHttpTransport:false,externalDispatch:false},
 });
+assert(monitoring.postgres.connections > 0);
+assert(monitoring.postgres.visibleLockWaits >= 0);
+assert(monitoring.process.rssBytes > 0);
+const summaryMetric = monitoring.http.routes.find(row => row.route === '/api/pilot/summary' && row.method === 'GET');
+assert(summaryMetric.requests > 0);
+assert.equal(summaryMetric.latencyCount.reduce((sum, count) => sum + count), summaryMetric.requests);
+assert(monitoring.http.routes.length <= monitoring.http.groupLimit);
+assert(monitoring.http.routes.some(row => row.route === 'OTHER' && row.clientErrors > 0));
+assert(!JSON.stringify(monitoring).includes(telemetryFixture));
 const {dependencyOrder} = await import('../dist/api/apps/api/src/core-diagnostics.js');
 for (const [manifests, reason] of [
   [[{id:'one',dependsOn:['missing']}], /Missing/],

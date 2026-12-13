@@ -2,6 +2,7 @@ import { Controller, ForbiddenException, Get, Req, UseGuards } from '@nestjs/com
 import { Database } from './db';
 import { OutboxLifecycle } from './outbox-lifecycle';
 import { AuthGuard, Request } from './auth';
+import { requestMetrics } from './request-evidence';
 import { CORE_DIAGNOSTICS, VERSIONED_API } from './openapi';
 
 type Manifest = Readonly<{
@@ -55,8 +56,31 @@ export class CoreDiagnosticsController {
         // Queue details can be unavailable during database recovery.
       }
     }
+    let postgres: {
+      connections: number; visibleLockWaits: number; deadlocks: string; rollbacks: string;
+    } | null = null;
+    try {
+      const [row] = await this.db.$queryRaw<NonNullable<typeof postgres>[]>`
+        SELECT numbackends AS connections, deadlocks::text AS deadlocks, xact_rollback::text AS rollbacks,
+          (SELECT count(*)::integer FROM pg_stat_activity
+           WHERE datname=current_database() AND wait_event_type='Lock') AS "visibleLockWaits"
+        FROM pg_stat_database WHERE datname=current_database()`;
+      postgres = row ?? null;
+    } catch {
+      // Observability is best effort. An unavailable view is not a zero gauge.
+    }
+    const memory = process.memoryUsage();
+    const cpu = process.cpuUsage();
     return {
       queue: {state, counts},
+      monitoring: {
+        http: requestMetrics(),
+        postgres,
+        process: {
+          rssBytes: memory.rss, heapUsedBytes: memory.heapUsed,
+          cpuUserMicros: cpu.user, cpuSystemMicros: cpu.system,
+        },
+      },
       scope: 'synthetic-core',
       dependencyOrder: order,
       featureFlags: {

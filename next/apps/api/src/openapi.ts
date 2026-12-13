@@ -39,6 +39,10 @@ const document = {
                   required: ['scope', 'dependencyOrder', 'featureFlags', 'queue'],
                   properties: {
                     scope: { type: 'string', enum: ['synthetic-core'] },
+                    monitoring: {
+                      type: 'object',
+                      description: 'Агрегаты процесса, HTTP и PostgreSQL без входных данных запросов',
+                    },
                     queue: {
                       type: 'object', required: ['state', 'counts'],
                       properties: {
