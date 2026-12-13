@@ -24,13 +24,13 @@ WORKER = '10000000-0000-4000-8000-000000000033'
 SENTINEL = 'SYNTHETIC_PAYLOAD_MUST_NOT_BE_LOGGED'
 
 
-def until(predicate, seconds=12):
+def until(predicate, seconds=12, interval=.05):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         value = predicate()
         if value:
             return value
-        time.sleep(.05)
+        time.sleep(interval)
     raise AssertionError('Condition did not become true before deadline')
 
 
@@ -241,7 +241,10 @@ def test_replica_and_backoff():
             until(lambda: http(PORT, READY)[0] == 503)
         finally:
             admin("ALTER DATABASE saures_demo ALLOW_CONNECTIONS true;")
-        until(lambda: http(PORT, READY)[0] == 200)
+        check('SELECT 1;', '1')
+        # Avoid a backlog of health requests on both Prisma pools while they
+        # reconnect to the reopened database. Keep the same recovery deadline.
+        until(lambda: http(PORT, READY)[0] == 200, interval=.25)
         recovered = enqueue()
         until(lambda: state(recovered, 'done'))
         effect(recovered, 1)
