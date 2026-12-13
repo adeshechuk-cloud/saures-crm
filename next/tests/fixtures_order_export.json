@@ -1,0 +1,23 @@
+[
+  {"status":"=SYNTHETIC & \"VALUE\"","csv_status":"'=SYNTHETIC & \"VALUE\""},
+  {"status":"+SYNTHETIC","csv_status":"'+SYNTHETIC"},
+  {"status":"-SYNTHETIC","csv_status":"'-SYNTHETIC"},
+  {"status":"@SYNTHETIC","csv_status":"'@SYNTHETIC"},
+  {"status":"\tSYNTHETIC","csv_status":"'\tSYNTHETIC"},
+  {"status":"\rSYNTHETIC","csv_status":"'\rSYNTHETIC"},
+  {"status":"\nSYNTHETIC","csv_status":"'\nSYNTHETIC"},
+  {"status":"\r\nSYNTHETIC","csv_status":"'\r\nSYNTHETIC"},
+  {"status":" \tSYNTHETIC","csv_status":"' \tSYNTHETIC"},
+  {"status":"  =SYNTHETIC","csv_status":"'  =SYNTHETIC"},
+  {"status":"\u00a0+SYNTHETIC","csv_status":"'\u00a0+SYNTHETIC"},
+  {"status":"\u200b-SYNTHETIC","csv_status":"'\u200b-SYNTHETIC"},
+  {"status":"\ufeff@SYNTHETIC","csv_status":"'\ufeff@SYNTHETIC"},
+  {"status":"＝SYNTHETIC","csv_status":"'＝SYNTHETIC"},
+  {"status":"＋SYNTHETIC","csv_status":"'＋SYNTHETIC"},
+  {"status":"－SYNTHETIC","csv_status":"'－SYNTHETIC"},
+  {"status":"＠SYNTHETIC","csv_status":"'＠SYNTHETIC"},
+  {"status":"\"SYNTHETIC,\"; <данные>","csv_status":"\"SYNTHETIC,\"; <данные>"},
+  {"status":",=SYNTHETIC","csv_status":",=SYNTHETIC"},
+  {"status":";@SYNTHETIC","csv_status":";@SYNTHETIC"},
+  {"status":"  обычный текст","csv_status":"  обычный текст"}
+]

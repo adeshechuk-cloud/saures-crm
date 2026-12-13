@@ -40,6 +40,7 @@ def preflight():
     return {'tools':tools,'node_version':version,'python_version':sys.version.split()[0],
       'missing_direct_dependencies':[name for name in deps if not (NEXT/'node_modules'/name/'package.json').is_file()],
       'package_lock':(NEXT/'package-lock.json').is_file(),'playwright':importlib.util.find_spec('playwright') is not None,
+      'openpyxl':importlib.util.find_spec('openpyxl') is not None,
       'full_gate_executed':False}
 
 def check_fresh(output):
@@ -142,6 +143,7 @@ def execute(mode,install, *, pitr=False):
         password=demo_database(env.get('DATABASE_URL',''))
         if not check['tools']['psql']:raise GateError('psql is required for full gate')
         if mode=='full' and not check['playwright']:raise GateError('Install Python playwright and Chromium before full gate')
+        if mode=='full' and not check['openpyxl']:raise GateError('Install openpyxl from requirements-test-local.txt before full gate')
         ensure_free_port()
     else: env['DATABASE_URL']='postgresql://saures_demo:build-only@127.0.0.1:55432/saures_demo?schema=saures_pilot'
     env.update(SAURES_PILOT_DEMO='1',SAURES_PILOT_WEB='1',SAURES_OLLAMA_ENABLED='0',SAURES_PILOT_DOCS='1' if mode=='full' else '0', SAURES_SYNTHETIC_OUTBOX='0', SAURES_SYNTHETIC_AUTH='0', SAURES_PILOT_PORT='8790')

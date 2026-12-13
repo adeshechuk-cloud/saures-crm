@@ -35,7 +35,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-16 postgresql-client-16 ffmpeg socat
           echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-          python -m pip install playwright==1.57.0
+          python -m pip install -r requirements-test-local.txt
           python -m playwright install --with-deps chromium
       - name: Run full gate (includes workspace-smoke and all other API suites)
         env:

@@ -1,11 +1,15 @@
 // Synthetic PostgreSQL and genuine pilot API. The export grant is scoped to this
 // test process; the HTTP API remains disabled with the default configuration.
 import assert from 'node:assert/strict';
-import {strFromU8,unzipSync} from 'fflate';
+import {execFileSync} from 'node:child_process';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {AuthGuard} from '../dist/api/apps/api/src/auth.js';
 import {lockCredentialAccounts} from '../dist/api/apps/api/src/auth-challenges.js';
 import {Database} from '../dist/api/apps/api/src/db.js';
-import {OrderExportController,serializeOrderExport} from '../dist/api/apps/api/src/order-export.js';
+import {OrderExportController} from '../dist/api/apps/api/src/order-export.js';
 
 const base='http://127.0.0.1:8790/api/pilot/';
 async function call(path, token, expected=200, body){
@@ -63,6 +67,8 @@ await call('exports/orders',admin,403);
 const db=new Database();
 await db.onModuleInit();
 let viewerOrder;
+const exportFixtures=[];
+let exportDirectory;
 const secret='DEMO HIDDEN DELIVERY FIELD';
 try{
  const guard=new AuthGuard(db);
@@ -88,38 +94,45 @@ try{
  assert.deepEqual(await call('orders?q=hidden-viewer-probe',viewer),[]);
  assert.equal((await call('orders/'+viewerOrder.id,admin)).order.address,secret);
 
+ process.env.SAURES_SYNTHETIC_EXPORT_USER_ID=String(restricted.actor.id);
+ await assert.rejects(()=>controller.orders(restricted,{format:'xlsx'}),{status:403});
  process.env.SAURES_SYNTHETIC_EXPORT_USER_ID=String(explicit.actor.id);
  await assert.rejects(()=>controller.orders(restricted,{format:'csv'}),{status:403});
  await assert.rejects(()=>controller.orders(explicit,{format:'csv',owner_id:'2'}),{status:400});
+
+ const cases=JSON.parse(await readFile(new URL('./fixtures_order_export.json',import.meta.url),'utf8'));
+ for(const [index,fixture] of cases.entries()){
+  const {id,created,total}=await db.order.create({data:{
+   ...(index===0?{id:9007199254740993n}:{}),
+   client_id:BigInt(ownClient.id),owner_id:explicit.actor.id,source:'fixture-order-export',
+   external_id:'order-export-fixture-'+index,status:fixture.status,payment:secret,shipping:secret,
+   delivery_fee:17n,total:9007199254740993n,created:'2026-12-12',address:secret,notes:secret,
+  },select:{id:true,created:true,total:true}});
+  exportFixtures.push({...fixture,id:String(id),created,total:String(total)});
+ }
  const countBefore=await db.pilotAudit.count();
  async function bytes(format){
   const file=await controller.orders(explicit,{format});
   assert.equal(file.getHeaders().disposition,'attachment; filename="orders.'+format+'"');
   const chunks=[];
   for await(const chunk of file.getStream())chunks.push(chunk);
-  return Buffer.concat(chunks);
+  const data=Buffer.concat(chunks);
+  assert.equal(file.getHeaders().length,data.length);
+  return data;
  }
- const csv=(await bytes('csv')).toString('utf8');
- assert.equal(csv.split('\r\n')[0],'"id","status","created","total_kopeks"');
- assert(csv.split('\r\n').some(row=>row.startsWith('"'+privateOrder.id+'",')));
- assert(!csv.split('\r\n').some(row=>row.startsWith('"'+ownOrder.id+'",')));
- for(const value of [secret,'external_id','payment','client_id','address','delivery_fee'])assert(!csv.includes(value));
-
- const xlsx=await bytes('xlsx');
- const sheet=strFromU8(unzipSync(xlsx)['xl/worksheets/sheet1.xml']);
- const idCell=id=>new RegExp('<c r="A[0-9]+" t="inlineStr"><is><t xml:space="preserve">'+id+'</t>');
- assert(idCell(privateOrder.id).test(sheet));
- assert(!idCell(ownOrder.id).test(sheet));
- assert(!idCell(String(viewerOrder.id)).test(sheet));
- for(const value of [secret,'external_id','payment','client_id','address','delivery_fee'])assert(!sheet.includes(value));
+ exportDirectory=await mkdtemp(join(tmpdir(),'saures-order-export-'));
+ for(const format of ['csv','xlsx']){
+  await writeFile(join(exportDirectory,'orders.'+format),await bytes(format),{mode:0o600});
+ }
+ await writeFile(join(exportDirectory,'expected.json'),JSON.stringify({
+  visible_id:privateOrder.id,hidden_ids:[ownOrder.id,String(viewerOrder.id)],hidden_value:secret,
+  fixtures:exportFixtures,
+ }),{mode:0o600});
+ const parser=fileURLToPath(new URL('./verify_order_export.py',import.meta.url));
+ execFileSync(process.env.PYTHON || (process.platform==='win32'?'python':'python3'),[parser,exportDirectory],{
+  stdio:'inherit',timeout:15000,
+ });
  assert.equal(await db.pilotAudit.count(),countBefore+2);
-
- const unsafeCell={id:9007199254740993n,status:'=SYNTHETIC & "VALUE"',created:'2026-12-12',total:123n};
- assert(serializeOrderExport([unsafeCell],'csv').toString().includes('"\'=SYNTHETIC & ""VALUE"""'));
- const unsafeXml=strFromU8(unzipSync(serializeOrderExport([unsafeCell],'xlsx'))['xl/worksheets/sheet1.xml']);
- assert(unsafeXml.includes('9007199254740993'));
- assert(unsafeXml.includes('=SYNTHETIC &amp; "VALUE"'));
- assert(!unsafeXml.includes('<f>'));
 
  const racing=await authorize(await log('admin'));
  const auditBefore=await db.pilotAudit.count();
@@ -142,8 +155,17 @@ try{
  assert.equal(waited,true,'export must wait for account authorization');
  assert.equal(await pending,401,'revocation while waiting must prevent release of export bytes');
  assert.equal(await db.pilotAudit.count(),auditBefore);
+ await db.user.update({where:{id:explicit.actor.id},data:{role:'viewer'}});
+ try{
+  await assert.rejects(()=>controller.orders(explicit,{format:'csv'}),{status:403});
+ }finally{
+  await db.user.update({where:{id:explicit.actor.id},data:{role:'admin'}});
+ }
+ assert.equal(await db.pilotAudit.count(),auditBefore);
 }finally{
  delete process.env.SAURES_SYNTHETIC_EXPORT_USER_ID;
+ if(exportDirectory)await rm(exportDirectory,{recursive:true,force:true});
+ if(exportFixtures.length)await db.order.deleteMany({where:{id:{in:exportFixtures.map(row=>BigInt(row.id))}}});
  if(viewerOrder)await db.order.delete({where:{id:viewerOrder.id}});
  await db.$disconnect();
 }

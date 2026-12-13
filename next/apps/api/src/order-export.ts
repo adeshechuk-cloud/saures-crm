@@ -24,15 +24,20 @@ function exportFormat(raw: unknown): Format {
   throw new BadRequestException('Недопустимые параметры выгрузки');
 }
 
+// Spreadsheet importers may ignore leading whitespace and format characters.
+const formulaLikeCsvHead = /^[\p{White_Space}\p{Cf}\u0000-\u001f\u007f]*[=+\-@＝＋－＠\t\r\n]/u;
+
 function csvCell(value: string) {
   // Old imported text may be opened in a spreadsheet, so neutralize formula starters.
-  const text = /^[\s]*[=+\-@]|^[\t\r\n]/u.test(value) ? "'" + value : value;
+  const text = formulaLikeCsvHead.test(value) ? "'" + value : value;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
 function xmlText(value: string) {
   return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    // A character reference preserves CR through XML newline normalization.
+    .replace(/\r/g, '&#13;');
 }
 
 const office = 'http://schemas.openxmlformats.org';
