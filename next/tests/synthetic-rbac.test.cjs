@@ -18,10 +18,13 @@ function fixture() {
       {id: 'backup', scope, permissions: ['security.roles.manage']},
       {id: 'viewer', scope, permissions: ['orders.read']},
       {id: 'foreign', scope: 'synthetic-service', permissions: ['orders.read']},
+      {id: 'viewer', scope: 'synthetic-service', permissions: ['documents.read']},
+      {id: 'lead', scope: 'synthetic-service', permissions: ['security.roles.manage']},
     ],
     principals: [admin, backup, viewer].map(actor => ({id: String(actor.id), role: actor.role, active: true})),
     assignments: [
-      {principalId: '1', roleId: 'lead'}, {principalId: '2', roleId: 'backup'}, {principalId: '3', roleId: 'viewer'},
+      {principalId: '1', roleId: 'lead', scope}, {principalId: '2', roleId: 'backup', scope},
+      {principalId: '3', roleId: 'viewer', scope},
     ],
   };
   const audit = [];
@@ -66,6 +69,7 @@ test('scoped preview applies with exact audit and invalidates old cache', async 
   assert.equal(syntheticPermissionAllowed(store.current(), viewer, scope, 'orders.export', 5), true);
   assert.equal(syntheticPermissionAllowed(store.current(), viewer, scope, 'orders.export', 4), false);
   assert.equal(syntheticPermissionAllowed(store.current(), viewer, 'synthetic-service', 'orders.export', 5), false);
+  assert.equal(syntheticPermissionAllowed(store.current(), viewer, 'synthetic-service', 'documents.read', 5), false);
   assert.equal(syntheticPermissionAllowed(store.current(), admin, scope, 'documents.read', 5), false);
 });
 

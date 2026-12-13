@@ -10,7 +10,7 @@ type Policy = Readonly<{
   version: number;
   roles: readonly RolePolicy[];
   principals: readonly Principal[];
-  assignments: readonly Readonly<{ principalId: string; roleId: string }>[];
+  assignments: readonly Readonly<{ principalId: string; roleId: string; scope: string }>[];
 }>;
 type Revision = Readonly<{
   roleId: string;
@@ -46,7 +46,7 @@ export type RolePolicyStore = Readonly<{
 
 function effectivePermissions(policy: Policy, actorId: string, scope: string): Set<Permission> {
   if (!policy.principals.some(principal => principal.id === actorId && principal.active)) return new Set();
-  const assigned = new Set(policy.assignments.filter(grant => grant.principalId === actorId).map(grant => grant.roleId));
+  const assigned = new Set(policy.assignments.filter(grant => grant.principalId === actorId && grant.scope === scope).map(grant => grant.roleId));
   return new Set(policy.roles.filter(role => role.scope === scope && assigned.has(role.id))
     .flatMap(role => role.permissions));
 }
@@ -98,7 +98,7 @@ async function plan(tx: PolicyTransaction, context: Context, revision: Revision)
   if (!next.principals.some(principal => mayManage(next, principal.id, role.scope))) {
     throw Error('Cannot remove the last active administrator for this scope');
   }
-  const assignedIds = new Set(policy.assignments.filter(grant => grant.roleId === role.id)
+  const assignedIds = new Set(policy.assignments.filter(grant => grant.roleId === role.id && grant.scope === role.scope)
     .map(grant => grant.principalId));
   const affectedPrincipals = [...assignedIds].filter(id => {
     const before = effectivePermissions(policy, id, role.scope);
