@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, open, realpath, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -20,6 +20,9 @@ type RecoveryInput = {
 const digestPattern = /^[0-9a-f]{64}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const maxFile = 16 * 1024;
+type ConnectionRole = 'operator' | 'executor';
+type Operation = 'reconcile' | 'issue' | 'prepare' | 'restore';
+const argumentCounts: Readonly<Record<Operation, number>> = {reconcile: 2, issue: 2, prepare: 2, restore: 5};
 
 async function privateDirectory(path: string) {
   const normalized = resolve(path);
@@ -31,12 +34,17 @@ async function privateDirectory(path: string) {
   return normalized;
 }
 
-export async function recoveryDataSource(env: NodeJS.ProcessEnv) {
+export async function recoveryDataSource(env: NodeJS.ProcessEnv, role: ConnectionRole = 'operator') {
   assertRuntimePolicy(env);
   if (env.SAURES_AUTH_BREAK_GLASS !== '1' || env.SAURES_PILOT_DEMO !== '1') {
     throw Error('Break Glass requires the isolated synthetic profile');
   }
-  const url = new URL(env.SAURES_AUTH_RECOVERY_DSN ?? '');
+  const source = role === 'executor' ? env.SAURES_AUTH_RECOVERY_EXECUTOR_DSN : env.SAURES_AUTH_RECOVERY_DSN;
+  const url = new URL(source ?? '');
+  if (role === 'executor' && env.SAURES_AUTH_RECOVERY_DSN &&
+      new URL(env.SAURES_AUTH_RECOVERY_DSN).username === url.username) {
+    throw Error('Break Glass requires a distinct executor identity');
+  }
   const socket = url.searchParams.get('host');
   if (!['postgresql:', 'postgres:'].includes(url.protocol) ||
       url.hostname !== 'localhost' || url.port || url.hash || url.pathname !== '/saures_demo' ||
@@ -179,32 +187,44 @@ export async function restoreAccount(
   });
 }
 
-async function cli() {
-  const [command, ...args] = process.argv.slice(2);
-  const expected: Record<string, number> = {reconcile: 2, issue: 2, prepare: 2, restore: 5};
-  if (args.length !== expected[command]) throw Error('Invalid command');
-  const url = await recoveryDataSource(process.env);
+function commandName(command: string | undefined): Operation | 'invalid' {
+  if (command && Object.hasOwn(argumentCounts, command)) return command as Operation;
+  return 'invalid';
+}
+
+async function cli(command: Operation | 'invalid', args: string[]) {
+  if (command === 'invalid' || args.length !== argumentCounts[command]) throw Error('Invalid command');
+  const url = await recoveryDataSource(process.env, command === 'restore' ? 'executor' : 'operator');
   if (command === 'prepare') {
     await prepareEnrollment(process.env, args[0], args[1]);
-  } else {
-    const database = new PrismaClient({datasourceUrl: url, log: []});
-    try {
-      if (command === 'reconcile') await reconcileAccount(database, id(args[0]), args[1]);
-      if (command === 'issue') await issueRecoveryGrant(database, id(args[0]), args[1]);
-      if (command === 'restore') {
-        await restoreAccount(database, process.env, args[0], args[1], args[2], args[3], args[4]);
-      }
-    } finally {
-      await database.$disconnect();
-    }
+    return;
   }
-  console.log('Synthetic Break Glass step completed');
+  const database = new PrismaClient({datasourceUrl: url, log: []});
+  try {
+    if (command === 'reconcile') await reconcileAccount(database, id(args[0]), args[1]);
+    if (command === 'issue') await issueRecoveryGrant(database, id(args[0]), args[1]);
+    if (command === 'restore') {
+      await restoreAccount(database, process.env, args[0], args[1], args[2], args[3], args[4]);
+    }
+  } finally {
+    await database.$disconnect();
+  }
 }
 
 if (require.main === module) {
-  cli().catch(() => {
-    // Prisma errors and command-line arguments can contain protected material.
-    console.error('Break Glass step refused or unconfirmed. Reconcile the permit before using any handoff.');
+  const [raw, ...args] = process.argv.slice(2);
+  const operation = commandName(raw);
+  const invocation = randomUUID();
+  const audit = (status: 'started' | 'completed' | 'unconfirmed') => JSON.stringify({
+    event: 'auth.break_glass.cli', invocation, operation, status, occurredAt: new Date().toISOString(),
+  });
+  // Output is intended for a protected collector outside the restored DB.
+  // Never emit command arguments, filenames, Prisma errors or secret values.
+  console.log(audit('started'));
+  cli(operation, args).then(() => {
+    console.log(audit('completed'));
+  }).catch(() => {
+    console.error(audit('unconfirmed'));
     process.exitCode = 1;
   });
 }

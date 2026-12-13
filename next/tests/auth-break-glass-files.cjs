@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const {mkdtemp, chmod, lstat, readFile, rm, symlink, writeFile} = require('node:fs/promises');
 const path = require('node:path');
 const {test} = require('node:test');
+const {spawnSync} = require('node:child_process');
 const {randomBytes} = require('node:crypto');
 const {
   consumeRecoveryGrant, issueRecoveryGrant, prepareEnrollment, reconcileAccount, recoveryDataSource, restoreAccount,
@@ -21,6 +22,7 @@ function makeEnvironment(directory) {
     SAURES_AUTH_BREAK_GLASS: '1',
     SAURES_PILOT_DEMO: '1',
     SAURES_AUTH_RECOVERY_DSN: url.href,
+    SAURES_AUTH_RECOVERY_EXECUTOR_DSN: url.href.replace('recovery_operator', 'recovery_executor'),
     SAURES_SYNTHETIC_AUTH_KEY_VERSION: 'operator',
     SAURES_SYNTHETIC_AUTH_KEYS: JSON.stringify({operator: key()}),
   };
@@ -30,9 +32,12 @@ test('operators use a protected local synthetic socket and handoff files', async
   const directory = await mkdtemp('/tmp/saures-auth-operator-');
   try {
     const env = makeEnvironment(directory);
-    const files = Object.fromEntries(['grant', 'factor', 'confirmation', 'result', 'link'].map(name =>
+    const files = Object.fromEntries(['grant', 'factor', 'confirmation', 'result', 'link', 'uncertain'].map(name =>
       [name, path.join(directory, name)]));
     assert.equal(await recoveryDataSource(env), env.SAURES_AUTH_RECOVERY_DSN);
+    assert.equal(await recoveryDataSource(env, 'executor'), env.SAURES_AUTH_RECOVERY_EXECUTOR_DSN);
+    await assert.rejects(() => recoveryDataSource({...env, SAURES_AUTH_RECOVERY_EXECUTOR_DSN: undefined}, 'executor'));
+    await assert.rejects(() => recoveryDataSource({...env, SAURES_AUTH_RECOVERY_DSN: env.SAURES_AUTH_RECOVERY_EXECUTOR_DSN}, 'executor'));
     for (const replacement of [
       {},
       {...env, SAURES_PILOT_DEMO: '0'},
@@ -105,6 +110,17 @@ test('operators use a protected local synthetic socket and handoff files', async
     ));
     assert.equal(observed.length, 3);
 
+    // A connection failure leaves the durable output for reconciliation,
+    // without allowing a silent retry to replace it.
+    const disconnected = {$transaction: async () => { throw Error('synthetic connection lost'); }};
+    await assert.rejects(() => restoreAccount(
+      disconnected, env, files.grant, files.factor, 'synthetic-recovery', files.confirmation, files.uncertain,
+    ), /synthetic connection lost/);
+    assert.equal((await lstat(files.uncertain)).mode & 0o777, 0o600);
+    const uncertain = JSON.parse(await readFile(files.uncertain, 'utf8'));
+    assert.equal(uncertain.grantId, grantId);
+    assert.notEqual(uncertain.password, handoff.password);
+
     const wrongTarget = {$transaction: callback => callback({$queryRaw: async () => [{userId: 4n}]})};
     await assert.rejects(() => consumeRecoveryGrant(wrongTarget, grant, {
       login: handoff.login, digest: params[3], keyVersion: enrollment.keyVersion,
@@ -113,4 +129,17 @@ test('operators use a protected local synthetic socket and handoff files', async
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
+});
+
+
+test('operator process emits only sanitized audit events on failures', () => {
+  const cli = path.join(__dirname, '../dist/api/apps/api/src/auth-break-glass.js');
+  const sentinel = 'SYNTHETIC-MUST-NOT-BE-EMITTED';
+  const result = spawnSync(process.execPath, [cli, 'restore', sentinel], {encoding: 'utf8'});
+  assert.equal(result.status, 1);
+  const entries = [JSON.parse(result.stdout), JSON.parse(result.stderr)];
+  assert.deepEqual(entries.map(event => event.status), ['started', 'unconfirmed']);
+  assert.equal(entries[0].invocation, entries[1].invocation);
+  assert(entries.every(event => event.operation === 'restore' && event.event === 'auth.break_glass.cli'));
+  assert(![result.stdout, result.stderr].some(line => line.includes(sentinel)));
 });
