@@ -162,6 +162,7 @@ def execute(mode,install, *, pitr=False):
         g.command('local-tests',[npm,'run','test:all-local'])
         g.command('gate-policy-tests',[sys.executable,'tests/test_gate_policy.py'])
         g.command('candidate-evidence-tests',[sys.executable,'tests/test_candidate_evidence.py'])
+        g.command('staging-monitor-alerts', [sys.executable, 'tests/test_staging_monitor.py'])
         g.command('full-build',[npm,'run','build'],timeout=600)
         g.command('auth-break-glass-files', [node, '--test', 'tests/auth-break-glass-files.cjs'])
         if not (NEXT/'dist/web/index.html').is_file() or not (NEXT/'dist/api/apps/api/src/main.js').is_file():raise GateError('Build output missing')
@@ -204,8 +205,12 @@ def execute(mode,install, *, pitr=False):
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
         if mode=='full':
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
-            g.command('core-inbox-postgres', [sys.executable, 'tests/core_inbox_pg.py'], timeout=90)
+            g.command('integration-foundation-postgres', [sys.executable, 'tests/core_inbox_pg.py'], timeout=90)
+            g.command('synthetic-administration-postgres',
+                      [sys.executable, 'tests/synthetic_administration_pg.py'], timeout=90)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
+            g.command('storage-restore-postgres',
+                      [sys.executable, 'tests/storage_restore_pg.py'], timeout=120)
             if pitr:
                 pitr_audit_dir = g.logdir / 'break-glass-audit'
                 pitr_audit_dir.mkdir(mode=0o700)

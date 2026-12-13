@@ -190,6 +190,31 @@ def synthetic_bindings(results, target_job):
             'ids': ['FR-28-12', 'AT-28-12', 'FR-28-14', 'AT-28-14'],
             'limits': 'Disposable PostgreSQL fixture; live connector, scheduler and operator acceptance remain open.',
         })
+    if 'integration-foundation-postgres' in passed:
+        checks.append({
+            'stage': 'integration-foundation-postgres',
+            'ids': ['FR-28-02', 'AT-28-02', 'FR-28-12', 'AT-28-12', 'FR-28-14', 'AT-28-14',
+                    'FR-32-05', 'AT-32-05'],
+            'limits': 'Disposable database with scoped roles and synthetic credentials; approved providers remain open.',
+        })
+    if 'storage-restore-postgres' in passed:
+        checks.append({
+            'stage': 'storage-restore-postgres',
+            'ids': ['FR-32-09', 'AT-32-09', 'FR-33-04', 'AT-33-04', 'SUP-03'],
+            'limits': 'Disposable databases and filesystem object fixture; provider and target NFR-07 remain open.',
+        })
+    if 'synthetic-administration-postgres' in passed:
+        checks.append({
+            'stage': 'synthetic-administration-postgres',
+            'ids': ['FR-31-04', 'AT-31-04', 'FR-31-09', 'AT-31-09', 'FR-31-10', 'AT-31-10'],
+            'limits': 'Disposable database, synthetic session scope, CAS and audit; API admission remains open.',
+        })
+    if 'staging-monitor-alerts' in passed:
+        checks.append({
+            'stage': 'staging-monitor-alerts',
+            'ids': ['FR-34-04', 'AT-34-04', 'FR-34-07', 'AT-34-07', 'FR-34-10', 'AT-34-10'],
+            'limits': 'Local alert transitions over synthetic measurements; target incident response remains open.',
+        })
     if 'isolation-smoke' in passed:
         checks.append({
             'stage': 'isolation-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
