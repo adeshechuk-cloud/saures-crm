@@ -56,7 +56,9 @@ async function main() {
     const step = BigInt(Math.floor(Date.now() / 30000));
     const newFactor = Buffer.from(fixture.newFactor, 'hex');
     const oldFactor = Buffer.from(fixture.oldFactor, 'hex');
-    const currentCode = totp(newFactor, step);
+    const enrolled = BigInt(fixture.enrolledStep);
+    const nextStep = step > enrolled ? step : enrolled + 1n;
+    const currentCode = totp(newFactor, nextStep);
     const oldCode = [step, step - 1n, step + 1n].map(value => totp(oldFactor, value)).find(value =>
       ![step, step - 1n, step + 1n].some(newStep => totp(newFactor, newStep) === value));
     assert.equal(typeof oldCode, 'string');

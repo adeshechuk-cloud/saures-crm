@@ -244,17 +244,13 @@ def main():
             rehearsal.verify_restored_security()
             rehearsal.validate_data(hashes)
             rehearsal.fence_and_admit(ledger)
-            auth.check_restored(assert_nest_admission)
+            break_glass = auth.check_restored(assert_nest_admission)
             report = json.dumps({
                 'scenario': 'synthetic Core physical PITR', 'postgres': version,
                 'auth_restore': {
                     'parallel_admission_checks_denied': 4,
                     'nest_startup_refusal_checked': assert_nest_admission,
-                    'break_glass': {
-                        'one_authorized_recovery_after_operator_race': True,
-                        'other_accounts_remain_disabled': True,
-                        'controlled_nest_http_with_mfa': assert_nest_admission,
-                    },
+                    'break_glass': break_glass,
                     'recovered_stale_artifacts_then_revoked': [
                         'invite', 'reset', 'mfa-enrollment', 'mfa-login', 'recovery-code', 'totp-factor',
                         'staff-bearer', 'partner-bearer', 'customer-bearer', 'old-password',
@@ -274,7 +270,10 @@ def main():
             evidence = work / 'pitr-evidence.json'
             evidence.write_text(report, encoding='utf-8')
             auth.check_no_plaintext([base / 'backup_manifest', evidence, work / 'source.log',
-                                     work / 'restore.log', *rehearsal.archive.iterdir()])
+                                     work / 'restore.log', *rehearsal.archive.iterdir(),
+                                     *(work / 'break-glass').glob('audit*.json')])
+            if assert_nest_admission and (audit_dir := os.environ.get('SAURES_PITR_AUDIT_DIR')):
+                auth.break_glass_checks.retain_audit(Path(audit_dir))
             print(report)
         finally:
             try:
