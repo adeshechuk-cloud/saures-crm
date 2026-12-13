@@ -222,7 +222,16 @@ def execute(mode,install, *, pitr=False):
             print('Start with next/START-TARGET-PILOT.ps1 (Windows) or SAURES_PILOT_DEMO=1 SAURES_PILOT_WEB=1 node next/dist/api/apps/api/src/main.js (from project root).',flush=True)
             return 0
         g.command('core-lifecycle-postgres',[sys.executable,'tests/core_lifecycle_pg.py'],timeout=160)
+        # Independent fixtures reuse demo accounts. Only the dedicated Auth
+        # regression carries rate-limit state across concurrent API instances.
+        def reset_fixture_rate_limits(label):
+            g.command('reset-fixture-rate-limits-' + label, psql + ['-c',
+                "DELETE FROM saures_pilot.pilot_auth_rate_limits "
+                "WHERE current_database() = 'saures_demo' AND current_user = 'saures_demo' "
+                "AND (SELECT value FROM saures_pilot.meta WHERE key = 'mode') = 'demo';"], env=pg_env)
+
         for suite in SUITES:
+            reset_fixture_rate_limits(suite)
             with g.api(suite):g.command(suite,[node,'tests/'+suite+'.mjs'],timeout=180)
         with tempfile.TemporaryDirectory(prefix='saures-auth-mock-', dir='/tmp') as mock_dir:
             auth_env = {
@@ -236,14 +245,17 @@ def execute(mode,install, *, pitr=False):
             g.secret_values.append(auth_env['SAURES_SYNTHETIC_AUTH_RATE_KEY'])
             env.update(auth_env)
             try:
+                reset_fixture_rate_limits('auth-challenges')
                 with g.api('auth-challenges'):
                     g.command('auth-challenges', [node, 'tests/auth-challenges.mjs'], timeout=120)
+                reset_fixture_rate_limits('staff-auth-live')
                 with g.api('staff-auth-live'):
                     g.command('staff-auth-live', [sys.executable, 'tests/staff_auth_live.py'], timeout=180)
             finally:
                 env.update(SAURES_SYNTHETIC_AUTH='0')
                 for key in set(auth_env) - {'SAURES_SYNTHETIC_AUTH'}:
                     env.pop(key, None)
+        reset_fixture_rate_limits('browser')
         with g.api('browser'):g.command('browser-live',[sys.executable,'tests/live_browser.py'],timeout=180)
         with g.api('load'):g.command('load-readonly',[sys.executable,'tests/load_readonly.py'],timeout=180)
         g.command('verify-integrations',psql+['-f',str(NEXT/'migration/verify_integrations.sql')],env=pg_env)
