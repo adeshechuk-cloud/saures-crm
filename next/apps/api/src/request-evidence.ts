@@ -6,7 +6,7 @@ const buckets = [10, 50, 100, 250, 500, 1000, 5000];
 const methods = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 const routeLimit = 128;
 const fallback = 'OTHER';
-const traceLimit = 64;
+export const RECENT_TRACE_LIMIT = 64;
 type DatabaseWork = { operations: number; errors: number; workMicros: number };
 type Trace = {
   requestId: string; route: string; method: string; statusCode: number;
@@ -34,7 +34,7 @@ export async function traceDatabaseOperation<T>(operation: () => Promise<T>): Pr
 
 export function requestTraces() {
   return {
-    limit: traceLimit,
+    limit: RECENT_TRACE_LIMIT,
     recent: recentTraces.map(trace => ({ ...trace, database: { ...trace.database } })),
   };
 }
@@ -91,7 +91,7 @@ export function requestEvidence(request: IncomingMessage, response: ServerRespon
     // Keep only completed requests that entered the database client. Metric
     // collection stays available for requests without database work.
     if (work.operations) {
-      if (recentTraces.length === traceLimit) recentTraces.shift();
+      if (recentTraces.length === RECENT_TRACE_LIMIT) recentTraces.shift();
       recentTraces.push(trace);
     }
     if (process.env.SAURES_PILOT_HTTP_LOG === '1') {

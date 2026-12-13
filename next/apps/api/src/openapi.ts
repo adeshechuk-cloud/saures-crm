@@ -1,6 +1,7 @@
 import { CanActivate, Controller, Get, Header, Injectable, NotFoundException, Param, StreamableFile, UseGuards } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { RECENT_TRACE_LIMIT } from './request-evidence';
 
 export const VERSIONED_API = 'api/v1';
 export const HEALTH_LIVE = 'health/live';
@@ -12,6 +13,26 @@ const okResponse = {
   content: {
     'application/json': {
       schema: { type: 'object', required: ['ok'], properties: { ok: { type: 'boolean', enum: [true] } } },
+    },
+  },
+};
+
+const nonnegativeInteger = { type: 'integer', minimum: 0 };
+const requestTrace = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['requestId', 'route', 'method', 'statusCode', 'durationMs', 'database'],
+  properties: {
+    requestId: { type: 'string', format: 'uuid' },
+    route: { type: 'string', maxLength: 111 },
+    method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'OTHER'] },
+    statusCode: { type: 'integer', minimum: 100, maximum: 599 },
+    durationMs: nonnegativeInteger,
+    database: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['operations', 'errors', 'workMicros'],
+      properties: { operations: nonnegativeInteger, errors: nonnegativeInteger, workMicros: nonnegativeInteger },
     },
   },
 };
@@ -36,12 +57,23 @@ const document = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['scope', 'dependencyOrder', 'featureFlags', 'queue'],
+                  required: ['scope', 'dependencyOrder', 'featureFlags', 'queue', 'monitoring'],
                   properties: {
                     scope: { type: 'string', enum: ['synthetic-core'] },
                     monitoring: {
                       type: 'object',
                       description: 'Агрегаты процесса, HTTP и PostgreSQL и последние HTTP→DB связи без входных данных',
+                      required: ['traces'],
+                      properties: {
+                        traces: {
+                          type: 'object',
+                          required: ['limit', 'recent'],
+                          properties: {
+                            limit: { type: 'integer', enum: [RECENT_TRACE_LIMIT] },
+                            recent: { type: 'array', maxItems: RECENT_TRACE_LIMIT, items: requestTrace },
+                          },
+                        },
+                      },
                     },
                     queue: {
                       type: 'object', required: ['state', 'counts'],

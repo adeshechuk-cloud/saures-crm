@@ -83,6 +83,11 @@ const schemaResponse = await fetch(platform + 'openapi.json');
 assert.equal(schemaResponse.status, 200);
 const schema = await schemaResponse.json();
 assert.equal(schema.openapi, '3.0.3');
+const traceContract = schema.paths['/api/v1/admin/core'].get.responses['200']
+  .content['application/json'].schema.properties.monitoring.properties.traces.properties;
+assert.equal(traceContract.recent.maxItems, traceContract.limit.enum[0]);
+assert.equal(traceContract.recent.items.additionalProperties, false);
+assert.equal(traceContract.recent.items.properties.database.additionalProperties, false);
 assert.deepEqual(Object.keys(schema.paths).sort(), ['/api/v1/admin/core','/api/v1/health/live','/api/v1/ready']);
 assert.equal(schema.paths['/api/v1/ready'].get.responses[503].content['application/json'].schema.properties.statusCode.enum[0], 503);
 const docs = await fetch(platform + 'docs');
