@@ -88,7 +88,7 @@ services:
     network_mode: service:api
     depends_on:
       api: {condition: service_healthy}
-    entrypoint: [nginx, -g, daemon off;]
+    entrypoint: [nginx, -e, stderr, -g, daemon off;]
     volumes: [./nginx.conf:/etc/nginx/nginx.conf:ro]
     secrets: [tls_cert, tls_key]
 
