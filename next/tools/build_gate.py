@@ -207,6 +207,8 @@ def execute(mode,install, *, pitr=False):
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
             g.command('integration-foundation-postgres', [sys.executable, 'tests/core_inbox_pg.py'], timeout=90)
             g.command('synthetic-transfer-postgres', [sys.executable, 'tests/synthetic_transfer_pg.py'], timeout=90)
+            g.command('request-transfer-worker-postgres',
+                      [sys.executable, 'tests/request_transfer_worker_pg.py'], timeout=90)
             g.command('synthetic-administration-postgres',
                       [sys.executable, 'tests/synthetic_administration_pg.py'], timeout=90)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)

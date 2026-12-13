@@ -213,6 +213,12 @@ def synthetic_bindings(results, target_job):
             'ids': ['FR-04-09', 'AT-04-09'],
             'limits': 'One disposable task owner and Core outbox; live domain owners and endpoint remain open.',
         })
+    if 'request-transfer-worker-postgres' in passed:
+        checks.append({
+            'stage': 'request-transfer-worker-postgres',
+            'ids': ['FR-04-09', 'AT-04-09', 'FR-34-09', 'AT-34-09'],
+            'limits': 'Loopback HTTP, real Prisma/PostgreSQL and Core worker with a disposable task owner; NestJS endpoint, production RBAC, external transport and target trace storage remain open.',
+        })
     if 'synthetic-administration-postgres' in passed:
         checks.append({
             'stage': 'synthetic-administration-postgres',

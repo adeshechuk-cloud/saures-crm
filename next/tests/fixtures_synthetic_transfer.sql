@@ -25,12 +25,14 @@ CREATE TABLE saures_transfer_dev.receipt (
   scope text NOT NULL, actor text NOT NULL, key text NOT NULL,
   preview_id uuid NOT NULL REFERENCES saures_transfer_dev.preview(id),
   count integer NOT NULL CHECK (count > 0),
+  fingerprint text CHECK (fingerprint ~ '^[0-9a-f]{64}$'),
   PRIMARY KEY (scope, actor, key)
 );
 CREATE TABLE saures_transfer_dev.audit (
   preview_id uuid PRIMARY KEY REFERENCES saures_transfer_dev.preview(id),
   event_id uuid NOT NULL UNIQUE REFERENCES saures_core_dev.outbox(event_id),
-  actor text NOT NULL, count integer NOT NULL CHECK (count > 0)
+  actor text NOT NULL, count integer NOT NULL CHECK (count > 0),
+  correlation_id uuid NOT NULL
 );
 
 CREATE FUNCTION saures_transfer_dev.apply_transfer(
@@ -89,8 +91,10 @@ BEGIN
     (event_id, event_type, schema_version, aggregate_id, aggregate_version, correlation_id, payload, delivery)
     VALUES (p_event, 'organization.transfer.completed', 1, p_preview::text, 1, p_preview,
             jsonb_build_object('scope', p_scope, 'domain', 'tasks', 'count', expected), 'internal');
-  INSERT INTO saures_transfer_dev.audit VALUES (p_preview, p_event, p_actor, expected);
-  INSERT INTO saures_transfer_dev.receipt VALUES (p_scope, p_actor, p_key, p_preview, expected);
+  INSERT INTO saures_transfer_dev.audit (preview_id,event_id,actor,count,correlation_id)
+    VALUES (p_preview, p_event, p_actor, expected, p_preview);
+  INSERT INTO saures_transfer_dev.receipt (scope,actor,key,preview_id,count)
+    VALUES (p_scope, p_actor, p_key, p_preview, expected);
   RETURN format('applied:%s', expected);
 END $$;
 REVOKE ALL ON FUNCTION saures_transfer_dev.apply_transfer(uuid,text,text,jsonb,text,uuid) FROM PUBLIC;
