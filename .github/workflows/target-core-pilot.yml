@@ -99,6 +99,18 @@ jobs:
         run: |
           mkdir -p .build-gate
           npm audit --audit-level=moderate --json > .build-gate/npm-audit.json
+      - name: Record npm SBOM, lock integrity and license inventory
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p next/.build-gate/supply-chain
+          git diff --quiet HEAD -- next/package.json next/package-lock.json
+          python next/tools/supply_chain.py lock next next/.build-gate/supply-chain/npm-inventory.json
+          (cd next && npm sbom --package-lock-only --sbom-format=cyclonedx)             > next/.build-gate/supply-chain/npm-cyclonedx.json
+      - name: Scan tracked source and built staging images
+        timeout-minutes: 9
+        run: bash next/tools/supply_chain_scan.sh next/.build-gate/supply-chain
       - name: Save tested web build and server code
         uses: actions/upload-artifact@v4
         with:
