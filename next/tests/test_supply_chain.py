@@ -217,6 +217,25 @@ class VulnerabilityPolicyTests(unittest.TestCase):
                 self.assertEqual(assessed['errors'][0]['problem'], 'VULNERABILITY_PACKAGE_MISMATCH')
                 report['Vulnerabilities'][0] = original
 
+    def test_language_result_cannot_satisfy_missing_operating_system_analysis(self):
+        image = 'staged-api'
+        results = self.reports[image]['Results']
+        operating_system = next(result for result in results if result['Class'] == 'os-pkgs')
+        operating_system.update({'Class': 'lang-pkgs', 'Type': 'os-pkgs'})
+        self.write_report(image)
+        qualified, report = self.assess()
+        self.assertFalse(qualified)
+        self.assertEqual(report['errors'][0]['problem'], 'REQUIRED_IMAGE_ANALYSIS_MISSING')
+
+    def test_reject_duplicate_report_members_even_with_matching_report_hash(self):
+        image = 'staged-api'
+        path = self.folder / f'{image}.json'
+        path.write_text('{"SchemaVersion":1,' + path.read_text(encoding='utf-8')[1:], encoding='utf-8')
+        self.states[image]['report_sha256'] = file_digest(path)
+        qualified, report = self.assess()
+        self.assertFalse(qualified)
+        self.assertEqual(report['errors'][0]['problem'], 'DUPLICATE_POLICY_JSON_MEMBER')
+
     def test_report_image_mismatch_and_post_scan_substitution(self):
         self.reports['staged-api']['Metadata']['ImageID'] = 'sha256:' + 'c' * 64
         self.write_report('staged-api')

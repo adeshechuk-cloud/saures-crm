@@ -3,9 +3,10 @@ import argparse
 import base64
 import hashlib
 import json
+from io import BytesIO
 import re
 import zipfile
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -147,6 +148,22 @@ def file_digest(path):
         return hashlib.file_digest(handle, 'sha256').hexdigest()
 
 
+def policy_json(payload):
+    """Reject ambiguous JSON at the vulnerability-policy evidence boundary."""
+    def unique_object(pairs):
+        parsed = {}
+        for key, value in pairs:
+            if key in parsed:
+                raise ValueError('DUPLICATE_POLICY_JSON_MEMBER')
+            parsed[key] = value
+        return parsed
+
+    def reject_constant(_):
+        raise ValueError('INVALID_POLICY_JSON_VALUE')
+
+    return json.loads(payload.decode('utf-8'), object_pairs_hook=unique_object, parse_constant=reject_constant)
+
+
 def package_index(packages):
     """Bind Trivy findings to exact package identities, including Debian epoch and release."""
     indexed = {}
@@ -196,10 +213,7 @@ def parse_container_report(report, label, expected_digest=None):
         vulnerabilities = result.get('Vulnerabilities', [])
         if not isinstance(vulnerabilities, list):
             raise ValueError('INVALID_VULNERABILITY_INVENTORY')
-        if result['Class'] == 'os-pkgs' and result['Type'] == family:
-            analyses.add('os-pkgs')
-        if result['Class'] == 'lang-pkgs':
-            analyses.add(result['Type'])
+        analyses.add((result['Class'], result['Type']))
         for vulnerability in vulnerabilities:
             if not isinstance(vulnerability, dict):
                 raise ValueError('INVALID_VULNERABILITY_INVENTORY')
@@ -222,22 +236,24 @@ def parse_container_report(report, label, expected_digest=None):
                     'scanner_status': vulnerability.get('Status'),
                     'scanner_advisory_url': vulnerability.get('PrimaryURL'),
                 })
-    if not IMAGE_ANALYSES[label] <= analyses:
+    expected = {('os-pkgs', family)}
+    expected.update(('lang-pkgs', kind) for kind in IMAGE_ANALYSES[label] - {'os-pkgs'})
+    if not expected <= analyses:
         raise ValueError('REQUIRED_IMAGE_ANALYSIS_MISSING')
     return {'name': label, 'image_digest': image_digest, 'severity_counts': totals, 'findings': findings}
 
 
 def historic_critical(root):
-    path = root / BASELINE_ARCHIVE
-    if file_digest(path) != BASELINE_ARCHIVE_SHA256:
+    payload = (root / BASELINE_ARCHIVE).read_bytes()
+    if hashlib.sha256(payload).hexdigest() != BASELINE_ARCHIVE_SHA256:
         raise ValueError('BASELINE_ARCHIVE_MISMATCH')
-    with zipfile.ZipFile(path) as archive:
+    with zipfile.ZipFile(BytesIO(payload)) as archive:
         baseline = set()
         for label in IMAGE_ANALYSES:
             member = f'supply-chain/{label}.json'
             if archive.namelist().count(member) != 1:
                 raise ValueError('BASELINE_IMAGE_REPORT_MISSING')
-            image = parse_container_report(json.loads(archive.read(member)), label)
+            image = parse_container_report(policy_json(archive.read(member)), label)
             baseline.update(candidate_match(entry) for entry in image['findings'] if entry['severity'] == 'CRITICAL')
     return baseline
 
@@ -303,7 +319,7 @@ def container_summary(root, scan_state, registry, report_dir, output, *, today=N
     analyses = report['images']
     errors = report['errors']
     try:
-        state = read_json(scan_state)
+        state = policy_json(scan_state.read_bytes())
         if not isinstance(state, dict) or set(state) != set(IMAGE_ANALYSES):
             raise ValueError('SCAN_STATE_INCOMPLETE')
     except (OSError, ValueError):
@@ -320,11 +336,11 @@ def container_summary(root, scan_state, registry, report_dir, output, *, today=N
             digest = execution.get('image_digest')
             if not isinstance(digest, str) or not IMAGE_DIGEST.fullmatch(digest):
                 raise ValueError('MISSING_IMAGE_IDENTITY')
-            path = report_dir / f'{label}.json'
-            report_sha256 = file_digest(path)
+            payload = (report_dir / f'{label}.json').read_bytes()
+            report_sha256 = hashlib.sha256(payload).hexdigest()
             if report_sha256 != execution.get('report_sha256'):
                 raise ValueError('SCAN_REPORT_HASH_MISMATCH')
-            analysis = parse_container_report(read_json(path), label, digest)
+            analysis = parse_container_report(policy_json(payload), label, digest)
             analyses.append({**analysis, 'report_sha256': report_sha256})
         except OSError:
             errors.append({'image': label, 'problem': 'SCAN_REPORT_MISSING'})
@@ -339,7 +355,7 @@ def container_summary(root, scan_state, registry, report_dir, output, *, today=N
     try:
         historic = historic_critical(root)
         reviewed, reviews, exception_errors = exception_status(
-            read_json(registry), analyses, today or date.today(), trusted_review_hashes,
+            policy_json(registry.read_bytes()), analyses, today or datetime.now(timezone.utc).date(), trusted_review_hashes,
         )
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         errors.append({'problem': 'VULNERABILITY_POLICY_INPUT_UNAVAILABLE', 'kind': type(error).__name__})
