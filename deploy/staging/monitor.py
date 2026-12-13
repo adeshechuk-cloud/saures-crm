@@ -118,14 +118,15 @@ def sample(args):
     live = probe(args.port, certificate, '/api/v1/health/live') == {'ok': True}
     diagnostics = probe(args.port, certificate, '/api/v1/admin/core', token) if token else None
     queue = diagnostics.get('queue', {}) if isinstance(diagnostics, dict) else {}
-    states = {item['state']: item['events'] for item in queue.get('counts') or []}
+    counts = queue.get('counts')
+    states = {item['state']: item['events'] for item in counts} if counts is not None else None
     telemetry = diagnostics.get('monitoring') if isinstance(diagnostics, dict) else None
     return {
         'live': live, 'ready': ready, 'postgres': bool(archive),
         'wal': json.loads(archive) if archive else None,
         'queue': queue.get('state'),
-        'pendingQueue': sum(states.get(key, 0) for key in ('pending', 'retry')) if states else None,
-        'deadLetters': states.get('dead', 0) if states else None,
+        'pendingQueue': sum(states.get(key, 0) for key in ('pending', 'retry')) if states is not None else None,
+        'deadLetters': states.get('dead', 0) if states is not None else None,
         'backupAgeSeconds': max(0, time.time() - max(backups)) if backups else None,
         'tlsRemainingSeconds': expiry, 'cpuLoadPerCore': os.getloadavg()[0] / (os.cpu_count() or 1),
         'memoryUsedFraction': memory_fraction(),
@@ -160,6 +161,14 @@ def alerts(metrics, *, worker_required):
 def reconcile(metrics, previous, now, *, worker_required):
     active = alerts(metrics, worker_required=worker_required)
     before = set(previous)
+    observations = {
+        'WAL_ARCHIVE_FAILED': metrics['wal'],
+        'WAL_ARCHIVE_DELAY': metrics['wal'],
+        'QUEUE_BACKLOG': metrics['pendingQueue'],
+        'DLQ_NONEMPTY': metrics['deadLetters'],
+        'MEMORY_PRESSURE': metrics['memoryUsedFraction'],
+    }
+    active.update(name for name in before if name in observations and observations[name] is None)
     events = (
         [{'id': name, 'status': 'OPEN'} for name in sorted(active - before)] +
         [{'id': name, 'status': 'RESOLVED'} for name in sorted(before - active)]

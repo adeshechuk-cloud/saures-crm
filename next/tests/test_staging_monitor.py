@@ -54,6 +54,16 @@ class MonitorAlerts(unittest.TestCase):
         self.assertEqual(monitor.alerts(metrics, worker_required=False), set())
         self.assertEqual(monitor.alerts(metrics, worker_required=True), {'WORKER_UNAVAILABLE'})
 
+    def test_unavailable_observation_preserves_alert_until_measured_recovery(self):
+        previous = {name: 'first' for name in ('QUEUE_BACKLOG', 'DLQ_NONEMPTY', 'WAL_ARCHIVE_FAILED')}
+        missing = dict(self.healthy(), pendingQueue=None, deadLetters=None, wal=None)
+        held = monitor.reconcile(missing, previous, 'unavailable', worker_required=True)
+        self.assertEqual(held, {'active': previous, 'events': []})
+        resolved = monitor.reconcile(self.healthy(), previous, 'recovered', worker_required=True)
+        self.assertEqual(resolved['active'], {})
+        self.assertEqual({event['id'] for event in resolved['events']}, set(previous))
+        self.assertEqual({event['status'] for event in resolved['events']}, {'RESOLVED'})
+
     def test_monitor_inputs_reject_public_or_symlink_paths(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
