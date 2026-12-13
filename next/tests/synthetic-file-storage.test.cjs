@@ -53,3 +53,45 @@ test('restore inspection refuses truncated or altered bytes and malformed manife
   await assert.rejects(verifyStoredFile({ ...target, storeVersion: '' }, 64, async () => data), /manifest/);
   assert.deepEqual(await verifyStoredFile({ ...target, state: 'quarantine' }, 64, async () => data), data);
 });
+
+const { validateSyntheticUpload, issueSyntheticFileLink, readSyntheticFileLink } =
+  require('../dist/core/synthetic-file-storage.js');
+
+test('synthetic upload accepts only bounded UTF-8 text with a content checksum', () => {
+  assert.deepEqual(validateSyntheticUpload(data, 'text/plain', 64), {
+    bytes: data.length, sha256: target.sha256, detectedType: 'text/plain',
+  });
+  assert.throws(() => validateSyntheticUpload(data, 'image/png', 64), /type/);
+  assert.throws(() => validateSyntheticUpload(Buffer.from('<script>'), 'text/plain', 64), /type/);
+  assert.throws(() => validateSyntheticUpload(Buffer.from([0xff]), 'text/plain', 64));
+  assert.throws(() => validateSyntheticUpload(data, 'text/plain', 1), /size/);
+});
+
+test('signed access is scoped to a current owner, one version and expiry', async () => {
+  const file = {...target, id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', objectKey: 'a'.repeat(32)};
+  const key = Buffer.alloc(32, 7);
+  let available = true;
+  let object = file;
+  let reads = 0;
+  const acl = async (actor, id, version) =>
+    available && actor === '1' && id === file.id && version === file.version ? object : null;
+  const read = async () => { reads++; return data; };
+  const link = await issueSyntheticFileLink(key, '1', file.id, file.version, 100, 30, acl);
+  const receive = (token, actor, now) => readSyntheticFileLink(key, token, actor, now, acl, policy, read);
+  await assert.rejects(issueSyntheticFileLink(key, '2', file.id, file.version, 100, 30, acl), /unavailable/);
+  await assert.rejects(issueSyntheticFileLink(key, '1', '../outside', file.version, 100, 30, acl), /unavailable/);
+  await assert.rejects(receive(link, '2', 103), /unavailable/);
+  await assert.rejects(receive(link, '1', 130), /unavailable/);
+  await assert.rejects(receive(link.slice(0, -4) + 'aaaa', '1', 103), /unavailable/);
+  available = false;
+  await assert.rejects(receive(link, '1', 103), /unavailable/);
+  available = true;
+  object = {...file, objectKey: '../outside'};
+  await assert.rejects(receive(link, '1', 103), /unavailable/);
+  object = {...file, state: 'quarantine'};
+  await assert.rejects(receive(link, '1', 103), /unavailable/);
+  assert.equal(reads, 0);
+  object = file;
+  assert.deepEqual(await receive(link, '1', 103), data);
+  assert.equal(reads, 1);
+});
