@@ -2,7 +2,9 @@
   "name": "saures-crm-pilot",
   "version": "0.19.0",
   "private": true,
-  "scarfSettings": { "enabled": false },
+  "scarfSettings": {
+    "enabled": false
+  },
   "scripts": {
     "generate": "prisma generate --schema packages/database/schema.prisma",
     "build:api": "tsc -p apps/api/tsconfig.json",
@@ -33,11 +35,11 @@
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-express": "11.2.12",
     "@prisma/client": "6.8.2",
-    "reflect-metadata": "0.2.2",
-    "rxjs": "7.8.2",
-    "fflate": "0.8.2",
+    "fflate": "0.8.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
     "swagger-ui-dist": "5.36.0"
   },
   "devDependencies": {
@@ -46,8 +48,8 @@
     "@types/react-dom": "18.3.6",
     "@vitejs/plugin-react": "4.4.1",
     "prisma": "6.8.2",
+    "tailwindcss": "4.1.10",
     "typescript": "5.8.3",
-    "vite": "6.4.6",
-    "tailwindcss": "4.1.10"
+    "vite": "6.4.6"
   }
 }
