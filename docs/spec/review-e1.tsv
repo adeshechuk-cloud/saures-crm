@@ -34,9 +34,9 @@ FR-28-01	PARTIAL	next/apps/api/src/integration.ts	Реестр показыва�
 FR-28-02	GAP	next/apps/api/src/integration.ts	Есть сценарии mapping и симуляции. CRUD подключения со ссылкой на защищённый секрет не выявлен.
 FR-28-03	BLOCKED_EXTERNAL	docs/integration-contracts.md	Требуются авторизованный sandbox и подтверждённые механизмы проверки реальных полномочий.
 FR-28-04	PARTIAL	next/apps/api/src/unf.ts; next/apps/api/src/bitrix.ts	Синтетические адаптеры разделяют собственные источники фактов. Требуются согласованная матрица полей и договоры провайдеров.
-FR-28-12	GAP	next/apps/api/src/integration.ts	Ручной run существует. Устойчивый планировщик и курсоры, привязанные к подключению, не выявлены.
+FR-28-12	PARTIAL	next/tests/core_inbox_pg.py; next/tests/fixtures_core_inbox.sql	Синтетический PostgreSQL проверяет конкурентные cursor CAS и восстановление при откате. Рабочий планировщик открыт.
 FR-28-13	PARTIAL	next/apps/api/src/integration.ts; next/tests/integration-smoke.mjs	Синтетические попытки и повторы проверяются. Подтверждение UNKNOWN, lease и сверка внешнего эффекта открыты.
-FR-28-14	GAP	next/apps/api/src/integration.ts	Отмена тестового события существует. Отзыв подключения и защита от продолжающейся внешней отправки не выявлены.
+FR-28-14	PARTIAL	next/tests/core_inbox_pg.py; next/tests/fixtures_core_inbox.sql	В синтетическом PostgreSQL отзыв одной связи блокирует ожидающий Inbox запрос. Целевой диспетчер и AT открыты.
 FR-31-01	PARTIAL	next/tools/build_gate.py; next/apps/api/src/bootstrap.ts	Есть начальная загрузка синтетической БД. Настройки организации и корпоративный bootstrap открыты.
 FR-31-02	PARTIAL	next/apps/api/src/bootstrap.ts; next/apps/api/src/auth.ts	Есть привязка учётных данных и отключение. Полный цикл управления пользователем открыт.
 FR-31-03	GAP	next/packages/core/index.ts	Роли фиксированы в коде. Управляемая матрица, области выдачи и SoD не выявлены.

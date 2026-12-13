@@ -201,6 +201,7 @@ def execute(mode,install, *, pitr=False):
                 if g.command('verify-profile-fixture',psql+['-At','-c',verify],env=pg_env).strip()!='1':raise GateError('Imported fixture mismatch')
         if mode=='full':
             g.command('core-dev-postgres',[sys.executable,'tests/core_dev_pg.py'],timeout=150)
+            g.command('core-inbox-postgres', [sys.executable, 'tests/core_inbox_pg.py'], timeout=90)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
             if pitr:
                 g.command('core-pitr-postgres', [sys.executable, 'tests/core_pitr_pg.py'],

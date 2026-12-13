@@ -184,6 +184,12 @@ def synthetic_bindings(results, target_job):
             'stage': 'order-acl-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
             'limits': 'Synthetic order scope and bounded export; owner-approved production ACL remains open.',
         })
+    if 'core-inbox-postgres' in passed:
+        checks.append({
+            'stage': 'core-inbox-postgres',
+            'ids': ['FR-28-12', 'AT-28-12', 'FR-28-14', 'AT-28-14'],
+            'limits': 'Disposable PostgreSQL fixture; live connector, scheduler and operator acceptance remain open.',
+        })
     if 'isolation-smoke' in passed:
         checks.append({
             'stage': 'isolation-smoke', 'ids': ['FR-32-02', 'AT-32-02', 'FR-32-03', 'AT-32-03'],
