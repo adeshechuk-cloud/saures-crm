@@ -57,7 +57,7 @@ const document = {
               'application/json': {
                 schema: {
                   type: 'object',
-                  required: ['scope', 'dependencyOrder', 'featureFlags', 'queue', 'monitoring'],
+                  required: ['scope', 'dependencyOrder', 'modules', 'featureFlags', 'queue', 'monitoring'],
                   properties: {
                     scope: { type: 'string', enum: ['synthetic-core'] },
                     monitoring: {
@@ -88,6 +88,11 @@ const document = {
                       },
                     },
                     dependencyOrder: { type: 'array', items: { type: 'string' } },
+                    modules: { type: 'array', items: { type: 'object', required: ['id','available','unavailableReasons','unavailableOptionalDependencies'], properties: {
+                      id: { type: 'string' }, available: { type: 'boolean' },
+                      unavailableReasons: { type: 'array', items: { type: 'string' } },
+                      unavailableOptionalDependencies: { type: 'array', items: { type: 'string' } },
+                    } } },
                     featureFlags: { type: 'object', additionalProperties: { type: 'boolean', enum: [false] } },
                   },
                 },

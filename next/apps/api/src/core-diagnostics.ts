@@ -5,10 +5,10 @@ import { AuthGuard, Request } from './auth';
 import { requestMetrics, requestTraces } from './request-evidence';
 import { coreEventTraces } from './core-event-evidence';
 import { CORE_DIAGNOSTICS, VERSIONED_API } from './openapi';
-import { coreModuleManifest, dependencyOrder } from '../../../packages/core/module-manifest';
+import { coreModuleManifest, dependencyOrder, resolveModuleAvailability } from '../../../packages/core/module-manifest';
 
 export { dependencyOrder };
-const order = dependencyOrder(coreModuleManifest);
+const moduleResolution = resolveModuleAvailability(coreModuleManifest);
 
 @Controller(VERSIONED_API)
 @UseGuards(AuthGuard)
@@ -56,7 +56,8 @@ export class CoreDiagnosticsController {
         },
       },
       scope: 'synthetic-core',
-      dependencyOrder: order,
+      dependencyOrder: moduleResolution.order,
+      modules: moduleResolution.modules,
       featureFlags: {
         liveModelTransport: false,
         genericHttpTransport: false,
