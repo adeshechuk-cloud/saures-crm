@@ -103,7 +103,7 @@ BEGIN
  ) THEN
    RAISE EXCEPTION 'Required module dependency is disabled' USING ERRCODE = '23514';
  END IF;
- UPDATE saures_core_dev.module_flags SET enabled=next_enabled WHERE module_id=target;
+ UPDATE saures_core_dev.module_flags AS f SET enabled=next_enabled WHERE f.module_id=target;
  UPDATE saures_core_dev.module_flag_state SET version=current_version+1 WHERE singleton;
  INSERT INTO saures_core_dev.module_flag_audit
   (actor_id,module_id,previous_enabled,enabled,previous_version,version,reason,correlation_id)
