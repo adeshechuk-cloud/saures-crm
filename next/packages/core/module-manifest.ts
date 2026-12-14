@@ -199,7 +199,7 @@ export function resolveModuleAvailability(manifests: readonly ModuleManifest[]):
   };
 }
 
-/** Strict startup ordering helper retained for callers that require every module. */
+/** Startup order for modules that can load; unavailable optional modules are omitted. */
 export function dependencyOrder(manifests: readonly ModuleManifest[]): string[] {
   return resolveModuleAvailability(manifests).order;
 }
@@ -224,13 +224,13 @@ export function planModuleFlagChange(
   if (Object.keys(current.enabled).length !== ids.length || ids.some(id => typeof current.enabled[id] !== 'boolean')) {
     throw new Error('Invalid module flag state');
   }
-  for (const item of resolved.modules) {
-    if (current.enabled[item.id] && !item.available) throw new Error(`Enabled module unavailable: ${item.id}`);
-  }
+  const availabilityById = new Map(resolved.modules.map(item => [item.id, item.available]));
   for (const module of manifests) {
-    if (!current.enabled[module.id]) continue;
+    // Persisted true on an unavailable optional module is safe: runtime never loads it,
+    // and an administrator must still be able to turn that stale flag off.
+    if (!current.enabled[module.id] || !availabilityById.get(module.id)) continue;
     for (const dependency of module.dependencies) {
-      if (dependency.required && current.enabled[dependency.id] !== true) {
+      if (dependency.required && (current.enabled[dependency.id] !== true || !availabilityById.get(dependency.id))) {
         throw new Error(`Enabled module dependency disabled: ${module.id}`);
       }
     }
@@ -253,13 +253,14 @@ export function planModuleFlagChange(
   const nextEnabled = { ...current.enabled, [moduleId]: enabled };
   if (!enabled) {
     for (const dependent of manifests) {
-      if (nextEnabled[dependent.id] && dependent.dependencies.some(dep => dep.required && dep.id === moduleId)) {
+      if (nextEnabled[dependent.id] && availabilityById.get(dependent.id) &&
+          dependent.dependencies.some(dep => dep.required && dep.id === moduleId)) {
         throw new Error(`Cannot disable module with active dependent: ${dependent.id}`);
       }
     }
   } else {
     for (const dependency of module.dependencies) {
-      if (dependency.required && nextEnabled[dependency.id] !== true) {
+      if (dependency.required && (nextEnabled[dependency.id] !== true || !availabilityById.get(dependency.id))) {
         throw new Error(`Cannot enable module with disabled dependency: ${dependency.id}`);
       }
     }

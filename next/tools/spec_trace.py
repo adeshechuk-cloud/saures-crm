@@ -325,7 +325,7 @@ def generate():
         'FR-01-05': ('PARTIAL', 'next/packages/core/module-manifest.ts; next/apps/api/src/core-diagnostics.ts; next/apps/api/src/openapi.ts; next/tests/module-manifest.test.cjs; next/tests/smoke.mjs',
                      'Единый Core manifest задаёт версии, обязательность и изменяемость пяти компонентов; необязательные компоненты становятся unavailable при недостающей обязательной зависимости/цикле, обязательные зависимости и циклы блокируют запуск. Read-only диагностика публикует availability. Полный каталог, меню/permissions и сохранение состояния в API открыты.'),
         'FR-01-06': ('PARTIAL', 'next/packages/core/module-manifest.ts; next/tests/module-manifest.test.cjs; next/apps/api/src/core-diagnostics.ts',
-                     'Проверен чистый план флага: версия, причина, обязательные зависимости, активные потребители и защита Auth. PATCH API, атомарное хранение, аудит и обновление permission cache открыты.'),
+                     'Проверен чистый план флага: версия, причина, обязательные зависимости, активные потребители, возможность выключить устаревший unavailable-флаг и защита Auth. PATCH API, атомарное хранение, аудит и обновление permission cache открыты.'),
         'FR-01-08': ('PARTIAL', 'next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py',
                      'Атомарность на синтетической операции и неизменяемость envelope проверены. Доменные интеграции открыты.'),
         'FR-01-09': ('PARTIAL', 'next/apps/api/src/outbox-lifecycle.ts; next/tests/core_lifecycle_pg.py',

@@ -83,6 +83,17 @@ test('flag changes are versioned, audited and cannot strand active dependents', 
   assert.throws(() => planModuleFlagChange(manifests, current, 'database', false, 1, 'disable', {protectedUiActive: false}), /unavailable/);
 });
 
+test('an administrator can turn off a stale flag for an unavailable optional module', () => {
+  const manifests = [makeModule('database', [], {mutable: false}),
+    makeModule('reports', [dependency('report-data')], {optional: true})];
+  const current = flags(manifests, ['database', 'reports']);
+  const changed = planModuleFlagChange(manifests, current, 'reports', false, 1, 'disable unavailable module',
+    {protectedUiActive: false});
+  assert.equal(changed.state.enabled.reports, false);
+  assert.throws(() => planModuleFlagChange(manifests, current, 'reports', true, 1, 'enable unavailable module',
+    {protectedUiActive: false}), /unavailable/);
+});
+
 test('flag changes require dependencies, reason and protect Auth while protected UI is active', () => {
   const manifests = [makeModule('database', [], {mutable: false}), makeModule('auth', [dependency('database')]),
     makeModule('core-ui', [dependency('auth')], {optional: true})];
