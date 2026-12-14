@@ -97,6 +97,9 @@ console.log('Scoped client, linked records, deal aggregation and separation-of-d
 const {AuthGuard,SecurityController}=await import('../dist/api/apps/api/src/auth.js');
 const {SalesController}=await import('../dist/api/apps/api/src/sales.js');
 const {CustomerAdminController}=await import('../dist/api/apps/api/src/customer.js');
+const {DispatchController}=await import('../dist/api/apps/api/src/partner.js');
+const {ServiceController}=await import('../dist/api/apps/api/src/service.js');
+const {CommunicationController}=await import('../dist/api/apps/api/src/communication.js');
 const {Database}=await import('../dist/api/apps/api/src/db.js');
 const db=new Database();
 await db.onModuleInit();
@@ -169,7 +172,18 @@ try{
  const accountCount=await db.customerAccount.count();
  const customerAudit=await db.pilotAudit.count();
  const candidate={...customerInput,login:'acl-customer-denied-probe'};
+ const dispatch=new DispatchController(db),service=new ServiceController(db),communication=new CommunicationController(db);
+ const sideEffects=()=>Promise.all([
+  db.partnerUser.count(),db.partnerRequest.count(),db.serviceObject.count(),
+  db.serviceKnowledge.count(),db.call.count(),
+ ]);
+ const sideEffectBaseline=await sideEffects();
  const commands=request=>[
+  ()=>dispatch.createAccount(request,{dealer_id:'1',name:'ACL probe',role:'owner',login:'acl-partner-denied',password:candidate.password}),
+  ()=>dispatch.create(request,{client_id:own.id,title:'DEMO denied dispatch',kind:'Монтаж',address:'Demo',need:'Demo'}),
+  ()=>service.createObject(request,{client_id:own.id,name:'DEMO denied service',address:'Demo',kind:'Офис',notes:''}),
+  ()=>service.createKnowledge(request,{title:'DEMO denied knowledge',category:'Demo',body:'Demo',published:'0'}),
+  ()=>communication.create(request,{external_id:'acl-voice-denied-0001',client_id:own.id,direction:'incoming',outcome:'answered',duration:'60',transcript:'Demo'}),
   ()=>customers.create(request,candidate),
   ()=>customers.restoreMigrated(request,'1',{login:candidate.login,password:candidate.password}),
   ()=>customers.disable(request,customerId),
@@ -200,6 +214,7 @@ try{
  const customerRaceStatus=await customerRace.pending;
  assert.equal(customerRace.waited,true,'customer mutation must wait for account authorization');
  assert([401,409].includes(customerRaceStatus),'revoked customer mutation must fail closed');
+ assert.deepEqual(await sideEffects(),sideEffectBaseline);
  assert.equal(await db.customerAccount.count(),accountCount);
  assert.equal(await db.pilotAudit.count(),customerAudit);
  assert.equal((await db.customerAccount.findUniqueOrThrow({where:{id:BigInt(customerId)}})).active,1n);
