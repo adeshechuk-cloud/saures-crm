@@ -250,6 +250,7 @@ test('untyped transfer identity and receipt keys fail before opening a transacti
     { ...plan, previewId: 123 },
     { ...plan, from: {} },
     { ...plan, to: ' ' },
+    { ...plan, domain: 'orders' },
     { ...plan, items: [{ id: 123, version: 1 }] },
   ]) {
     await assert.rejects(previewTransfer(owner, principal, candidate), /Invalid transfer plan/);
