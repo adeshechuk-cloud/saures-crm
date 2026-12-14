@@ -96,6 +96,7 @@ console.log('Scoped client, linked records, deal aggregation and separation-of-d
 // Exercise a stale authenticated request using the real guard and mutator.
 const {AuthGuard,SecurityController}=await import('../dist/api/apps/api/src/auth.js');
 const {SalesController}=await import('../dist/api/apps/api/src/sales.js');
+const {CustomerAdminController}=await import('../dist/api/apps/api/src/customer.js');
 const {Database}=await import('../dist/api/apps/api/src/db.js');
 const db=new Database();
 await db.onModuleInit();
@@ -154,6 +155,54 @@ try{
  }
  assert.equal(await db.deal.count(),count);
  assert.equal(await db.pilotAudit.count(),racingAudit);
+
+ // Customer access administration must recheck the same staff authority as
+ // other domain commands, including after guard admission and before writes.
+ const customers=new CustomerAdminController(db);
+ const customerInput={client_id:own.id,login:'acl-customer-admin-probe',password:'Synthetic-Customer-ACL-1'};
+ const customer=await customers.create(operator,customerInput);
+ const customerId=String(customer.id);
+ const revokedAdmin=await authorize(await log('admin'));
+ const currentAdminSession=(await security.list(revokedAdmin,String(revokedAdmin.actor.id))).find(row=>row.current);
+ assert(currentAdminSession);
+ assert.deepEqual(await security.revoke(operator,String(revokedAdmin.actor.id),{handle:currentAdminSession.handle}),{revoked:1});
+ const accountCount=await db.customerAccount.count();
+ const customerAudit=await db.pilotAudit.count();
+ const candidate={...customerInput,login:'acl-customer-denied-probe'};
+ const commands=request=>[
+  ()=>customers.create(request,candidate),
+  ()=>customers.restoreMigrated(request,'1',{login:candidate.login,password:candidate.password}),
+  ()=>customers.disable(request,customerId),
+ ];
+ for(const command of commands(revokedAdmin))await assert.rejects(command,{status:401});
+ const oldAdmin=await authorize(admin);
+ await db.user.update({where:{id:oldAdmin.actor.id},data:{role:'viewer'}});
+ try{
+  for(const command of commands(oldAdmin))await assert.rejects(command,{status:403});
+ }finally{
+  await db.user.update({where:{id:oldAdmin.actor.id},data:{role:'admin'}});
+ }
+ const customerRace=await db.$transaction(async tx=>{
+  const [{pid}]=await tx.$queryRaw`SELECT pg_backend_pid() AS pid`;
+  await tx.$queryRaw`SELECT user_id FROM pilot_credentials WHERE user_id=${oldAdmin.actor.id} FOR UPDATE`;
+  const pending=customers.disable(oldAdmin,customerId).then(()=>200,error=>error.status);
+  let waited=false;
+  const deadline=Date.now()+3500;
+  while(Date.now()<deadline&&!waited){
+   await tx.$queryRaw`SELECT pg_stat_clear_snapshot()::text`;
+   const [probe]=await tx.$queryRaw`SELECT EXISTS(SELECT FROM pg_stat_activity WHERE ${pid}=ANY(pg_blocking_pids(pid))) AS waited`;
+   waited=probe.waited;
+   if(!waited)await new Promise(resolve=>setTimeout(resolve,20));
+  }
+  await tx.pilotSession.deleteMany({where:{digest:oldAdmin.digest}});
+  return {pending,waited};
+ },{timeout:6000});
+ const customerRaceStatus=await customerRace.pending;
+ assert.equal(customerRace.waited,true,'customer mutation must wait for account authorization');
+ assert([401,409].includes(customerRaceStatus),'revoked customer mutation must fail closed');
+ assert.equal(await db.customerAccount.count(),accountCount);
+ assert.equal(await db.pilotAudit.count(),customerAudit);
+ assert.equal((await db.customerAccount.findUniqueOrThrow({where:{id:BigInt(customerId)}})).active,1n);
 }finally{
  await db.$disconnect();
 }
