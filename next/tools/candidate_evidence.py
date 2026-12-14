@@ -225,6 +225,12 @@ def synthetic_bindings(results, target_job):
             'ids': ['FR-31-04', 'AT-31-04', 'FR-31-09', 'AT-31-09', 'FR-31-10', 'AT-31-10'],
             'limits': 'Disposable database, synthetic session scope, CAS and audit; API admission remains open.',
         })
+    if 'synthetic-incident-postgres' in passed:
+        checks.append({
+            'stage': 'synthetic-incident-postgres',
+            'ids': ['FR-32-12', 'AT-32-12'],
+            'limits': 'Disposable Prisma/PostgreSQL incident store, synthetic ACL and notification intent; production authorization, evidence storage and operational exercise remain open.',
+        })
     if 'staging-monitor-alerts' in passed:
         checks.append({
             'stage': 'staging-monitor-alerts',

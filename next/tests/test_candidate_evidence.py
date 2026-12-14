@@ -65,6 +65,20 @@ class ArchiveEvidenceTests(unittest.TestCase):
             [{'stage': stage, 'status': status} for status in ('RUNNING', 'PASSED')], {},
         )), 1)
 
+    def test_incident_binding_requires_unambiguous_success(self):
+        stage = 'synthetic-incident-postgres'
+        for statuses in [(), ('RUNNING',), ('FAILED',), ('PASSED', 'FAILED'), ('PASSED', 'PASSED')]:
+            with self.subTest(statuses=statuses):
+                self.assertEqual(synthetic_bindings(
+                    [{'stage': stage, 'status': status} for status in statuses], {},
+                ), [])
+        bindings = synthetic_bindings(
+            [{'stage': stage, 'status': status} for status in ('RUNNING', 'PASSED')], {},
+        )
+        self.assertEqual(len(bindings), 1)
+        self.assertEqual(bindings[0]['ids'], ['FR-32-12', 'AT-32-12'])
+        self.assertIn('remain open', bindings[0]['limits'])
+
     def test_foundation_uses_design_conditions_without_e1_scope(self):
         scope, tests = required_gate_evidence('G-E0-FOUNDATION')
         self.assertIn('Threat Model and ACL', scope)
