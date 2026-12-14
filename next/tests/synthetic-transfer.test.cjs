@@ -80,6 +80,17 @@ test('transfer repeats retain author, audit and completion event once', async ()
   }]);
 });
 
+test('closed historical records outside the selection retain their owner and author', async () => {
+  const f = fixture();
+  const historical = { id: 'closed-history', ownerId: 'source', authorId: 'historical-author', version: 9, closed: true };
+  f.state().records.push(historical);
+  await previewTransfer(f.owner, principal, plan);
+
+  assert.deepEqual(await applyTransfer(f.owner, principal, plan, 'request-1'),
+    { status: 'applied', count: 2 });
+  assert.deepEqual(f.state().records.find(record => record.id === historical.id), historical);
+});
+
 test('tampered composition, cross-domain writes and reused keys with other previews are rejected', async () => {
   const f = fixture();
   await previewTransfer(f.owner, principal, plan);
@@ -106,10 +117,12 @@ test('concurrent plans on the same object conflict without modifying the rest of
   assert.equal(f.state().events.length, 1);
 });
 
-test('inactive or foreign recipients and revoked sessions do not commit', async () => {
+test('inactive or foreign source/recipient employees and revoked sessions do not commit', async () => {
   for (const change of [
     f => { f.people.get('recipient').active = false; },
     f => { f.people.get('recipient').scope = 'foreign'; },
+    f => { f.people.get('source').active = false; },
+    f => { f.people.get('source').scope = 'foreign'; },
     f => { f.controls.enabled = false; },
   ]) {
     const f = fixture();
