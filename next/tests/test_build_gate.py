@@ -33,6 +33,16 @@ class BuildGate(unittest.TestCase):
             with self.subTest(sql=raw), self.assertRaises(GateError):
                 validate_sql(raw)
 
+    def test_core_series_rejects_noncontiguous_migration_versions(self):
+        from core_migrate import render
+        with tempfile.TemporaryDirectory() as d:
+            series = Path(d)
+            (series/'001_initial.sql').write_text('SELECT 1;')
+            (series/'002_second.sql').write_text('SELECT 2;')
+            (series/'004_gap.sql').write_text('SELECT 4;')
+            with self.assertRaises(GateError):
+                render(series)
+
     def test_closed_core_runtime_cannot_read_or_use_audit_sequences(self):
         from core_migrate import render
         sql = render(closed_stage=True)

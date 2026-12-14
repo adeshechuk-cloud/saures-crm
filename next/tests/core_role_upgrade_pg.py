@@ -177,6 +177,10 @@ class Rehearsal:
             rows = self.sql(db, f'SELECT to_jsonb(row) FROM {SCHEMA}.{table} row ORDER BY 1;', role='backup')
             count = int(self.sql(db, f'SELECT count(*) FROM {SCHEMA}.{table};', role='backup'))
             sums[table] = (count, sha256(rows.encode()).hexdigest())
+        sequence = self.sql(db,
+                            f"SELECT last_value || '|' || is_called FROM {SCHEMA}.module_flag_audit_id_seq;",
+                            role='backup')
+        sums['module_flag_audit_id_seq'] = (1, sha256(sequence.encode()).hexdigest())
         return sums
 
     def backup(self, db, path):
@@ -209,6 +213,11 @@ def test_acl(rehearsal, db):
         f"SELECT {SCHEMA}.replay('{DONE}');",
     ):
         sql(db, denied, role='runtime', fail='permission denied' if 'ALTER TABLE' not in denied else 'must be owner')
+    for denied in (
+        f"SELECT nextval('{SCHEMA}.module_flag_audit_id_seq'::regclass);",
+        f"SELECT setval('{SCHEMA}.module_flag_audit_id_seq'::regclass, 99, true);",
+    ):
+        sql(db, denied, role='backup', fail='permission denied')
     for denied in (
         f'DELETE FROM {SCHEMA}.outbox;',
         f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}',{VERSION});",
@@ -250,12 +259,16 @@ def test_lock_and_backup(rehearsal, work):
     assert sql(source, f"""
         SELECT {SCHEMA}.finish_internal('{EXTERNAL}','{WORKER}',1,'done',{VERSION});
     """, role='runtime') == 'f'
+    # Preserve a non-default identity state across pg_dump and pg_restore.
+    assert sql(source, f"SELECT setval('{SCHEMA}.module_flag_audit_id_seq'::regclass, 47, true);",
+               role='owner') == '47'
     sql(source, rehearsal.migration(), role='migrator', fail='live outbox lease')
 
     expected = rehearsal.checksums(source)
     assert {key: value[0] for key, value in expected.items()} == {
         'migration_history': VERSION, 'outbox': 3, 'consumer_receipt': 1, 'runtime_projection': 1,
         'module_flag_state': 1, 'module_flags': 5, 'module_flag_dependencies': 6, 'module_flag_audit': 0,
+        'module_flag_audit_id_seq': 1,
     }
     archive = work / 'core.pgdump'
     digest = rehearsal.backup(source, archive)
@@ -270,7 +283,7 @@ def test_lock_and_backup(rehearsal, work):
 
     series = work / 'upgrade'
     shutil.copytree(SERIES, series)
-    change = series / '007_incompatible.sql'
+    change = series / '008_incompatible.sql'
     change.write_text(f'SELECT pg_sleep(5); CREATE TABLE {SCHEMA}.generation_six (id integer);',
                       encoding='utf-8')
     rehearsal.interrupted_migration(source, series, 'PgSleep')
@@ -326,7 +339,7 @@ def test_lock_and_backup(rehearsal, work):
     assert sql(target, f"SELECT {SCHEMA}.receive_internal('{DONE}','{SUCCESSOR}',2,'core-runtime-projection',{VERSION});",
                role='runtime') == 'f'
     target_kind = 'separate PostgreSQL instance' if len(set(rehearsal.ports.values())) == 2 else 'separate database'
-    print(f'Restore to {target_kind}, four table counts and SHA-256 checksums, receipt deduplication, stale fencing and external quarantine passed.')
+    print(f'Restore to {target_kind}, table and audit sequence state checksums, receipt deduplication, stale fencing and external quarantine passed.')
 
 
 def main():
