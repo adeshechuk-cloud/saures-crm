@@ -8,7 +8,7 @@ BEGIN
     OR pg_is_in_recovery() THEN
     RAISE EXCEPTION 'Inbox Foundation requires the dedicated synthetic database';
   END IF;
-  PERFORM saures_core_dev.require_runtime_version(6);
+  PERFORM saures_core_dev.require_runtime_version(7);
 END
 $guard$;
 
@@ -170,7 +170,7 @@ BEGIN
     RETURN CASE WHEN prior_hash=computed_digest THEN 'external_duplicate' ELSE 'external_conflict' END;
   END IF;
 
-  PERFORM saures_core_dev.require_runtime_version(6);
+  PERFORM saures_core_dev.require_runtime_version(7);
   UPDATE saures_inbox_dev.cursor_state
     SET checkpoint=p_checkpoint, version=version+1
     WHERE connection_id=p_connection AND stream=p_stream AND version=p_expected_version;
