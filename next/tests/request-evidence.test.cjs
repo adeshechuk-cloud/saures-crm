@@ -29,6 +29,34 @@ function response() {
   return result;
 }
 
+test('client request ID is ignored and correlation closes with the response', async () => {
+  const clientRequestId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const request = {
+    method: 'GET',
+    url: '/api/v1/ready',
+    headers: {'x-request-id': clientRequestId},
+    route: {path: '/api/v1/ready'},
+  };
+  const reply = response();
+  let activeRequestId;
+  let afterClose;
+
+  evidence.requestEvidence(request, reply, () => {
+    activeRequestId = evidence.currentRequestCorrelationId();
+    afterClose = new Promise(resolve => {
+      setImmediate(() => resolve(evidence.currentRequestCorrelationId()));
+    });
+  });
+
+  const responseRequestId = reply.headers['X-Request-Id'];
+  assert.match(responseRequestId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+  assert.equal(activeRequestId, responseRequestId);
+  assert.notEqual(activeRequestId, clientRequestId);
+
+  reply.emit('close');
+  assert.equal(await afterClose, undefined);
+});
+
 test('HTTP traces redact request URLs and error text and remain bounded', async () => {
   const oldLog = process.env.SAURES_PILOT_HTTP_LOG;
   process.env.SAURES_PILOT_HTTP_LOG = '1';
