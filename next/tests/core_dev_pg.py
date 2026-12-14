@@ -179,9 +179,9 @@ def test_outbox():
 def test_module_flags():
     admin_id = psql("SELECT COALESCE(max(id),0)+1 FROM saures_pilot.users;")
     manager_id = str(int(admin_id)+1)
-    psql(f"INSERT INTO saures_pilot.users(id,login,password,name,role,active) VALUES "
-         f"({admin_id},'module-flag-synthetic-admin','synthetic-only','Synthetic flag admin','admin',1),"
-         f"({manager_id},'module-flag-synthetic-manager','synthetic-only','Synthetic flag manager','manager',1);")
+    psql(f"INSERT INTO saures_pilot.users(id,name,role,active) VALUES "
+         f"({admin_id},'Synthetic flag admin','admin',1),"
+         f"({manager_id},'Synthetic flag manager','manager',1);")
     admin_digest = 'synthetic-module-flags-admin-session'
     manager_digest = 'synthetic-module-flags-manager-session'
     psql(f"INSERT INTO saures_pilot.pilot_sessions(digest,user_id,expires_at) VALUES "
