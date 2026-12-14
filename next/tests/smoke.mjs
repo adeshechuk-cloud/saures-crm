@@ -126,7 +126,7 @@ const {monitoring, ...coreDiagnostics} = await diagnostics.json();
 assert.deepEqual(coreDiagnostics, {
   queue:{state:'disabled',counts:null},
   scope:'synthetic-core',
-  dependencyOrder:['database','health','auth','core-diagnostics'],
+  dependencyOrder:['database','health','auth','outbox-lifecycle','core-diagnostics'],
   featureFlags:{liveModelTransport:false,genericHttpTransport:false,externalDispatch:false},
 });
 assert(monitoring.postgres.connections > 0);
@@ -150,9 +150,10 @@ for (const requestId of traceIds) {
 }
 const {dependencyOrder} = await import('../dist/api/apps/api/src/core-diagnostics.js');
 for (const [manifests, reason] of [
-  [[{id:'one',dependsOn:['missing']}], /Missing/],
-  [[{id:'one',dependsOn:['two']},{id:'two',dependsOn:['one']}], /cycle/],
-  [[{id:'one',dependsOn:[]},{id:'one',dependsOn:[]}], /Duplicate/],
+  [[{id:'one',version:'1.0.0',dependencies:[{id:'missing',minimumVersion:'1.0.0',maximumExclusiveVersion:'2.0.0'}]}], /Missing/],
+  [[{id:'one',version:'1.0.0',dependencies:[{id:'two',minimumVersion:'1.0.0',maximumExclusiveVersion:'2.0.0'}]},
+    {id:'two',version:'1.0.0',dependencies:[{id:'one',minimumVersion:'1.0.0',maximumExclusiveVersion:'2.0.0'}]}], /cycle/],
+  [[{id:'one',version:'1.0.0',dependencies:[]},{id:'one',version:'1.0.0',dependencies:[]}], /Duplicate/],
 ]) assert.throws(() => dependencyOrder(manifests), reason);
 
 await call('auth/logout',manager,'POST');await call('summary',manager,'GET',undefined,401);console.log('Integrated demo core smoke passed');
