@@ -5,18 +5,16 @@ import { AuthGuard, Request } from './auth';
 import { verifyWriteActor } from './domain-authority';
 import { VERSIONED_API } from './openapi';
 import { currentRequestCorrelationId } from './request-evidence';
-import { coreModuleManifest, planModuleFlagChange } from '../../../packages/core/module-manifest';
+import { assertModuleFlagSnapshot, coreModuleManifest, planModuleFlagChange } from '../../../packages/core/module-manifest';
 
 type FlagRow = { version: bigint; module_id: string; enabled: boolean; mutable: boolean };
-const manifestIds = new Set(coreModuleManifest.map(item => item.id));
-const manifestById = new Map(coreModuleManifest.map(item => [item.id, item]));
 function assertRegistry(rows: readonly FlagRow[]) {
-  if (rows.length !== coreModuleManifest.length || rows.some(row =>
-    !manifestIds.has(row.module_id) || manifestById.get(row.module_id)?.mutable !== row.mutable ||
-    typeof row.enabled !== 'boolean')) {
+  try { assertModuleFlagSnapshot(coreModuleManifest, rows); }
+  catch {
     throw new InternalServerErrorException('Реестр модулей не согласован');
   }
 }
+const manifestIds = new Set(coreModuleManifest.map(item => item.id));
 
 function badRequest(message: string): never { throw new BadRequestException(message); }
 function moduleId(value: unknown): string {

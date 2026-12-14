@@ -23,6 +23,7 @@ export type ModuleAvailability = Readonly<{
 }>;
 
 export type ModuleFlagState = Readonly<{ version: number; enabled: Readonly<Record<string, boolean>> }>;
+export type ModuleFlagSnapshotRow = Readonly<{ module_id: string; enabled: boolean; mutable: boolean }>;
 export type ModuleFlagAudit = Readonly<{
   moduleId: string;
   enabled: boolean;
@@ -74,6 +75,20 @@ function validateManifest(manifests: readonly ModuleManifest[]): Map<string, Mod
     }
   }
   return index;
+}
+
+/** Fail closed when persisted flag rows do not exactly match the manifest. */
+export function assertModuleFlagSnapshot(manifests: readonly ModuleManifest[], rows: readonly ModuleFlagSnapshotRow[]): void {
+  const index = validateManifest(manifests);
+  const seen = new Set<string>();
+  if (!Array.isArray(rows) || rows.length !== index.size) throw new Error('Module flag registry is inconsistent');
+  for (const row of rows) {
+    const module = row && index.get(row.module_id);
+    if (!module || seen.has(row.module_id) || module.mutable !== row.mutable || typeof row.enabled !== 'boolean') {
+      throw new Error('Module flag registry is inconsistent');
+    }
+    seen.add(row.module_id);
+  }
 }
 
 function compatible(module: ModuleManifest, dependency: ModuleDependency): boolean {

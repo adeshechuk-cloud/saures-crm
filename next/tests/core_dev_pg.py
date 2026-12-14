@@ -211,6 +211,20 @@ def test_module_flags():
     psql(f"UPDATE {SCHEMA}.module_flag_audit SET reason='changed' WHERE id=1;", fail='append-only')
     check(f"SELECT version FROM {SCHEMA}.module_flag_state;", '6')
     check(f"SELECT count(*) FROM {SCHEMA}.module_flag_audit;", '5')
+    # Inject a failure after the flag/version updates but before the audit insert completes.
+    # The function call must roll back all three writes as one PostgreSQL transaction.
+    psql(f"""CREATE FUNCTION {SCHEMA}.fail_module_flag_audit_insert()
+              RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+                RAISE EXCEPTION 'synthetic audit insert failure';
+              END $$;
+              CREATE TRIGGER synthetic_module_flag_audit_failure
+                BEFORE INSERT ON {SCHEMA}.module_flag_audit
+                FOR EACH ROW EXECUTE FUNCTION {SCHEMA}.fail_module_flag_audit_insert();""")
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',true,6,'synthetic rollback',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000011');",
+         fail='synthetic audit insert failure')
+    check(f"SELECT version::text||'|'||enabled::text FROM {SCHEMA}.module_flags f CROSS JOIN {SCHEMA}.module_flag_state s WHERE module_id='health';", '6|false')
+    check(f"SELECT count(*) FROM {SCHEMA}.module_flag_audit;", '5')
+    psql(f"DROP TRIGGER synthetic_module_flag_audit_failure ON {SCHEMA}.module_flag_audit; DROP FUNCTION {SCHEMA}.fail_module_flag_audit_insert();")
     psql(f"DELETE FROM saures_pilot.pilot_sessions WHERE digest IN ('{admin_digest}','{manager_digest}');")
     psql(f"DELETE FROM saures_pilot.users WHERE id IN ({admin_id},{manager_id});")
     print('Module flags: synthetic admin session, non-admin denial, stale/concurrent CAS, Auth fail-closed, append-only audit and atomic updates passed.')

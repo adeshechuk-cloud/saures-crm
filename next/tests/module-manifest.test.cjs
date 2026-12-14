@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const {test} = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const {coreModuleManifest, dependencyOrder, planModuleFlagChange, resolveModuleAvailability} =
+const {assertModuleFlagSnapshot, coreModuleManifest, dependencyOrder, planModuleFlagChange, resolveModuleAvailability} =
   require('../dist/core/module-manifest.js');
 
 const dependency = (id, required = true, minimumVersion = '1.0.0', maximumExclusiveVersion = '2.0.0') =>
@@ -30,6 +30,21 @@ test('PostgreSQL flag allowlist and dependency edges match the Core manifest', (
   const manifestRows = coreModuleManifest.flatMap(item => item.dependencies.map(dependency =>
     `${item.id}|${dependency.id}|${dependency.required}`)).sort();
   assert.deepEqual(dependencyRows, manifestRows);
+});
+
+test('persisted module flag snapshot rejects duplicate IDs even when row count matches', () => {
+  const manifests = [makeModule('database', [], {mutable: false}), makeModule('health')];
+  assertModuleFlagSnapshot(manifests, [
+    {module_id: 'database', enabled: true, mutable: false},
+    {module_id: 'health', enabled: true, mutable: true},
+  ]);
+  assert.throws(() => assertModuleFlagSnapshot(manifests, [
+    {module_id: 'database', enabled: true, mutable: false},
+    {module_id: 'database', enabled: false, mutable: false},
+  ]), /inconsistent/);
+  assert.throws(() => assertModuleFlagSnapshot(manifests, [
+    {module_id: 'database', enabled: true, mutable: false},
+  ]), /inconsistent/);
 });
 
 test('module dependency version bounds are inclusive at minimum and exclusive at maximum', () => {
