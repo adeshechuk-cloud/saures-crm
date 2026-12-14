@@ -271,7 +271,17 @@ def test_replica_and_backoff():
         check('SELECT 1;', '1')
         # Avoid a backlog of health requests on both Prisma pools while they
         # reconnect to the reopened database. Keep the same recovery deadline.
-        until(lambda: http(PORT, READY)[0] == 200, interval=.25)
+        last_ready = {'status': None, 'body': None}
+        def ready_again():
+            last_ready['status'], last_ready['body'] = http(PORT, READY)
+            return last_ready['status'] == 200
+        try:
+            until(ready_again, interval=.25)
+        except AssertionError:
+            raise AssertionError(
+                'API readiness did not recover after PostgreSQL reopened; '
+                f"last status={last_ready['status']}, body={last_ready['body']!r}"
+            ) from None
         recovered = enqueue()
         until(lambda: state(recovered, 'done'))
         effect(recovered, 1)
