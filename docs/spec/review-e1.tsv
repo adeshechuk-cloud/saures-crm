@@ -1,8 +1,8 @@
 ID	Статус аудита	Проверенный путь	Обоснование
-FR-01-05	GAP	next/apps/api/src/main.ts	Статические Nest-контроллеры зарегистрированы. Версионируемого ModuleManifest и диагностики зависимостей нет.
-FR-01-06	GAP	next/packages/core/runtime-policy.ts	Фиксированные политики запуска есть. Нет транзакционного управления feature flags и зависимостями.
-FR-01-08	GAP	next/apps/api/src/integration.ts	Есть очередь тестовых интеграционных событий. Атомарный outbox доменных изменений не выявлен.
-FR-01-09	GAP	next/apps/api/src/integration.ts	Есть ручная обработка событий симуляции. Универсальный worker с lease, DLQ и повтором не выявлен.
+FR-01-05	PARTIAL	next/apps/api/src/core-diagnostics.ts; next/tests/smoke.mjs	Статический ModuleManifest проверяет отсутствующие и повторные ID и циклы. Полный каталог модулей и динамическое обновление открыты.
+FR-01-06	PARTIAL	next/apps/api/src/core-diagnostics.ts	Показываются закрытые флаги транспорта в административной диагностике. Версионируемое транзакционное управление конфигурацией и аудит изменений открыты.
+FR-01-08	PARTIAL	next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py	Синтетические проверки подтверждают атомарность доменного эффекта и Outbox, immutable envelope и rollback. Внедрение команды во все домены открыто.
+FR-01-09	PARTIAL	next/apps/api/src/outbox-lifecycle.ts; next/tests/core_lifecycle_pg.py	Синтетический worker проверяет lease, fencing, retry, DLQ, replay, UNKNOWN и shutdown. Целевой deployment и сверка провайдеров открыты.
 FR-01-12	PARTIAL	.github/workflows/release-validation.yml	Формируются артефакты пилота. Серверное продвижение и репетиция rollback не подтверждены.
 FR-02-01	PARTIAL	next/apps/web/src/ui.tsx	Есть навигация TailAdmin по ролям пилота. Полное меню и ACL на основе полномочий требуют сверки.
 FR-02-03	PARTIAL	next/apps/web/src/layout.css; next/tests/live_browser.py	Есть адаптивные состояния и браузерные проверки. Нужна проверка всех обязательных экранов и ширин.
@@ -61,7 +61,7 @@ FR-32-11	PARTIAL	.github/workflows/release-validation.yml; .github/workflows/tar
 FR-32-12	PARTIAL	next/packages/core/synthetic-incident.ts; next/tests/synthetic-incident.test.cjs; deploy/staging/monitor.py	Синтетический автомат проверяет область, полномочие локализации, версии и закрытие с результатом и SHA-256. Хранилище, рабочий API, подтверждение полномочий и эксплуатационное учение открыты.
 FR-33-01	PARTIAL	next/tools/pilot_backup.py; .github/workflows/pilot-backup-restore.yml	Есть политика синтетических дампов. Расписание, retention и ответственность для целевого стека открыты.
 FR-33-02	PARTIAL	next/tools/pilot_backup.py	Пилот делает логический pg_dump. Непрерывная цепочка базовой копии для PITR остаётся открытой.
-FR-33-03	GAP	next/compose.yaml; next/tools/pilot_backup.py	Архивирование WAL и восстановление на заданный момент не выявлены.
+FR-33-03	PARTIAL	next/tests/core_pitr_pg.py; docs/restore-runbook.md	Физический PITR PostgreSQL и синтетические измерения RTO/RPO проверены. Целевой NFR-07 и операционное восстановление остаются открыты.
 FR-33-04	PARTIAL	next/tests/storage_restore_pg.py; next/migration/storage-dev/001_metadata.sql	Восстановлены две версии файла на отдельной PostgreSQL с проверкой хешей, карантина и согласованности. Полное NFR-07 и целевой провайдер открыты.
 FR-33-06	PARTIAL	next/tools/pilot_backup.py	Контейнер резервной копии шифруется. Внешнее хранилище, ротация ключей и проверка доступности открыты.
 FR-33-07	PARTIAL	next/tools/pilot_backup.py; next/tests/backup_postgres_smoke.py	Есть проверка целостности и фактическое тестовое восстановление. Целевые режимы файлов и PITR открыты.
