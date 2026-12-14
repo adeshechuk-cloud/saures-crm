@@ -100,6 +100,18 @@ test('stale preview, removal of last administrator, and revoked session are reje
   assert.deepEqual(store.audit, []);
 });
 
+test('empty correlation, duplicate grants, and inactive principals fail closed', async () => {
+  const store = fixture();
+  await assert.rejects(() => previewSyntheticRoleChange(store, {...ctx, correlationId: ''}, revision()),
+    /unavailable/);
+  await assert.rejects(() => previewSyntheticRoleChange(store, ctx,
+    revision('viewer', ['orders.read', 'orders.read'])), /Invalid permission set/);
+  store.deactivateBackup();
+  assert.equal(syntheticPermissionAllowed(store.current(), backup, scope,
+    'security.roles.manage', store.current().version), false);
+  assert.deepEqual(store.audit, []);
+});
+
 test('preview is bound to actor and diff; exactly one concurrent CAS updates policy and audit', async () => {
   const store = fixture();
   const desired = revision();
