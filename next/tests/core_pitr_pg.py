@@ -132,7 +132,7 @@ class PhysicalRehearsal(Rehearsal):
                EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee=0));
             SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid
             WHERE n.nspname='{SCHEMA}' AND p.prosecdef;
-        """).splitlines() == ['0', '0', '0', '5']
+        """).splitlines() == ['0', '0', '0', '7']
         assert self.sql(self.target, f"""
             BEGIN;
             CREATE FUNCTION {SCHEMA}.pitr_acl_probe() RETURNS int LANGUAGE sql AS 'SELECT 1';
