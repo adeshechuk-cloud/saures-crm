@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const { randomUUID } = require('node:crypto');
 const { Database, requireDemo } = require('../dist/api/apps/api/src/db');
 const { registerSyntheticIncident, readSyntheticIncident, changeSyntheticIncident } =
-  require('../dist/api/packages/core/synthetic-incident-store');
+  require('../dist/core/synthetic-incident-store');
 
 const context = { actorId: 'operator', scope: 'security-a', session: 'fixture-session', correlationId: randomUUID() };
 const initial = 'a'.repeat(64), resultHash = 'b'.repeat(64);
