@@ -141,16 +141,24 @@ test('HTTP correlation survives PostgreSQL rollback, idempotency and Core worker
       [{ owner_id: 'source', version: 1 }]);
 
     controls.failReceipt = false;
-    const applied = await invoke();
-    assert.equal(applied.status, 200);
-    assert.deepEqual(JSON.parse(applied.body), { status: 'applied', count: 1 });
-    const repeated = await invoke();
-    assert.equal(repeated.status, 200);
-    assert.deepEqual(JSON.parse(repeated.body), { status: 'applied', count: 1 });
-    for (const id of [failed.id, applied.id, repeated.id]) {
+    // Concurrent HTTP attempts must serialize on the same receipt key.
+    const attempts = await Promise.all([invoke(), invoke()]);
+    for (const attempt of attempts) {
+      assert.equal(attempt.status, 200);
+      assert.deepEqual(JSON.parse(attempt.body), { status: 'applied', count: 1 });
+    }
+    const [winner] = await db.$queryRaw`SELECT correlation_id FROM saures_core_dev.outbox
+      WHERE aggregate_id=${plan.previewId}`;
+    const applied = attempts.find(attempt => attempt.id === winner.correlation_id);
+    assert(applied, 'Persisted correlation must belong to a successful concurrent attempt');
+    const repeated = attempts.find(attempt => attempt !== applied);
+    const replay = await invoke();
+    assert.equal(replay.status, 200);
+    assert.deepEqual(JSON.parse(replay.body), { status: 'applied', count: 1 });
+    for (const id of [failed.id, applied.id, repeated.id, replay.id]) {
       assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     }
-    assert.equal(new Set([forged, failed.id, applied.id, repeated.id]).size, 4);
+    assert.equal(new Set([forged, failed.id, applied.id, repeated.id, replay.id]).size, 5);
     assert.deepEqual(await counts(), [{ audit: 1, receipt: 1, event: 1 }]);
     const [persisted] = await db.$queryRaw`SELECT o.event_id,o.correlation_id,a.correlation_id AS audit_id,o.state
       FROM saures_core_dev.outbox o JOIN saures_transfer_dev.audit a ON a.event_id=o.event_id
