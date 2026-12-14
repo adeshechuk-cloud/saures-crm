@@ -149,6 +149,7 @@ test('Core outbox protocol remains in its worker and synthetic projection writer
     ['apps/api/src/internal-outbox-worker.ts', new Set(['claim_internal', 'receive_internal', 'finish_internal'])],
     ['apps/api/src/outbox-lifecycle.ts', new Set(['runtime_projection', 'require_runtime_version', 'write_runtime_projection'])],
     ['apps/api/src/core-diagnostics.ts', new Set(['queue_metrics'])],
+    ['apps/api/src/module-flags.ts', new Set(['module_flag_snapshot', 'update_module_flag'])],
   ]);
   for (const [file, tree] of trees) {
     const relative = path.relative(root, file).split(path.sep).join('/');

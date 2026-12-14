@@ -46,6 +46,37 @@ const document = {
   },
   components: { securitySchemes: { pilotBearer: { type: 'http', scheme: 'bearer' } } },
   paths: {
+    [`/${VERSIONED_API}/admin/modules`]: {
+      get: {
+        operationId: 'listModuleFlags', security: [{ pilotBearer: [] }],
+        responses: { 200: { description: 'Состояние флагов модулей', content: { 'application/json': { schema: {
+          type: 'object', additionalProperties: false, required: ['version','modules'], properties: {
+            version: { type: 'integer', minimum: 1 }, modules: { type: 'array', items: {
+              type: 'object', additionalProperties: false, required: ['id','enabled','mutable'], properties: {
+                id: { type: 'string' }, enabled: { type: 'boolean' }, mutable: { type: 'boolean' },
+              },
+            } },
+          },
+        } } } }, 401: { description: 'Требуется активная сессия' }, 403: { description: 'Требуются права администратора' } },
+      },
+    },
+    [`/${VERSIONED_API}/admin/modules/{id}`]: {
+      patch: {
+        operationId: 'updateModuleFlag', security: [{ pilotBearer: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', enum: ['database','health','auth','outbox-lifecycle','core-diagnostics'] } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', additionalProperties: false, required: ['enabled','version','reason'], properties: {
+            enabled: { type: 'boolean' }, version: { type: 'integer', minimum: 1 }, reason: { type: 'string', minLength: 1, maxLength: 500 },
+          },
+        } } } },
+        responses: { 200: { description: 'Флаг обновлён; ответ содержит новую версию и запись аудита', content: { 'application/json': { schema: {
+          type: 'object', additionalProperties: false, required: ['version','module','auditId'], properties: {
+            version: { type: 'integer', minimum: 1 }, module: { type: 'object', required: ['id','enabled'], properties: { id: { type: 'string' }, enabled: { type: 'boolean' } } }, auditId: { type: 'string' },
+          },
+        } } } }, 400: { description: 'Некорректная команда или зависимость' }, 401: { description: 'Требуется активная сессия' },
+          403: { description: 'Недостаточно полномочий или защищённый Auth нельзя отключить' }, 409: { description: 'Версия устарела или изменение конфликтует с зависимостями' } },
+      },
+    },
     [`/${VERSIONED_API}/${CORE_DIAGNOSTICS}`]: {
       get: {
         operationId: 'coreDiagnostics',

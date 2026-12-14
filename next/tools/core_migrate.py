@@ -72,7 +72,9 @@ GRANT EXECUTE ON FUNCTION saures_core_dev.require_runtime_version(integer),
  saures_core_dev.claim_internal(uuid,integer),
  saures_core_dev.receive_internal(uuid,uuid,bigint,text,integer),
  saures_core_dev.finish_internal(uuid,uuid,bigint,text,integer),
- saures_core_dev.write_runtime_projection(uuid,uuid,bigint,integer) TO saures_demo;
+ saures_core_dev.write_runtime_projection(uuid,uuid,bigint,integer),
+ saures_core_dev.module_flag_snapshot(),
+ saures_core_dev.update_module_flag(text,boolean,bigint,text,bigint,text,uuid) TO saures_demo;
 COMMIT;
 """
 

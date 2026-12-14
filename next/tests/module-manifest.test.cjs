@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
+const fs = require('node:fs');
+const path = require('node:path');
 const {coreModuleManifest, dependencyOrder, planModuleFlagChange, resolveModuleAvailability} =
   require('../dist/core/module-manifest.js');
 
@@ -14,6 +16,20 @@ function flags(manifests, enabledIds, version = 1) {
 
 test('Core module manifest declares one stable topological order', () => {
   assert.deepEqual(dependencyOrder(coreModuleManifest), ['database', 'health', 'auth', 'outbox-lifecycle', 'core-diagnostics']);
+});
+
+test('PostgreSQL flag allowlist and dependency edges match the Core manifest', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '../migration/core-dev/007_module_flags.sql'), 'utf8');
+  const moduleSeed = migration.split('INSERT INTO saures_core_dev.module_flags(module_id, enabled, mutable) VALUES')[1].split(';')[0];
+  const moduleRows = [...moduleSeed.matchAll(/\('([^']+)',\s*(true|false),\s*(true|false)\)/g)]
+    .map(([, id, , mutable]) => [id, mutable === 'true']).sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(moduleRows, coreModuleManifest.map(item => [item.id, item.mutable]).sort(([a], [b]) => a.localeCompare(b)));
+  const dependencySeed = migration.split('INSERT INTO saures_core_dev.module_flag_dependencies(module_id, dependency_id, required) VALUES')[1].split(';')[0];
+  const dependencyRows = [...dependencySeed.matchAll(/\('([^']+)','([^']+)',(true|false)\)/g)]
+    .map(([, id, dependencyId, required]) => `${id}|${dependencyId}|${required}`.toLowerCase()).sort();
+  const manifestRows = coreModuleManifest.flatMap(item => item.dependencies.map(dependency =>
+    `${item.id}|${dependency.id}|${dependency.required}`)).sort();
+  assert.deepEqual(dependencyRows, manifestRows);
 });
 
 test('module dependency version bounds are inclusive at minimum and exclusive at maximum', () => {

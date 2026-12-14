@@ -45,7 +45,7 @@ def insert(event, delivery='internal'):
 
 
 def interrupt_following_migration(series):
-    sixth = series / '008_resume.sql'
+    sixth = series / '009_resume.sql'
     sixth.write_text(f'SELECT pg_sleep(2); CREATE TABLE {SCHEMA}.resume_marker (id integer);')
     env = {**ENV, 'PGAPPNAME': 'saures-migration-fault-test'}
     with subprocess.Popen(CMD, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -61,7 +61,7 @@ def interrupt_following_migration(series):
                     time.sleep(.025)
                 else:
                     raise AssertionError('Migration did not reach the crash checkpoint')
-                check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '7')
+                check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '8')
                 check("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE "
                       "application_name='saures-migration-fault-test';", 't')
                 result.result(timeout=5)
@@ -71,7 +71,7 @@ def interrupt_following_migration(series):
                     process.kill()
     check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NULL;", 't')
     psql(render(series))
-    check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '8')
+    check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '9')
     check(f"SELECT to_regclass('{SCHEMA}.resume_marker') IS NOT NULL;", 't')
 
 
@@ -79,7 +79,7 @@ def test_migrations():
     assert psql(f"SELECT to_regnamespace('{SCHEMA}') IS NULL;") == 't', 'Fresh synthetic database required'
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(lambda _: apply(URL), range(2)))
-    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '6')
+    check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '7')
     history = psql(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;')
     apply(URL)
     check(f'SELECT version,filename,sha256,applied_at FROM {SCHEMA}.migration_history ORDER BY version;', history)
@@ -91,18 +91,18 @@ def test_migrations():
         first.write_text(first.read_text() + '\n-- changed after apply\n')
         psql(render(series), fail='Core migration history differs')
         shutil.copyfile(SERIES / first.name, first)
-        third = series / '007_fault.sql'
+        third = series / '008_fault.sql'
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer); SELECT 1 / 0;')
         psql(render(series), fail='division by zero')
         check(f"SELECT to_regclass('{SCHEMA}.fault_marker') IS NULL;", 't')
-        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '6')
+        check(f'SELECT count(*) FROM {SCHEMA}.migration_history;', '7')
         third.write_text(f'CREATE TABLE {SCHEMA}.fault_marker (id integer);')
         psql(render(series))
-        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '7')
+        check(f'SELECT max(version) FROM {SCHEMA}.migration_history;', '8')
         interrupt_following_migration(series)
         psql(render(), fail='Core migration history differs')
         psql(f'DROP TABLE {SCHEMA}.fault_marker, {SCHEMA}.resume_marker;'
-             f' DELETE FROM {SCHEMA}.migration_history WHERE version IN (7,8);')
+             f' DELETE FROM {SCHEMA}.migration_history WHERE version IN (8,9);')
     print('Migration concurrency, stable rerun, changed hash, rollback, crash after commit, resume and older manifest rejected.')
 
 
@@ -176,6 +176,47 @@ def test_outbox():
     print('Outbox atomicity, consumer rollback, lease expiry, fencing, concurrent claim, retry/DLQ, replay and UNKNOWN passed.')
 
 
+def test_module_flags():
+    admin_id = psql("SELECT COALESCE(max(id),0)+1 FROM saures_pilot.users;")
+    manager_id = str(int(admin_id)+1)
+    psql(f"INSERT INTO saures_pilot.users(id,login,password,name,role,active) VALUES "
+         f"({admin_id},'module-flag-synthetic-admin','synthetic-only','Synthetic flag admin','admin',1),"
+         f"({manager_id},'module-flag-synthetic-manager','synthetic-only','Synthetic flag manager','manager',1);")
+    admin_digest = 'synthetic-module-flags-admin-session'
+    manager_digest = 'synthetic-module-flags-manager-session'
+    psql(f"INSERT INTO saures_pilot.pilot_sessions(digest,user_id,expires_at) VALUES "
+         f"('{admin_digest}',{admin_id},clock_timestamp()+interval '10 minutes'),"
+         f"('{manager_digest}',{manager_id},clock_timestamp()+interval '10 minutes');")
+    check(f"SELECT count(*) FROM {SCHEMA}.module_flag_snapshot();", '5')
+    check(f"SELECT version FROM {SCHEMA}.module_flag_state;", '1')
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',false,1,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000001');")
+    check(f"SELECT version::text||'|'||enabled::text FROM {SCHEMA}.module_flags f CROSS JOIN {SCHEMA}.module_flag_state s WHERE module_id='health';", '2|false')
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',true,2,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000002');")
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('core-diagnostics',false,3,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000003');")
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('core-diagnostics',true,4,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000004');")
+    # A user without an administrator role cannot use even a valid session to mutate flags.
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',false,5,'synthetic test',{manager_id},'{manager_digest}','30000000-0000-4000-8000-000000000005');", fail='Active administrator session required')
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('auth',false,5,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000006');", fail='Auth cannot be disabled')
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',false,4,'synthetic test',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000007');", fail='Module flag version conflict')
+    psql(f"SELECT * FROM {SCHEMA}.update_module_flag('health',false,5,' ',{admin_id},'{admin_digest}','30000000-0000-4000-8000-000000000008');", fail='Invalid module flag command')
+    check(f"SELECT version FROM {SCHEMA}.module_flag_state;", '5')
+    check(f"SELECT count(*) FROM {SCHEMA}.module_flag_audit;", '4')
+    def race(correlation):
+        return subprocess.run(CMD, input=f"SELECT * FROM {SCHEMA}.update_module_flag('health',false,5,'synthetic race',{admin_id},'{admin_digest}','{correlation}');",
+                              encoding='utf-8', env=ENV, capture_output=True, timeout=30)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        raced = list(pool.map(race, ('30000000-0000-4000-8000-000000000009','30000000-0000-4000-8000-000000000010')))
+    assert sorted(result.returncode for result in raced) == [0, 3], [result.stderr for result in raced]
+    check(f"SELECT version::text||'|'||enabled::text FROM {SCHEMA}.module_flags f CROSS JOIN {SCHEMA}.module_flag_state s WHERE module_id='health';", '6|false')
+    psql(f"UPDATE {SCHEMA}.module_flag_audit SET reason='changed' WHERE id=1;", fail='append-only')
+    check(f"SELECT version FROM {SCHEMA}.module_flag_state;", '6')
+    check(f"SELECT count(*) FROM {SCHEMA}.module_flag_audit;", '5')
+    psql(f"DELETE FROM saures_pilot.pilot_sessions WHERE digest IN ('{admin_digest}','{manager_digest}');")
+    psql(f"DELETE FROM saures_pilot.users WHERE id IN ({admin_id},{manager_id});")
+    print('Module flags: synthetic admin session, non-admin denial, stale/concurrent CAS, Auth fail-closed, append-only audit and atomic updates passed.')
+
+
 if __name__ == '__main__':
     test_migrations()
+    test_module_flags()
     test_outbox()
