@@ -8,7 +8,7 @@ const { Prisma } = require('@prisma/client');
 const { Database, requireDemo } = require('../dist/api/apps/api/src/db');
 const { requestEvidence, requestTraces } = require('../dist/api/apps/api/src/request-evidence');
 const { applyRequestTransfer } = require('../dist/api/apps/api/src/request-transfer');
-const { previewTransfer } = require('../dist/api/packages/core/synthetic-transfer');
+const { previewTransfer, applyTransfer } = require('../dist/api/packages/core/synthetic-transfer');
 const { InternalOutboxWorker } = require('../dist/api/apps/api/src/internal-outbox-worker');
 const { coreEventTraces } = require('../dist/api/apps/api/src/core-event-evidence');
 
@@ -106,6 +106,8 @@ test('HTTP correlation survives PostgreSQL rollback, idempotency and Core worker
     assert.deepEqual(await db.$queryRaw`SELECT count(*)::int AS count FROM saures_core_dev.outbox
       WHERE delivery='internal' AND state IN ('pending','retry','leased')`, [{ count: 0 }]);
     await previewTransfer(owner, principal, plan);
+    const competingPlan = { ...plan, previewId: randomUUID() };
+    await previewTransfer(owner, principal, competingPlan);
     server = http.createServer((request, response) => {
       request.route = { path: '/api/pilot/synthetic-transfer-fixture' };
       requestEvidence(request, response, () => {
@@ -168,6 +170,27 @@ test('HTTP correlation survives PostgreSQL rollback, idempotency and Core worker
     assert.equal(persisted.state, 'pending');
     assert.deepEqual(await db.$queryRaw`SELECT owner_id,version,author FROM saures_transfer_dev.task WHERE id='trace-task'`,
       [{ owner_id: 'recipient', version: 2, author: 'original' }]);
+
+    // A different valid preview and receipt key cannot move the same stale version.
+    assert.deepEqual(await applyTransfer(owner, principal, competingPlan, 'competing-key'),
+      { status: 'conflict', unresolved: ['trace-task'] });
+    assert.deepEqual(await counts(), [{ audit: 1, receipt: 1, event: 1 }]);
+    assert.deepEqual(await db.$queryRaw`SELECT count(*)::int AS count FROM saures_core_dev.outbox
+      WHERE aggregate_id=${competingPlan.previewId}`, [{ count: 0 }]);
+
+    // Simulate inconsistent persisted metadata; a replay must not report success.
+    assert.equal(await db.$executeRaw`UPDATE saures_transfer_dev.receipt SET count=2
+      WHERE scope=${principal.scope} AND actor=${principal.actorId} AND key='trace-key'`, 1);
+    try {
+      assert.equal((await invoke()).status, 409);
+      assert.deepEqual(await counts(), [{ audit: 1, receipt: 1, event: 1 }]);
+    } finally {
+      assert.equal(await db.$executeRaw`UPDATE saures_transfer_dev.receipt SET count=1
+        WHERE scope=${principal.scope} AND actor=${principal.actorId} AND key='trace-key'`, 1);
+    }
+    const restored = await invoke();
+    assert.equal(restored.status, 200);
+    assert.deepEqual(JSON.parse(restored.body), { status: 'applied', count: 1 });
 
     await db.$executeRaw`UPDATE saures_transfer_dev.authority SET active=false WHERE actor='hr'`;
     assert.equal((await invoke()).status, 409);
