@@ -10,7 +10,37 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
-from candidate_evidence import archive_evidence, required_gate_evidence, synthetic_bindings, verify_archive_copy
+from candidate_evidence import (
+    archive_evidence, ci_run_blockers, required_gate_evidence,
+    synthetic_bindings, verify_archive_copy,
+)
+
+
+class CiRunIdentityTests(unittest.TestCase):
+    def test_exact_identity_failed_run_is_not_mislabeled_as_mismatch(self):
+        run = {
+            'head_sha': 'abc123', 'head_branch': 'release-candidate',
+            'path': '.github/workflows/release-validation.yml',
+            'status': 'completed', 'conclusion': 'failure',
+        }
+        self.assertEqual(ci_run_blockers(run, 'abc123'), ['CI_RUN_FAILED_OR_INCOMPLETE'])
+
+    def test_identity_mismatch_and_incomplete_run_are_reported_separately(self):
+        run = {
+            'head_sha': 'other', 'head_branch': 'main', 'path': 'wrong.yml',
+            'status': 'in_progress', 'conclusion': None,
+        }
+        self.assertEqual(ci_run_blockers(run, 'abc123'), [
+            'CI_IDENTITY_MISMATCH', 'CI_RUN_FAILED_OR_INCOMPLETE',
+        ])
+
+    def test_exact_successful_run_has_no_run_blocker(self):
+        run = {
+            'head_sha': 'abc123', 'head_branch': 'release-candidate',
+            'path': '.github/workflows/release-validation.yml',
+            'status': 'completed', 'conclusion': 'success',
+        }
+        self.assertEqual(ci_run_blockers(run, 'abc123'), [])
 
 
 class ArchiveEvidenceTests(unittest.TestCase):

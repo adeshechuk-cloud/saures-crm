@@ -252,6 +252,17 @@ def synthetic_bindings(results, target_job):
     return checks
 
 
+def ci_run_blockers(run, commit):
+    """Keep provenance mismatches distinct from a correctly bound failed run."""
+    blockers = []
+    identity = (run.get('head_sha'), run.get('head_branch'), run.get('path'))
+    if identity != (commit, 'release-candidate', WORKFLOW):
+        blockers.append('CI_IDENTITY_MISMATCH')
+    if run.get('status') != 'completed' or run.get('conclusion') != 'success':
+        blockers.append('CI_RUN_FAILED_OR_INCOMPLETE')
+    return blockers
+
+
 def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
@@ -262,8 +273,6 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
     if digest('docs/spec/source-222.sha256') != PINNED_BASELINE_HASH:
         raise ValueError('Specification manifest differs from the pinned baseline')
     run = api(f'runs/{run_id}')
-    expected_run = (commit, 'release-candidate', WORKFLOW, 'completed', 'success')
-    actual_run = tuple(run.get(field) for field in ('head_sha', 'head_branch', 'path', 'status', 'conclusion'))
     jobs = api(f'runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')['jobs']
     required = {job['name']: job for job in jobs if job['name'] in JOBS}
     artifacts = api(f'runs/{run_id}/artifacts?per_page=100')['artifacts']
@@ -271,8 +280,7 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
              and item['created_at'] >= run['run_started_at']
              and HASH.fullmatch(item.get('digest') or '')]
     blockers = []
-    if actual_run != expected_run:
-        blockers.append('CI_SHA_BRANCH_WORKFLOW_OR_CONCLUSION_MISMATCH')
+    blockers.extend(ci_run_blockers(run, commit))
     if required.keys() != JOBS or any(j['conclusion'] != 'success' or j['status'] != 'completed'
                                       or j['head_sha'] != commit for j in required.values()):
         blockers.append('REQUIRED_JOBS_MISSING_OR_FAILED')
