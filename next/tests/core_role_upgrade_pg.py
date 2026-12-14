@@ -120,6 +120,7 @@ class Rehearsal:
             REVOKE ALL ON ALL FUNCTIONS IN SCHEMA {SCHEMA} FROM PUBLIC;
             GRANT USAGE ON SCHEMA {SCHEMA} TO {backup};
             GRANT SELECT ON ALL TABLES IN SCHEMA {SCHEMA} TO {backup};
+            GRANT SELECT ON ALL SEQUENCES IN SCHEMA {SCHEMA} TO {backup};
         """, role='owner')
 
     def grant_runtime(self, db):
@@ -171,7 +172,8 @@ class Rehearsal:
 
     def checksums(self, db):
         sums = {}
-        for table in ('migration_history', 'outbox', 'consumer_receipt', 'runtime_projection'):
+        for table in ('migration_history', 'outbox', 'consumer_receipt', 'runtime_projection',
+                      'module_flag_state', 'module_flags', 'module_flag_dependencies', 'module_flag_audit'):
             rows = self.sql(db, f'SELECT to_jsonb(row) FROM {SCHEMA}.{table} row ORDER BY 1;', role='backup')
             count = int(self.sql(db, f'SELECT count(*) FROM {SCHEMA}.{table};', role='backup'))
             sums[table] = (count, sha256(rows.encode()).hexdigest())
@@ -196,6 +198,9 @@ def test_acl(rehearsal, db):
         f'CREATE TABLE {SCHEMA}.unowned (id int);',
         f'ALTER TABLE {SCHEMA}.runtime_projection ADD COLUMN unowned integer;',
         f'SELECT * FROM {SCHEMA}.migration_history;',
+        f'SELECT * FROM {SCHEMA}.module_flags;',
+        f'SELECT * FROM {SCHEMA}.module_flag_audit;',
+        f'SELECT last_value FROM {SCHEMA}.module_flag_audit_id_seq;',
         f'DELETE FROM {SCHEMA}.migration_history;',
         f"UPDATE {SCHEMA}.outbox SET state = 'done';",
         f'DELETE FROM {SCHEMA}.consumer_receipt;',
@@ -250,6 +255,7 @@ def test_lock_and_backup(rehearsal, work):
     expected = rehearsal.checksums(source)
     assert {key: value[0] for key, value in expected.items()} == {
         'migration_history': VERSION, 'outbox': 3, 'consumer_receipt': 1, 'runtime_projection': 1,
+        'module_flag_state': 1, 'module_flags': 5, 'module_flag_dependencies': 6, 'module_flag_audit': 0,
     }
     archive = work / 'core.pgdump'
     digest = rehearsal.backup(source, archive)

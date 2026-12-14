@@ -65,6 +65,7 @@ STAGE_GRANTS = """
 BEGIN;
 REVOKE ALL ON SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
 REVOKE ALL ON ALL TABLES IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;
 GRANT USAGE ON SCHEMA saures_core_dev TO saures_demo;
 GRANT SELECT ON saures_core_dev.runtime_projection, saures_core_dev.queue_metrics TO saures_demo;

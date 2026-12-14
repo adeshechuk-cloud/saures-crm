@@ -33,6 +33,12 @@ class BuildGate(unittest.TestCase):
             with self.subTest(sql=raw), self.assertRaises(GateError):
                 validate_sql(raw)
 
+    def test_closed_core_runtime_cannot_read_or_use_audit_sequences(self):
+        from core_migrate import render
+        sql = render(closed_stage=True)
+        self.assertIn('REVOKE ALL ON ALL SEQUENCES IN SCHEMA saures_core_dev FROM PUBLIC, saures_demo, saures_stage_backup;', sql)
+        self.assertNotIn('GRANT SELECT ON ALL SEQUENCES IN SCHEMA saures_core_dev TO saures_demo;', sql)
+
     def test_stage_logs_and_failure(self):
         with tempfile.TemporaryDirectory() as d:
             gate=Gate({**os.environ,'PILOT_ADMIN_PASSWORD':'synthetic-' + 'secret-123'},Path(d)/'evidence')
