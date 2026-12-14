@@ -273,3 +273,43 @@ test('malformed or oversized selection containers fail before a transaction', as
     await assert.rejects(applyTransfer(owner, principal, candidate, 'key'), /Invalid transfer plan/);
   }
 });
+
+test('invalid domain adapter records cannot produce a preview or a commit', async () => {
+  for (const corrupt of [
+    rows => [...rows, { ...rows[0], id: 'foreign-task' }],
+    rows => [rows[0], rows[0]],
+    rows => [{ ...rows[0], closed: 'false' }, rows[1]],
+    rows => [{ ...rows[0], authorId: '' }, rows[1]],
+    rows => [{ ...rows[0], version: 1.5 }, rows[1]],
+  ]) {
+    const f = fixture();
+    await previewTransfer(f.owner, principal, plan);
+    const owner = { ...f.owner, transaction(work) {
+      return f.owner.transaction(tx => work({ ...tx, async load(...args) {
+        return corrupt(await tx.load(...args));
+      } }));
+    } };
+    await assert.rejects(previewTransfer(owner, principal, plan), /Invalid transfer adapter records/);
+    await assert.rejects(applyTransfer(owner, principal, plan, 'key'), /Invalid transfer adapter records/);
+    assert.equal(f.state().audit.length, 0);
+    assert.equal(f.state().events.length, 0);
+    assert.equal(f.state().receipts.size, 0);
+    assert(f.state().records.every(row => row.ownerId === 'source'));
+  }
+});
+
+test('corrupt persisted receipt fails closed instead of reporting success', async () => {
+  const f = fixture();
+  await previewTransfer(f.owner, principal, plan);
+  await applyTransfer(f.owner, principal, plan, 'key');
+  for (const result of [null, { status: 'applied', count: 1 }, { status: 'conflict', count: 2 }]) {
+    const owner = { ...f.owner, transaction(work) {
+      return f.owner.transaction(tx => work({ ...tx, async lockReceipt(...args) {
+        return { ...await tx.lockReceipt(...args), result };
+      } }));
+    } };
+    await assert.rejects(applyTransfer(owner, principal, plan, 'key'), /Invalid transfer receipt/);
+  }
+  assert.equal(f.state().events.length, 1);
+  assert.equal(f.state().audit.length, 1);
+});

@@ -53,6 +53,22 @@ function ownerContext(owner: TransferOwner, context: Context, plan: Plan) {
   }
 }
 
+// A domain adapter must return only the selected records, at most once each.
+function checkedRecords(records: readonly OwnedRecord[], plan: Plan): readonly OwnedRecord[] {
+  const ids = new Set(plan.items.map(item => item.id));
+  const seen = new Set<string>();
+  if (!Array.isArray(records) || records.length > ids.size) throw Error('Invalid transfer adapter records');
+  for (const record of records) {
+    if (!record || !ids.has(record.id) || seen.has(record.id) ||
+        !nonempty(record.ownerId) || !nonempty(record.authorId) ||
+        typeof record.closed !== 'boolean' || !Number.isSafeInteger(record.version) || record.version < 1) {
+      throw Error('Invalid transfer adapter records');
+    }
+    seen.add(record.id);
+  }
+  return records;
+}
+
 function fingerprint(plan: Plan) {
   const items = [...plan.items].sort((a, b) => a.id < b.id ? -1 : a.id === b.id ? 0 : 1);
   return createHash('sha256').update(JSON.stringify([
@@ -82,7 +98,7 @@ export async function previewTransfer(owner: TransferOwner, request: Context, se
   ownerContext(owner, context, plan);
   return owner.transaction(async tx => {
     if (!await tx.authorize(context, plan.from, plan.to)) throw Error('Transfer unavailable');
-    const records = await tx.load(context.scope, plan.items.map(item => item.id));
+    const records = checkedRecords(await tx.load(context.scope, plan.items.map(item => item.id)), plan);
     prepareTransferBatch(records, plan.items, plan.from, plan.to);
     await tx.savePreview({ actorId: context.actorId, scope: context.scope, plan });
     return { count: plan.items.length, plan: copyPlan(plan) };
@@ -116,10 +132,13 @@ export async function applyTransfer(
     const receipt = await tx.lockReceipt(context.scope, context.actorId, idempotencyKey);
     if (receipt) {
       if (receipt.fingerprint !== digest) throw Error('Transfer idempotency conflict');
-      return receipt.result;
+      if (receipt.result?.status !== 'applied' || receipt.result.count !== plan.items.length) {
+        throw Error('Invalid transfer receipt');
+      }
+      return { status: 'applied', count: receipt.result.count };
     }
 
-    const records = await tx.load(context.scope, plan.items.map(item => item.id));
+    const records = checkedRecords(await tx.load(context.scope, plan.items.map(item => item.id)), plan);
     const byId = new Map(records.map(record => [record.id, record]));
     const unresolved = plan.items.filter(item => {
       const record = byId.get(item.id);
