@@ -323,3 +323,10 @@ CI run `49337214145` для `550442cf158b5c6bb897727f205f36180214a651` прош�
 Кодовый commit `7bc2a78ac1444103915eb87e2cabfbe75e87ba32`, tree `4c53d9f33f34d036983c97d774129cf4beb6ce5c`, baseline `952f175c684e8a1a81b5577d6343ea1f4205413c`. Проверки: `TMPDIR=/dev/shm/saures-tmp python -m py_compile tools/candidate_evidence.py tests/test_candidate_evidence.py`; `TMPDIR=/dev/shm/saures-tmp python tests/test_candidate_evidence.py` — 11/11; `python tools/spec_trace.py --check`; `git diff --check`. Runtime не изменён.
 
 Independent review для этого diff пока `REVIEW_PENDING`: reviewer сообщил, что чтение файлов не запускается из-за `No space left on device` в системном overlay. Изменение оставлено только в локальном `release-candidate` и не публиковалось. Предыдущий CI run провалился до шагов, поэтому новый end-to-end результат для этого исправления отсутствует. Следующий шаг — получить отдельное read-only review после освобождения среды, затем публиковать и запускать CI ровно для нового SHA.
+
+
+### CI и reviewer follow-up
+
+Для `8f5ed10f40ae7bc89477b91dd030c7bc26519491` GitHub Actions дополнительно зафиксировал run `49350959211`: все четыре задания завершились failure до первого шага, `runner_name` пуст, журналов выполнения нет. Этот SHA — документационный/evidence commit; новая проверка для последующего локального `7bc2a78ac1444103915eb87e2cabfbe75e87ba32` не запускалась.
+
+Отдельный агент прочитал diff `7bc2a78` до блокировки shell и подтвердил разделение проверки identity и результата CI; он не увидел прямого пути к закрытию gates и не менял файлы. Однако независимая оценка статуса осталась `REVIEW_PENDING`: актуальные remote jobs/HEAD для `7bc2a78` не подтверждены из-за `No space left on device`. Изменение не публиковать до полноценного read-only ревью и нового CI на точном SHA.
