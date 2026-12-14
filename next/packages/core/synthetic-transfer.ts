@@ -61,7 +61,19 @@ function fingerprint(plan: Plan) {
 }
 
 function copyPlan(plan: Plan): Plan {
-  return { ...plan, items: plan.items.map(item => ({ id: item.id, version: item.version })) };
+  // Validate the container before mapping, including sparse arrays and oversized input.
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.items) ||
+      plan.items.length === 0 || plan.items.length > 100) {
+    throw Error('Invalid transfer plan');
+  }
+  const items: Selection[] = [];
+  for (const item of plan.items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw Error('Invalid transfer plan');
+    }
+    items.push({ id: item.id, version: item.version });
+  }
+  return { previewId: plan.previewId, domain: plan.domain, from: plan.from, to: plan.to, items };
 }
 
 export async function previewTransfer(owner: TransferOwner, request: Context, selection: Plan) {

@@ -259,3 +259,17 @@ test('untyped transfer identity and receipt keys fail before opening a transacti
     await assert.rejects(applyTransfer(owner, principal, plan, key), /Invalid idempotency key/);
   }
 });
+
+test('malformed or oversized selection containers fail before a transaction', async () => {
+  const owner = { domain: 'tasks', transaction() { assert.fail('Unexpected transaction'); } };
+  for (const candidate of [
+    null, undefined, {}, { ...plan, items: null }, { ...plan, items: 'task-1' },
+    { ...plan, items: { map() { assert.fail('Untrusted map invoked'); } } },
+    { ...plan, items: [null] }, { ...plan, items: [1] },
+    { ...plan, items: new Array(1) },
+    { ...plan, items: new Array(101).fill({ id: 'task-1', version: 1 }) },
+  ]) {
+    await assert.rejects(previewTransfer(owner, principal, candidate), /Invalid transfer plan/);
+    await assert.rejects(applyTransfer(owner, principal, candidate, 'key'), /Invalid transfer plan/);
+  }
+});
