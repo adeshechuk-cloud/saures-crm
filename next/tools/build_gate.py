@@ -211,6 +211,8 @@ def execute(mode,install, *, pitr=False):
                       [sys.executable, 'tests/request_transfer_worker_pg.py'], timeout=90)
             g.command('synthetic-administration-postgres',
                       [sys.executable, 'tests/synthetic_administration_pg.py'], timeout=90)
+            g.command('synthetic-incident-postgres',
+                      [sys.executable, 'tests/synthetic_incident_pg.py'], timeout=90)
             g.command('core-dev-role-upgrade',[sys.executable,'tests/core_role_upgrade_pg.py'],timeout=150)
             g.command('storage-restore-postgres',
                       [sys.executable, 'tests/storage_restore_pg.py'], timeout=120)
