@@ -210,8 +210,8 @@ def synthetic_bindings(results, target_job):
     if 'synthetic-transfer-postgres' in passed:
         checks.append({
             'stage': 'synthetic-transfer-postgres',
-            'ids': ['FR-04-09', 'AT-04-09'],
-            'limits': 'One disposable task owner and Core outbox; live domain owners and endpoint remain open.',
+            'ids': ['FR-01-08', 'AT-01-08', 'FR-04-09', 'AT-04-09'],
+            'limits': 'One disposable task owner and Core outbox; the rollback and repeat checks cover this owner only, while live domain owners and endpoint remain open.',
         })
     if 'request-transfer-worker-postgres' in passed:
         checks.append({

@@ -54,6 +54,15 @@ class ArchiveEvidenceTests(unittest.TestCase):
         self.assertEqual([entry['ids'][-1] for entry in bindings], ['NFR-07', 'B01'])
         self.assertTrue(all('remains open' in entry['limits'] for entry in bindings))
 
+    def test_transfer_outbox_evidence_binds_atomic_event_requirement(self):
+        result = synthetic_bindings([
+            {'stage': 'synthetic-transfer-postgres', 'status': 'RUNNING'},
+            {'stage': 'synthetic-transfer-postgres', 'status': 'PASSED'},
+        ], {})
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['ids'], ['FR-01-08', 'AT-01-08', 'FR-04-09', 'AT-04-09'])
+        self.assertIn('One disposable task owner', result[0]['limits'])
+
     def test_synthetic_bindings_reject_ambiguous_conclusions(self):
         stage = 'core-pitr-postgres'
         for statuses in [('PASSED', 'FAILED'), ('FAILED', 'PASSED'), ('PASSED', 'PASSED')]:

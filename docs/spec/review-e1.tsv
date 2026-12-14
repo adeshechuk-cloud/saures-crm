@@ -1,7 +1,7 @@
 ID	Статус аудита	Проверенный путь	Обоснование
 FR-01-05	PARTIAL	next/apps/api/src/core-diagnostics.ts; next/tests/smoke.mjs	Статический ModuleManifest проверяет отсутствующие и повторные ID и циклы. Полный каталог модулей и динамическое обновление открыты.
 FR-01-06	PARTIAL	next/apps/api/src/core-diagnostics.ts	Показываются закрытые флаги транспорта в административной диагностике. Версионируемое транзакционное управление конфигурацией и аудит изменений открыты.
-FR-01-08	PARTIAL	next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py	Синтетические проверки подтверждают атомарность доменного эффекта и Outbox, immutable envelope и rollback. Внедрение команды во все домены открыто.
+FR-01-08	PARTIAL	next/migration/core-dev/001_outbox.sql; next/tests/core_dev_pg.py; next/tests/synthetic_transfer_pg.py	Core outbox проверяет атомарность, immutable eventId, rollback и повтор. Тест передачи задач подтвердил одну интеграцию владельца с outbox. Рабочие домены и универсальное подключение остаются открыты.
 FR-01-09	PARTIAL	next/apps/api/src/outbox-lifecycle.ts; next/tests/core_lifecycle_pg.py	Синтетический worker проверяет lease, fencing, retry, DLQ, replay, UNKNOWN и shutdown. Целевой deployment и сверка провайдеров открыты.
 FR-01-12	PARTIAL	.github/workflows/release-validation.yml	Формируются артефакты пилота. Серверное продвижение и репетиция rollback не подтверждены.
 FR-02-01	PARTIAL	next/apps/web/src/ui.tsx	Есть навигация TailAdmin по ролям пилота. Полное меню и ACL на основе полномочий требуют сверки.
