@@ -322,11 +322,22 @@ CI run `49337214145` для `550442cf158b5c6bb897727f205f36180214a651` прош�
 
 Кодовый commit `7bc2a78ac1444103915eb87e2cabfbe75e87ba32`, tree `4c53d9f33f34d036983c97d774129cf4beb6ce5c`, baseline `952f175c684e8a1a81b5577d6343ea1f4205413c`. Проверки: `TMPDIR=/dev/shm/saures-tmp python -m py_compile tools/candidate_evidence.py tests/test_candidate_evidence.py`; `TMPDIR=/dev/shm/saures-tmp python tests/test_candidate_evidence.py` — 11/11; `python tools/spec_trace.py --check`; `git diff --check`. Runtime не изменён.
 
-Independent review для этого diff пока `REVIEW_PENDING`: reviewer сообщил, что чтение файлов не запускается из-за `No space left on device` в системном overlay. Изменение оставлено только в локальном `release-candidate` и не публиковалось. Предыдущий CI run провалился до шагов, поэтому новый end-to-end результат для этого исправления отсутствует. Следующий шаг — получить отдельное read-only review после освобождения среды, затем публиковать и запускать CI ровно для нового SHA.
+Отдельный read-only reviewer проверил точный diff `8f5ed10..7bc2a78` после доступа к сохранённому RAM worktree и не обнаружил блокирующих замечаний. Проверка не включала тесты, runtime или CI; gate остаётся открытым. Commit не опубликован. Для его итоговой квалификации нужен Actions-run на точном SHA.
 
 
 ### CI и reviewer follow-up
 
 Для `8f5ed10f40ae7bc89477b91dd030c7bc26519491` GitHub Actions дополнительно зафиксировал run `49350959211`: все четыре задания завершились failure до первого шага, `runner_name` пуст, журналов выполнения нет. Этот SHA — документационный/evidence commit; новая проверка для последующего локального `7bc2a78ac1444103915eb87e2cabfbe75e87ba32` не запускалась.
 
-Отдельный агент прочитал diff `7bc2a78` до блокировки shell и подтвердил разделение проверки identity и результата CI; он не увидел прямого пути к закрытию gates и не менял файлы. Однако независимая оценка статуса осталась `REVIEW_PENDING`: актуальные remote jobs/HEAD для `7bc2a78` не подтверждены из-за `No space left on device`. Изменение не публиковать до полноценного read-only ревью и нового CI на точном SHA.
+Независимый read-only review точного diff завершён: изменены только `candidate_evidence.py` и его тесты, блокирующих замечаний не обнаружено; reviewer подтвердил, что проверки jobs/artifacts и открытые gates сохранены. Это не CI и не аттестация gate. На момент этой записи `7bc2a78` не опубликован, а Actions-run для него отсутствует. Публиковать только после интеграции допустимых тестовых срезов и проверки точного итогового SHA.
+
+
+## E1 follow-up — проверка границ передачи и HTTP trace
+
+На кодовом SHA `0dd799db458f5f198e344aab2089e674c26ed198` (parent `738ca6324b2430d7ab6cd02adb67f5b2e2570afe`) добавлены только синтетические проверки: FR-04-09/AT-04-09 — отказ для неактивного или чужого сотрудника-источника и сохранение закрытой исторической записи, не входящей в передачу; FR-34-09/AT-34-09 — игнорирование подложного `x-request-id`, серверный UUID и закрытие correlation context после `response.close`. OWN mappings остаются как в текущей trace matrix: FR-04-09 — OWN-07/OWN-11; FR-34-09 — OWN-18. Sup/DD/trace statuses не менялись.
+
+Два тестовых diff прошли отдельное read-only review: `0598e53` — trace ID/close lifecycle; `a148d5c` — source authorization и историческая запись. Блокирующих замечаний нет; reviewer не запускал тесты и не утверждал прохождение FR. Изменён только файл тестов в каждом срезе; API, Auth, Prisma, схема и миграции не менялись.
+
+Проверки на точном кодовом SHA `0dd799db458f5f198e344aab2089e674c26ed198`, tree `8c0bb9320ede6495c3bfd04f3615c95c03e3d5fb`, lockfile SHA-256 `fba5a698e37ff78e19e621bc1c03b9d1c322e428b302c618c7d95358dab774d3`: `npm run test:all-local` (exit 0; 206 Node и 39 Python tests); transfer target — 13/13; trace target — 2/2; `TMPDIR=/dev/shm/saures-tmp python tests/test_candidate_evidence.py` — 11/11. Все пять нормативных файлов ТЗ и sidecar предыдущего failed-CI manifest повторно прошли SHA-256 checks; `spec_trace.py --check` выполнен без расхождений. Для Node tests использовалась только временная ссылка на уже установленный dependency cache; она удалена после прогона и в коммит не включалась.
+
+FR-04-09, FR-31-03 и FR-34-09 остаются PARTIAL: рабочий transfer API/CRM-Projects adapters, persistent RBAC service/API и полный OpenTelemetry/event/external-call linkage не реализованы. GitHub CI для нового SHA ещё не выполнялся. G-E0-FOUNDATION/G-E1 и общая квалификация остаются OPEN; эти тесты не являются gate PASS или ACCEPTED.
