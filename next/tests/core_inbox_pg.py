@@ -150,9 +150,9 @@ def test_outbox_policy_reused():
     worker = '10000000-0000-4000-8000-000000000051'
     for attempt in range(1, 6):
         check(f"""UPDATE {core}.outbox SET available_at='epoch' WHERE event_id='{event_id}';
-          SELECT event_id,lease_generation FROM {core}.claim_internal('{worker}',6);""",
+          SELECT event_id,lease_generation FROM {core}.claim_internal('{worker}',7);""",
               f'{event_id}|{attempt}')
-        check(f"SELECT {core}.finish_internal('{event_id}','{worker}',{attempt},'retry',6);", 't')
+        check(f"SELECT {core}.finish_internal('{event_id}','{worker}',{attempt},'retry',7);", 't')
         state = 'retry' if attempt < 5 else 'dead'
         check(f"SELECT state,attempts FROM {core}.outbox WHERE event_id='{event_id}';", f'{state}|{attempt}')
     batch_state('a', psql(f"""SELECT checkpoint||'|5|4|4' FROM {SCHEMA}.cursor_state

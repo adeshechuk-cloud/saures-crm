@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { recordCoreEventTrace } from './core-event-evidence';
 
-export const syntheticCoreVersion = 6;
+export const syntheticCoreVersion = 7;
 
 type Event = {
   event_id: string;
