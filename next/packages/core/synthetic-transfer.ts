@@ -39,11 +39,15 @@ export type TransferOwner = Readonly<{
   transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T>;
 }>;
 
+function nonempty(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 function ownerContext(owner: TransferOwner, context: Context, plan: Plan) {
   if (!['crm', 'tasks', 'projects'].includes(owner.domain) || owner.domain !== plan.domain ||
-      !context.actorId || !context.scope || !context.session || !plan.previewId ||
-      !plan.from || !plan.to || plan.from === plan.to || plan.items.length === 0 || plan.items.length > 100 ||
-      plan.items.some(item => !item.id || !Number.isSafeInteger(item.version) || item.version < 1) ||
+      !nonempty(context.actorId) || !nonempty(context.scope) || !nonempty(context.session) || !nonempty(plan.previewId) ||
+      !nonempty(plan.from) || !nonempty(plan.to) || plan.from === plan.to || plan.items.length === 0 || plan.items.length > 100 ||
+      plan.items.some(item => !nonempty(item.id) || !Number.isSafeInteger(item.version) || item.version < 1) ||
       new Set(plan.items.map(item => item.id)).size !== plan.items.length) {
     throw Error('Invalid transfer plan');
   }
@@ -90,7 +94,7 @@ export async function applyTransfer(
   const context = { ...request };
   const plan = copyPlan(selection);
   ownerContext(owner, context, plan);
-  if (!/^[A-Za-z0-9_-]{1,80}$/.test(idempotencyKey)) throw Error('Invalid idempotency key');
+  if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(idempotencyKey)) throw Error('Invalid idempotency key');
   const digest = fingerprint(plan);
   return owner.transaction(async tx => {
     if (!await tx.authorize(context, plan.from, plan.to)) throw Error('Transfer unavailable');

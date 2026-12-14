@@ -235,3 +235,27 @@ test('closed request contexts and out-of-request commands fail closed in the HTT
   assert.throws(() => applyRequestTransfer(f.owner, principal, plan, 'outside'), /Active request/);
   assert.equal(f.state().events.length, 0);
 });
+
+test('untyped transfer identity and receipt keys fail before opening a transaction', async () => {
+  const owner = { domain: 'tasks', transaction() { assert.fail('Unexpected transaction'); } };
+  for (const context of [
+    { ...principal, actorId: 123 },
+    { ...principal, scope: ' ' },
+    { ...principal, session: true },
+  ]) {
+    await assert.rejects(previewTransfer(owner, context, plan), /Invalid transfer plan/);
+    await assert.rejects(applyTransfer(owner, context, plan, 'key'), /Invalid transfer plan/);
+  }
+  for (const candidate of [
+    { ...plan, previewId: 123 },
+    { ...plan, from: {} },
+    { ...plan, to: ' ' },
+    { ...plan, items: [{ id: 123, version: 1 }] },
+  ]) {
+    await assert.rejects(previewTransfer(owner, principal, candidate), /Invalid transfer plan/);
+    await assert.rejects(applyTransfer(owner, principal, candidate, 'key'), /Invalid transfer plan/);
+  }
+  for (const key of [123, true, null, ['key'], { toString() { return 'key'; } }]) {
+    await assert.rejects(applyTransfer(owner, principal, plan, key), /Invalid idempotency key/);
+  }
+});
