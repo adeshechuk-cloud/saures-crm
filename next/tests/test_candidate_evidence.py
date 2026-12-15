@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
 from candidate_evidence import (
-    archive_evidence, ci_run_blockers, required_gate_evidence,
+    JOBS, archive_evidence, ci_job_evidence, ci_run_blockers, required_gate_evidence,
     synthetic_bindings, verify_archive_copy,
 )
 
@@ -41,6 +41,60 @@ class CiRunIdentityTests(unittest.TestCase):
             'status': 'completed', 'conclusion': 'success',
         }
         self.assertEqual(ci_run_blockers(run, 'abc123'), [])
+
+
+class CiJobEvidenceTests(unittest.TestCase):
+    def jobs(self):
+        return [
+            {'name': name, 'id': i, 'head_sha': 'exact', 'status': 'completed', 'conclusion': 'success',
+             'runner_id': 1, 'runner_name': 'fixture', 'steps': [{'name': 'Check', 'conclusion': 'success'}]}
+            for i, name in enumerate(sorted(JOBS), 1)
+        ]
+
+    def test_exact_success_keeps_existing_ci_decision(self):
+        _, ambiguous, records, blockers = ci_job_evidence(self.jobs(), 'exact')
+        self.assertEqual(ambiguous, [])
+        self.assertEqual(blockers, [])
+        self.assertTrue(all(row['state'] == 'steps_reported' and row['step_count'] == 1 for row in records))
+
+    def test_zero_steps_with_explicitly_unassigned_runner_is_distinguished(self):
+        jobs = self.jobs()
+        jobs[0].update(conclusion='failure', runner_id=0, runner_name='', steps=[])
+        _, _, records, blockers = ci_job_evidence(jobs, 'exact')
+        self.assertEqual(records[0]['state'], 'failed_before_steps_without_runner')
+        self.assertEqual(records[0]['step_count'], 0)
+        self.assertIn('REQUIRED_JOBS_MISSING_OR_FAILED', blockers)
+        self.assertIn('REQUIRED_JOB_FAILED_BEFORE_STEPS_WITHOUT_RUNNER', blockers)
+        _, _, _, other_sha = ci_job_evidence(jobs, 'other')
+        self.assertNotIn('REQUIRED_JOB_FAILED_BEFORE_STEPS_WITHOUT_RUNNER', other_sha)
+
+    def test_failure_after_reported_steps_is_not_a_zero_step_failure(self):
+        jobs = self.jobs()
+        jobs[0].update(conclusion='failure', steps=[{'name': 'Check', 'conclusion': 'failure'}])
+        _, _, records, blockers = ci_job_evidence(jobs, 'exact')
+        self.assertEqual(records[0]['state'], 'steps_reported')
+        self.assertEqual(blockers, ['REQUIRED_JOBS_MISSING_OR_FAILED'])
+
+    def test_missing_metadata_and_pending_jobs_do_not_claim_no_runner(self):
+        jobs = self.jobs()
+        jobs[0].update(conclusion='failure', runner_id=None, runner_name=None, steps=None)
+        jobs[1].update(status='queued', conclusion=None, runner_id=0, runner_name='', steps=[])
+        _, _, records, blockers = ci_job_evidence(jobs, 'exact')
+        self.assertEqual(records[0]['state'], 'no_step_evidence')
+        self.assertIsNone(records[0]['step_count'])
+        self.assertEqual(records[1]['state'], 'unfinished')
+        self.assertEqual(blockers, ['REQUIRED_JOBS_MISSING_OR_FAILED'])
+
+    def test_duplicate_required_name_cannot_be_hidden_by_later_success(self):
+        jobs = self.jobs()
+        name = jobs[0]['name']
+        jobs.insert(0, dict(jobs[0], id=999, conclusion='failure'))
+        required, ambiguous, records, blockers = ci_job_evidence(jobs, 'exact')
+        self.assertNotIn(name, required)
+        self.assertEqual(ambiguous, [name])
+        self.assertNotIn(name, {row['name'] for row in records})
+        self.assertIn('REQUIRED_JOBS_AMBIGUOUS', blockers)
+        self.assertIn('REQUIRED_JOBS_MISSING_OR_FAILED', blockers)
 
 
 class ArchiveEvidenceTests(unittest.TestCase):

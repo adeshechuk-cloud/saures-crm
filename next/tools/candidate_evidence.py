@@ -263,6 +263,52 @@ def ci_run_blockers(run, commit):
     return blockers
 
 
+def required_ci_jobs(jobs):
+    """Select only unambiguous required jobs from the observed attempt."""
+    candidates = {name: [] for name in sorted(JOBS)}
+    for job in jobs:
+        if job.get('name') in candidates:
+            candidates[job['name']].append(job)
+    required = {name: rows[0] for name, rows in candidates.items() if len(rows) == 1}
+    ambiguous = [name for name, rows in candidates.items() if len(rows) > 1]
+    return required, ambiguous
+
+
+def job_execution(job):
+    """Describe the observed Actions metadata without inferring the cause."""
+    steps = job.get('steps')
+    count = len(steps) if isinstance(steps, list) else None
+    runner_id = job.get('runner_id')
+    runner_name = job.get('runner_name')
+    status = job.get('status')
+    conclusion = job.get('conclusion')
+    if status != 'completed':
+        state = 'unfinished'
+    elif count == 0 and type(runner_id) is int and runner_id == 0 and runner_name == '' and conclusion == 'failure':
+        state = 'failed_before_steps_without_runner'
+    elif count:
+        state = 'steps_reported'
+    else:
+        state = 'no_step_evidence'
+    return {'state': state, 'step_count': count}
+
+
+def ci_job_evidence(jobs, commit):
+    required, ambiguous = required_ci_jobs(jobs)
+    blockers = []
+    if ambiguous:
+        blockers.append('REQUIRED_JOBS_AMBIGUOUS')
+    if required.keys() != JOBS or any(j.get('conclusion') != 'success' or j.get('status') != 'completed'
+                                      or j.get('head_sha') != commit for j in required.values()):
+        blockers.append('REQUIRED_JOBS_MISSING_OR_FAILED')
+    records = [{'id': j['id'], 'name': name, 'head_sha': j.get('head_sha'),
+                'status': j.get('status'), 'conclusion': j.get('conclusion'), **job_execution(j)} for name, j in required.items()]
+    if any(row['state'] == 'failed_before_steps_without_runner'
+           and required[row['name']].get('head_sha') == commit for row in records):
+        blockers.append('REQUIRED_JOB_FAILED_BEFORE_STEPS_WITHOUT_RUNNER')
+    return required, ambiguous, records, blockers
+
+
 def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
@@ -273,17 +319,16 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
     if digest('docs/spec/source-222.sha256') != PINNED_BASELINE_HASH:
         raise ValueError('Specification manifest differs from the pinned baseline')
     run = api(f'runs/{run_id}')
-    jobs = api(f'runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')['jobs']
-    required = {job['name']: job for job in jobs if job['name'] in JOBS}
+    job_page = api(f'runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')
+    jobs = job_page['jobs']
+    if job_page.get('total_count') != len(jobs):
+        raise ValueError('The complete Actions job list is required to record evidence')
+    required, ambiguous, job_records, job_blockers = ci_job_evidence(jobs, commit)
     artifacts = api(f'runs/{run_id}/artifacts?per_page=100')['artifacts']
     valid = [item for item in artifacts if not item['expired']
              and item['created_at'] >= run['run_started_at']
              and HASH.fullmatch(item.get('digest') or '')]
-    blockers = []
-    blockers.extend(ci_run_blockers(run, commit))
-    if required.keys() != JOBS or any(j['conclusion'] != 'success' or j['status'] != 'completed'
-                                      or j['head_sha'] != commit for j in required.values()):
-        blockers.append('REQUIRED_JOBS_MISSING_OR_FAILED')
+    blockers = ci_run_blockers(run, commit) + job_blockers
     if not ARTIFACTS <= {item['name'] for item in valid}:
         blockers.append('REQUIRED_ARTIFACT_DIGEST_MISSING')
     synthetic_ci_ok = not blockers
@@ -344,9 +389,12 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'source_manifest_sha256': digest('docs/spec/source-222.sha256'),
         'ci_run_id': run_id,
         'ci_attempt': run['run_attempt'],
+        'ci_status': run.get('status'),
+        'ci_conclusion': run.get('conclusion'),
         'candidate_verification_files': verification_files,
         'controls_sha256': controls_hash,
-        'jobs': [{'id': j['id'], 'name': j['name'], 'conclusion': j['conclusion']} for j in required.values()],
+        'jobs': job_records,
+        'ambiguous_required_jobs': ambiguous,
         'artifacts': artifacts,
         'synthetic_ci_ok': synthetic_ci_ok,
         'reviewer_report': None,
