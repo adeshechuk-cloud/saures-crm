@@ -12,6 +12,8 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 test -f dist/api/apps/api/src/main.js
 version=$(postgres --version)
 [[ $version == 'postgres (PostgreSQL) 16.'* ]]
+revision=$(git rev-parse HEAD)
+node_version=$(node --version)
 work=$(mktemp -d)
 cluster=
 api=
@@ -22,7 +24,13 @@ stop_run() {
     api=
   fi
   if [[ -n $cluster ]]; then
-    pg_ctl -D "$cluster" -m fast -w stop >&2 || return
+    local status
+    if pg_ctl -D "$cluster" status >/dev/null 2>&1; then
+      pg_ctl -D "$cluster" -m fast -w stop >&2 || return
+    else
+      status=$?
+      [[ $status == 3 ]] || return "$status"
+    fi
     cluster=
   fi
 }
@@ -94,8 +102,8 @@ for mode in baseline queue queue baseline; do
   printf '%s\n' "$PGPASSWORD" > "$run/pw"
   initdb -D "$run/data" -U saures_demo --pwfile="$run/pw" --auth=scram-sha-256 --no-locale -E UTF8 > "$run/init.log"
   rm -- "$run/pw"
-  pg_ctl -D "$run/data" -l "$run/pg.log" -o "-h 127.0.0.1 -p 55432 -c unix_socket_directories=" -w start >&2
   cluster="$run/data"
+  pg_ctl -D "$cluster" -l "$run/pg.log" -o "-h 127.0.0.1 -p 55432 -c unix_socket_directories=" -w start >&2
   db -d postgres -c 'CREATE DATABASE saures_demo'
   db -d saures_demo --single-transaction -f "$work/import.sql" > "$run/import.log"
   for file in 002_rate_limits.sql 003_restore_fence.sql; do
@@ -133,15 +141,20 @@ for mode in baseline queue queue baseline; do
 
   prefix=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["task_prefix"])' "$run/load.json")
   tally=$(db -d saures_demo -v prefix="$prefix" <<'SQL'
-SELECT count(*), count(DISTINCT t.owner_id), count(a.entity_id)
-FROM saures_pilot.tasks t LEFT JOIN saures_pilot.pilot_audit a
-  ON a.entity_id=t.id AND a.actor_id=t.owner_id AND a.action='task.create'
-WHERE t.title LIKE :'prefix' || '-%';
+WITH task_counts AS (
+  SELECT t.id, t.owner_id, count(a.entity_id) AS audit_rows
+  FROM saures_pilot.tasks t LEFT JOIN saures_pilot.pilot_audit a
+    ON a.entity_id=t.id AND a.actor_id=t.owner_id AND a.action='task.create'
+  WHERE t.title LIKE :'prefix' || '-%'
+  GROUP BY t.id,t.owner_id
+)
+SELECT count(*), count(DISTINCT owner_id), count(*) FILTER (WHERE audit_rows=1)
+FROM task_counts;
 SQL
 )
   test "$tally" = '1250|25|1250'
 
-  python - "$run" "$mode" <<'PY'
+  python - "$run" "$mode" "$revision" "$version" "$node_version" <<'PY'
 import json
 from pathlib import Path
 import sys
@@ -158,7 +171,8 @@ assert api_before[0] == api_after[0] and api_after[1] >= api_before[1]
 db_delta = [b - a for a, b in zip(read('db-before'), read('db-after'), strict=True)]
 assert min(db_delta) >= 0
 result.update(
-    mode=sys.argv[2], verified_tasks=1250, verified_owners=25, verified_audit_rows=1250,
+    mode=sys.argv[2], revision=sys.argv[3], postgres_version=sys.argv[4], node_version=sys.argv[5],
+    verified_tasks=1250, verified_owners=25, verified_audit_rows=1250,
     api_cpu_seconds=round(api_after[1] - api_before[1], 3),
     api_rss_bytes_before=api_before[2], api_rss_bytes_after=api_after[2],
     postgres_counters_delta=dict(zip(('commits', 'rollbacks', 'blocks_read', 'blocks_hit'), db_delta)),
