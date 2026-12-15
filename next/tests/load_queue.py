@@ -16,7 +16,7 @@ class QueueProbe:
         check("""SELECT current_user,current_database(),value
                  FROM saures_pilot.meta WHERE key='mode';""", 'saures_demo|saures_demo|demo')
 
-    def snapshot(self):
+    def snapshot(self, timeout=5):
         # The projection and receipt counts are scoped to this run's events.
         row = psql(f"""
             WITH own AS (
@@ -31,7 +31,7 @@ class QueueProbe:
                       WHERE consumer='core-runtime-projection'),
                    (SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                       AND pid <> pg_backend_pid() AND state='active')
-            FROM own;""")
+            FROM own;""", timeout=timeout)
         return tuple(map(int, row.split('|')))
 
     def run(self, started, finished):
@@ -50,10 +50,15 @@ class QueueProbe:
 
         deadline = monotonic() + 15
         while True:
-            pending, done, failed, retried, effects, receipts, _ = self.snapshot()
-            if pending == 0 or monotonic() >= deadline:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise RuntimeError('Synthetic Outbox drain deadline exceeded')
+            pending, done, failed, retried, effects, receipts, _ = self.snapshot(timeout=remaining)
+            if monotonic() >= deadline:
+                raise RuntimeError('Synthetic Outbox drain deadline exceeded')
+            if pending == 0:
                 break
-            sleep(.2)
+            sleep(min(.2, max(0, deadline - monotonic())))
         during = max((row[1] for row in self.samples), default=0)
         return {
             'events': EVENTS, 'done_during_api_window': during, 'done': done,

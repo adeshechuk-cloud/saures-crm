@@ -24,8 +24,8 @@ RETRY = '20000000-0000-4000-8000-000000000003'
 SCHEMA = 'saures_core_dev'
 
 
-def psql(sql, fail=None):
-    run = subprocess.run(CMD, input=sql, encoding='utf-8', env=ENV, capture_output=True, timeout=30)
+def psql(sql, fail=None, *, timeout=30):
+    run = subprocess.run(CMD, input=sql, encoding='utf-8', env=ENV, capture_output=True, timeout=timeout)
     if fail:
         assert run.returncode == 3 and fail in run.stderr, run.stderr
     else:
