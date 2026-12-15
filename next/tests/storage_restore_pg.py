@@ -221,6 +221,16 @@ def run(rehearsal, work, rclone):
     check_denied(lambda: audit_bundle(work, manifest_sha, restored_snapshot), 'entry unavailable')
     (archive / FIRST).unlink()
     (archive / FIRST).write_bytes(CONTENT)
+    (archive / FIRST).write_bytes(b'x' * len(CONTENT))
+    check_denied(lambda: audit_bundle(work, manifest_sha, restored_snapshot), 'object size or checksum differs')
+    (archive / FIRST).write_bytes(CONTENT)
+    parked = work / 'objects-parked'
+    archive.rename(parked)
+    try:
+        check_denied(lambda: audit_bundle(work, manifest_sha, restored_snapshot), 'Backup directory unavailable')
+    finally:
+        parked.rename(archive)
+    assert audit_bundle(work, manifest_sha, restored_snapshot)['verified_versions'] == 2
     assert target(f"SELECT count(*) FROM {SCHEMA}.readable_version(1,'{FILE}',2);") == '0'
 
     def activate_from_backup(row, destination):

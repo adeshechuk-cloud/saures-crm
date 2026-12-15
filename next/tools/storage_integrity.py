@@ -31,7 +31,10 @@ def read_entry(directory, name, maximum, *, hash_only=False):
     if '/' in name or name in ('', '.', '..'):
         raise IntegrityError('Invalid backup entry')
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    fd = os.open(directory, directory_flags)
+    try:
+        fd = os.open(directory, directory_flags)
+    except OSError:
+        raise IntegrityError('Backup directory unavailable') from None
     try:
         entry = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
         with os.fdopen(entry, 'rb') as file:
