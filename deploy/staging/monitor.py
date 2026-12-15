@@ -6,6 +6,7 @@ import datetime as dt
 import email.utils
 import http.client
 import json
+import math
 import os
 from pathlib import Path
 import socket
@@ -75,10 +76,12 @@ def probe(port, certificate, route, token=None):
             connection.request('GET', route, headers=headers)
             reply = connection.getresponse()
             if reply.status == 200:
-                return json.loads(reply.read(131072))
+                payload = reply.read(131073)
+                if len(payload) <= 131072:
+                    return json.loads(payload)
         finally:
             connection.close()
-    except (OSError, ValueError, http.client.HTTPException):
+    except (OSError, ValueError, RecursionError, http.client.HTTPException):
         return None
     return None
 
@@ -91,8 +94,82 @@ def memory_fraction():
                 key, value = line.split(':', 1)
                 if key in {'MemTotal', 'MemAvailable'}:
                     fields[key] = int(value.split()[0])
-        return 1 - fields['MemAvailable'] / fields['MemTotal']
+        available, total = fields['MemAvailable'], fields['MemTotal']
+        if 0 <= available <= total and total > 0:
+            return 1 - available / total
+        return None
     except (OSError, KeyError, ValueError, ZeroDivisionError):
+        return None
+
+
+def tls_remaining(payload):
+    if not payload or not payload.startswith('notAfter='):
+        return None
+    try:
+        expiry = email.utils.parsedate_to_datetime(payload.removeprefix('notAfter='))
+        if expiry.tzinfo is not None:
+            return expiry.timestamp() - time.time()
+    except (ValueError, OverflowError, OSError):
+        pass
+    return None
+
+
+def nonnegative_number(value):
+    return ((type(value) is int or (type(value) is float and math.isfinite(value)))
+            and value >= 0)
+
+
+def wal_observation(payload):
+    try:
+        row = json.loads(payload) if payload else None
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(row, dict) or set(row) != {'pending', 'failure', 'archiveAge', 'uptime'}:
+        return None
+    if (type(row['pending']) is not int or row['pending'] < 0 or type(row['failure']) is not bool
+            or not nonnegative_number(row['uptime'])
+            or (row['archiveAge'] is not None and not nonnegative_number(row['archiveAge']))):
+        return None
+    return row
+
+
+def queue_observation(diagnostics):
+    queue = diagnostics.get('queue') if isinstance(diagnostics, dict) else None
+    if not isinstance(queue, dict):
+        return None, None
+    state = queue.get('state')
+    if state not in ('polling', 'draining', 'backoff', 'disabled'):
+        return None, None
+    counts = queue.get('counts')
+    if not isinstance(counts, list):
+        return state, None
+    states = {}
+    for item in counts:
+        if not isinstance(item, dict):
+            return state, None
+        name, events = item.get('state'), item.get('events')
+        if (name not in ('pending', 'retry', 'leased', 'done', 'dead', 'unknown')
+                or name in states or type(events) is not int or events < 0):
+            return state, None
+        states[name] = events
+    return state, states
+
+
+def disk_fraction(path):
+    try:
+        disk = os.statvfs(path)
+        if 0 <= disk.f_bavail <= disk.f_blocks and disk.f_blocks > 0:
+            return 1 - disk.f_bavail / disk.f_blocks
+    except OSError:
+        pass
+    return None
+
+
+def cpu_load_per_core():
+    try:
+        load = os.getloadavg()[0] / (os.cpu_count() or 1)
+        return load if nonnegative_number(load) else None
+    except OSError:
         return None
 
 
@@ -106,8 +183,6 @@ def sample(args):
         # A stale or inaccessible token leaves privileged gauges unavailable.
         token = None
     tls = command(['openssl', 'x509', '-in', str(certificate), '-noout', '-enddate'])
-    expiry = (email.utils.parsedate_to_datetime(tls.split('=', 1)[1]).timestamp() - time.time()) if tls else None
-    disk = os.statvfs(args.disk_path)
     archive = command(COMPOSE + ['exec', '-T', 'db', 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1',
                                 '-U', 'saures_stage_admin', '-d', 'saures_demo', '-c', WAL_QUERY])
     backup = command(COMPOSE + ['exec', '-T', 'db', 'sh', '-c',
@@ -117,20 +192,19 @@ def sample(args):
     ready = probe(args.port, certificate, '/api/v1/ready') == {'ok': True}
     live = probe(args.port, certificate, '/api/v1/health/live') == {'ok': True}
     diagnostics = probe(args.port, certificate, '/api/v1/admin/core', token) if token else None
-    queue = diagnostics.get('queue', {}) if isinstance(diagnostics, dict) else {}
-    counts = queue.get('counts')
-    states = {item['state']: item['events'] for item in counts} if counts is not None else None
+    queue, states = queue_observation(diagnostics)
+    wal = wal_observation(archive)
     telemetry = diagnostics.get('monitoring') if isinstance(diagnostics, dict) else None
     return {
-        'live': live, 'ready': ready, 'postgres': bool(archive),
-        'wal': json.loads(archive) if archive else None,
-        'queue': queue.get('state'),
+        'live': live, 'ready': ready, 'postgres': False if archive is None else True if wal is not None else None,
+        'wal': wal,
+        'queue': queue,
         'pendingQueue': sum(states.get(key, 0) for key in ('pending', 'retry')) if states is not None else None,
         'deadLetters': states.get('dead', 0) if states is not None else None,
         'backupAgeSeconds': max(0, time.time() - max(backups)) if backups else None,
-        'tlsRemainingSeconds': expiry, 'cpuLoadPerCore': os.getloadavg()[0] / (os.cpu_count() or 1),
+        'tlsRemainingSeconds': tls_remaining(tls), 'cpuLoadPerCore': cpu_load_per_core(),
         'memoryUsedFraction': memory_fraction(),
-        'diskUsedFraction': 1 - disk.f_bavail / disk.f_blocks,
+        'diskUsedFraction': disk_fraction(args.disk_path),
         'apiMonitoring': telemetry,
     }
 
@@ -150,9 +224,14 @@ def alerts(metrics, *, worker_required):
         'DLQ_NONEMPTY': (metrics['deadLetters'] or 0) > 0,
         'BACKUP_MISSING_OR_STALE': metrics['backupAgeSeconds'] is None or metrics['backupAgeSeconds'] > DAY,
         'TLS_EXPIRING_OR_UNAVAILABLE': metrics['tlsRemainingSeconds'] is None or metrics['tlsRemainingSeconds'] < 2 * DAY,
-        'DISK_PRESSURE': metrics['diskUsedFraction'] >= .85,
+        'OBSERVATION_UNAVAILABLE': any(metrics[key] is None for key in
+                                       ('postgres', 'diskUsedFraction', 'cpuLoadPerCore', 'memoryUsedFraction'))
+            or (metrics['postgres'] is True and metrics['wal'] is None)
+            or (worker_required and metrics['queue'] == 'polling' and
+                (metrics['pendingQueue'] is None or metrics['deadLetters'] is None)),
+        'DISK_PRESSURE': (metrics['diskUsedFraction'] or 0) >= .85,
         'MEMORY_PRESSURE': (metrics['memoryUsedFraction'] or 0) >= .9,
-        'CPU_PRESSURE': metrics['cpuLoadPerCore'] >= 1,
+        'CPU_PRESSURE': (metrics['cpuLoadPerCore'] or 0) >= 1,
     }
     active.update(key for key, status in checks.items() if status)
     return active
@@ -162,6 +241,9 @@ def reconcile(metrics, previous, now, *, worker_required):
     active = alerts(metrics, worker_required=worker_required)
     before = set(previous)
     observations = {
+        'POSTGRES_DOWN': metrics['postgres'],
+        'DISK_PRESSURE': metrics['diskUsedFraction'],
+        'CPU_PRESSURE': metrics['cpuLoadPerCore'],
         'WAL_ARCHIVE_FAILED': metrics['wal'],
         'WAL_ARCHIVE_DELAY': metrics['wal'],
         'QUEUE_BACKLOG': metrics['pendingQueue'],

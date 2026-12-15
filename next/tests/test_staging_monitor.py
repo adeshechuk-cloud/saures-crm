@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 path = Path(__file__).resolve().parents[2] / 'deploy/staging/monitor.py'
 spec = importlib.util.spec_from_file_location('staging_monitor', path)
@@ -58,11 +60,70 @@ class MonitorAlerts(unittest.TestCase):
         previous = {name: 'first' for name in ('QUEUE_BACKLOG', 'DLQ_NONEMPTY', 'WAL_ARCHIVE_FAILED')}
         missing = dict(self.healthy(), pendingQueue=None, deadLetters=None, wal=None)
         held = monitor.reconcile(missing, previous, 'unavailable', worker_required=True)
-        self.assertEqual(held, {'active': previous, 'events': []})
+        self.assertEqual(held, {
+            'active': {**previous, 'OBSERVATION_UNAVAILABLE': 'unavailable'},
+            'events': [{'id': 'OBSERVATION_UNAVAILABLE', 'status': 'OPEN'}],
+        })
         resolved = monitor.reconcile(self.healthy(), previous, 'recovered', worker_required=True)
         self.assertEqual(resolved['active'], {})
         self.assertEqual({event['id'] for event in resolved['events']}, set(previous))
         self.assertEqual({event['status'] for event in resolved['events']}, {'RESOLVED'})
+
+    def test_wal_rejects_bad_json_and_invalid_gauges(self):
+        valid = self.healthy()['wal']
+        for payload in ('', 'truncated{', '[]', '{}',
+                        json.dumps({**valid, 'pending': True}),
+                        json.dumps({**valid, 'failure': 'false'}),
+                        json.dumps({**valid, 'uptime': -1}),
+                        json.dumps({**valid, 'archiveAge': float('nan')})):
+            with self.subTest(payload=payload):
+                self.assertIsNone(monitor.wal_observation(payload))
+        self.assertEqual(monitor.wal_observation(json.dumps(valid)), valid)
+
+    def test_queue_rejects_duplicate_states_and_preserves_known_empty(self):
+        row = {'state': 'dead', 'events': 1}
+        for counts in (None, {}, [None], [row, row], [{'state': 'pending', 'events': True}],
+                       [{'state': 'retry', 'events': -1}], [{'state': 'other', 'events': 0}]):
+            self.assertEqual(monitor.queue_observation({'queue': {'state': 'polling', 'counts': counts}}),
+                             ('polling', None))
+        self.assertEqual(monitor.queue_observation({'queue': {'state': 'polling', 'counts': []}}),
+                         ('polling', {}))
+        self.assertEqual(monitor.queue_observation({'queue': None}), (None, None))
+
+    def test_resource_sampling_failures_are_unavailable(self):
+        with patch.object(monitor.os, 'statvfs', side_effect=OSError):
+            self.assertIsNone(monitor.disk_fraction(Path('/unused')))
+        with patch.object(monitor.os, 'statvfs', return_value=SimpleNamespace(f_blocks=0, f_bavail=0)):
+            self.assertIsNone(monitor.disk_fraction(Path('/unused')))
+        with patch.object(monitor.os, 'getloadavg', side_effect=OSError):
+            self.assertIsNone(monitor.cpu_load_per_core())
+        self.assertIsNone(monitor.tls_remaining('notAfter=invalid'))
+        with patch.object(monitor.time, 'time', return_value=0):
+            self.assertEqual(monitor.tls_remaining('notAfter=Jan  1 00:01:00 1970 GMT'), 60)
+
+    def test_faulty_observations_do_not_break_sample_or_claim_recovery(self):
+        args = SimpleNamespace(certificate=Path('unused.pem'), token_file=Path('token'),
+                               port=18443, disk_path=Path('/unused'))
+        with (patch.object(monitor, 'private_file', return_value='aa'),
+              patch.object(monitor, 'command', side_effect=['bad certificate date', '{bad wal', '']),
+              patch.object(monitor, 'probe', side_effect=[{'ok': True}, {'ok': True}, {'queue': None}]),
+              patch.object(monitor, 'disk_fraction', return_value=None),
+              patch.object(monitor, 'cpu_load_per_core', return_value=None),
+              patch.object(monitor, 'memory_fraction', return_value=None)):
+            metrics = monitor.sample(args)
+        for key in ('postgres', 'wal', 'queue', 'pendingQueue', 'deadLetters', 'diskUsedFraction',
+                    'cpuLoadPerCore', 'memoryUsedFraction', 'tlsRemainingSeconds'):
+            self.assertIsNone(metrics[key])
+        self.assertTrue(metrics['live'])
+        previous = {key: 'first' for key in ('CPU_PRESSURE', 'MEMORY_PRESSURE', 'DISK_PRESSURE', 'POSTGRES_DOWN')}
+        held = monitor.reconcile(metrics, previous, 'later', worker_required=True)
+        self.assertTrue(set(previous) <= held['active'].keys())
+        self.assertIn('OBSERVATION_UNAVAILABLE', held['active'])
+        self.assertNotIn('RESOLVED', {event['status'] for event in held['events']})
+        resolved = monitor.reconcile(self.healthy(), held['active'], 'recovered', worker_required=True)
+        self.assertEqual(resolved['active'], {})
+        self.assertEqual({event['status'] for event in resolved['events']}, {'RESOLVED'})
+        self.assertIn('OBSERVATION_UNAVAILABLE', {event['id'] for event in resolved['events']})
 
     def test_monitor_inputs_reject_public_or_symlink_paths(self):
         with tempfile.TemporaryDirectory() as folder:

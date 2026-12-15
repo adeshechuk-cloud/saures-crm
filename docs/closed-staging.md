@@ -107,6 +107,7 @@ python deploy/staging/monitor.py \
 | API_DOWN, NOT_READY, POSTGRES_DOWN, WORKER_UNAVAILABLE | Проверить healthchecks и состояние контейнеров, сверить shutdown и версию схемы. Проверять PostgreSQL внутри закрытой сети. Повторить замер после восстановления. |
 | QUEUE_BACKLOG, DLQ_NONEMPTY | Сверить очередь и действующие lease, локализовать тип обработчика по correlation ID. Применять fencing и правила replay из [runbook восстановления](restore-runbook.md). |
 | WAL_ARCHIVE_FAILED, WAL_ARCHIVE_DELAY, BACKUP_MISSING_OR_STALE | Проверить свободное место и незавершённые WAL, восстановить архивацию. Выполнить base backup и `pg_verifybackup`, сверить время следующего успешного снимка. |
+| OBSERVATION_UNAVAILABLE | Проверить сбор WAL или ресурсов, а для обязательного worker со статусом polling — доступность счётчиков очереди. Повторить замер до снятия алерта. Отсутствие данных не закрывает предыдущие алерты PostgreSQL, WAL, очереди или ресурсов. |
 | DISK_PRESSURE, MEMORY_PRESSURE, CPU_PRESSURE | Сопоставить показатели с фактическим томом, остановить генератор нагрузки и устранить причину. Не удалять WAL или базы данных ради закрытия алерта. |
 | TLS_EXPIRING_OR_UNAVAILABLE | Сверить текущий CA и сертификат, заменить согласованной парой, повторить TLS-проверки. |
 
