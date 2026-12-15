@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { Database, requireDemo } = require('../dist/api/apps/api/src/db');
+const { coreEventTraces } = require('../dist/api/apps/api/src/core-event-evidence');
 const { InternalOutboxWorker } = require('../dist/api/apps/api/src/internal-outbox-worker');
 
 const firstEvent = '30000000-0000-4000-8000-000000000001';
@@ -32,6 +33,9 @@ test('live Core worker drains, rolls back failed effects and leaves external wor
       id: 'fixture-projection', schemaVersion: 1,
       async apply(tx, event) {
         await effect(tx, event);
+        event.event_id = externalEvent;
+        event.correlation_id = externalEvent;
+        event.lease_generation = 99n;
         begin();
         await pause;
       },
@@ -58,6 +62,9 @@ test('live Core worker drains, rolls back failed effects and leaves external wor
       id: 'fixture-projection', schemaVersion: 1,
       async apply(tx, event) {
         await effect(tx, event);
+        event.event_id = externalEvent;
+        event.correlation_id = externalEvent;
+        event.lease_generation = 99n;
         throw new Error('synthetic fault');
       },
     }]]));
@@ -77,6 +84,32 @@ test('live Core worker drains, rolls back failed effects and leaves external wor
     assert.deepEqual(await db.$queryRaw`
       SELECT event_id FROM saures_core_dev.consumer_receipt
       WHERE event_id IN (${firstEvent}::uuid,${failedEvent}::uuid)`, [{event_id: firstEvent}]);
+    // Advance only this fixture's availability, without changing production backoff.
+    assert.equal(await db.$executeRaw`
+      UPDATE saures_core_dev.outbox SET available_at=clock_timestamp()
+      WHERE event_id=${failedEvent}::uuid AND state='retry'`, 1);
+    const recovering = new InternalOutboxWorker(db, new Map([['internal.fault', {
+      id: 'fixture-projection', schemaVersion: 1, apply: effect,
+    }]]));
+    try {
+      assert.equal(await recovering.runOnce(), true);
+      assert.equal(await recovering.runOnce(), false);
+    } finally {
+      await recovering.stop();
+    }
+    assert.deepEqual(await db.$queryRaw`
+      SELECT state,lease_generation FROM saures_core_dev.outbox WHERE event_id=${failedEvent}::uuid`,
+    [{ state: 'done', lease_generation: 2n }]);
+    for (const rows of [
+      await db.$queryRaw`SELECT event_id FROM saures_core_dev.synthetic_effect WHERE event_id=${failedEvent}::uuid`,
+      await db.$queryRaw`SELECT event_id FROM saures_core_dev.consumer_receipt WHERE event_id=${failedEvent}::uuid`,
+    ]) assert.deepEqual(rows, [{ event_id: failedEvent }]);
+    assert.deepEqual(coreEventTraces().recent.map(({ eventId, correlationId, leaseGeneration, outcome }) =>
+      [eventId, correlationId, leaseGeneration, outcome]), [
+      [firstEvent, firstEvent, '1', 'committed'],
+      [failedEvent, failedEvent, '1', 'retry-transition-committed'],
+      [failedEvent, failedEvent, '2', 'committed'],
+    ]);
   } finally {
     await db.$disconnect();
   }
