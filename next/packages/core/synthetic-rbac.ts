@@ -44,6 +44,11 @@ export type RolePolicyStore = Readonly<{
   transaction<T>(run: (tx: PolicyTransaction) => Promise<T>): Promise<T>;
 }>;
 
+function uniqueRolesInScope(policy: Policy, scope: string): boolean {
+  const ids = policy.roles.filter(role => role.scope === scope).map(role => role.id);
+  return new Set(ids).size === ids.length;
+}
+
 function effectivePermissions(policy: Policy, actorId: string, scope: string): Set<Permission> {
   if (!policy.principals.some(principal => principal.id === actorId && principal.active)) return new Set();
   const assigned = new Set(policy.assignments.filter(grant => grant.principalId === actorId && grant.scope === scope).map(grant => grant.roleId));
@@ -55,6 +60,7 @@ export function syntheticPermissionAllowed(
   policy: Policy, actor: Actor, scope: string, permission: string, cacheVersion: number,
 ): boolean {
   if (cacheVersion !== policy.version || !scope || !permissions.some(item => item === permission)) return false;
+  if (!uniqueRolesInScope(policy, scope)) return false;
   return effectivePermissions(policy, String(actor.id), scope).has(permission as Permission);
 }
 
@@ -79,6 +85,7 @@ async function plan(tx: PolicyTransaction, context: Context, revision: Revision)
   }
   const policy = await tx.load();
   const actorId = String(actor.id);
+  if (!uniqueRolesInScope(policy, revision.scope)) throw Error('Role unavailable');
   const role = policy.roles.find(item => item.id === revision.roleId && item.scope === revision.scope);
   if (!role || !role.scope || !mayManage(policy, actorId, role.scope)) throw Error('Role unavailable');
 

@@ -62,7 +62,8 @@ export class InternalOutboxWorker {
           SELECT saures_core_dev.receive_internal(
             ${event.event_id}::uuid, ${this.owner}::uuid, ${event.lease_generation}, ${handler.id}, ${syntheticCoreVersion}::int
           ) AS accepted`;
-        if (receipt.accepted) await handler.apply(tx, event, this.owner);
+        // Keep the claimed identity and lease separate from the handler input.
+        if (receipt.accepted) await handler.apply(tx, { ...event }, this.owner);
         if (!await this.finish(tx, event, 'done')) throw new Error('Internal lease expired');
       });
     } catch {

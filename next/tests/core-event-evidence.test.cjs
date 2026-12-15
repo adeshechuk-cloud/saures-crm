@@ -32,8 +32,9 @@ function event() {
 }
 const find = row => evidence.coreEventTraces().recent.filter(trace => trace.eventId === row.event_id);
 
-function worker(row, { handlerFails = false, commitFails = false, retryApplied = true, retryFails = false } = {}) {
+function worker(row, { handlerFails = false, commitFails = false, retryApplied = true, retryFails = false, changeHandlerEvent = false } = {}) {
   let transactions = 0;
+  const { event_id, lease_generation } = row;
   const db = {
     async $queryRaw(strings) {
       assert.match(strings.join(' '), /correlation_id, causation_id, payload/);
@@ -42,7 +43,9 @@ function worker(row, { handlerFails = false, commitFails = false, retryApplied =
     async $transaction(callback) {
       transactions++;
       const retry = transactions === 2;
-      const tx = { async $queryRaw(strings) {
+      const tx = { async $queryRaw(strings, ...args) {
+        assert.equal(args[0], event_id);
+        assert.equal(args[2], lease_generation);
         if (strings.join(' ').includes('receive_internal')) return [{ accepted: true }];
         if (retry && retryFails) throw Error('SYNTHETIC_SENTINEL');
         return [{ applied: retry ? retryApplied : true }];
@@ -55,7 +58,10 @@ function worker(row, { handlerFails = false, commitFails = false, retryApplied =
   };
   return new InternalOutboxWorker(db, new Map([[row.event_type, {
     id: 'fixture', schemaVersion: 1,
-    async apply() { if (handlerFails) throw Error('SYNTHETIC_SENTINEL'); },
+    async apply(_tx, claimed) {
+      if (changeHandlerEvent) Object.assign(claimed, event(), { lease_generation: 9n });
+      if (handlerFails) throw Error('SYNTHETIC_SENTINEL');
+    },
   }]]));
 }
 
@@ -99,4 +105,15 @@ test('bounded protected trace rejects invalid input and returns defensive copies
   assert.deepEqual(find(first), []);
   snapshot.recent[0].outcome = 'tampered';
   assert.equal(evidence.coreEventTraces().recent[0].outcome, 'committed');
+});
+
+test('handler changes cannot alter completion, retry or trace identity', async () => {
+  for (const handlerFails of [false, true]) {
+    const row = event();
+    assert.equal(await worker(row, { changeHandlerEvent: true, handlerFails }).runOnce(), true);
+    assert.deepEqual(find(row), [{
+      eventId: row.event_id, correlationId: row.correlation_id, causationId: row.causation_id,
+      leaseGeneration: '1', outcome: handlerFails ? 'retry-transition-committed' : 'committed',
+    }]);
+  }
 });

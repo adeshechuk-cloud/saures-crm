@@ -128,3 +128,21 @@ test('preview is bound to actor and diff; exactly one concurrent CAS updates pol
   assert.equal(store.current().version, 5);
   assert.equal(store.audit.length, 1);
 });
+
+test('ambiguous roles in a scope deny permission reads and role revisions', async () => {
+  const original = fixture().current();
+  const policy = { ...original, roles: [
+    ...original.roles, { id: 'viewer', scope, permissions: ['orders.export'] },
+  ] };
+  assert.equal(syntheticPermissionAllowed(policy, viewer, scope, 'orders.export', 4), false);
+  assert.equal(syntheticPermissionAllowed(policy, viewer, scope, 'orders.read', 4), false);
+  const store = {
+    transaction: run => run({
+      authorize: async () => admin,
+      load: async () => policy,
+      commit: async () => assert.fail('Ambiguous role policy must not be written'),
+    }),
+  };
+  await assert.rejects(previewSyntheticRoleChange(store, ctx, revision()), /Role unavailable/);
+  await assert.rejects(applySyntheticRoleChange(store, ctx, revision(), 'unused'), /Role unavailable/);
+});
