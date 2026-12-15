@@ -38,7 +38,7 @@ SELECT json_build_object(
 def command(args):
     try:
         return subprocess.check_output(args, stderr=subprocess.DEVNULL, text=True, timeout=8).strip()
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, UnicodeError, subprocess.SubprocessError):
         return None
 
 
@@ -98,7 +98,7 @@ def memory_fraction():
         if 0 <= available <= total and total > 0:
             return 1 - available / total
         return None
-    except (OSError, KeyError, ValueError, ZeroDivisionError):
+    except (OSError, KeyError, IndexError, ValueError):
         return None
 
 
@@ -173,6 +173,10 @@ def cpu_load_per_core():
         return None
 
 
+def health_ok(payload):
+    return isinstance(payload, dict) and set(payload) == {'ok'} and payload['ok'] is True
+
+
 def sample(args):
     certificate = args.certificate
     try:
@@ -189,8 +193,8 @@ def sample(args):
         'for p in /archive/base/*/backup_manifest; do [ -f "$p" ] || continue; '
         'case "$p" in /archive/base/incoming.*) continue;; esac; stat -c %Y "$p"; done'])
     backups = [int(line) for line in (backup or '').splitlines() if line.isdecimal()]
-    ready = probe(args.port, certificate, '/api/v1/ready') == {'ok': True}
-    live = probe(args.port, certificate, '/api/v1/health/live') == {'ok': True}
+    ready = health_ok(probe(args.port, certificate, '/api/v1/ready'))
+    live = health_ok(probe(args.port, certificate, '/api/v1/health/live'))
     diagnostics = probe(args.port, certificate, '/api/v1/admin/core', token) if token else None
     queue, states = queue_observation(diagnostics)
     wal = wal_observation(archive)

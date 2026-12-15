@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import mock_open, patch
 
 path = Path(__file__).resolve().parents[2] / 'deploy/staging/monitor.py'
 spec = importlib.util.spec_from_file_location('staging_monitor', path)
@@ -100,6 +100,18 @@ class MonitorAlerts(unittest.TestCase):
         self.assertIsNone(monitor.tls_remaining('notAfter=invalid'))
         with patch.object(monitor.time, 'time', return_value=0):
             self.assertEqual(monitor.tls_remaining('notAfter=Jan  1 00:01:00 1970 GMT'), 60)
+
+    def test_readiness_requires_a_literal_json_boolean(self):
+        self.assertTrue(monitor.health_ok({'ok': True}))
+        for invalid in ({'ok': 1}, {'ok': 1.0}, {'ok': 'true'}, {'ok': True, 'extra': 1}, None):
+            self.assertFalse(monitor.health_ok(invalid))
+
+    def test_corrupt_command_and_memory_sources_are_unavailable(self):
+        invalid_text = UnicodeDecodeError('utf-8', b'\xff', 0, 1, 'invalid byte')
+        with patch.object(monitor.subprocess, 'check_output', side_effect=invalid_text):
+            self.assertIsNone(monitor.command(['synthetic']))
+        with patch('builtins.open', mock_open(read_data='MemTotal:\nMemAvailable: 100 kB\n')):
+            self.assertIsNone(monitor.memory_fraction())
 
     def test_faulty_observations_do_not_break_sample_or_claim_recovery(self):
         args = SimpleNamespace(certificate=Path('unused.pem'), token_file=Path('token'),
