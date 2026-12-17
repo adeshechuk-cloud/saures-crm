@@ -1,7 +1,11 @@
 """Synthetic observations exercise monitor alert transitions without contacts."""
 import importlib.util
+import contextlib
+import fcntl
+import io
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
@@ -150,6 +154,119 @@ class MonitorAlerts(unittest.TestCase):
             link.symlink_to(path)
             with self.assertRaises(OSError):
                 monitor.private_file(link)
+
+    def run_monitor(self, state, metrics):
+        argv = ['monitor.py', '--state', str(state), '--certificate', 'unused.pem']
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (patch.object(sys, 'argv', argv),
+              patch.object(monitor, 'sample', return_value=metrics) as sample,
+              contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr)):
+            result = monitor.main()
+        return result, stdout.getvalue(), stderr.getvalue(), sample.call_count
+
+    def test_contending_monitor_cannot_overwrite_open_alert(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / 'alerts.json'
+            previous = {'API_DOWN': '2026-01-01T00:00:00+00:00'}
+            monitor.write_state(state, previous)
+            lock = state.with_name(state.name + '.lock')
+            lock.touch(mode=0o600)
+            with lock.open('r+') as holder:
+                fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                result, stdout, stderr, sampled = self.run_monitor(state, self.healthy())
+                self.assertEqual(result, 1)
+                self.assertEqual(stdout, '')
+                self.assertIn('lock', stderr.lower())
+                self.assertEqual(sampled, 0)
+                self.assertEqual(json.loads(monitor.private_file(state)), previous)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, sampled), (0, 1))
+            self.assertEqual(json.loads(stdout)['events'], [{'id': 'API_DOWN', 'status': 'RESOLVED'}])
+            self.assertEqual(json.loads(monitor.private_file(state)), {})
+
+    def test_corrupt_state_never_becomes_empty_alert_inventory(self):
+        for invalid in ('[]', '{"API_DOWN": 4}', '{"API_DOWN": "invalid"}',
+                        '{"API_DOWN": "2026-01-01T00:00:00"}',
+                        '{"UNKNOWN_ALERT": "2026-01-01T00:00:00+00:00"}',
+                        '{"API_DOWN": "2026-01-01T00:00:00+00:00", "API_DOWN": "2026-01-01T00:01:00+00:00"}'):
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as folder:
+                state = Path(folder) / 'alerts.json'
+                state.write_text(invalid)
+                state.chmod(0o600)
+                result, stdout, stderr, sampled = self.run_monitor(state, self.healthy())
+                self.assertEqual((result, stdout, sampled), (1, '', 0))
+                self.assertIn('state', stderr.lower())
+                self.assertEqual(state.read_text(), invalid)
+
+    def test_refuses_dangling_state_symlink_and_unsafe_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / 'alerts.json'
+            target = Path(folder) / 'missing'
+            state.symlink_to(target)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, stdout, sampled), (1, '', 0))
+            self.assertTrue(state.is_symlink())
+            self.assertFalse(target.exists())
+            state.unlink()
+            lock = state.with_name(state.name + '.lock')
+            lock.unlink(missing_ok=True)
+            lock.symlink_to(target)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, stdout, sampled), (1, '', 0))
+            self.assertTrue(lock.is_symlink())
+            self.assertFalse(target.exists())
+
+    def test_refuses_public_state_directory_and_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            state = root / 'alerts.json'
+            root.chmod(0o755)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, stdout, sampled), (1, '', 0))
+            root.chmod(0o700)
+            lock = state.with_name(state.name + '.lock')
+            lock.touch()
+            lock.chmod(0o644)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, stdout, sampled), (1, '', 0))
+            self.assertFalse(state.exists())
+
+    def test_state_write_failure_preserves_previous_and_releases_lock(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / 'alerts.json'
+            previous = {'API_DOWN': '2026-01-01T00:00:00+00:00'}
+            monitor.write_state(state, previous)
+            with patch.object(monitor.os, 'replace', side_effect=OSError):
+                result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+                self.assertEqual((result, stdout, sampled), (1, '', 1))
+                self.assertEqual(json.loads(monitor.private_file(state)), previous)
+            result, stdout, _, sampled = self.run_monitor(state, self.healthy())
+            self.assertEqual((result, sampled), (0, 1))
+            self.assertEqual(json.loads(stdout)['events'], [{'id': 'API_DOWN', 'status': 'RESOLVED'}])
+
+    def test_backup_age_never_claims_recovery_from_corrupt_or_future_timestamp(self):
+        args = SimpleNamespace(certificate=Path('unused.pem'), token_file=None,
+                               port=18443, disk_path=Path('/unused'))
+        previous = {'BACKUP_MISSING_OR_STALE': 'first'}
+        for observation in (None, '', '999\ninvalid', '1001', '999\n1001', '9' * 5000):
+            with self.subTest(observation=str(observation)[:100]):
+                with (patch.object(monitor, 'command', side_effect=[None, None, observation]),
+                      patch.object(monitor, 'probe', return_value={'ok': True}),
+                      patch.object(monitor.time, 'time', return_value=1000),
+                      patch.object(monitor, 'disk_fraction', return_value=.2),
+                      patch.object(monitor, 'cpu_load_per_core', return_value=.2),
+                      patch.object(monitor, 'memory_fraction', return_value=.2)):
+                    metrics = monitor.sample(args)
+                self.assertIsNone(metrics['backupAgeSeconds'])
+                held = monitor.reconcile(metrics, previous, 'later', worker_required=False)
+                self.assertEqual(held['active']['BACKUP_MISSING_OR_STALE'], 'first')
+        with (patch.object(monitor, 'command', side_effect=[None, None, '990\n999']),
+              patch.object(monitor, 'probe', return_value={'ok': True}),
+              patch.object(monitor.time, 'time', return_value=1000),
+              patch.object(monitor, 'disk_fraction', return_value=.2),
+              patch.object(monitor, 'cpu_load_per_core', return_value=.2),
+              patch.object(monitor, 'memory_fraction', return_value=.2)):
+            self.assertEqual(monitor.sample(args)['backupAgeSeconds'], 1)
 
 
 if __name__ == '__main__':

@@ -2,8 +2,10 @@
 """Sample the closed synthetic staging and maintain a local alert inventory."""
 
 import argparse
+from contextlib import contextmanager
 import datetime as dt
 import email.utils
+import fcntl
 import http.client
 import json
 import math
@@ -13,6 +15,7 @@ import socket
 import ssl
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -34,6 +37,13 @@ SELECT json_build_object(
 ) FROM pg_stat_archiver;
 """
 
+ALERT_IDS = frozenset({
+    'API_DOWN', 'NOT_READY', 'POSTGRES_DOWN', 'WAL_ARCHIVE_FAILED', 'WAL_ARCHIVE_DELAY',
+    'WORKER_UNAVAILABLE', 'QUEUE_BACKLOG', 'DLQ_NONEMPTY', 'BACKUP_MISSING_OR_STALE',
+    'TLS_EXPIRING_OR_UNAVAILABLE', 'OBSERVATION_UNAVAILABLE', 'DISK_PRESSURE',
+    'MEMORY_PRESSURE', 'CPU_PRESSURE',
+})
+
 
 def command(args):
     try:
@@ -52,6 +62,50 @@ def private_file(path):
         if len(payload) > 131072:
             raise ValueError('Monitoring input is too large')
         return payload
+
+
+@contextmanager
+def state_lock(path):
+    # Lock a persistent sibling, not the state inode replaced by write_state().
+    parent = path.parent.stat()
+    if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or parent.st_mode & 0o077:
+        raise ValueError('Monitoring state directory must be private and operator-owned')
+    lock = path.with_name(path.name + '.lock')
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        meta = os.fstat(fd)
+        if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+            raise ValueError('Monitoring lock must be a private regular file')
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
+
+
+def load_state(path):
+    try:
+        payload = private_file(path)
+    except FileNotFoundError:
+        return {}
+
+    def unique_pairs(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate monitoring state key')
+            result[key] = value
+        return result
+
+    state = json.loads(payload, object_pairs_hook=unique_pairs)
+    if not isinstance(state, dict) or not state.keys() <= ALERT_IDS:
+        raise ValueError('Invalid monitoring state')
+    for opened in state.values():
+        if not isinstance(opened, str):
+            raise ValueError('Invalid monitoring state timestamp')
+        timestamp = dt.datetime.fromisoformat(opened)
+        if timestamp.utcoffset() != dt.timedelta(0):
+            raise ValueError('Monitoring state timestamp must be UTC')
+    return state
 
 
 class ClosedHTTPS(http.client.HTTPSConnection):
@@ -177,6 +231,22 @@ def health_ok(payload):
     return isinstance(payload, dict) and set(payload) == {'ok'} and payload['ok'] is True
 
 
+def backup_age_seconds(payload, now):
+    # Empty output means no observed backup. A mixed or implausible response is
+    # not proof of a fresh verified copy, even if it contains one valid line.
+    if not payload:
+        return None
+    backups = []
+    for line in payload.splitlines():
+        if not line.isascii() or not line.isdecimal() or len(line) > 12:
+            return None
+        timestamp = int(line)
+        if timestamp > now:
+            return None
+        backups.append(timestamp)
+    return now - max(backups) if backups else None
+
+
 def sample(args):
     certificate = args.certificate
     try:
@@ -190,9 +260,8 @@ def sample(args):
     archive = command(COMPOSE + ['exec', '-T', 'db', 'psql', '-XqAt', '-v', 'ON_ERROR_STOP=1',
                                 '-U', 'saures_stage_admin', '-d', 'saures_demo', '-c', WAL_QUERY])
     backup = command(COMPOSE + ['exec', '-T', 'db', 'sh', '-c',
-        'for p in /archive/base/*/backup_manifest; do [ -f "$p" ] || continue; '
+        'set -e; for p in /archive/base/*/backup_manifest; do [ -f "$p" ] || continue; '
         'case "$p" in /archive/base/incoming.*) continue;; esac; stat -c %Y "$p"; done'])
-    backups = [int(line) for line in (backup or '').splitlines() if line.isdecimal()]
     ready = health_ok(probe(args.port, certificate, '/api/v1/ready'))
     live = health_ok(probe(args.port, certificate, '/api/v1/health/live'))
     diagnostics = probe(args.port, certificate, '/api/v1/admin/core', token) if token else None
@@ -205,7 +274,7 @@ def sample(args):
         'queue': queue,
         'pendingQueue': sum(states.get(key, 0) for key in ('pending', 'retry')) if states is not None else None,
         'deadLetters': states.get('dead', 0) if states is not None else None,
-        'backupAgeSeconds': max(0, time.time() - max(backups)) if backups else None,
+        'backupAgeSeconds': backup_age_seconds(backup, time.time()),
         'tlsRemainingSeconds': tls_remaining(tls), 'cpuLoadPerCore': cpu_load_per_core(),
         'memoryUsedFraction': memory_fraction(),
         'diskUsedFraction': disk_fraction(args.disk_path),
@@ -285,13 +354,20 @@ def main():
     parser.add_argument('--disk-path', type=Path, default=Path('/'))
     parser.add_argument('--worker-required', action='store_true')
     args = parser.parse_args()
-    previous = json.loads(private_file(args.state)) if args.state.exists() else {}
-    metrics = sample(args)
-    now = dt.datetime.now(dt.timezone.utc).isoformat()
-    report = reconcile(metrics, previous, now, worker_required=args.worker_required)
-    write_state(args.state, report['active'])
-    print(json.dumps({'timestamp': now, 'metrics': metrics, **report}, ensure_ascii=False))
-    return 2 if report['active'] else 0
+    try:
+        with state_lock(args.state):
+            previous = load_state(args.state)
+            metrics = sample(args)
+            now = dt.datetime.now(dt.timezone.utc).isoformat()
+            report = reconcile(metrics, previous, now, worker_required=args.worker_required)
+            output = json.dumps({'timestamp': now, 'metrics': metrics, **report}, ensure_ascii=False)
+            write_state(args.state, report['active'])
+            print(output)
+            return 2 if report['active'] else 0
+    except (OSError, ValueError, RecursionError):
+        # Do not silently reset alert history or emit a successful observation.
+        print('Monitoring state/lock or observation unavailable; inspect locally.', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':
