@@ -355,16 +355,18 @@ export class AuthController {
 
  @Post('password') @HttpCode(200) @UseGuards(AuthGuard)
  async password(@Req() r:Request,@Body() raw:unknown){
-  let oldPassword:unknown,digest:string;
+  let oldPassword:unknown,newPassword:string;
   try{
    const data=obj(raw,['current_password','new_password']);
    oldPassword=data.current_password;
-   if(oldPassword===data.new_password)throw Error();
-   digest=passwordHash(data.new_password as string);
+   if(typeof data.new_password!=='string'||data.new_password.length<12||data.new_password.length>128||oldPassword===data.new_password)throw Error();
+   newPassword=data.new_password;
   }catch{throw new BadRequestException('Новый пароль должен отличаться от текущего и содержать 12–128 символов')}
   const uid=r.actor.id;
+  await limitRequests(this.db, 'password', String(uid), r);
   const previous=await this.db.pilotCredential.findUnique({where:{user_id:uid}});
   if(!previous||!verifyPassword(oldPassword,previous.digest))throw new UnauthorizedException('Неверный текущий пароль');
+  const digest=passwordHash(newPassword);
   return this.db.$transaction(async t=>{
    await lockAndAuthorize(t, r, uid);
    const updated=await t.pilotCredential.updateMany({where:{user_id:uid,digest:previous.digest},data:{digest}});

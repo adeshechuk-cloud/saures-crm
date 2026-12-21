@@ -163,4 +163,956 @@ CREATE TABLE pilot_internal_actions (
  task_id bigint NOT NULL UNIQUE REFERENCES tasks(id), actor_id bigint NOT NULL REFERENCES users(id),
  created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX ON pilot_internal_actions(owner_id,created_at DESC);
+
+-- R17 synthetic communication staging: runtime-only, no legacy SQLite import.
+-- R17 synthetic-only durable mail boundary. Requires existing core mail tables.
+CREATE TABLE saures_pilot.pilot_mail_imap_cursors (
+ mailbox_alias text PRIMARY KEY CHECK(mailbox_alias ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ uidvalidity bigint NOT NULL CHECK(uidvalidity BETWEEN 1 AND 4294967295),
+ last_uid bigint NOT NULL DEFAULT 0 CHECK(last_uid BETWEEN 0 AND 4294967295),
+ revision bigint NOT NULL DEFAULT 0 CHECK(revision>=0),
+ previous_last_uid bigint CHECK(previous_last_uid BETWEEN 0 AND 4294967295),
+ batch_sha256 text CHECK(batch_sha256 ~ '^[0-9a-f]{64}$'),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(mailbox_alias,uidvalidity),
+ CHECK((revision=0 AND last_uid=0 AND previous_last_uid IS NULL AND batch_sha256 IS NULL)
+       OR (revision>0 AND previous_last_uid IS NOT NULL AND previous_last_uid<last_uid AND batch_sha256 IS NOT NULL))
+);
+
+CREATE TABLE saures_pilot.pilot_mail_imap_receipts (
+ mailbox_alias text NOT NULL,
+ uidvalidity bigint NOT NULL CHECK(uidvalidity BETWEEN 1 AND 4294967295),
+ uid bigint NOT NULL CHECK(uid BETWEEN 1 AND 4294967295),
+ disposition text NOT NULL CHECK(disposition IN ('message','hole')),
+ raw_sha256 text CHECK(raw_sha256 ~ '^[0-9a-f]{64}$'),
+ payload_sha256 text CHECK(payload_sha256 ~ '^[0-9a-f]{64}$'),
+ message_id bigint UNIQUE REFERENCES saures_pilot.pilot_mail_messages(id),
+ PRIMARY KEY(mailbox_alias,uidvalidity,uid),
+ FOREIGN KEY(mailbox_alias,uidvalidity) REFERENCES saures_pilot.pilot_mail_imap_cursors(mailbox_alias,uidvalidity),
+ CHECK((disposition='hole' AND raw_sha256 IS NULL AND payload_sha256 IS NULL AND message_id IS NULL)
+       OR (disposition='message' AND raw_sha256 IS NOT NULL AND payload_sha256 IS NOT NULL AND message_id IS NOT NULL))
+);
+
+CREATE TABLE saures_pilot.pilot_mail_send_preparations (
+ message_id bigint PRIMARY KEY REFERENCES saures_pilot.pilot_mail_messages(id),
+ draft_revision bigint NOT NULL CHECK(draft_revision>0),
+ owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ client_id bigint NOT NULL REFERENCES saures_pilot.clients(id),
+ mailbox_alias text NOT NULL CHECK(mailbox_alias ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ sender_alias text NOT NULL CHECK(sender_alias ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ subject text NOT NULL CHECK(length(subject) BETWEEN 1 AND 250),
+ body text NOT NULL CHECK(length(body) BETWEEN 1 AND 10000),
+ snapshot_sha256 text NOT NULL CHECK(snapshot_sha256 ~ '^[0-9a-f]{64}$'),
+ request_id text NOT NULL UNIQUE CHECK(request_id ~ '^DEMO-SMTP-[0-9a-f]{64}$'),
+ prepared_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ prepared_at timestamptz NOT NULL DEFAULT now(),
+ status text NOT NULL CHECK(status IN ('awaiting_provider','claimed','unknown','simulated_accepted','simulated_rejected')),
+ claim_token text CHECK(claim_token ~ '^[0-9a-f]{64}$'),
+ wire_sha256 text CHECK(wire_sha256 ~ '^[0-9a-f]{64}$'),
+ claimed_at timestamptz,
+ claim_expires_at timestamptz,
+ outcome_at timestamptz,
+ CHECK((status='awaiting_provider' AND claim_token IS NULL AND wire_sha256 IS NULL AND claimed_at IS NULL AND claim_expires_at IS NULL AND outcome_at IS NULL)
+       OR (status='claimed' AND claim_token IS NOT NULL AND wire_sha256 IS NOT NULL AND claimed_at IS NOT NULL AND claim_expires_at IS NOT NULL AND claim_expires_at>claimed_at AND outcome_at IS NULL)
+       OR (status IN ('unknown','simulated_accepted','simulated_rejected') AND claim_token IS NOT NULL AND wire_sha256 IS NOT NULL AND claimed_at IS NOT NULL AND claim_expires_at IS NOT NULL AND claim_expires_at>claimed_at AND outcome_at IS NOT NULL))
+);
+
+-- Synthetic provider bridge identity and event receipts. Add after core projection tables.
+-- No raw provider body, secret, recording link or external delivery claim is stored.
+CREATE TABLE saures_pilot.pilot_provider_inbound_entities (
+ provider text NOT NULL CHECK(provider IN ('telegram','max','westcall')),
+ account_id text NOT NULL CHECK(account_id ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ entity_key text NOT NULL CHECK(entity_key ~ '^[0-9a-f]{64}$'),
+ payload_hash text NOT NULL CHECK(payload_hash ~ '^[0-9a-f]{64}$'),
+ binding_hash text NOT NULL CHECK(binding_hash ~ '^[0-9a-f]{64}$'),
+ external_id text NOT NULL CHECK(external_id ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ client_id bigint NOT NULL REFERENCES saures_pilot.clients(id),
+ messenger_message_id bigint UNIQUE REFERENCES saures_pilot.pilot_messenger_messages(id),
+ call_id bigint UNIQUE REFERENCES saures_pilot.pilot_telephony_calls(call_id),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(provider,account_id,entity_key),
+ CHECK((provider IN ('telegram','max') AND messenger_message_id IS NOT NULL AND call_id IS NULL)
+    OR (provider='westcall' AND messenger_message_id IS NULL AND call_id IS NOT NULL))
+);
+CREATE TABLE saures_pilot.pilot_provider_inbound_receipts (
+ provider text NOT NULL,
+ account_id text NOT NULL,
+ event_key text NOT NULL CHECK(event_key ~ '^[0-9a-f]{64}$'),
+ entity_key text NOT NULL,
+ received_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ received_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(provider,account_id,event_key),
+ FOREIGN KEY(provider,account_id,entity_key)
+   REFERENCES saures_pilot.pilot_provider_inbound_entities(provider,account_id,entity_key)
+);
+
+CREATE TABLE saures_pilot.pilot_speechkit_runs (
+ call_id bigint PRIMARY KEY REFERENCES saures_pilot.pilot_speechkit_jobs(call_id),
+ claim_token uuid NOT NULL UNIQUE,
+ claimed_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ mode text NOT NULL CHECK(mode='synthetic-fixture'),
+ status text NOT NULL CHECK(status IN ('unknown','pending','ready','failed','rejected','stored')),
+ operation_id text UNIQUE CHECK(operation_id ~ '^DEMO-[A-Za-z0-9_-]{1,120}$'),
+ result_text text,
+ result_sha256 text CHECK(result_sha256 ~ '^[0-9a-f]{64}$'),
+ claimed_at timestamptz NOT NULL DEFAULT now(),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(status='unknown' OR operation_id IS NOT NULL),
+ CHECK((status='stored' AND result_text IS NOT NULL AND char_length(result_text) BETWEEN 1 AND 30000 AND result_sha256 IS NOT NULL)
+    OR (status<>'stored' AND result_text IS NULL AND result_sha256 IS NULL))
+);
+
+-- R18 synthetic SMTP UNKNOWN manual closure. Append after pilot_mail_send_preparations.
+CREATE TABLE saures_pilot.pilot_mail_unknown_reviews (
+ message_id bigint PRIMARY KEY REFERENCES saures_pilot.pilot_mail_send_preparations(message_id),
+ actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ reason text NOT NULL CHECK(reason IN ('unverified_outcome','duplicate_risk','operator_closed')),
+ reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Synthetic Bot API draft snapshot, one-shot fixture fence and immutable UNKNOWN review.
+-- No provider recipient identifiers, secrets, transport credentials or actual send receipt.
+CREATE TABLE saures_pilot.pilot_messenger_send_preparations (
+ message_id bigint PRIMARY KEY REFERENCES saures_pilot.pilot_messenger_messages(id),
+ draft_revision bigint NOT NULL CHECK(draft_revision>0),
+ channel text NOT NULL CHECK(channel IN ('telegram','max')),
+ owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ client_id bigint NOT NULL REFERENCES saures_pilot.clients(id),
+ account_alias text NOT NULL CHECK(account_alias ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ chat_alias text NOT NULL CHECK(chat_alias ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ body text NOT NULL CHECK(length(body) BETWEEN 1 AND 4000),
+ snapshot_sha256 text NOT NULL CHECK(snapshot_sha256 ~ '^[0-9a-f]{64}$'),
+ request_id text NOT NULL UNIQUE CHECK(request_id ~ '^DEMO-BOT-[0-9a-f]{64}$'),
+ prepared_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ prepared_at timestamptz NOT NULL DEFAULT now(),
+ status text NOT NULL CHECK(status IN ('awaiting_provider','claimed','unknown','simulated_accepted','simulated_rejected')),
+ claim_token text CHECK(claim_token ~ '^[0-9a-f]{64}$'),
+ fixture_id text CHECK(fixture_id ~ '^DEMO-[A-Za-z0-9._-]{1,90}$'),
+ fixture_sha256 text CHECK(fixture_sha256 ~ '^[0-9a-f]{64}$'),
+ claimed_by bigint REFERENCES saures_pilot.users(id),
+ claimed_at timestamptz,
+ claim_expires_at timestamptz,
+ outcome_at timestamptz,
+ UNIQUE(message_id,request_id),
+ CHECK((status='awaiting_provider' AND claim_token IS NULL AND fixture_id IS NULL AND fixture_sha256 IS NULL AND claimed_by IS NULL AND claimed_at IS NULL AND claim_expires_at IS NULL AND outcome_at IS NULL)
+ OR (status='claimed' AND claim_token IS NOT NULL AND fixture_id IS NOT NULL AND fixture_sha256 IS NOT NULL AND claimed_by IS NOT NULL AND claimed_at IS NOT NULL AND claim_expires_at IS NOT NULL AND claim_expires_at>claimed_at AND outcome_at IS NULL)
+ OR (status IN ('unknown','simulated_accepted','simulated_rejected') AND claim_token IS NOT NULL AND fixture_id IS NOT NULL AND fixture_sha256 IS NOT NULL AND claimed_by IS NOT NULL AND claimed_at IS NOT NULL AND claim_expires_at IS NOT NULL AND claim_expires_at>claimed_at AND outcome_at IS NOT NULL))
+);
+CREATE TABLE saures_pilot.pilot_messenger_unknown_reviews (
+ message_id bigint PRIMARY KEY,
+ request_id text NOT NULL,
+ decision text NOT NULL CHECK(decision='closed_without_resend'),
+ reason text NOT NULL CHECK(reason IN ('unverified_outcome','duplicate_risk','operator_closed')),
+ reviewed_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ reviewed_at timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY(message_id,request_id) REFERENCES saures_pilot.pilot_messenger_send_preparations(message_id,request_id)
+);
+
+-- R18 synthetic SpeechKit UNKNOWN manual closure. Append after pilot_speechkit_runs.
+CREATE TABLE saures_pilot.pilot_speechkit_unknown_reviews (
+ call_id bigint PRIMARY KEY REFERENCES saures_pilot.pilot_speechkit_runs(call_id),
+ run_id text NOT NULL CHECK(run_id ~ '^[0-9a-f]{64}$'),
+ call_revision bigint NOT NULL CHECK(call_revision >= 0),
+ actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ reason text NOT NULL CHECK(reason IN ('unverified_outcome','duplicate_risk','operator_closed')),
+ reviewed_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- R20 custom fields: append after client contacts. Separate from system fields.
+CREATE TABLE saures_pilot.pilot_custom_field_definitions (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ entity text NOT NULL CHECK(entity IN ('client','company','contact','lead','deal')),
+ code text NOT NULL CHECK(code ~ '^[a-z][a-z0-9_]{0,47}$' AND code NOT IN ('constructor','prototype')),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ field_type text NOT NULL CHECK(field_type IN ('text','multiline','integer','number','date','select','multiselect','boolean','link')),
+ required boolean NOT NULL,
+ sort_order integer NOT NULL CHECK(sort_order BETWEEN 0 AND 9999),
+ options jsonb NOT NULL CHECK(CASE WHEN jsonb_typeof(options)='array' THEN CASE WHEN field_type IN ('select','multiselect') THEN jsonb_array_length(options) BETWEEN 1 AND 50 ELSE jsonb_array_length(options)=0 END ELSE false END),
+ active boolean NOT NULL DEFAULT true,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ visible boolean NOT NULL DEFAULT true,
+ UNIQUE(entity,code), UNIQUE(id,entity,field_type)
+);
+CREATE TABLE saures_pilot.pilot_custom_field_values (
+ definition_id bigint NOT NULL,
+ entity text NOT NULL CHECK(entity IN ('client','company','contact','lead','deal')),
+ entity_id bigint NOT NULL CHECK(entity_id>0),
+ field_type text NOT NULL,
+ client_id bigint REFERENCES saures_pilot.clients(id),
+ contact_id bigint REFERENCES saures_pilot.pilot_client_contacts(id),
+ lead_id bigint REFERENCES saures_pilot.leads(id),
+ deal_id bigint REFERENCES saures_pilot.deals(id),
+ value jsonb NOT NULL,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ PRIMARY KEY(definition_id,entity_id),
+ FOREIGN KEY(definition_id,entity,field_type) REFERENCES saures_pilot.pilot_custom_field_definitions(id,entity,field_type) ON UPDATE CASCADE,
+ CHECK((entity IN ('client','company') AND client_id IS NOT NULL AND client_id=entity_id AND contact_id IS NULL AND lead_id IS NULL AND deal_id IS NULL)
+    OR (entity='contact' AND contact_id IS NOT NULL AND contact_id=entity_id AND client_id IS NULL AND lead_id IS NULL AND deal_id IS NULL)
+    OR (entity='lead' AND lead_id IS NOT NULL AND lead_id=entity_id AND client_id IS NULL AND contact_id IS NULL AND deal_id IS NULL)
+    OR (entity='deal' AND deal_id IS NOT NULL AND deal_id=entity_id AND client_id IS NULL AND contact_id IS NULL AND lead_id IS NULL)),
+ CONSTRAINT pilot_custom_field_values_typed_value_check CHECK(jsonb_typeof(value)='null' OR CASE field_type
+   WHEN 'boolean' THEN jsonb_typeof(value)='boolean'
+   WHEN 'integer' THEN CASE WHEN jsonb_typeof(value)='number' THEN (value#>>'{}')::numeric BETWEEN -9007199254740991 AND 9007199254740991 AND trunc((value#>>'{}')::numeric)=(value#>>'{}')::numeric ELSE false END
+   WHEN 'number' THEN CASE WHEN jsonb_typeof(value)='string' AND (value#>>'{}') ~ '^-?(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$' THEN NOT ((value#>>'{}') LIKE '-%' AND (value#>>'{}')::numeric=0) ELSE false END
+   WHEN 'multiselect' THEN CASE WHEN jsonb_typeof(value)='array' THEN jsonb_array_length(value) BETWEEN 1 AND 50 ELSE false END
+   WHEN 'text' THEN jsonb_typeof(value)='string' AND length(value#>>'{}')<=4096
+   WHEN 'multiline' THEN jsonb_typeof(value)='string' AND length(value#>>'{}')<=4096
+   WHEN 'date' THEN jsonb_typeof(value)='string' AND length(value#>>'{}')=10
+   WHEN 'select' THEN jsonb_typeof(value)='string' AND length(value#>>'{}') BETWEEN 1 AND 120
+   WHEN 'link' THEN jsonb_typeof(value)='string' AND length(value#>>'{}') BETWEEN 1 AND 2048
+   ELSE false END)
+);
+CREATE INDEX pilot_custom_field_values_client_idx ON saures_pilot.pilot_custom_field_values(client_id) WHERE client_id IS NOT NULL;
+CREATE INDEX pilot_custom_field_values_record_idx ON saures_pilot.pilot_custom_field_values(entity,entity_id);
+
+DO $$ BEGIN
+ IF current_database() <> 'saures_demo' OR current_user <> 'saures_demo'
+    OR (SELECT value FROM saures_pilot.meta WHERE key='mode') IS DISTINCT FROM 'demo' THEN
+   RAISE EXCEPTION 'Synthetic demo identity required for update 013';
+ END IF;
+END $$;
+
+-- R22 / 013 pipeline schema architecture fragment (not a standalone migration).
+-- DevOps integrates this exact body once in guarded 013 and once in fresh core.sql.
+-- Both contexts must run in enclosing DEMO-only transaction, after base rows and 012 custom fields.
+-- Outer migration owns BEGIN/COMMIT, explicit demo database/user/meta guard, advisory lock and timeout.
+-- No partial IF NOT EXISTS: existing/partial objects fail and roll back.
+-- No real provider I/O; no fabricated migration history/actor.
+
+CREATE TABLE saures_pilot.pilot_deal_pipelines (
+ pipeline_key text PRIMARY KEY CHECK(pipeline_key=btrim(pipeline_key) AND length(pipeline_key) BETWEEN 1 AND 120),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ sort_order integer NOT NULL CHECK(sort_order BETWEEN 0 AND 9999),
+ active boolean NOT NULL DEFAULT true,
+ is_default boolean NOT NULL DEFAULT false CHECK(NOT is_default OR active),
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0)
+);
+CREATE UNIQUE INDEX pilot_deal_one_default_idx ON saures_pilot.pilot_deal_pipelines(is_default) WHERE is_default;
+CREATE TABLE saures_pilot.pilot_deal_pipeline_stages (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ pipeline_key text NOT NULL REFERENCES saures_pilot.pilot_deal_pipelines(pipeline_key),
+ semantic text NOT NULL CHECK(semantic IN ('Выявление потребностей','Подбор оборудования','КП отправлено','Переговоры','Счёт выставлен','Успешна','Проиграна','Отложена')),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ color text NOT NULL DEFAULT '#64748B' CHECK(color ~ '^#[0-9A-F]{6}$'),
+ sort_order integer NOT NULL CHECK(sort_order BETWEEN 0 AND 9999),
+ active boolean NOT NULL DEFAULT true,
+ legacy boolean NOT NULL DEFAULT false,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ UNIQUE(id,pipeline_key,semantic)
+);
+CREATE UNIQUE INDEX pilot_deal_legacy_stage_idx ON saures_pilot.pilot_deal_pipeline_stages(pipeline_key,semantic) WHERE legacy;
+CREATE INDEX pilot_deal_stages_order_idx ON saures_pilot.pilot_deal_pipeline_stages(pipeline_key,sort_order,id);
+
+INSERT INTO saures_pilot.pilot_deal_pipelines(pipeline_key,label,sort_order,is_default) VALUES
+ ('Розница','Розница',0,false),
+ ('B2B','B2B',10,true),
+ ('Дилеры','Дилеры',20,false),
+ ('ЖКХ','ЖКХ',30,false),
+ ('Проекты','Проекты',40,false),
+ ('Экспорт','Экспорт',50,false);
+INSERT INTO saures_pilot.pilot_deal_pipeline_stages(pipeline_key,semantic,label,sort_order,legacy)
+ SELECT p.pipeline_key,t.semantic,t.semantic,t.sort_order,true
+ FROM saures_pilot.pilot_deal_pipelines p CROSS JOIN (VALUES ('Выявление потребностей',0),('Подбор оборудования',10),('КП отправлено',20),('Переговоры',30),('Счёт выставлен',40),('Успешна',50),('Проиграна',60),('Отложена',70)) AS t(semantic,sort_order)
+ ORDER BY p.sort_order,t.sort_order;
+
+-- An unknown historical pipeline/semantic pair must stop the upgrade.
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM saures_pilot.deals r WHERE NOT EXISTS(
+   SELECT 1 FROM saures_pilot.pilot_deal_pipeline_stages s WHERE s.pipeline_key=r.pipeline AND s.semantic=r.stage AND s.legacy
+ )) THEN RAISE EXCEPTION 'R22 deal pipeline backfill: unknown historical pair' USING ERRCODE='23514'; END IF;
+END $$;
+ALTER TABLE saures_pilot.deals ADD COLUMN pipeline_stage_id bigint;
+UPDATE saures_pilot.deals r SET pipeline_stage_id=s.id
+ FROM saures_pilot.pilot_deal_pipeline_stages s WHERE s.pipeline_key=r.pipeline AND s.semantic=r.stage AND s.legacy;
+ALTER TABLE saures_pilot.deals ALTER COLUMN pipeline_stage_id SET NOT NULL;
+ALTER TABLE saures_pilot.deals ADD CONSTRAINT pilot_deal_record_stage_fk
+ FOREIGN KEY(pipeline_stage_id,pipeline,stage) REFERENCES saures_pilot.pilot_deal_pipeline_stages(id,pipeline_key,semantic);
+CREATE INDEX pilot_deal_records_stage_idx ON saures_pilot.deals(pipeline,pipeline_stage_id,owner_id,id);
+
+CREATE TABLE saures_pilot.pilot_deal_stage_history (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ record_id bigint NOT NULL REFERENCES saures_pilot.deals(id),
+ from_stage_id bigint REFERENCES saures_pilot.pilot_deal_pipeline_stages(id),
+ to_stage_id bigint NOT NULL REFERENCES saures_pilot.pilot_deal_pipeline_stages(id),
+ actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ action text NOT NULL CHECK(action IN ('create','move','convert','call')),
+ created timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(from_stage_id IS DISTINCT FROM to_stage_id),
+ CHECK(action<>'move' OR from_stage_id IS NOT NULL),
+ CHECK(action NOT IN ('create','call') OR from_stage_id IS NULL)
+);
+CREATE INDEX pilot_deal_stage_history_record_idx ON saures_pilot.pilot_deal_stage_history(record_id,id);
+
+-- Compatibility trigger. No ID on INSERT uses exactly the legacy mapping.
+-- UPDATE with same id and changed canonical fields is an old writer; only a legacy
+-- source may be implicitly moved. Explicit API IDs must match their canonical pair.
+-- No change returns immediately (historical/archived record edits are not stage moves).
+-- Record moves take pipeline FOR SHARE, then stage FOR SHARE, both before validating active.
+CREATE FUNCTION saures_pilot.pilot_deal_bind_stage() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE source_legacy boolean; target_id bigint; target_active boolean;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+   IF NEW.pipeline IS NOT DISTINCT FROM OLD.pipeline AND NEW.stage IS NOT DISTINCT FROM OLD.stage
+      AND NEW.pipeline_stage_id IS NOT DISTINCT FROM OLD.pipeline_stage_id THEN RETURN NEW; END IF;
+   IF OLD.stage IN ('Успешна','Проиграна') THEN
+     RAISE EXCEPTION 'Closed deal stage cannot change' USING ERRCODE='23514';
+   END IF;
+   IF NEW.pipeline_stage_id IS NULL OR NEW.pipeline_stage_id=OLD.pipeline_stage_id THEN
+     SELECT s.legacy INTO source_legacy FROM saures_pilot.pilot_deal_pipeline_stages s WHERE s.id=OLD.pipeline_stage_id;
+     IF source_legacy IS DISTINCT FROM true THEN
+       RAISE EXCEPTION 'Custom deal stage requires explicit new stage id' USING ERRCODE='23514';
+     END IF;
+     NEW.pipeline_stage_id:=NULL;
+   END IF;
+ ELSE
+   IF NEW.stage IN ('Успешна','Проиграна') THEN
+     RAISE EXCEPTION 'New deal must be open' USING ERRCODE='23514';
+   END IF;
+ END IF;
+ SELECT p.active INTO target_active FROM saures_pilot.pilot_deal_pipelines p WHERE p.pipeline_key=NEW.pipeline FOR SHARE;
+ IF target_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Inactive or missing deal pipeline' USING ERRCODE='23514';
+ END IF;
+ IF NEW.pipeline_stage_id IS NULL THEN
+   SELECT s.id,s.active INTO target_id,target_active FROM saures_pilot.pilot_deal_pipeline_stages s
+    WHERE s.pipeline_key=NEW.pipeline AND s.semantic=NEW.stage AND s.legacy FOR SHARE;
+ ELSE
+   SELECT s.id,s.active INTO target_id,target_active FROM saures_pilot.pilot_deal_pipeline_stages s
+    WHERE s.id=NEW.pipeline_stage_id AND s.pipeline_key=NEW.pipeline AND s.semantic=NEW.stage FOR SHARE;
+ END IF;
+ IF target_id IS NULL OR target_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Inactive, missing or mismatched deal stage' USING ERRCODE='23514';
+ END IF;
+ NEW.pipeline_stage_id:=target_id;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_deal_bind_stage_trg
+ BEFORE INSERT OR UPDATE OF pipeline,pipeline_stage_id,stage ON saures_pilot.deals
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_deal_bind_stage();
+
+-- Configuration guard. The service must additionally lock all affected pipelines
+-- in deterministic entity/key order (deal before lead), then stages by id.
+-- Keep open records from being stranded; do not delete catalog/history.
+CREATE FUNCTION saures_pilot.pilot_deal_stage_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE parent_active boolean;
+BEGIN
+ IF TG_OP='DELETE' THEN
+   RAISE EXCEPTION 'Stage deletion forbidden' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='UPDATE' THEN
+   IF (NEW.id,NEW.pipeline_key,NEW.semantic,NEW.legacy) IS DISTINCT FROM (OLD.id,OLD.pipeline_key,OLD.semantic,OLD.legacy) THEN
+     RAISE EXCEPTION 'Stage identity or semantics immutable' USING ERRCODE='23514';
+   END IF;
+   IF OLD.active AND NOT NEW.active THEN
+     IF OLD.pipeline_key='B2B' AND OLD.legacy AND OLD.semantic='Выявление потребностей' THEN
+       RAISE EXCEPTION 'Protected B2B legacy initial stage' USING ERRCODE='23514';
+     END IF;
+     IF EXISTS(SELECT 1 FROM saures_pilot.deals r WHERE r.pipeline_stage_id=OLD.id AND r.stage NOT IN ('Успешна','Проиграна')) THEN
+       RAISE EXCEPTION 'Open records use stage' USING ERRCODE='23514';
+     END IF;
+   END IF;
+   IF OLD.active OR NOT NEW.active THEN RETURN NEW; END IF;
+ END IF;
+ SELECT p.active INTO parent_active FROM saures_pilot.pilot_deal_pipelines p WHERE p.pipeline_key=NEW.pipeline_key FOR SHARE;
+ IF parent_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Cannot add or activate stage in inactive pipeline' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_deal_stage_guard_trg
+ BEFORE INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_deal_pipeline_stages
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_deal_stage_guard();
+
+-- At most one default via partial unique index; exactly one at commit.
+-- Default switching must clear old and set new in one transaction
+-- (do not SET CONSTRAINTS ALL IMMEDIATE until both writes are done).
+CREATE FUNCTION saures_pilot.pilot_deal_default_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF (SELECT count(*) FROM saures_pilot.pilot_deal_pipelines WHERE is_default AND active)<>1 THEN
+   RAISE EXCEPTION 'Exactly one active deal default pipeline required' USING ERRCODE='23514';
+ END IF;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER pilot_deal_default_guard_trg
+ AFTER INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_deal_pipelines
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+ EXECUTE FUNCTION saures_pilot.pilot_deal_default_guard();
+
+CREATE TABLE saures_pilot.pilot_lead_pipelines (
+ pipeline_key text PRIMARY KEY CHECK(pipeline_key=btrim(pipeline_key) AND length(pipeline_key) BETWEEN 1 AND 120),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ sort_order integer NOT NULL CHECK(sort_order BETWEEN 0 AND 9999),
+ active boolean NOT NULL DEFAULT true,
+ is_default boolean NOT NULL DEFAULT false CHECK(NOT is_default OR active),
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ default_deal_pipeline_key text REFERENCES saures_pilot.pilot_deal_pipelines(pipeline_key)
+);
+CREATE UNIQUE INDEX pilot_lead_one_default_idx ON saures_pilot.pilot_lead_pipelines(is_default) WHERE is_default;
+CREATE TABLE saures_pilot.pilot_lead_pipeline_stages (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ pipeline_key text NOT NULL REFERENCES saures_pilot.pilot_lead_pipelines(pipeline_key),
+ semantic text NOT NULL CHECK(semantic IN ('Новый','Квалифицирован','Конвертирован','Отклонён')),
+ label text NOT NULL CHECK(length(btrim(label)) BETWEEN 1 AND 120),
+ color text NOT NULL DEFAULT '#64748B' CHECK(color ~ '^#[0-9A-F]{6}$'),
+ sort_order integer NOT NULL CHECK(sort_order BETWEEN 0 AND 9999),
+ active boolean NOT NULL DEFAULT true,
+ legacy boolean NOT NULL DEFAULT false,
+ revision bigint NOT NULL DEFAULT 1 CHECK(revision>0),
+ UNIQUE(id,pipeline_key,semantic)
+);
+CREATE UNIQUE INDEX pilot_lead_legacy_stage_idx ON saures_pilot.pilot_lead_pipeline_stages(pipeline_key,semantic) WHERE legacy;
+CREATE INDEX pilot_lead_stages_order_idx ON saures_pilot.pilot_lead_pipeline_stages(pipeline_key,sort_order,id);
+
+INSERT INTO saures_pilot.pilot_lead_pipelines(pipeline_key,label,sort_order,is_default) VALUES
+ ('Розница','Розница',0,false),
+ ('B2B','B2B',10,true),
+ ('Дилеры','Дилеры',20,false),
+ ('ЖКХ','ЖКХ',30,false),
+ ('Проекты','Проекты',40,false),
+ ('Экспорт','Экспорт',50,false);
+INSERT INTO saures_pilot.pilot_lead_pipeline_stages(pipeline_key,semantic,label,sort_order,legacy)
+ SELECT p.pipeline_key,t.semantic,t.semantic,t.sort_order,true
+ FROM saures_pilot.pilot_lead_pipelines p CROSS JOIN (VALUES ('Новый',0),('Квалифицирован',10),('Конвертирован',20),('Отклонён',30)) AS t(semantic,sort_order)
+ ORDER BY p.sort_order,t.sort_order;
+
+-- An unknown historical pipeline/semantic pair must stop the upgrade.
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM saures_pilot.leads r WHERE NOT EXISTS(
+   SELECT 1 FROM saures_pilot.pilot_lead_pipeline_stages s WHERE s.pipeline_key=r.pipeline AND s.semantic=r.status AND s.legacy
+ )) THEN RAISE EXCEPTION 'R22 lead pipeline backfill: unknown historical pair' USING ERRCODE='23514'; END IF;
+END $$;
+ALTER TABLE saures_pilot.leads ADD COLUMN pipeline_stage_id bigint;
+UPDATE saures_pilot.leads r SET pipeline_stage_id=s.id
+ FROM saures_pilot.pilot_lead_pipeline_stages s WHERE s.pipeline_key=r.pipeline AND s.semantic=r.status AND s.legacy;
+ALTER TABLE saures_pilot.leads ALTER COLUMN pipeline_stage_id SET NOT NULL;
+ALTER TABLE saures_pilot.leads ADD CONSTRAINT pilot_lead_record_stage_fk
+ FOREIGN KEY(pipeline_stage_id,pipeline,status) REFERENCES saures_pilot.pilot_lead_pipeline_stages(id,pipeline_key,semantic);
+CREATE INDEX pilot_lead_records_stage_idx ON saures_pilot.leads(pipeline,pipeline_stage_id,owner_id,id);
+
+CREATE TABLE saures_pilot.pilot_lead_stage_history (
+ id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+ record_id bigint NOT NULL REFERENCES saures_pilot.leads(id),
+ from_stage_id bigint REFERENCES saures_pilot.pilot_lead_pipeline_stages(id),
+ to_stage_id bigint NOT NULL REFERENCES saures_pilot.pilot_lead_pipeline_stages(id),
+ actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ action text NOT NULL CHECK(action IN ('create','move','convert','call')),
+ created timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CHECK(from_stage_id IS DISTINCT FROM to_stage_id),
+ CHECK(action<>'move' OR from_stage_id IS NOT NULL),
+ CHECK(action NOT IN ('create','call') OR from_stage_id IS NULL)
+);
+CREATE INDEX pilot_lead_stage_history_record_idx ON saures_pilot.pilot_lead_stage_history(record_id,id);
+
+-- Compatibility trigger. No ID on INSERT uses exactly the legacy mapping.
+-- UPDATE with same id and changed canonical fields is an old writer; only a legacy
+-- source may be implicitly moved. Explicit API IDs must match their canonical pair.
+-- No change returns immediately (historical/archived record edits are not stage moves).
+-- Record moves take pipeline FOR SHARE, then stage FOR SHARE, both before validating active.
+CREATE FUNCTION saures_pilot.pilot_lead_bind_stage() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE source_legacy boolean; target_id bigint; target_active boolean;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+   IF NEW.pipeline IS NOT DISTINCT FROM OLD.pipeline AND NEW.status IS NOT DISTINCT FROM OLD.status
+      AND NEW.pipeline_stage_id IS NOT DISTINCT FROM OLD.pipeline_stage_id THEN RETURN NEW; END IF;
+   IF OLD.status IN ('Конвертирован','Отклонён') THEN
+     RAISE EXCEPTION 'Closed lead stage cannot change' USING ERRCODE='23514';
+   END IF;
+   IF NEW.pipeline_stage_id IS NULL OR NEW.pipeline_stage_id=OLD.pipeline_stage_id THEN
+     SELECT s.legacy INTO source_legacy FROM saures_pilot.pilot_lead_pipeline_stages s WHERE s.id=OLD.pipeline_stage_id;
+     IF source_legacy IS DISTINCT FROM true THEN
+       RAISE EXCEPTION 'Custom lead stage requires explicit new stage id' USING ERRCODE='23514';
+     END IF;
+     NEW.pipeline_stage_id:=NULL;
+   END IF;
+ ELSE
+   IF NEW.status IN ('Конвертирован','Отклонён') THEN
+     RAISE EXCEPTION 'New lead must be open' USING ERRCODE='23514';
+   END IF;
+ END IF;
+ SELECT p.active INTO target_active FROM saures_pilot.pilot_lead_pipelines p WHERE p.pipeline_key=NEW.pipeline FOR SHARE;
+ IF target_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Inactive or missing lead pipeline' USING ERRCODE='23514';
+ END IF;
+ IF NEW.pipeline_stage_id IS NULL THEN
+   SELECT s.id,s.active INTO target_id,target_active FROM saures_pilot.pilot_lead_pipeline_stages s
+    WHERE s.pipeline_key=NEW.pipeline AND s.semantic=NEW.status AND s.legacy FOR SHARE;
+ ELSE
+   SELECT s.id,s.active INTO target_id,target_active FROM saures_pilot.pilot_lead_pipeline_stages s
+    WHERE s.id=NEW.pipeline_stage_id AND s.pipeline_key=NEW.pipeline AND s.semantic=NEW.status FOR SHARE;
+ END IF;
+ IF target_id IS NULL OR target_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Inactive, missing or mismatched lead stage' USING ERRCODE='23514';
+ END IF;
+ NEW.pipeline_stage_id:=target_id;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_lead_bind_stage_trg
+ BEFORE INSERT OR UPDATE OF pipeline,pipeline_stage_id,status ON saures_pilot.leads
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_lead_bind_stage();
+
+-- Configuration guard. The service must additionally lock all affected pipelines
+-- in deterministic entity/key order (deal before lead), then stages by id.
+-- Keep open records from being stranded; do not delete catalog/history.
+CREATE FUNCTION saures_pilot.pilot_lead_stage_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE parent_active boolean;
+BEGIN
+ IF TG_OP='DELETE' THEN
+   RAISE EXCEPTION 'Stage deletion forbidden' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='UPDATE' THEN
+   IF (NEW.id,NEW.pipeline_key,NEW.semantic,NEW.legacy) IS DISTINCT FROM (OLD.id,OLD.pipeline_key,OLD.semantic,OLD.legacy) THEN
+     RAISE EXCEPTION 'Stage identity or semantics immutable' USING ERRCODE='23514';
+   END IF;
+   IF OLD.active AND NOT NEW.active THEN
+     IF OLD.pipeline_key='B2B' AND OLD.legacy AND OLD.semantic='Новый' THEN
+       RAISE EXCEPTION 'Protected B2B legacy initial stage' USING ERRCODE='23514';
+     END IF;
+     IF EXISTS(SELECT 1 FROM saures_pilot.leads r WHERE r.pipeline_stage_id=OLD.id AND r.status NOT IN ('Конвертирован','Отклонён')) THEN
+       RAISE EXCEPTION 'Open records use stage' USING ERRCODE='23514';
+     END IF;
+   END IF;
+   IF OLD.active OR NOT NEW.active THEN RETURN NEW; END IF;
+ END IF;
+ SELECT p.active INTO parent_active FROM saures_pilot.pilot_lead_pipelines p WHERE p.pipeline_key=NEW.pipeline_key FOR SHARE;
+ IF parent_active IS DISTINCT FROM true THEN
+   RAISE EXCEPTION 'Cannot add or activate stage in inactive pipeline' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_lead_stage_guard_trg
+ BEFORE INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_lead_pipeline_stages
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_lead_stage_guard();
+
+-- At most one default via partial unique index; exactly one at commit.
+-- Default switching must clear old and set new in one transaction
+-- (do not SET CONSTRAINTS ALL IMMEDIATE until both writes are done).
+CREATE FUNCTION saures_pilot.pilot_lead_default_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF (SELECT count(*) FROM saures_pilot.pilot_lead_pipelines WHERE is_default AND active)<>1 THEN
+   RAISE EXCEPTION 'Exactly one active lead default pipeline required' USING ERRCODE='23514';
+ END IF;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER pilot_lead_default_guard_trg
+ AFTER INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_lead_pipelines
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+ EXECUTE FUNCTION saures_pilot.pilot_lead_default_guard();
+
+CREATE FUNCTION saures_pilot.pilot_lead_pipeline_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE mapped_active boolean;
+BEGIN
+ IF TG_OP='DELETE' THEN
+   RAISE EXCEPTION 'Pipeline deletion forbidden' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='UPDATE' THEN
+   IF NEW.pipeline_key IS DISTINCT FROM OLD.pipeline_key THEN
+     RAISE EXCEPTION 'Pipeline key immutable' USING ERRCODE='23514';
+   END IF;
+   IF OLD.active AND NOT NEW.active THEN
+     IF OLD.pipeline_key='B2B' THEN
+       RAISE EXCEPTION 'Protected B2B pipeline' USING ERRCODE='23514';
+     END IF;
+     IF EXISTS(SELECT 1 FROM saures_pilot.leads r WHERE r.pipeline=OLD.pipeline_key AND r.status NOT IN ('Конвертирован','Отклонён')) THEN
+       RAISE EXCEPTION 'Open records use pipeline' USING ERRCODE='23514';
+     END IF;
+   END IF;
+ END IF;
+ -- A configured mapping is only a default suggestion, never a conversion.
+ -- Lock destination before lead catalog write in the service to avoid inverted order.
+ IF NEW.active AND NEW.default_deal_pipeline_key IS NOT NULL THEN
+   SELECT p.active INTO mapped_active FROM saures_pilot.pilot_deal_pipelines p
+    WHERE p.pipeline_key=NEW.default_deal_pipeline_key FOR SHARE;
+   IF mapped_active IS DISTINCT FROM true THEN
+     RAISE EXCEPTION 'Mapped deal pipeline is inactive or missing' USING ERRCODE='23514';
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_lead_pipeline_guard_trg
+ BEFORE INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_lead_pipelines
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_lead_pipeline_guard();
+
+CREATE FUNCTION saures_pilot.pilot_deal_pipeline_guard() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN
+   RAISE EXCEPTION 'Pipeline deletion forbidden' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='UPDATE' THEN
+   IF NEW.pipeline_key IS DISTINCT FROM OLD.pipeline_key THEN
+     RAISE EXCEPTION 'Pipeline key immutable' USING ERRCODE='23514';
+   END IF;
+   IF OLD.active AND NOT NEW.active THEN
+     IF OLD.pipeline_key='B2B' THEN
+       RAISE EXCEPTION 'Protected B2B pipeline' USING ERRCODE='23514';
+     END IF;
+     IF EXISTS(SELECT 1 FROM saures_pilot.deals r WHERE r.pipeline=OLD.pipeline_key AND r.stage NOT IN ('Успешна','Проиграна')) THEN
+       RAISE EXCEPTION 'Open records use pipeline' USING ERRCODE='23514';
+     END IF;
+     IF EXISTS(SELECT 1 FROM saures_pilot.pilot_lead_pipelines l WHERE l.active AND l.default_deal_pipeline_key=OLD.pipeline_key) THEN
+       RAISE EXCEPTION 'Active lead pipelines map to deal pipeline' USING ERRCODE='23514';
+     END IF;
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_deal_pipeline_guard_trg
+ BEFORE INSERT OR UPDATE OR DELETE ON saures_pilot.pilot_deal_pipelines
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_deal_pipeline_guard();
+
+-- History actor is never inferred by database trigger. API must append exact
+-- create/move/convert/call history in the same authenticated transaction;
+-- exact retries and no-op edits produce no event. Migration/legacy fixture rows
+-- are not falsely attributed. Restrict destructive history API operations.
+CREATE FUNCTION saures_pilot.pilot_pipeline_history_immutable() RETURNS trigger
+ LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ RAISE EXCEPTION 'Stage history immutable' USING ERRCODE='23514';
+END $$;
+CREATE TRIGGER pilot_lead_history_immutable_trg
+ BEFORE UPDATE OR DELETE ON saures_pilot.pilot_lead_stage_history
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_pipeline_history_immutable();
+CREATE TRIGGER pilot_deal_history_immutable_trg
+ BEFORE UPDATE OR DELETE ON saures_pilot.pilot_deal_stage_history
+ FOR EACH ROW EXECUTE FUNCTION saures_pilot.pilot_pipeline_history_immutable();
+
+-- Contract/regression checks (not executed here):
+-- 1. Old six keys + all canonical semantics preserve every base row and bind
+--    exactly one legacy stage; unknown pair causes atomic rollback.
+-- 2. Initial legacy B2B call inserts with absent stage_id bind existing initial;
+--    archived/mismatched new explicit stages rejected; many stages/share semantic.
+-- 3. For custom stage edit no ID absent/pipeline unchanged -> same stage;
+--    absent ID + changed canonical pair -> reject; explicit matching id moves.
+-- 4. Terminal records never move/reopen; canonical fields retained for business
+--    logic and aggregate/quote/next-task rules. API conversion only, in one tx.
+-- 5. Stage/pipeline archive with open usage, default without replacement, B2B,
+--    or active mapped lead pipeline rejected. Archived historical terminal record
+--    readable and untouched; mapping optional, UI default never changes call B2B.
+-- 6. Concurrent move/archival config changes use locks & serializable retry/409;
+--    expected revisions/record stage snapshots validated by API; FK triple intact.
+-- 7. History action/actor and same-tx mutation verified by QA, no migration events.
+
+-- R22 durable task assignment ACK. This is immutable request history, not a business task attachment.
+CREATE TABLE saures_pilot.pilot_task_assignment_requests (
+ actor_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ request_id text NOT NULL CHECK(request_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ request_sha256 text NOT NULL CHECK(request_sha256 ~ '^[0-9a-f]{64}$'),
+ task_id bigint NOT NULL UNIQUE REFERENCES saures_pilot.tasks(id),
+ result_snapshot jsonb NOT NULL CHECK(jsonb_typeof(result_snapshot)='object' AND (result_snapshot->>'id') IS NOT DISTINCT FROM task_id::text),
+ PRIMARY KEY(actor_id,request_id)
+);
+
+-- R23 required-field configuration fence: fixed rows, not business data.
+CREATE TABLE saures_pilot.pilot_custom_field_fences (
+ entity text CONSTRAINT pilot_custom_field_fences_pkey PRIMARY KEY CONSTRAINT pilot_custom_field_fences_entity_check CHECK(entity IN ('client','company','contact','lead','deal')),
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_custom_field_fences_revision_check CHECK(revision>0)
+);
+INSERT INTO saures_pilot.pilot_custom_field_fences(entity) VALUES ('client'),('company'),('contact'),('lead'),('deal');
+
+-- R24 admin-only local communication configuration; no provider connection state.
+CREATE TABLE saures_pilot.pilot_integration_accounts (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_integration_accounts_pkey PRIMARY KEY,
+ provider text NOT NULL CONSTRAINT pilot_integration_accounts_provider_check CHECK(provider IN ('email','telegram','max','westcall','speechkit')),
+ account_key text NOT NULL CONSTRAINT pilot_integration_accounts_account_key_check CHECK(account_key ~ '^[A-Za-z0-9._:-]{1,128}$'),
+ label text NOT NULL CONSTRAINT pilot_integration_accounts_label_check CHECK(length(btrim(label)) BETWEEN 1 AND 120 AND length(label)<=120),
+ settings jsonb NOT NULL CONSTRAINT pilot_integration_accounts_settings_check CHECK(jsonb_typeof(settings)='object'),
+ active boolean NOT NULL DEFAULT true,
+ enabled_requested boolean NOT NULL DEFAULT false,
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_integration_accounts_revision_check CHECK(revision>0),
+ checked_revision bigint,
+ checked_at timestamptz,
+ check_state text CONSTRAINT pilot_integration_accounts_check_state_check CHECK(check_state IN ('LOCAL_VALID','LOCAL_INCOMPLETE','LOCAL_KEY_UNAVAILABLE')),
+ CONSTRAINT pilot_integration_accounts_provider_key_key UNIQUE(provider,account_key),
+ CONSTRAINT pilot_integration_accounts_check_coherence CHECK((checked_revision IS NULL AND checked_at IS NULL AND check_state IS NULL) OR (checked_revision IS NOT NULL AND checked_revision=revision AND checked_at IS NOT NULL AND check_state IS NOT NULL)),
+ CONSTRAINT pilot_integration_accounts_intent_check CHECK(NOT enabled_requested OR (active AND check_state IS NOT NULL AND check_state='LOCAL_VALID' AND checked_revision IS NOT NULL AND checked_revision=revision)),
+ CONSTRAINT pilot_integration_accounts_archive_check CHECK(active OR (NOT enabled_requested AND checked_revision IS NULL AND checked_at IS NULL AND check_state IS NULL))
+);
+CREATE TABLE saures_pilot.pilot_integration_account_staff (
+ account_id bigint NOT NULL CONSTRAINT pilot_integration_staff_account_fk REFERENCES saures_pilot.pilot_integration_accounts(id),
+ user_id bigint NOT NULL CONSTRAINT pilot_integration_staff_user_fk REFERENCES saures_pilot.users(id),
+ CONSTRAINT pilot_integration_account_staff_pkey PRIMARY KEY(account_id,user_id)
+);
+-- The KEK is never in PostgreSQL. Envelope packet bytes only; slots are service-bound by provider and AAD.
+CREATE TABLE saures_pilot.pilot_integration_account_secrets (
+ account_id bigint NOT NULL CONSTRAINT pilot_integration_secret_account_fk REFERENCES saures_pilot.pilot_integration_accounts(id),
+ slot text NOT NULL CONSTRAINT pilot_integration_secret_slot_check CHECK(slot IN ('imap_password','smtp_password','bot_token','webhook_secret','crm_token','api_key','iam_token')),
+ key_id text NOT NULL CONSTRAINT pilot_integration_secret_key_id_check CHECK(key_id ~ '^[A-Za-z0-9_-]{1,32}$'),
+ wrap_nonce bytea NOT NULL CONSTRAINT pilot_integration_secret_wrap_nonce_check CHECK(octet_length(wrap_nonce)=12),
+ wrapped_dek bytea NOT NULL CONSTRAINT pilot_integration_secret_wrapped_dek_check CHECK(octet_length(wrapped_dek)=32),
+ wrap_tag bytea NOT NULL CONSTRAINT pilot_integration_secret_wrap_tag_check CHECK(octet_length(wrap_tag)=16),
+ data_nonce bytea NOT NULL CONSTRAINT pilot_integration_secret_data_nonce_check CHECK(octet_length(data_nonce)=12),
+ ciphertext bytea NOT NULL CONSTRAINT pilot_integration_secret_ciphertext_check CHECK(octet_length(ciphertext) BETWEEN 1 AND 8192),
+ data_tag bytea NOT NULL CONSTRAINT pilot_integration_secret_data_tag_check CHECK(octet_length(data_tag)=16),
+ CONSTRAINT pilot_integration_account_secrets_pkey PRIMARY KEY(account_id,slot)
+);
+
+-- R25 normalized sale price catalog, separate from legacy retail/dealer/stock.
+CREATE TABLE saures_pilot.pilot_catalog_price_columns (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_catalog_price_columns_pkey PRIMARY KEY,
+ code text NOT NULL CONSTRAINT pilot_catalog_price_columns_code_key UNIQUE CONSTRAINT pilot_catalog_price_columns_code_check CHECK(code ~ '^[a-z][a-z0-9_]{0,62}$'),
+ label text NOT NULL CONSTRAINT pilot_catalog_price_columns_label_check CHECK(length(btrim(label)) BETWEEN 1 AND 120) CONSTRAINT pilot_catalog_price_columns_label_size_check CHECK(length(label)<=120),
+ currency text NOT NULL CONSTRAINT pilot_catalog_price_columns_currency_check CHECK(currency ~ '^[A-Z]{3}$'),
+ vat_mode text NOT NULL CONSTRAINT pilot_catalog_price_columns_vat_mode_check CHECK(vat_mode IN ('included','excluded','none','unknown')),
+ vat_rate text CONSTRAINT pilot_catalog_price_columns_vat_rate_check CHECK(vat_rate ~ '^(100([.]0{1,2})?|([0-9]|[1-9][0-9])([.][0-9]{1,2})?)$'),
+ active boolean NOT NULL DEFAULT true,
+ CONSTRAINT pilot_catalog_price_columns_vat_coherence CHECK(CASE WHEN vat_mode IN ('none','unknown') THEN vat_rate IS NULL ELSE true END),
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_catalog_price_columns_revision_check CHECK(revision>0)
+);
+CREATE TABLE saures_pilot.pilot_catalog_import_batches (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_catalog_import_batches_pkey PRIMARY KEY,
+ actor_id bigint NOT NULL CONSTRAINT pilot_catalog_batches_actor_fk REFERENCES saures_pilot.users(id),
+ request_id text NOT NULL CONSTRAINT pilot_catalog_batches_request_id_check CHECK(request_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ request_hash text NOT NULL CONSTRAINT pilot_catalog_batches_request_hash_check CHECK(request_hash ~ '^[0-9a-f]{64}$'),
+ plan_hash text NOT NULL CONSTRAINT pilot_catalog_batches_plan_hash_check CHECK(plan_hash ~ '^[0-9a-f]{64}$'),
+ source_label text NOT NULL CONSTRAINT pilot_catalog_batches_source_label_check CHECK(length(btrim(source_label)) BETWEEN 1 AND 200) CONSTRAINT pilot_catalog_batches_source_size_check CHECK(length(source_label)<=200),
+ source_date date NOT NULL,
+ changed_count integer NOT NULL CONSTRAINT pilot_catalog_batches_changed_count_check CHECK(changed_count BETWEEN 1 AND 500),
+ status text NOT NULL CONSTRAINT pilot_catalog_batches_status_check CHECK(status IN ('applied','rolled_back')),
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_catalog_batches_revision_check CHECK(revision>0),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ rolled_back_at timestamptz,
+ rolled_back_by bigint CONSTRAINT pilot_catalog_batches_rollback_actor_fk REFERENCES saures_pilot.users(id),
+ CONSTRAINT pilot_catalog_batches_actor_request_key UNIQUE(actor_id,request_id),
+ CONSTRAINT pilot_catalog_batches_rollback_coherence CHECK(CASE status WHEN 'applied' THEN rolled_back_at IS NULL AND rolled_back_by IS NULL WHEN 'rolled_back' THEN rolled_back_at IS NOT NULL AND rolled_back_by IS NOT NULL ELSE false END)
+);
+CREATE TABLE saures_pilot.pilot_catalog_prices (
+ product_id bigint NOT NULL CONSTRAINT pilot_catalog_prices_product_fk REFERENCES saures_pilot.products(id),
+ column_id bigint NOT NULL CONSTRAINT pilot_catalog_prices_column_fk REFERENCES saures_pilot.pilot_catalog_price_columns(id),
+ amount text CONSTRAINT pilot_catalog_prices_amount_check CHECK(amount ~ '^(0|[1-9][0-9]{0,11})([.][0-9]{1,6})?$'),
+ effective_date date,
+ source_kind text CONSTRAINT pilot_catalog_prices_source_kind_check CHECK(source_kind IN ('manual','synthetic_import')),
+ source_label text CONSTRAINT pilot_catalog_prices_source_label_check CHECK(length(btrim(source_label)) BETWEEN 1 AND 200) CONSTRAINT pilot_catalog_prices_source_label_size_check CHECK(length(source_label)<=200),
+ source_column text CONSTRAINT pilot_catalog_prices_source_column_check CHECK(length(btrim(source_column)) BETWEEN 1 AND 200) CONSTRAINT pilot_catalog_prices_source_column_size_check CHECK(length(source_column)<=200),
+ last_batch_id bigint CONSTRAINT pilot_catalog_prices_batch_fk REFERENCES saures_pilot.pilot_catalog_import_batches(id),
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_catalog_prices_revision_check CHECK(revision>0),
+ updated_by bigint NOT NULL CONSTRAINT pilot_catalog_prices_updated_by_fk REFERENCES saures_pilot.users(id),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ CONSTRAINT pilot_catalog_prices_pkey PRIMARY KEY(product_id,column_id),
+ CONSTRAINT pilot_catalog_prices_tombstone_check CHECK(CASE WHEN amount IS NULL THEN effective_date IS NULL AND source_kind IS NULL AND source_label IS NULL AND source_column IS NULL AND last_batch_id IS NULL ELSE effective_date IS NOT NULL AND source_kind IS NOT NULL AND source_label IS NOT NULL END),
+ CONSTRAINT pilot_catalog_prices_provenance_check CHECK(CASE source_kind WHEN 'manual' THEN source_column IS NULL AND last_batch_id IS NULL WHEN 'synthetic_import' THEN source_column IS NOT NULL AND last_batch_id IS NOT NULL ELSE amount IS NULL END)
+);
+CREATE TABLE saures_pilot.pilot_catalog_price_history (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_catalog_price_history_pkey PRIMARY KEY,
+ product_id bigint NOT NULL CONSTRAINT pilot_catalog_history_product_fk REFERENCES saures_pilot.products(id),
+ column_id bigint NOT NULL CONSTRAINT pilot_catalog_history_column_fk REFERENCES saures_pilot.pilot_catalog_price_columns(id),
+ action text NOT NULL CONSTRAINT pilot_catalog_history_action_check CHECK(action IN ('manual','import','rollback')),
+ before_value jsonb NOT NULL CONSTRAINT pilot_catalog_history_before_check CHECK(jsonb_typeof(before_value)='object'),
+ after_value jsonb NOT NULL CONSTRAINT pilot_catalog_history_after_check CHECK(jsonb_typeof(after_value)='object'),
+ column_revision bigint NOT NULL CONSTRAINT pilot_catalog_history_column_revision_check CHECK(column_revision>0),
+ column_label text NOT NULL,
+ currency text NOT NULL,
+ vat_mode text NOT NULL CONSTRAINT pilot_catalog_history_vat_mode_check CHECK(vat_mode IN ('included','excluded','none','unknown')),
+ vat_rate text,
+ actor_id bigint NOT NULL CONSTRAINT pilot_catalog_history_actor_fk REFERENCES saures_pilot.users(id),
+ batch_id bigint CONSTRAINT pilot_catalog_history_batch_fk REFERENCES saures_pilot.pilot_catalog_import_batches(id),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ CONSTRAINT pilot_catalog_history_batch_check CHECK(CASE WHEN action='manual' THEN batch_id IS NULL ELSE batch_id IS NOT NULL END)
+);
+-- R26 deal compositions are separate from legacy catalog/quote/order lines.
+CREATE TABLE saures_pilot.pilot_deal_item_sets (
+ deal_id bigint CONSTRAINT pilot_deal_item_sets_pkey PRIMARY KEY CONSTRAINT pilot_deal_item_sets_deal_fk REFERENCES saures_pilot.deals(id),
+ revision bigint NOT NULL DEFAULT 1 CONSTRAINT pilot_deal_item_sets_revision_check CHECK(revision>0),
+ total_minor bigint NOT NULL CONSTRAINT pilot_deal_item_sets_total_check CHECK(total_minor BETWEEN 0 AND 10000000000000),
+ managed boolean NOT NULL DEFAULT false,
+ actor_id bigint NOT NULL CONSTRAINT pilot_deal_item_sets_actor_fk REFERENCES saures_pilot.users(id),
+ updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE saures_pilot.pilot_deal_items (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_deal_items_pkey PRIMARY KEY,
+ deal_id bigint NOT NULL CONSTRAINT pilot_deal_items_set_fk REFERENCES saures_pilot.pilot_deal_item_sets(deal_id),
+ kind text NOT NULL CONSTRAINT pilot_deal_items_kind_check CHECK(kind IN ('product','service')),
+ product_id bigint CONSTRAINT pilot_deal_items_product_fk REFERENCES saures_pilot.products(id),
+ column_id bigint CONSTRAINT pilot_deal_items_column_fk REFERENCES saures_pilot.pilot_catalog_price_columns(id),
+ snapshot jsonb NOT NULL CONSTRAINT pilot_deal_items_snapshot_check CHECK(jsonb_typeof(snapshot)='object'),
+ unit_minor bigint NOT NULL CONSTRAINT pilot_deal_items_unit_check CHECK(unit_minor BETWEEN 0 AND 10000000000000),
+ quantity bigint NOT NULL CONSTRAINT pilot_deal_items_quantity_check CHECK(quantity BETWEEN 1 AND 1000000),
+ discount_bp bigint NOT NULL CONSTRAINT pilot_deal_items_discount_check CHECK(discount_bp BETWEEN 0 AND 10000),
+ override_unit_minor bigint CONSTRAINT pilot_deal_items_override_check CHECK(override_unit_minor BETWEEN 0 AND 10000000000000),
+ override_reason text,
+ line_total_minor bigint NOT NULL CONSTRAINT pilot_deal_items_line_range_check CHECK(line_total_minor BETWEEN 0 AND 10000000000000),
+ active boolean NOT NULL DEFAULT true,
+ created_by bigint NOT NULL CONSTRAINT pilot_deal_items_creator_fk REFERENCES saures_pilot.users(id),
+ created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT pilot_deal_items_id_deal_key UNIQUE(id,deal_id),
+ CONSTRAINT pilot_deal_items_kind_fk_check CHECK(CASE WHEN kind='product' THEN product_id IS NOT NULL AND column_id IS NOT NULL ELSE product_id IS NULL AND column_id IS NULL END),
+ CONSTRAINT pilot_deal_items_snapshot_identity_check CHECK((snapshot ?& ARRAY['kind','product_id','column_id','sku','name','column_code','column_label','currency','vat_mode','vat_rate','source_amount','unit_minor','source_kind','source_label','source_column','effective_date','last_batch_id','column_revision','price_revision']
+   AND snapshot - ARRAY['kind','product_id','column_id','sku','name','column_code','column_label','currency','vat_mode','vat_rate','source_amount','unit_minor','source_kind','source_label','source_column','effective_date','last_batch_id','column_revision','price_revision']='{}'::jsonb
+   AND jsonb_typeof(snapshot->'name')='string' AND length(btrim(snapshot->>'name'))>0
+   AND snapshot->'kind'=to_jsonb(kind) AND snapshot->'product_id'=coalesce(to_jsonb(product_id::text),'null'::jsonb) AND snapshot->'column_id'=coalesce(to_jsonb(column_id::text),'null'::jsonb)
+   AND snapshot->'currency'='"RUB"'::jsonb AND snapshot->'unit_minor'=to_jsonb(unit_minor::text)) IS TRUE),
+ CONSTRAINT pilot_deal_items_snapshot_amount_check CHECK(CASE WHEN jsonb_typeof(snapshot->'source_amount')='string' AND snapshot->>'source_amount' ~ '^(0|[1-9][0-9]{0,11})([.][0-9]{1,6})?$' THEN (snapshot->>'source_amount')::numeric*100=unit_minor::numeric ELSE false END),
+ CONSTRAINT pilot_deal_items_snapshot_vat_check CHECK(CASE WHEN snapshot->>'vat_mode' IN ('included','excluded') THEN (jsonb_typeof(snapshot->'vat_rate')='string' AND snapshot->>'vat_rate' ~ '^(100([.]0{1,2})?|([0-9]|[1-9][0-9])([.][0-9]{1,2})?)$') IS TRUE WHEN snapshot->>'vat_mode'='none' THEN snapshot->'vat_rate'='null'::jsonb ELSE false END),
+ CONSTRAINT pilot_deal_items_snapshot_origin_check CHECK((CASE WHEN kind='product' THEN
+   jsonb_typeof(snapshot->'sku')='string' AND jsonb_typeof(snapshot->'column_code')='string' AND jsonb_typeof(snapshot->'column_label')='string' AND jsonb_typeof(snapshot->'source_label')='string' AND jsonb_typeof(snapshot->'effective_date')='string' AND snapshot->>'effective_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND jsonb_typeof(snapshot->'column_revision')='string' AND snapshot->>'column_revision' ~ '^[1-9][0-9]*$' AND jsonb_typeof(snapshot->'price_revision')='string' AND snapshot->>'price_revision' ~ '^[1-9][0-9]*$'
+   AND CASE WHEN snapshot->>'source_kind'='manual' THEN snapshot->'source_column'='null'::jsonb AND snapshot->'last_batch_id'='null'::jsonb WHEN snapshot->>'source_kind'='synthetic_import' THEN jsonb_typeof(snapshot->'source_column')='string' AND jsonb_typeof(snapshot->'last_batch_id')='string' AND snapshot->>'last_batch_id' ~ '^[1-9][0-9]*$' ELSE false END
+ ELSE snapshot->>'source_kind'='manual_service' AND snapshot->'sku'='null'::jsonb AND snapshot->'column_code'='null'::jsonb AND snapshot->'column_label'='null'::jsonb AND snapshot->'source_label'='null'::jsonb AND snapshot->'source_column'='null'::jsonb AND snapshot->'effective_date'='null'::jsonb AND snapshot->'last_batch_id'='null'::jsonb AND snapshot->'column_revision'='null'::jsonb AND snapshot->'price_revision'='null'::jsonb END) IS TRUE),
+ CONSTRAINT pilot_deal_items_override_pair_check CHECK(CASE WHEN override_unit_minor IS NULL THEN override_reason IS NULL ELSE override_reason IS NOT NULL AND length(btrim(override_reason))>=1 AND length(override_reason)<=500 END),
+ CONSTRAINT pilot_deal_items_line_rounding_check CHECK(line_total_minor::numeric=floor((coalesce(override_unit_minor,unit_minor)::numeric*quantity*(10000-discount_bp)+5000)/10000))
+);
+CREATE INDEX pilot_deal_items_set_active_idx ON saures_pilot.pilot_deal_items(deal_id,active,id);
+CREATE TABLE saures_pilot.pilot_deal_item_history (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_deal_item_history_pkey PRIMARY KEY,
+ deal_id bigint NOT NULL CONSTRAINT pilot_deal_item_history_set_fk REFERENCES saures_pilot.pilot_deal_item_sets(deal_id),
+ item_id bigint,
+ action text NOT NULL CONSTRAINT pilot_deal_item_history_action_check CHECK(action IN ('create','update','remove','adopt')),
+ before_state jsonb NOT NULL CONSTRAINT pilot_deal_item_history_before_check CHECK(jsonb_typeof(before_state)='object'),
+ after_state jsonb NOT NULL CONSTRAINT pilot_deal_item_history_after_check CHECK(jsonb_typeof(after_state)='object'),
+ actor_id bigint NOT NULL CONSTRAINT pilot_deal_item_history_actor_fk REFERENCES saures_pilot.users(id),
+ set_revision bigint NOT NULL CONSTRAINT pilot_deal_item_history_revision_check CHECK(set_revision>0),
+ created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT pilot_deal_item_history_deal_revision_key UNIQUE(deal_id,set_revision),
+ CONSTRAINT pilot_deal_item_history_item_fk FOREIGN KEY(item_id,deal_id) REFERENCES saures_pilot.pilot_deal_items(id,deal_id),
+ CONSTRAINT pilot_deal_item_history_kind_check CHECK((action='adopt')=(item_id IS NULL)),
+ CONSTRAINT pilot_deal_item_history_state_check CHECK((before_state ?& ARRAY['revision','total_minor','legacy_amount','managed','item'] AND after_state ?& ARRAY['revision','total_minor','legacy_amount','managed','item']
+   AND before_state - ARRAY['revision','total_minor','legacy_amount','managed','item']='{}'::jsonb AND after_state - ARRAY['revision','total_minor','legacy_amount','managed','item']='{}'::jsonb
+   AND before_state->'revision'=to_jsonb((set_revision-1)::text) AND after_state->'revision'=to_jsonb(set_revision::text)
+   AND jsonb_typeof(before_state->'total_minor')='string' AND jsonb_typeof(after_state->'total_minor')='string' AND before_state->>'total_minor' ~ '^(0|[1-9][0-9]*)$' AND after_state->>'total_minor' ~ '^(0|[1-9][0-9]*)$'
+   AND jsonb_typeof(before_state->'legacy_amount')='string' AND jsonb_typeof(after_state->'legacy_amount')='string' AND before_state->>'legacy_amount' ~ '^(0|[1-9][0-9]*)$' AND after_state->>'legacy_amount' ~ '^(0|[1-9][0-9]*)$'
+   AND jsonb_typeof(before_state->'managed')='boolean' AND jsonb_typeof(after_state->'managed')='boolean'
+   AND CASE WHEN action='create' THEN before_state->'item'='null'::jsonb AND jsonb_typeof(after_state->'item')='object' AND after_state->'item'->'id'=to_jsonb(item_id::text)
+    WHEN action='update' THEN jsonb_typeof(before_state->'item')='object' AND jsonb_typeof(after_state->'item')='object' AND before_state->'item'->'id'=to_jsonb(item_id::text) AND after_state->'item'->'id'=to_jsonb(item_id::text)
+    WHEN action='remove' THEN jsonb_typeof(before_state->'item')='object' AND before_state->'item'->'id'=to_jsonb(item_id::text) AND after_state->'item'='null'::jsonb
+    WHEN action='adopt' THEN before_state->'item'='null'::jsonb AND after_state->'item'='null'::jsonb AND before_state->'managed'='false'::jsonb AND after_state->'managed'='true'::jsonb AND after_state->'legacy_amount'=after_state->'total_minor'
+    ELSE false END) IS TRUE)
+);
+-- DB-level defense in depth; table owner remains privileged and has to be independently controlled.
+CREATE FUNCTION saures_pilot.r26_deal_item_snapshot_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Deal items cannot be deleted'; END IF;
+ IF ROW(NEW.id,NEW.deal_id,NEW.kind,NEW.product_id,NEW.column_id,NEW.snapshot,NEW.unit_minor,NEW.created_by,NEW.created_at) IS DISTINCT FROM ROW(OLD.id,OLD.deal_id,OLD.kind,OLD.product_id,OLD.column_id,OLD.snapshot,OLD.unit_minor,OLD.created_by,OLD.created_at) THEN
+   RAISE EXCEPTION 'Deal item snapshot is immutable'; END IF;
+ IF NOT OLD.active AND NEW IS DISTINCT FROM OLD THEN RAISE EXCEPTION 'Removed deal item is immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_deal_item_snapshot_immutable BEFORE UPDATE OR DELETE ON saures_pilot.pilot_deal_items FOR EACH ROW EXECUTE FUNCTION saures_pilot.r26_deal_item_snapshot_immutable();
+CREATE FUNCTION saures_pilot.r26_deal_item_history_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ RAISE EXCEPTION 'Deal item history is append-only';
+END $$;
+CREATE TRIGGER pilot_deal_item_history_immutable BEFORE UPDATE OR DELETE ON saures_pilot.pilot_deal_item_history FOR EACH ROW EXECUTE FUNCTION saures_pilot.r26_deal_item_history_immutable();
+CREATE FUNCTION saures_pilot.r26_deal_item_set_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Deal item set cannot be deleted'; END IF;
+ IF NEW.deal_id<>OLD.deal_id OR (OLD.managed AND NOT NEW.managed) THEN RAISE EXCEPTION 'Deal item set cannot detach'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_deal_item_set_immutable BEFORE UPDATE OR DELETE ON saures_pilot.pilot_deal_item_sets FOR EACH ROW EXECUTE FUNCTION saures_pilot.r26_deal_item_set_immutable();
+-- Service locks the deal and set before writes. Deferred row constraint checks the final transaction state,
+-- not intermediate line/aggregate/history writes. Legacy deals without any set retain independent amount.
+CREATE FUNCTION saures_pilot.r26_verify_deal_item_total() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE target_id bigint;
+BEGIN
+ IF TG_TABLE_NAME='deals' THEN target_id=NEW.id; ELSE target_id=NEW.deal_id; END IF;
+ IF EXISTS(SELECT 1 FROM saures_pilot.pilot_deal_item_sets s JOIN saures_pilot.deals d ON d.id=s.deal_id
+   WHERE s.deal_id=target_id AND (s.total_minor::numeric<>coalesce((SELECT sum(i.line_total_minor::numeric) FROM saures_pilot.pilot_deal_items i WHERE i.deal_id=s.deal_id AND i.active),0) OR (s.managed AND d.amount<>s.total_minor) OR (SELECT count(*) FROM saures_pilot.pilot_deal_items i WHERE i.deal_id=s.deal_id AND i.active)>100 OR (SELECT count(DISTINCT i.snapshot->>'vat_mode') FROM saures_pilot.pilot_deal_items i WHERE i.deal_id=s.deal_id AND i.active)>1)) THEN
+   RAISE EXCEPTION 'Deal item total inconsistent'; END IF;
+ RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER pilot_deal_item_sets_total AFTER INSERT OR UPDATE ON saures_pilot.pilot_deal_item_sets DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION saures_pilot.r26_verify_deal_item_total();
+CREATE CONSTRAINT TRIGGER pilot_deal_items_total AFTER INSERT OR UPDATE ON saures_pilot.pilot_deal_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION saures_pilot.r26_verify_deal_item_total();
+CREATE CONSTRAINT TRIGGER pilot_deal_amount_total AFTER UPDATE ON saures_pilot.deals DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN(OLD.amount IS DISTINCT FROM NEW.amount) EXECUTE FUNCTION saures_pilot.r26_verify_deal_item_total();
+-- R26 synthetic new-SKU drafts only; no products/prices/stock columns inferred or changed.
+CREATE TABLE saures_pilot.pilot_catalog_product_draft_batches (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_catalog_draft_batches_pkey PRIMARY KEY,
+ actor_id bigint NOT NULL CONSTRAINT pilot_catalog_draft_batches_actor_fk REFERENCES saures_pilot.users(id),
+ request_id text NOT NULL CONSTRAINT pilot_catalog_draft_batches_request_id_check CHECK(request_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ request_hash text NOT NULL CONSTRAINT pilot_catalog_draft_batches_request_hash_check CHECK(request_hash ~ '^[0-9a-f]{64}$'),
+ plan_hash text NOT NULL CONSTRAINT pilot_catalog_draft_batches_plan_hash_check CHECK(plan_hash ~ '^[0-9a-f]{64}$'),
+ source_label text NOT NULL CONSTRAINT pilot_catalog_draft_batches_source_label_check CHECK(length(btrim(source_label)) BETWEEN 1 AND 200) CONSTRAINT pilot_catalog_draft_batches_source_size_check CHECK(length(source_label)<=200),
+ source_date date NOT NULL,
+ candidate_count integer NOT NULL CONSTRAINT pilot_catalog_draft_batches_candidate_count_check CHECK(candidate_count BETWEEN 1 AND 100),
+ ignored_existing_rows integer NOT NULL CONSTRAINT pilot_catalog_draft_batches_ignored_count_check CHECK(ignored_existing_rows BETWEEN 0 AND 500),
+ candidates jsonb NOT NULL CONSTRAINT pilot_catalog_draft_batches_candidates_check CHECK(CASE WHEN jsonb_typeof(candidates)='array' THEN jsonb_array_length(candidates)=candidate_count ELSE false END),
+ created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT pilot_catalog_draft_batches_actor_request_key UNIQUE(actor_id,request_id)
+);
+
+CREATE TABLE saures_pilot.pilot_catalog_product_draft_promotions (
+ id bigint GENERATED BY DEFAULT AS IDENTITY CONSTRAINT pilot_catalog_draft_promotions_pkey PRIMARY KEY,
+ draft_id bigint NOT NULL CONSTRAINT pilot_catalog_draft_promotions_draft_fk REFERENCES saures_pilot.pilot_catalog_product_draft_batches(id),
+ candidate_sku text NOT NULL CONSTRAINT pilot_catalog_draft_promotions_sku_check CHECK(candidate_sku LIKE 'DEMO-%' AND length(candidate_sku) BETWEEN 6 AND 100),
+ actor_id bigint NOT NULL CONSTRAINT pilot_catalog_draft_promotions_actor_fk REFERENCES saures_pilot.users(id),
+ request_id text NOT NULL CONSTRAINT pilot_catalog_draft_promotions_request_id_check CHECK(request_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ request_hash text NOT NULL CONSTRAINT pilot_catalog_draft_promotions_request_hash_check CHECK(request_hash ~ '^[0-9a-f]{64}$'),
+ product_id bigint NOT NULL CONSTRAINT pilot_catalog_draft_promotions_product_fk REFERENCES saures_pilot.products(id) CONSTRAINT pilot_catalog_draft_promotions_product_key UNIQUE,
+ price_batch_id bigint NOT NULL CONSTRAINT pilot_catalog_draft_promotions_batch_fk REFERENCES saures_pilot.pilot_catalog_import_batches(id) CONSTRAINT pilot_catalog_draft_promotions_batch_key UNIQUE,
+ created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT pilot_catalog_draft_promotions_actor_request_key UNIQUE(actor_id,request_id),
+ CONSTRAINT pilot_catalog_draft_promotions_draft_sku_key UNIQUE(draft_id,candidate_sku)
+);
+
+-- R27 archive-only compensation for an unused synthetic promotion. Never delete or reverse its price history.
+CREATE TABLE saures_pilot.pilot_catalog_product_promotion_archives (
+ promotion_id bigint CONSTRAINT pilot_catalog_promotion_archives_pkey PRIMARY KEY CONSTRAINT pilot_catalog_promotion_archives_promotion_fk REFERENCES saures_pilot.pilot_catalog_product_draft_promotions(id),
+ actor_id bigint NOT NULL CONSTRAINT pilot_catalog_promotion_archives_actor_fk REFERENCES saures_pilot.users(id),
+ request_id text NOT NULL CONSTRAINT pilot_catalog_promotion_archives_request_id_check CHECK(request_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+ request_hash text NOT NULL CONSTRAINT pilot_catalog_promotion_archives_request_hash_check CHECK(request_hash ~ '^[0-9a-f]{64}$'),
+ archive_hash text NOT NULL CONSTRAINT pilot_catalog_promotion_archives_archive_hash_check CHECK(archive_hash ~ '^[0-9a-f]{64}$'),
+ product_snapshot jsonb NOT NULL CONSTRAINT pilot_catalog_promotion_archives_snapshot_check CHECK((jsonb_typeof(product_snapshot)='object' AND product_snapshot ?& ARRAY['id','sku','name','category','retail','dealer','stock','active','description','created','updated'] AND product_snapshot - ARRAY['id','sku','name','category','retail','dealer','stock','active','description','created','updated']='{}'::jsonb AND product_snapshot->'active'='"0"'::jsonb) IS TRUE),
+ archived_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ CONSTRAINT pilot_catalog_promotion_archives_actor_request_key UNIQUE(actor_id,request_id)
+);
+CREATE FUNCTION saures_pilot.r27_promotion_archive_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ RAISE EXCEPTION 'Promotion archive receipt is immutable' USING ERRCODE='23514';
+END $$;
+CREATE TRIGGER pilot_catalog_promotion_archive_immutable BEFORE UPDATE OR DELETE ON saures_pilot.pilot_catalog_product_promotion_archives FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_promotion_archive_immutable();
+CREATE FUNCTION saures_pilot.r27_archived_product_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$ BEGIN
+ IF EXISTS(SELECT 1 FROM saures_pilot.pilot_catalog_product_promotion_archives a JOIN saures_pilot.pilot_catalog_product_draft_promotions pr ON pr.id=a.promotion_id WHERE pr.product_id=OLD.id) THEN
+   RAISE EXCEPTION 'Archived synthetic product is immutable' USING ERRCODE='23514';
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_catalog_archived_product_immutable BEFORE UPDATE OR DELETE ON saures_pilot.products FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_immutable();
+-- Service locks the promoted product and reference tables before compensation.
+-- This additional insert guard checks exact post-archive legacy state and retained price batch.
+CREATE FUNCTION saures_pilot.r27_promotion_archive_binding() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE actual jsonb; batch_status text;
+BEGIN
+ SELECT jsonb_build_object('id',p.id::text,'sku',p.sku,'name',p.name,'category',p.category,'retail',p.retail::text,'dealer',p.dealer::text,'stock',p.stock::text,'active',p.active::text,'description',p.description,'created',p.created,'updated',p.updated), b.status
+ INTO actual,batch_status FROM saures_pilot.pilot_catalog_product_draft_promotions pr JOIN saures_pilot.products p ON p.id=pr.product_id JOIN saures_pilot.pilot_catalog_import_batches b ON b.id=pr.price_batch_id WHERE pr.id=NEW.promotion_id FOR UPDATE OF p;
+ IF actual IS NULL OR actual->>'active' IS DISTINCT FROM '0' OR actual IS DISTINCT FROM NEW.product_snapshot OR batch_status IS DISTINCT FROM 'applied' THEN
+   RAISE EXCEPTION 'Promotion archive receipt does not bind inactive product and retained batch' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER pilot_catalog_promotion_archive_binding BEFORE INSERT ON saures_pilot.pilot_catalog_product_promotion_archives FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_promotion_archive_binding();
+-- Product-reference fence: serialize every new/changed reference with archive's product row FOR UPDATE.
+-- In READ COMMITTED the separate receipt query sees the committed archive after the lock;
+-- stale REPEATABLE READ/SERIALIZABLE snapshots fail on a concurrently changed product tuple.
+-- Existing unchanged historical references and ordinary inactive products are not restricted here.
+CREATE FUNCTION saures_pilot.r27_archived_product_reference_guard() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE target_id bigint;
+BEGIN
+ IF TG_ARGV[0]='mapping' THEN
+   IF NEW.entity<>'product' THEN RETURN NEW; END IF;
+   IF TG_OP='UPDATE' AND NEW.entity IS NOT DISTINCT FROM OLD.entity AND NEW.entity_id IS NOT DISTINCT FROM OLD.entity_id THEN RETURN NEW; END IF;
+   target_id=NEW.entity_id;
+ ELSE
+   IF TG_OP='UPDATE' AND NEW.product_id IS NOT DISTINCT FROM OLD.product_id THEN RETURN NEW; END IF;
+   target_id=NEW.product_id;
+ END IF;
+ IF target_id IS NULL THEN RETURN NEW; END IF;
+ PERFORM 1 FROM saures_pilot.products WHERE id=target_id FOR SHARE;
+ IF EXISTS(SELECT 1 FROM saures_pilot.pilot_catalog_product_promotion_archives a JOIN saures_pilot.pilot_catalog_product_draft_promotions p ON p.id=a.promotion_id WHERE p.product_id=target_id) THEN
+   RAISE EXCEPTION 'Archived synthetic product cannot acquire new reference' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER r27_archived_ref_order_items BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.order_items FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_quote_items BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.quote_items FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_pilot_deal_items BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.pilot_deal_items FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_service_devices BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.service_devices FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_local_price_columns BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.local_price_columns FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_local_dealer_prices BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.local_dealer_prices FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_pilot_unf_product_snapshots BEFORE INSERT OR UPDATE OF product_id ON saures_pilot.pilot_unf_product_snapshots FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('product');
+CREATE TRIGGER r27_archived_ref_pilot_unf_mappings BEFORE INSERT OR UPDATE OF entity,entity_id ON saures_pilot.pilot_unf_mappings FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('mapping');
+CREATE TRIGGER r27_archived_ref_pilot_bitrix_mappings BEFORE INSERT OR UPDATE OF entity,entity_id ON saures_pilot.pilot_bitrix_mappings FOR EACH ROW EXECUTE FUNCTION saures_pilot.r27_archived_product_reference_guard('mapping');
+
 COMMIT;

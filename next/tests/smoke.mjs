@@ -49,10 +49,10 @@ assert.equal(imported.notes,'Синтетический заказ');
 for(const restricted of [manager,viewer])await call('orders/1',restricted,'GET',undefined,404);
 assert.match((await call('products',admin))[0].description,/демонстрационная позиция/);
 const payload={name:'Демо Smoke',kind:'ИП',city:'Москва',status:'Потенциальный'};
-await call('clients',viewer,'POST',payload,403);const client=await call('clients',manager,'POST',payload,201);await call('clients/'+client.id,manager,'PATCH',{...payload,status:'Активный'});assert.equal((await call('clients/'+client.id+'/360',manager)).client.status,'Активный');
+await call('clients',viewer,'POST',payload,403);const client=await call('clients',manager,'POST',payload,201);await call('clients/'+client.id,manager,'PATCH',{expected:{...payload,owner_id:client.owner_id},data:{...payload,status:'Активный'}});assert.equal((await call('clients/'+client.id+'/360',manager)).client.status,'Активный');
 const p={sku:'DEMO-SMOKE',name:'Тестовый товар',category:'Тест',retail:'12345',dealer:'10000',stock:'50',active:'1'};await call('products',manager,'POST',p,403);const product=await call('products',admin,'POST',p,201);
-const task=await call('tasks',manager,'POST',{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Открыта'},201);await call('tasks/'+task.id,manager,'PATCH',{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Выполнена'});
-const orderBody={client_id:client.id,request_id:'smoke-unique-1234567',delivery_fee:'300',items:[{product_id:product.id,quantity:'3'}]};const [order,parallelReplay]=await Promise.all([call('orders',manager,'POST',orderBody,201),call('orders',manager,'POST',orderBody,201)]);assert.equal(order.total,'37335');assert.equal(parallelReplay.id,order.id);assert.notEqual(parallelReplay.reused,order.reused);assert.equal((await call('orders',manager,'POST',orderBody,201)).id,order.id);await call('orders',manager,'POST',{...orderBody,delivery_fee:'301'},409);await call('products/'+product.id,admin,'PATCH',{...p,retail:'99999'});assert.equal((await call('orders/'+order.id,manager)).items[0].unit_price,'12345');await call('orders/'+order.id,manager,'PATCH',{status:'Отменён'});await call('orders/'+order.id,manager,'PATCH',{status:'Новый'},409);await call('orders/1',admin,'PATCH',{status:'Отменён'},403);// Sales workflow, same disposable demo database.
+const task=await call('tasks',manager,'POST',{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Открыта'},201);await call('tasks/'+task.id,manager,'PATCH',{expected:{title:task.title,client_id:task.client_id,due:task.due,status:task.status,owner_id:task.owner_id},data:{title:'Демо задача',client_id:client.id,due:'2028-02-29',status:'Выполнена'}});
+const orderBody={client_id:client.id,request_id:'smoke-unique-1234567',delivery_fee:'300',items:[{product_id:product.id,quantity:'3'}]};const [order,parallelReplay]=await Promise.all([call('orders',manager,'POST',orderBody,201),call('orders',manager,'POST',orderBody,201)]);assert.equal(order.total,'37335');assert.equal(parallelReplay.id,order.id);assert.notEqual(parallelReplay.reused,order.reused);assert.equal((await call('orders',manager,'POST',orderBody,201)).id,order.id);await call('orders',manager,'POST',{...orderBody,delivery_fee:'301'},409);await call('products/'+product.id,admin,'PATCH',{expected:p,data:{...p,retail:'99999'}});assert.equal((await call('orders/'+order.id,manager)).items[0].unit_price,'12345');await call('orders/'+order.id,manager,'PATCH',{status:'Отменён'});await call('orders/'+order.id,manager,'PATCH',{status:'Новый'},409);await call('orders/1',admin,'PATCH',{status:'Отменён'},403);// Sales workflow, same disposable demo database.
 const ownOrderQuery='orders?q=2-'+orderBody.request_id;
 assert.deepEqual((await call(ownOrderQuery,manager)).map(o=>o.id),[order.id]);
 assert.deepEqual(await call(ownOrderQuery,viewer),[]);
@@ -63,7 +63,8 @@ await call('sales/leads/'+lead.id+'/status',manager,'POST',{status:'Квалиф
 const dbody={title:'Демо сделка',pipeline:'B2B',need:'Подбор оборудования',stage:'Переговоры',amount:'100000',probability:'50',next_action:'Подготовить КП',next_due:'2028-02-29',reason:''};
 const deal=await call('sales/leads/'+lead.id+'/convert',manager,'POST',dbody,201);
 assert.equal((await call('sales/leads/'+lead.id+'/convert',manager,'POST',dbody,201)).id,deal.id);
-await call('sales/deals/'+deal.id,manager,'PATCH',dbody);
+const dealExpected={...dbody,client_id:deal.client_id,owner_id:deal.owner_id,lead_id:deal.lead_id};
+await call('sales/deals/'+deal.id,manager,'PATCH',{expected:dealExpected,data:dbody});
 assert.equal((await call('sales/deals/'+deal.id,manager)).tasks.length,1);
 await call('sales/deals/'+deal.id,viewer,'PATCH',dbody,403);
 assert(!(await call('sales/leads',viewer)).some(l=>l.id===lead.id));
@@ -74,13 +75,13 @@ const quote=await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,201
 await call('sales/quotes/'+quote.id+'/order',manager,'POST',undefined,409);
 await call('sales/quotes/'+quote.id+'/decision',manager,'POST',{status:'Готово'},403);
 await call('sales/quotes/'+quote.id+'/decision',admin,'POST',{status:'Готово'},201);
-await call('products/'+product.id,admin,'PATCH',{...p,retail:'99999',dealer:'77777'});
+await call('products/'+product.id,admin,'PATCH',{expected:{...p,retail:'99999'},data:{...p,retail:'99999',dealer:'77777'}});
 const qo=await call('sales/quotes/'+quote.id+'/order',manager,'POST',undefined,201);assert.equal((await call('sales/quotes/'+quote.id+'/order',manager,'POST',undefined,201)).order_id,qo.order_id);
 const snapshot=await call('orders/'+qo.order_id,manager);assert.equal(snapshot.items[0].unit_price,'10000');assert.equal(snapshot.order.total,'25500');
 await call('sales/deals/'+deal.id+'/drafts',manager,'POST',{channel:'email',subject:'Демо',body:'Тестовый черновик'},201);
 assert.equal((await call('sales/deals/'+deal.id,manager)).drafts.length,1);
-await call('sales/deals/'+deal.id,manager,'PATCH',{...dbody,stage:'Проиграна'},400);
-await call('sales/deals/'+deal.id,manager,'PATCH',{...dbody,stage:'Проиграна',reason:'Тест'});
+await call('sales/deals/'+deal.id,manager,'PATCH',{expected:dealExpected,data:{...dbody,stage:'Проиграна'}},400);
+await call('sales/deals/'+deal.id,manager,'PATCH',{expected:dealExpected,data:{...dbody,stage:'Проиграна',reason:'Тест'}});
 await call('sales/deals/'+deal.id+'/quotes',manager,'POST',qbody,409);
 console.log('Integrated demo sales smoke passed');
 

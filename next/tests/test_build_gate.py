@@ -1,7 +1,8 @@
-import os, sys, tempfile, unittest
+import json, os, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
-from build_gate import demo_database,check_fresh,GateError,Gate,SUITES,preflight,NEXT,prepare_atomic_import
+from build_gate import demo_database,check_fresh,GateError,Gate,SUITES,preflight,NEXT,prepare_atomic_import,execute
 
 class BuildGate(unittest.TestCase):
     def test_database_allowlist(self):
@@ -60,9 +61,79 @@ class BuildGate(unittest.TestCase):
             gate=Gate({**os.environ,'DEMO_API_KEY':'synthetic-api-' + 'secret-456','NPM_TOKEN':'synthetic-npm-' + 'secret-789'},Path(d)/'evidence')
             self.assertEqual(gate.redact('synthetic-api-secret-456 / synthetic-npm-secret-789'),'[REDACTED] / [REDACTED]')
     def test_prepare_requires_interactive_terminal(self):
-        from unittest.mock import patch
-        from build_gate import execute
         with patch('sys.stdout.isatty',return_value=False),self.assertRaises(GateError):execute('prepare',False)
+    def install_probe(self, variant):
+        # Exercise the actual guard subprocess from execute(), never invoke npm.
+        with tempfile.TemporaryDirectory() as d:
+            project=Path(d)/'next';tools=project/'tools';tools.mkdir(parents=True)
+            (tools/'supply_chain.py').write_bytes((NEXT/'tools/supply_chain.py').read_bytes())
+            manifest=project/'package.json';lock=project/'package-lock.json'
+            manifest.write_bytes((NEXT/'package.json').read_bytes())
+            lock.write_bytes((NEXT/'package-lock.json').read_bytes())
+            if variant=='missing':lock.unlink()
+            elif variant=='malformed':lock.write_text('{not json',encoding='utf-8')
+            elif variant=='forbidden-root-optional':
+                pkg=json.loads(manifest.read_bytes());graph=json.loads(lock.read_bytes())
+                pkg['optionalDependencies']=graph['packages']['']['optionalDependencies']={'probe':'file:../outside'}
+                manifest.write_text(json.dumps(pkg),encoding='utf-8')
+                lock.write_text(json.dumps(graph),encoding='utf-8')
+            before={file:file.read_bytes() for file in (manifest,lock) if file.is_file()}
+            calls=[];real_command=Gate.command
+            def probe(g,name,args,**kwargs):
+                calls.append(name)
+                if name=='npm-preinstall-lock':return real_command(g,name,args,**kwargs)
+                if name=='npm-install':
+                    self.assertEqual(args[1:],['ci','--no-audit','--no-fund'])
+                    inventory=json.loads((g.logdir/'npm-preinstall-inventory.json').read_bytes())
+                    self.assertGreater(inventory['package_count'],0)
+                    if variant=='changed-by-npm':lock.write_text('{}',encoding='utf-8')
+                    return ''
+                self.assertEqual(name,'local-tests')
+                raise GateError('mock sentinel: stop before executing npm run')
+            check={'node_version':'v22.24.0','tools':{'npm':True},'package_lock':lock.exists()}
+            with patch('build_gate.NEXT',project),patch('build_gate.preflight',return_value=check),patch.object(Gate,'command',probe):
+                self.assertEqual(execute('build',True),1)
+            logdir=next((project/'.build-gate').iterdir())
+            report=json.loads((logdir/'report.json').read_bytes())
+            if variant in ('valid','changed-by-npm'):
+                self.assertEqual(calls,['npm-preinstall-lock','npm-install']+(['local-tests'] if variant=='valid' else []))
+                self.assertEqual(report[1]['status'],'PASSED')
+                if variant=='changed-by-npm':self.assertIn('changed the validated',report[-1]['detail'])
+            else:
+                self.assertEqual(calls,['npm-preinstall-lock'])
+                self.assertEqual(report[1]['status'],'FAILED')
+                self.assertFalse((logdir/'npm-preinstall-inventory.json').exists())
+            self.assertEqual(report[-1]['status'],'FAILED')
+            if variant!='changed-by-npm':
+                self.assertEqual(before,{file:file.read_bytes() for file in (manifest,lock) if file.is_file()})
+
+    def test_preinstall_guard_orders_valid_lock_before_npm_ci(self):
+        self.install_probe('valid')
+
+    def test_preinstall_guard_blocks_missing_malformed_and_forbidden_lock(self):
+        for variant in ('missing','malformed','forbidden-root-optional'):
+            with self.subTest(variant=variant):self.install_probe(variant)
+
+    def test_preinstall_guard_blocks_manifest_or_lock_modification_by_npm(self):
+        self.install_probe('changed-by-npm')
+
+    def test_staging_builder_validates_lock_before_install(self):
+        dockerfile=(NEXT.parent/'deploy/staging/Dockerfile').read_text(encoding='utf-8')
+        copy='COPY next/tools/supply_chain.py ./tools/supply_chain.py'
+        guard='RUN python3 tools/supply_chain.py lock . /tmp/npm-preinstall-inventory.json --lock-only \\\n    && npm ci --no-audit --no-fund'
+        self.assertIn(copy,dockerfile);self.assertIn(guard,dockerfile)
+        self.assertLess(dockerfile.index(copy),dockerfile.index(guard))
+        self.assertEqual(dockerfile.count('npm ci '),1)
+        self.assertNotIn('npm install ',dockerfile)
+
+    def test_ci_validates_lock_before_always_run_npm_audit_and_sbom(self):
+        workflow=(NEXT.parent/'.github/workflows/target-core-pilot.yml').read_text(encoding='utf-8')
+        audit=workflow.split('      - name: Verify the committed dependency graph against npm advisories\n',1)[1].split('      - name:',1)[0]
+        self.assertIn('if: always()',audit)
+        self.assertIn('set -euo pipefail',audit)
+        self.assertLess(audit.index('python tools/supply_chain.py lock . .build-gate/npm-audit-lock-inventory.json --lock-only'),audit.index('npm audit --audit-level'))
+        sbom=workflow.split('      - name: Record npm SBOM, lock integrity and license inventory\n',1)[1].split('      - name:',1)[0]
+        self.assertLess(sbom.index('python next/tools/supply_chain.py lock'),sbom.index('npm sbom --package-lock-only'))
     def test_suite_inventory(self):
         self.assertEqual(len(SUITES),len(set(SUITES)));self.assertEqual({name+'.mjs' for name in SUITES},{x.name for x in (NEXT/'tests').glob('*smoke.mjs')})
         self.assertFalse(preflight()['full_gate_executed'])

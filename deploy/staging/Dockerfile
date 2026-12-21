@@ -3,7 +3,9 @@ FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d9
 WORKDIR /build/next
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl python3 && rm -rf /var/lib/apt/lists/*
 COPY next/package.json next/package-lock.json /build/next/
-RUN npm ci --no-audit --no-fund
+COPY next/tools/supply_chain.py ./tools/supply_chain.py
+RUN python3 tools/supply_chain.py lock . /tmp/npm-preinstall-inventory.json --lock-only \
+    && npm ci --no-audit --no-fund
 COPY next/apps ./apps
 COPY next/packages ./packages
 COPY next/tools ./tools

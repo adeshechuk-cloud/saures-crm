@@ -13,7 +13,7 @@ const c=await call(url+'/contacts',manager,'POST',contact,201);assert.equal(c.re
 await call(other+'/contacts/'+c.id,admin,'PATCH',{revision:'1',contact},404);
 const edit=await call(url+'/contacts/'+c.id,manager,'PATCH',{revision:'1',contact:{...contact,position:'Руководитель'}},200);assert.equal(edit.revision,'2');await call(url+'/contacts/'+c.id,manager,'PATCH',{revision:'1',contact},409);
 await call(url+'/contacts/'+c.id+'/archive',manager,'POST',{revision:'2'},201);assert.equal((await call(url,manager)).contacts.length,0);
-const legal={revision:'0',legal_name:'ООО Демо',inn:'',kpp:'',ogrn:'',legal_address:'Демонстрационный адрес'};assert.equal((await call(url+'/requisites',manager,'PUT',legal)).revision,'1');await call(url+'/requisites',manager,'PUT',legal,409);assert.equal((await call(url,admin)).requisites.legal_name,legal.legal_name);await call('clients/'+own.id,manager,'PATCH',{...fields,kind:'Физлицо'},409);
+const legal={revision:'0',legal_name:'ООО Демо',inn:'',kpp:'',ogrn:'',legal_address:'Демонстрационный адрес'};assert.equal((await call(url+'/requisites',manager,'PUT',legal)).revision,'1');await call(url+'/requisites',manager,'PUT',legal,409);assert.equal((await call(url,admin)).requisites.legal_name,legal.legal_name);await call('clients/'+own.id,manager,'PATCH',{expected:{...fields,owner_id:own.owner_id},data:{...fields,kind:'Физлицо'}},409);
 const possible='clients/1/profile/duplicates';
 await call(possible,null,'GET',undefined,401);
 await call(possible,viewer,'GET',undefined,403);

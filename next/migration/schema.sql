@@ -96,6 +96,21 @@ CREATE TABLE saures_pilot.call_audio (
  CHECK(sha256=encode(pg_catalog.sha256(content),'hex'))
 );
 
+-- Local durable recognition preparation; no provider dispatch state in this revision.
+CREATE TABLE saures_pilot.pilot_speechkit_jobs (
+ call_id bigint PRIMARY KEY REFERENCES saures_pilot.calls(id),
+ audio_sha256 text NOT NULL CHECK(audio_sha256 ~ '^[0-9a-f]{64}$'),
+ audio_mime text NOT NULL CHECK(audio_mime IN ('audio/wav','audio/mpeg')),
+ audio_bytes bigint NOT NULL CHECK(audio_bytes BETWEEN 1 AND 15728640),
+ call_duration bigint NOT NULL CHECK(call_duration BETWEEN 1 AND 1800),
+ call_revision bigint NOT NULL CHECK(call_revision>=0),
+ owner_id bigint NOT NULL REFERENCES saures_pilot.users(id),
+ client_id bigint REFERENCES saures_pilot.clients(id),
+ requested_by bigint NOT NULL REFERENCES saures_pilot.users(id),
+ requested_at timestamptz NOT NULL DEFAULT now(),
+ status text NOT NULL CHECK(status='awaiting_provider')
+);
+
 CREATE TABLE saures_pilot.exchange_events(id bigint PRIMARY KEY,event_key text NOT NULL UNIQUE,body_hash text NOT NULL,payload text NOT NULL,status text NOT NULL,error text NOT NULL DEFAULT '',order_id bigint REFERENCES saures_pilot.orders(id),attempts bigint NOT NULL DEFAULT 0,created text NOT NULL,updated text NOT NULL);
 CREATE TABLE saures_pilot.unf_links(kind text NOT NULL CHECK(kind IN ('client','product','order')),local_id bigint NOT NULL,external_id text NOT NULL,revision bigint NOT NULL DEFAULT 0,PRIMARY KEY(kind,local_id),UNIQUE(kind,external_id));
 CREATE TABLE saures_pilot.unf_commands(id bigint PRIMARY KEY,order_id bigint NOT NULL REFERENCES saures_pilot.orders(id),kind text NOT NULL CHECK(kind IN ('export_order','invoice')),payload text NOT NULL,status text NOT NULL DEFAULT 'pending',result text NOT NULL DEFAULT '',error text NOT NULL DEFAULT '',attempts bigint NOT NULL DEFAULT 0,created text NOT NULL,updated text NOT NULL,UNIQUE(order_id,kind));

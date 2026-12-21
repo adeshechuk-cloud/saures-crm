@@ -153,11 +153,14 @@ def execute(mode,install, *, pitr=False):
     try:
         npm=shutil.which('npm') or 'npm';node=shutil.which('node') or 'node'
         if install:
-            g.command('npm-install',[npm,'ci' if check['package_lock'] else 'install','--no-audit','--no-fund'],timeout=600)
-            if not (NEXT/'package-lock.json').is_file():raise GateError('npm did not produce a dependency lockfile')
-            if not check['package_lock']:
-                # Verify installation from the newly resolved lock on the same host.
-                g.command('npm-ci-verify',[npm,'ci','--no-audit','--no-fund'],timeout=600)
+            # Validate the existing lock before npm can fetch packages or run scripts.
+            # No lock means failure, not permission to resolve a new dependency graph.
+            g.command('npm-preinstall-lock',[sys.executable,str(NEXT/'tools/supply_chain.py'),'lock',
+                str(NEXT),str(g.logdir/'npm-preinstall-inventory.json'),'--lock-only'],cwd=NEXT)
+            inputs={NEXT/name:(NEXT/name).read_bytes() for name in ('package.json','package-lock.json')}
+            g.command('npm-install',[npm,'ci','--no-audit','--no-fund'],timeout=600)
+            if any(path.read_bytes()!=expected for path,expected in inputs.items()):
+                raise GateError('npm ci changed the validated dependency manifest or lockfile')
         elif check['missing_direct_dependencies']: raise GateError('Missing dependencies; install them first or use --install')
         g.command('local-tests',[npm,'run','test:all-local'])
         g.command('gate-policy-tests',[sys.executable,'tests/test_gate_policy.py'])

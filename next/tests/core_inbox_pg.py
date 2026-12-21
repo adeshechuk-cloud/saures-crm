@@ -10,7 +10,8 @@ from core_dev_pg import CMD, ENV, check, psql
 
 SCHEMA = 'saures_inbox_dev'
 FIXTURE = Path(__file__).with_name('fixtures_core_inbox.sql')
-MIGRATION = FIXTURE.parent.parent / 'migration/integration-dev/001_inbox_foundation.sql'
+# Fresh Core 8 only. Do not silently rewrite an installed Core 7 Inbox.
+MIGRATION = FIXTURE.parent.parent / 'migration/integration-dev/001_inbox_foundation_core_v8.sql'
 PAYLOAD = '{"synthetic":1,"ordering":true}'
 ALTERED = '{"synthetic":2,"ordering":true}'
 CONFLICT = sha256(b'{"synthetic":2}').hexdigest()
@@ -150,9 +151,9 @@ def test_outbox_policy_reused():
     worker = '10000000-0000-4000-8000-000000000051'
     for attempt in range(1, 6):
         check(f"""UPDATE {core}.outbox SET available_at='epoch' WHERE event_id='{event_id}';
-          SELECT event_id,lease_generation FROM {core}.claim_internal('{worker}',7);""",
+          SELECT event_id,lease_generation FROM {core}.claim_internal('{worker}',8);""",
               f'{event_id}|{attempt}')
-        check(f"SELECT {core}.finish_internal('{event_id}','{worker}',{attempt},'retry',7);", 't')
+        check(f"SELECT {core}.finish_internal('{event_id}','{worker}',{attempt},'retry',8);", 't')
         state = 'retry' if attempt < 5 else 'dead'
         check(f"SELECT state,attempts FROM {core}.outbox WHERE event_id='{event_id}';", f'{state}|{attempt}')
     batch_state('a', psql(f"""SELECT checkpoint||'|5|4|4' FROM {SCHEMA}.cursor_state

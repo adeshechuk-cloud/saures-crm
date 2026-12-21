@@ -68,3 +68,48 @@ export function projectCustomFields(
   }
   return result;
 }
+
+// Persisted MVP fields use a separate contract; the historical dry-run helper
+// above remains compatible with its original three declared types.
+export const pilotFieldEntities=['client','company','contact','lead','deal'] as const;
+export const pilotFieldTypes=['text','multiline','integer','number','date','select','multiselect','boolean','link'] as const;
+export type PilotFieldEntity=typeof pilotFieldEntities[number];
+export type PilotFieldType=typeof pilotFieldTypes[number];
+export type PilotFieldValue=string|number|boolean|string[]|null;
+export type PilotFieldConfig={label:string;type:PilotFieldType;required:boolean;options:string[];sort_order:number};
+const invalid=():never=>{throw Error('Invalid custom field input')};
+const clean=(v:unknown,max:number):v is string=>typeof v==='string'&&v.length<=max&&!/[\u0000\uD800-\uDFFF]/u.test(v);
+export function exactPilotFieldInput(v:unknown,keys:readonly string[]){if(!v||typeof v!=='object'||Array.isArray(v)||Object.getPrototypeOf(v)!==Object.prototype||Object.keys(v).sort().join('|')!==[...keys].sort().join('|'))return invalid();return v as Record<string,unknown>}
+export function pilotFieldEntity(v:unknown):PilotFieldEntity{if(typeof v!=='string'||!pilotFieldEntities.includes(v as PilotFieldEntity))return invalid();return v as PilotFieldEntity}
+// Code namespace is never merged onto source records. Reject common system
+// names too so a custom definition cannot masquerade as an editable system key.
+const reserved=new Set('id entity code label type options required active revision version created created_at updated updated_at archived owner_id client_id lead_id deal_id contact_id name kind city status title stage pipeline source need reason amount probability next_action next_due phone email notes address inn kpp messenger website role password token constructor prototype'.split(' '));
+export function pilotFieldCode(v:unknown):string{if(typeof v!=='string'||!/^[a-z][a-z0-9_]{0,47}$/.test(v)||reserved.has(v))return invalid();return v}
+export function pilotFieldConfig(v:Record<string,unknown>):PilotFieldConfig{
+ if(!clean(v.label,120)||!v.label.trim()||typeof v.type!=='string'||!pilotFieldTypes.includes(v.type as PilotFieldType)||typeof v.required!=='boolean'||typeof v.sort_order!=='number'||!Number.isSafeInteger(v.sort_order)||v.sort_order<0||v.sort_order>9999||!Array.isArray(v.options)||v.options.length>50)return invalid();
+ const type=v.type as PilotFieldType,isOption=type==='select'||type==='multiselect';
+ if(isOption!==Boolean(v.options.length)||!v.options.every(x=>clean(x,120)&&x.length>0&&x.trim()===x&&!/[\r\n\t]/.test(x))||new Set(v.options).size!==v.options.length)return invalid();
+ return {label:v.label.trim(),type,required:v.required,options:[...v.options] as string[],sort_order:v.sort_order};
+}
+// Exact decimal wire representation. Preserve the user's explicit fractional
+// zeros; never round/coerce through Number or accept a JSON numeric token.
+export function isPilotDecimal(v:unknown):v is string{
+ return typeof v==='string'&&/^-?(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$/.test(v)&&!(/^-0(?:\.0+)?$/.test(v));
+}
+export function acceptsPilotFieldValue(field:Pick<PilotFieldConfig,'type'|'required'|'options'>,v:unknown):v is PilotFieldValue{
+ if(v===null)return !field.required;
+ switch(field.type){
+  case 'text':return clean(v,4096)&&!/[\r\n]/.test(v)&&(!field.required||Boolean(v.trim()));
+  case 'multiline':return clean(v,4096)&&(!field.required||Boolean(v.trim()));
+  case 'integer':return typeof v==='number'&&Number.isSafeInteger(v);
+  case 'number':return isPilotDecimal(v);
+  case 'boolean':return typeof v==='boolean';
+  case 'date':return typeof v==='string'&&/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+  case 'select':return typeof v==='string'&&field.options.includes(v);
+  case 'multiselect':return Array.isArray(v)&&v.length>=1&&v.length<=50&&v.every(x=>typeof x==='string'&&field.options.includes(x))&&new Set(v).size===v.length;
+  case 'link':{
+   if(!clean(v,2048)||!/^https?:\/\//i.test(v)||/[\s\u0001-\u001f\u007f\\]/u.test(v))return false;
+   try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)&&Boolean(u.hostname)&&!u.username&&!u.password}catch{return false}
+  }
+ }
+}

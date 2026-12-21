@@ -21,7 +21,7 @@ SUCCESSOR = '10000000-0000-4000-8000-000000000002'
 DONE = '20000000-0000-4000-8000-000000000001'
 EXTERNAL = '20000000-0000-4000-8000-000000000002'
 ACTIVE = '20000000-0000-4000-8000-000000000003'
-VERSION = 7
+VERSION = 8
 
 
 class Rehearsal:
@@ -210,6 +210,8 @@ def test_acl(rehearsal, db):
         f'DELETE FROM {SCHEMA}.consumer_receipt;',
         f"INSERT INTO {SCHEMA}.runtime_projection VALUES ('{DONE}');",
         f"SELECT * FROM {SCHEMA}.claim_unfenced('{WORKER}',false);",
+        f"SELECT {SCHEMA}.finish('{DONE}','{WORKER}',1,'done');",
+        f"SELECT {SCHEMA}.receive('{DONE}','{WORKER}',1,'core-runtime-projection');",
         f"SELECT {SCHEMA}.replay('{DONE}');",
     ):
         sql(db, denied, role='runtime', fail='permission denied' if 'ALTER TABLE' not in denied else 'must be owner')
@@ -231,9 +233,47 @@ def test_acl(rehearsal, db):
     print('Runtime DDL, history, direct queue/receipt administration, unfenced claim and replay denied.')
 
 
+def test_projection_upgrade_preflight(rehearsal, db, work):
+    # Apply precisely the immutable v7 prefix, reproduce the two old bypasses,
+    # and verify that v8 refuses bad history without a partial migration.
+    legacy = work / 'legacy'
+    legacy.mkdir()
+    for path in sorted(SERIES.glob('*.sql'))[:VERSION - 1]:
+        shutil.copyfile(path, legacy / path.name)
+    sql = rehearsal.sql
+    sql(db, rehearsal.migration(legacy), role='migrator')
+    rehearsal.configure_backup(db)
+    rehearsal.grant_runtime(db)
+    sql(db, 'CREATE SCHEMA saures_inbox_dev;', role='owner')
+    before = rehearsal.checksums(db)
+    sql(db, rehearsal.migration(), role='migrator', fail='Installed Inbox requires a separate Core 8 upgrade')
+    assert rehearsal.checksums(db) == before
+    assert sql(db, "SELECT to_regnamespace('saures_inbox_dev') IS NOT NULL;") == 't'
+    sql(db, 'DROP SCHEMA saures_inbox_dev;', role='owner')
+    for poison in ('done-only', 'receipt-only'):
+        rehearsal.insert(db, DONE, 'internal')
+        assert sql(db, f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}',{VERSION - 1});",
+                   role='runtime') == DONE
+        if poison == 'receipt-only':
+            assert sql(db, f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'core-runtime-projection',{VERSION - 1});",
+                       role='runtime') == 't'
+        outcome = 'done' if poison == 'done-only' else 'retry'
+        assert sql(db, f"SELECT {SCHEMA}.finish_internal('{DONE}','{WORKER}',1,'{outcome}',{VERSION - 1});",
+                   role='runtime') == 't'
+        before = rehearsal.checksums(db)
+        sql(db, rehearsal.migration(), role='migrator', fail='Inconsistent synthetic projection history')
+        assert rehearsal.checksums(db) == before
+        assert sql(db, f"SELECT to_regprocedure('{SCHEMA}.require_projection_for_receipt()') IS NULL;") == 't'
+        # Remove deliberately generated poisons only from this disposable source.
+        sql(db, f"DELETE FROM {SCHEMA}.consumer_receipt WHERE event_id='{DONE}';"
+                f"DELETE FROM {SCHEMA}.outbox WHERE event_id='{DONE}';", role='owner')
+    print('v7 direct finish and receipt-only bypass reproduced; v8 rejects both without changing history or data.')
+
+
 def test_lock_and_backup(rehearsal, work):
     source, target = rehearsal.databases
     sql = rehearsal.sql
+    test_projection_upgrade_preflight(rehearsal, source, work)
     sql(source, rehearsal.migration(), role='migrator')
     rehearsal.configure_backup(source)
     rehearsal.grant_runtime(source)
@@ -241,6 +281,19 @@ def test_lock_and_backup(rehearsal, work):
     rehearsal.insert(source, DONE, 'internal')
     assert sql(source, f"SELECT event_id FROM {SCHEMA}.claim_internal('{WORKER}', {VERSION});",
                role='runtime') == DONE
+    assert sql(source, f"SELECT {SCHEMA}.finish_internal('{DONE}','{WORKER}',1,'done',{VERSION});",
+               role='runtime') == 'f'
+    assert sql(source, f"SELECT {SCHEMA}.finish('{DONE}','{WORKER}',1,'done');", role='owner') == 'f'
+    sql(source, f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'wrong-consumer',{VERSION});",
+        role='runtime', fail='Invalid synthetic projection consumer or contract')
+    receipt = f"SELECT {SCHEMA}.receive_internal('{DONE}','{WORKER}',1,'core-runtime-projection',{VERSION});"
+    sql(source, receipt, role='runtime', fail='Synthetic projection receipt requires its projection')
+    sql(source, f"BEGIN; {receipt} SET CONSTRAINTS ALL IMMEDIATE; COMMIT;",
+        role='runtime', fail='Synthetic projection receipt requires its projection')
+    sql(source, f"BEGIN; {receipt} SELECT {SCHEMA}.finish_internal('{DONE}','{WORKER}',1,'done',{VERSION}); COMMIT;",
+        role='runtime', fail='Synthetic projection receipt requires its projection')
+    assert sql(source, f"SELECT count(*) FROM {SCHEMA}.consumer_receipt;", role='backup') == '0'
+    assert sql(source, f"SELECT state FROM {SCHEMA}.outbox WHERE event_id='{DONE}';", role='backup') == 'leased'
     sql(source, f"SELECT {SCHEMA}.write_runtime_projection('{DONE}','{WORKER}',1,{VERSION});",
         role='runtime', fail='projection consumer receipt')
     sql(source, f"SELECT {SCHEMA}.write_runtime_projection('{DONE}','{SUCCESSOR}',1,{VERSION});",
@@ -279,11 +332,18 @@ def test_lock_and_backup(rehearsal, work):
     sql(source, f"INSERT INTO saures_pilot.synthetic_provider_receipt VALUES ('{EXTERNAL}');")
     assert sql(source, f"SELECT {SCHEMA}.finish('{EXTERNAL}','{SUCCESSOR}',1,'done');", role='owner') == 't'
     assert sql(source, f"SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});",
-               role='runtime') == 't'
+               role='runtime') == 'f'
+    assert sql(source, f"""
+        BEGIN;
+        SELECT {SCHEMA}.receive_internal('{ACTIVE}','{WORKER}',1,'core-runtime-projection',{VERSION});
+        SELECT 1 FROM {SCHEMA}.write_runtime_projection('{ACTIVE}','{WORKER}',1,{VERSION});
+        SELECT {SCHEMA}.finish_internal('{ACTIVE}','{WORKER}',1,'done',{VERSION});
+        COMMIT;
+    """, role='runtime').splitlines() == ['t', '1', 't']
 
     series = work / 'upgrade'
     shutil.copytree(SERIES, series)
-    change = series / '008_incompatible.sql'
+    change = series / '009_incompatible.sql'
     change.write_text(f'SELECT pg_sleep(5); CREATE TABLE {SCHEMA}.generation_six (id integer);',
                       encoding='utf-8')
     rehearsal.interrupted_migration(source, series, 'PgSleep')
@@ -338,6 +398,10 @@ def test_lock_and_backup(rehearsal, work):
                role='runtime') == DONE
     assert sql(target, f"SELECT {SCHEMA}.receive_internal('{DONE}','{SUCCESSOR}',2,'core-runtime-projection',{VERSION});",
                role='runtime') == 'f'
+    assert sql(target, f"SELECT {SCHEMA}.finish_internal('{DONE}','{SUCCESSOR}',2,'done',{VERSION});",
+               role='runtime') == 't'
+    assert sql(target, f"SELECT count(*) FROM {SCHEMA}.consumer_receipt;", role='backup') == '1'
+    assert sql(target, f"SELECT count(*) FROM {SCHEMA}.runtime_projection;", role='backup') == '1'
     target_kind = 'separate PostgreSQL instance' if len(set(rehearsal.ports.values())) == 2 else 'separate database'
     print(f'Restore to {target_kind}, table and audit sequence state checksums, receipt deduplication, stale fencing and external quarantine passed.')
 

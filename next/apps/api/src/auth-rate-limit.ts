@@ -11,6 +11,7 @@ const limits = {
   reset: {source: 50, subject: 8},
   accept: {source: 50, subject: 8},
   confirm: {source: 50, subject: 8},
+  password: {source: 50, subject: 8},
 } as const;
 type Operation = keyof typeof limits;
 
@@ -70,7 +71,13 @@ export async function limitRequests(db: Database, operation: Operation, subject:
   const budget = limits[operation];
   const admitted = await db.$transaction(async tx => {
     if (!await reserve(tx, bucket('source', source), budget.source)) return false;
-    return reserve(tx, bucket('subject', source, subject), budget.subject);
+    // Staff password changes act on an already authenticated account. A
+    // shared account bucket prevents rotating addresses or bearer sessions
+    // from resetting its current-password verification budget.
+    const subjectBucket = operation === 'password'
+      ? bucket('subject', subject)
+      : bucket('subject', source, subject);
+    return reserve(tx, subjectBucket, budget.subject);
   });
   // Database TTL uses the expiry index. The sampling cannot remove active windows.
   if (randomInt(128) === 0) {

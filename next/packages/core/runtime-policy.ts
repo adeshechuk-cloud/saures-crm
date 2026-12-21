@@ -7,6 +7,10 @@ export function assertRuntimePolicy(env: Record<string, string | undefined>): vo
     if (/^(?:SAURES_)?(?:N8N|GENERIC_HTTP)(?:_|$)/i.test(key)) {
       throw new Error('Unapproved integration transport');
     }
+    if (/^SAURES_(?:MAIL|SMTP|IMAP|TELEGRAM|MAX|WESTCALL|SPEECHKIT|BOT)_ENABLED$/i.test(key) &&
+        env[key] !== undefined && env[key] !== '0') {
+      throw new Error('Live communication transport is disabled');
+    }
   }
   if (env.SAURES_OLLAMA_ENABLED !== undefined && env.SAURES_OLLAMA_ENABLED !== '0') {
     throw new Error('Model transport is disabled until runtime isolation is verified');

@@ -8,13 +8,54 @@ import re
 import zipfile
 from datetime import date, datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
 
 
 CRITICAL_TRANSITIVES = ('fflate', 'multer', 'busboy', 'streamsearch', 'express', 'path-to-regexp')
 PERMISSIVE = {'MIT', 'Apache-2.0', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD'}
 MANIFEST = re.compile(r'docs/current-qualification/evidence-[0-9a-f]{7}(?:-e0)?\.json')
 HASH_LINE = re.compile(r'\s*"([^"\n]+)": "([a-f0-9]{64})",?')
+# The tracked npm v3 lock uses registry packages at ordinary node_modules paths.
+# Aliases, workspace/file links and noncanonical sources require an explicit policy change.
+NPM_NAME = r'(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*'
+NPM_LOCATION = re.compile(rf'node_modules/{NPM_NAME}(?:/node_modules/{NPM_NAME})*')
+NPM_NUM = r'(?:0|[1-9][0-9]{0,8})'
+NPM_PRE_ID = r'(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+NPM_FULL = (rf'{NPM_NUM}\.{NPM_NUM}\.{NPM_NUM}'
+            rf'(?:-{NPM_PRE_ID}(?:\.{NPM_PRE_ID})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?')
+NPM_VERSION = re.compile(NPM_FULL)
+NPM_RANGE_TOKEN = re.compile(rf'(?:<=|>=|[=<>~^])?(?:{NPM_FULL}|{NPM_NUM}(?:\.{NPM_NUM})?)')
+NPM_RANGE_OPERATORS = frozenset(('<=', '>=', '=', '<', '>', '~', '^'))
+# npm-package-arg's archive-suffix dispatch precedes registry version parsing;
+# the unescaped dot in tar.gz is intentional, including tarXgz-like suffixes.
+NPM_ARCHIVE = re.compile(r'\.(?:tgz|tar.gz|tar)$', re.IGNORECASE | re.ASCII)
+NPM_SPEC_LIMIT = 256
+
+
+def valid_npm_pin(spec):
+    return (isinstance(spec, str) and 0 < len(spec) <= NPM_SPEC_LIMIT and spec.isascii()
+            and not NPM_ARCHIVE.search(spec) and NPM_VERSION.fullmatch(spec) is not None)
+
+
+def valid_npm_edge_spec(spec):
+    """Allow only bounded ASCII registry-range shapes used by this lock, not npm resolution."""
+    if (not isinstance(spec, str) or not 0 < len(spec) <= NPM_SPEC_LIMIT or not spec.isascii()
+            or spec.strip(' ') != spec or any(char.isspace() and char != ' ' for char in spec)
+            or NPM_ARCHIVE.search(spec)):
+        return False
+    if spec == '*':
+        return True
+    for clause in spec.split('||'):
+        tokens = iter(clause.split())
+        first = True
+        for token in tokens:
+            first = False
+            if token in NPM_RANGE_OPERATORS:
+                token += next(tokens, '')
+            if NPM_ARCHIVE.search(token) or not NPM_RANGE_TOKEN.fullmatch(token):
+                return False
+        if first:
+            return False
+    return True
 
 
 def read_json(path):
@@ -25,36 +66,103 @@ def save_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
 
 
-def lock_inventory(project, output):
-    manifest = read_json(project / 'package.json')
+def npm_dependency_locations(location, name, *, peer=False):
+    # Under the canonical npm layout, search the requiring package's own
+    # node_modules before each enclosing package's node_modules and the root.
+    # Peers must instead be installed alongside the requiring package or above it.
+    if peer:
+        location = location.rpartition('/node_modules/')[0]
+    while True:
+        yield f'{location}/node_modules/{name}' if location else f'node_modules/{name}'
+        if not location:
+            break
+        location = location.rpartition('/node_modules/')[0]
+
+
+def check_mandatory_npm_edges(packages):
+    """Check structural completeness of mandatory dependency edges, not semver ranges."""
+    for location, package in packages.items():
+        dependencies = package.get('dependencies', {})
+        optional = package.get('optionalDependencies', {})
+        peers = package.get('peerDependencies', {})
+        peer_meta = package.get('peerDependenciesMeta', {})
+        # Inspect raw values even for optional, overridden and dev declarations.
+        # Structural presence below still applies only to mandatory runtime/peer edges.
+        for edges in (dependencies, package.get('devDependencies', {}), optional, peers):
+            if not isinstance(edges, dict) or any(not re.fullmatch(NPM_NAME, name)
+                                                  or not valid_npm_edge_spec(spec)
+                                                  for name, spec in edges.items()):
+                raise ValueError(f'Invalid npm dependency declarations at {location or "root"}')
+        if not isinstance(peer_meta, dict) or any(not isinstance(meta, dict) for meta in peer_meta.values()):
+            raise ValueError(f'Invalid npm peer metadata at {location or "root"}')
+
+        # npm optionalDependencies override dependencies of the same name;
+        # optional peers are allowed to be absent as well.
+        for name in sorted(dependencies.keys() - optional.keys()):
+            if not any(path in packages for path in npm_dependency_locations(location, name)):
+                raise ValueError(f'Missing mandatory npm dependency at {location or "root"}: {name}')
+        for name in sorted(peers):
+            if peer_meta.get(name, {}).get('optional') is True:
+                continue
+            if not any(path in packages for path in npm_dependency_locations(location, name, peer=True)):
+                raise ValueError(f'Missing mandatory npm peer at {location or "root"}: {name}')
+
+
+def lock_inventory(project, output, *, lock_only=False):
+    manifest = policy_json((project / 'package.json').read_bytes())
     lock_file = project / 'package-lock.json'
-    lock = read_json(lock_file)
-    if lock['lockfileVersion'] != 3:
+    lock_bytes = lock_file.read_bytes()
+    lock = policy_json(lock_bytes)
+    if not isinstance(manifest, dict) or not isinstance(lock, dict) or lock.get('lockfileVersion') != 3:
         raise ValueError('Unexpected npm lockfile version')
-    packages = lock['packages']
-    for kind in ('dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'):
-        if manifest.get(kind, {}) != packages[''].get(kind, {}):
+    packages = lock.get('packages')
+    if not isinstance(packages, dict) or not isinstance(packages.get(''), dict):
+        raise ValueError('Invalid npm lockfile package inventory')
+    direct_kinds = ('dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies')
+    for kind in direct_kinds:
+        if not isinstance(manifest.get(kind, {}), dict) or manifest.get(kind, {}) != packages[''].get(kind, {}):
             raise ValueError(f'Lockfile differs from manifest {kind}')
 
     inventory = []
-    direct = set(manifest.get('dependencies', {})) | set(manifest.get('devDependencies', {}))
+    direct = set()
+    # All declared root packages must be pinned in the lock, including optional and
+    # peer packages; optional installation does not relax the source evidence policy.
+    for kind in direct_kinds:
+        for name, version in manifest.get(kind, {}).items():
+            row = packages.get(f'node_modules/{name}')
+            if (not re.fullmatch(NPM_NAME, name) or not valid_npm_pin(version) or not isinstance(row, dict)
+                    or row.get('version') != version):
+                raise ValueError(f'Direct npm package differs from pinned manifest: {name}')
+            direct.add(name)
     for location, package in sorted(packages.items()):
         if not location:
             continue
-        source = urlsplit(package['resolved'])
+        if not NPM_LOCATION.fullmatch(location):
+            raise ValueError(f'Invalid npm package location at {location}')
         name = location.rsplit('node_modules/', 1)[-1]
-        integrity = package['integrity']
-        if (source.scheme != 'https' or source.netloc != 'registry.npmjs.org'
-                or not source.path.endswith('.tgz') or source.query or source.fragment
-                or not integrity.startswith('sha512-')
-                or len(base64.b64decode(integrity.removeprefix('sha512-'), validate=True)) != 64):
+        version = package.get('version') if isinstance(package, dict) else None
+        if (not valid_npm_pin(version)
+                or package.get('name', name) != name or package.get('link', False) is not False):
+            raise ValueError(f'Invalid npm package identity at {location}')
+        expected = f'https://registry.npmjs.org/{name}/-/{name.rsplit("/", 1)[-1]}-{version}.tgz'
+        integrity = package.get('integrity')
+        try:
+            valid_integrity = (isinstance(integrity, str) and integrity.startswith('sha512-')
+                               and len(base64.b64decode(integrity.removeprefix('sha512-'), validate=True)) == 64)
+        except (ValueError, TypeError):
+            valid_integrity = False
+        if package.get('resolved') != expected or not valid_integrity:
             raise ValueError(f'Untrusted npm source or integrity at {location}')
         entry = {'name': name, 'version': package['version'], 'path': location, 'integrity': integrity,
                  'direct': location == f'node_modules/{name}' and name in direct,
                  'scope': 'development' if package.get('dev') else 'runtime-or-optional'}
         license_id = package.get('license')
         installed_path = project / location / 'package.json'
-        if not license_id and installed_path.is_file():
+        # A preinstall check must depend only on the committed manifest/lock,
+        # never on stale or externally linked node_modules from an earlier run.
+        if not lock_only and not license_id and installed_path.is_file():
+            if not installed_path.resolve().is_relative_to(project.resolve()):
+                raise ValueError(f'Installed npm package manifest escapes project at {location}')
             installed = read_json(installed_path)
             if installed.get('name') == name and installed.get('version') == package['version']:
                 license_id = installed.get('license')
@@ -63,6 +171,7 @@ def lock_inventory(project, output):
                                        else 'review-required')
         inventory.append(entry)
 
+    check_mandatory_npm_edges(packages)
     fixed = [entry for entry in inventory if entry['name'] == 'fflate']
     if not fixed or any(not re.fullmatch(r'\d+\.\d+\.\d+', entry['version'])
                         or tuple(map(int, entry['version'].split('.'))) < (0, 8, 4) for entry in fixed):
@@ -76,7 +185,7 @@ def lock_inventory(project, output):
                        if any(package in row.get(kind, {}) for kind in ('dependencies', 'optionalDependencies'))]
             critical.append({**entry, 'declared_by': parents})
 
-    save_json(output, {'lock_sha256': hashlib.sha256(lock_file.read_bytes()).hexdigest(),
+    save_json(output, {'lock_sha256': hashlib.sha256(lock_bytes).hexdigest(),
                        'package_count': len(inventory), 'packages': inventory,
                        'licenses_to_review': sum(entry['license_assessment'] == 'review-required'
                                                  for entry in inventory),
@@ -401,6 +510,7 @@ def main():
     lock = commands.add_parser('lock')
     lock.add_argument('project', type=Path)
     lock.add_argument('output', type=Path)
+    lock.add_argument('--lock-only', action='store_true', help='Do not inspect installed package manifests')
     scan = commands.add_parser('secrets')
     scan.add_argument('root', type=Path)
     scan.add_argument('report', type=Path)
@@ -413,7 +523,7 @@ def main():
     images.add_argument('--report-dir', required=True, type=Path)
     args = parser.parse_args()
     if args.operation == 'lock':
-        lock_inventory(args.project, args.output)
+        lock_inventory(args.project, args.output, lock_only=args.lock_only)
     elif args.operation == 'secrets':
         if secret_evidence(args.root, args.report, args.output):
             raise SystemExit('Secret scan matched findings; use the redacted file/line/rule report')

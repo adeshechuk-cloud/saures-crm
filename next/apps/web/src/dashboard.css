@@ -2,3 +2,5 @@
 
 /* SAURES density overrides, geometry/colors of the card come from TailAdmin. */
 .dash-panel[data-slot=card]{gap:10px}.dash-panel-head{margin-bottom:0}.saures-skeleton{min-height:110px;background:#dfe6ee}.dashboard-loading{min-height:160px}
+
+.mvp-dash-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.mvp-dash-columns>.dash-col:last-child{grid-column:auto;grid-template-columns:1fr}@media(max-width:1000px){.mvp-dash-columns{grid-template-columns:1fr}}

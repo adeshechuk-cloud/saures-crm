@@ -7,6 +7,7 @@ import argparse, getpass, json, os, shutil, subprocess, sys
 from pathlib import Path
 from urllib.parse import quote
 from build_gate import NEXT, GateError, demo_database, preflight, ensure_free_port
+from integration_keyring import KeyringError, inject_local_key
 
 
 def make_url(password):
@@ -44,8 +45,11 @@ def main():
     try:
         if not sys.stdin.isatty() or not sys.stdout.isatty():raise GateError('Interactive terminal required; no password in command arguments')
         cmd=command(args.action,args.install);env=launch_env(getpass.getpass('Local PostgreSQL demo password: '))
-        if args.action=='start':print('Open http://127.0.0.1:8790/ (synthetic data only)',flush=True)
+        if args.action=='start':
+            if os.name=='nt':
+                if not inject_local_key(env):print('Integration key not provisioned; credential replacement unavailable. Use tools/integration_keyring.py provision.',flush=True)
+            print('Open http://127.0.0.1:8790/ (synthetic data only)',flush=True)
         return subprocess.call(cmd,cwd=NEXT,env=env)
-    except (GateError,OSError) as exc:print('BLOCKED:',str(exc) if isinstance(exc,GateError) else type(exc).__name__,file=sys.stderr);return 1
+    except (GateError,KeyringError,OSError) as exc:print('BLOCKED:',str(exc) if isinstance(exc,(GateError,KeyringError)) else type(exc).__name__,file=sys.stderr);return 1
     except KeyboardInterrupt:return 130
 if __name__=='__main__':sys.exit(main())

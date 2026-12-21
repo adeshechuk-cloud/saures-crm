@@ -118,6 +118,7 @@ model Lead {
   reason String
   created String
   updated String
+  pipeline_stage_id BigInt @default(dbgenerated())
   @@map("leads")
 }
 model Deal {
@@ -136,6 +137,7 @@ model Deal {
   reason String
   created String
   updated String
+  pipeline_stage_id BigInt @default(dbgenerated())
   @@map("deals")
 }
 model DealTask {
@@ -880,6 +882,21 @@ model CallAudio {
   sha256 String
   content Bytes
   @@map("call_audio")
+}
+
+model SpeechkitJob {
+  call_id BigInt @id
+  audio_sha256 String
+  audio_mime String
+  audio_bytes BigInt
+  call_duration BigInt
+  call_revision BigInt
+  owner_id BigInt
+  client_id BigInt?
+  requested_by BigInt
+  requested_at DateTime @default(now()) @db.Timestamptz(6)
+  status String
+  @@map("pilot_speechkit_jobs")
 }
 
 model LegacyExchangeEvent {

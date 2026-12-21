@@ -3,6 +3,9 @@ import argparse, json, sqlite3, os, hashlib, shutil, tempfile
 from pathlib import Path
 from contextlib import closing
 from integrity import violations, postgres_assertions
+# Target-only runtime state: the legacy SQLite source has no recognition jobs.
+# This table is initialized empty by schema.sql, never reconstructed from calls.
+TARGET_ONLY_TABLES = frozenset({'pilot_speechkit_jobs'})
 TABLES = {
  'meta': ('key','value'),
  'users': ('id','name','role','active'),

@@ -1,0 +1,81 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {Card} from './ui';
+import {ApiError} from './edit-snapshot';
+import {useEditorGuard,type EditorGuardChange} from './editor-guard';
+import type {CustomFieldsRequester} from './custom-fields';
+import {vatLabels,vatText} from './catalog-pricing-data';
+import {DealProductPicker,type SelectedPrice} from './deal-product-picker';
+import {readDealItems,readHistory,exactMinor,validQuantity,percentToBp,bpToPercent,minorToMajor,knownVat,lineMinor,validMutable,createAck,editAck,removeAck,adoptAck,type DealItems,type Line,type MutableLine,type CreateCommand,type EditCommand,type HistoryEvent} from './deal-items-data';
+const root=(id:string)=>'sales/deals/'+encodeURIComponent(id)+'/items';
+const amount=(minor:string)=>minorToMajor(minor).replace('.',',')+' ₽';
+const errorText=(e:unknown)=>e instanceof ApiError&&e.status===400?'Проверьте значения позиции.':e instanceof ApiError&&e.status===409?'Состав, цена или сделка изменились, операция недопустима либо не заполнены обязательные поля. Сверьте карточку и обновите позиции.':e instanceof ApiError&&(e.status===401||e.status===403||e.status===404)?'Доступ к составу сделки не подтверждён.':'Результат операции не подтверждён; обновите позиции и карточку до нового действия.';
+type Draft={kind:'product'|'service';line:Line|null;quantity:string;discount:string;override:boolean;overrideAmount:string;reason:string;name:string;unitAmount:string;vatMode:''|'included'|'excluded'|'none';vatRate:string};
+const draftFor=(kind:Draft['kind'],basis:DealItems['vat_basis'],line:Line|null=null):Draft=>({kind,line,quantity:line?.quantity??'1',discount:line?bpToPercent(line.discount_bp):'0',override:line?.override_unit_minor!=null,overrideAmount:line?.override_unit_minor!=null?minorToMajor(line.override_unit_minor):'',reason:line?.override_reason??'',name:'',unitAmount:'',vatMode:basis??'',vatRate:''});
+function Guard({dirty,busy,locked,onGuardChange}:{dirty:boolean;busy:boolean;locked:boolean;onGuardChange:EditorGuardChange}){useEditorGuard(dirty||locked,busy,onGuardChange,locked);return null}
+export function DealItemsPanel({id,request,token,writeAllowed,disabled,onGuardChange,onActivity,onSet,onChanged}:{id:string;request:CustomFieldsRequester;token:string;writeAllowed:boolean;disabled:boolean;onGuardChange:EditorGuardChange;onActivity:(v:boolean)=>void;onSet:(v:DealItems|null)=>void;onChanged:(v:DealItems)=>Promise<void>}){
+ const [data,setData]=useState<DealItems|null>(null),[draft,setDraft]=useState<Draft|null>(null),[selection,setSelection]=useState<SelectedPrice|null>(null),[busy,setBusy]=useState(false),[locked,setLocked]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[reload,setReload]=useState(0),[history,setHistory]=useState<{rows:HistoryEvent[];page:string;has_more:boolean}|null>(null),[historyError,setHistoryError]=useState(''),[historyPage,setHistoryPage]=useState(1);
+ const lock=useRef(false),pending=useRef<AbortController>();
+ const activity=!!draft||busy||locked;
+ useEffect(()=>{onActivity(activity);return()=>onActivity(false)},[activity,onActivity]);
+ useEffect(()=>{const a=new AbortController();setLoading(true);setData(null);onSet(null);setError('');request<unknown>(root(id),token,'GET',undefined,a.signal).then(raw=>{if(a.signal.aborted)return;const d=readDealItems(raw,id);if(!d)throw Error('invalid set');setData(d);onSet(d)}).catch(e=>{if(!a.signal.aborted)setError(errorText(e))}).finally(()=>{if(!a.signal.aborted)setLoading(false)});return()=>a.abort()},[id,token,request,reload,onSet]);
+ useEffect(()=>{const a=new AbortController();setHistory(null);setHistoryError('');request<unknown>(root(id)+'/history?page='+historyPage,token,'GET',undefined,a.signal).then(raw=>{if(a.signal.aborted)return;const h=readHistory(raw,historyPage);if(!h)throw Error('invalid history');setHistory(h)}).catch(e=>{if(!a.signal.aborted)setHistoryError(errorText(e))});return()=>a.abort()},[id,token,request,reload,historyPage]);
+ useEffect(()=>()=>pending.current?.abort(),[]);
+ const editable=!!data&&data.editable&&writeAllowed&&!disabled&&!loading&&!locked,canAct=editable&&!busy&&!draft;
+ function begin(kind:Draft['kind'],line:Line|null=null){if(!canAct||!data)return;setSelection(null);setDraft(draftFor(kind,data.vat_basis,line));setError('');setNotice('')}
+ function cancel(){if(busy)return;if((draft||locked)&&!window.confirm('Отменить черновик позиции и при необходимости обновить данные?'))return;setDraft(null);setSelection(null);if(locked){setLocked(false);setReload(n=>n+1)}}
+ function refresh(){if(busy||disabled||activity&&!window.confirm('Отменить черновик и обновить состав сделки?'))return;setDraft(null);setSelection(null);setLocked(false);setNotice('');setHistoryPage(1);setReload(n=>n+1)}
+ async function mutate(fn:(signal:AbortSignal)=>Promise<DealItems|null>,message:string){
+  if(lock.current||!editable)return;const a=new AbortController();pending.current=a;lock.current=true;setBusy(true);setError('');setNotice('');
+  try{
+   const result=await fn(a.signal);if(a.signal.aborted)return;if(!result)throw Error('invalid ack');
+   setData(result);onSet(result);setDraft(null);setSelection(null);setNotice(message);setHistoryPage(1);setReload(n=>n+1);
+   try{await onChanged(result)}catch{if(!a.signal.aborted){setLocked(true);setError('Состав сохранён, но обновление карточки сделки не подтверждено. Сверьте карточку перед новой операцией.')}}
+  }catch(e){if(!a.signal.aborted){setError(errorText(e));if(!(e instanceof ApiError&&e.status===400)){setLocked(true);if(e instanceof ApiError&&[401,403,404].includes(e.status)){setData(null);onSet(null)}}}}
+  finally{lock.current=false;if(!a.signal.aborted)setBusy(false)}
+ }
+ const fields:MutableLine|null=draft&&validQuantity(draft.quantity)?(()=>{
+  const discount=percentToBp(draft.discount),over=draft.override?exactMinor(draft.overrideAmount):null;
+  if(discount===null||draft.override&&(over===null||!draft.reason.trim()||draft.reason!==draft.reason.trim()||draft.reason.length>500))return null;
+  const m={quantity:draft.quantity,discount_bp:discount,override_unit_minor:over,override_reason:draft.override?draft.reason:null};return validMutable(m)?m:null;
+ })():null;
+ const original=draft?.line?.snapshot.unit_minor??(draft?.kind==='product'?selection?.unitMinor:exactMinor(draft?.unitAmount)),estimate=fields&&original!=null?lineMinor(fields.override_unit_minor??original,fields.quantity,fields.discount_bp):null;
+ const serviceValid=!!draft&&!!draft.name.trim()&&draft.name===draft.name.trim()&&draft.name.length<=250&&exactMinor(draft.unitAmount)!==null&&knownVat(draft.vatMode,draft.vatRate||null)&&(!data?.vat_basis||draft.vatMode===data.vat_basis);
+ const changed=!!draft&&!!fields&&(!draft.line||fields.quantity!==draft.line.quantity||fields.discount_bp!==draft.line.discount_bp||fields.override_unit_minor!==draft.line.override_unit_minor||fields.override_reason!==draft.line.override_reason);
+ const valid=!!draft&&!!data&&!!fields&&estimate!==null&&changed&&(draft.line!==null||draft.kind==='product'&&!!selection||draft.kind==='service'&&serviceValid);
+ function save(){
+  const d=draft,b=data,m=fields;if(!editable||!valid||!d||!b||!m)return;
+  if(d.line){const cmd:EditCommand={revision:b.revision,...m};void mutate(async signal=>editAck(await request<unknown>(root(id)+'/'+d.line!.id,token,'PATCH',cmd,signal),b,d.line!.id,cmd),'Позиция изменена. Исходный снимок цены сохранён.');return}
+  if(d.kind==='product'&&selection){const selected=selection,c:CreateCommand={revision:b.revision,kind:'product',product_id:selected.product.id!,column_id:selected.column.id,column_revision:selected.column.revision,price_revision:selected.price.revision,...m};
+   void mutate(async signal=>createAck(await request<unknown>(root(id),token,'POST',c,signal),b,c,{product_id:selected.product.id!,column:selected.column,price:selected.price,sku:selected.product.sku!,name:selected.product.name!}),'Товар добавлен. Цена зафиксирована снимком.')
+  }else if(d.kind==='service'&&knownVat(d.vatMode,d.vatRate||null)){const c:CreateCommand={revision:b.revision,kind:'service',name:d.name,unit_amount:d.unitAmount,vat_mode:d.vatMode,vat_rate:d.vatRate||null,...m};void mutate(async signal=>createAck(await request<unknown>(root(id),token,'POST',c,signal),b,c),'Услуга добавлена.')}
+ }
+ function remove(l:Line){const b=data;if(!canAct||!b||!window.confirm('Удалить позицию '+l.snapshot.name+' из состава? История сохранится.'+(b.managed?' Сумма сделки будет пересчитана.':'')))return;void mutate(async signal=>removeAck(await request<unknown>(root(id)+'/'+l.id+'/remove',token,'POST',{revision:b.revision},signal),b,l.id),'Позиция удалена.')}
+ function adopt(){const b=data;if(!canAct||!b||b.managed||!b.items.length||!window.confirm('Заменить сумму сделки на '+amount(b.total_minor)+'? После подтверждения изменения состава будут автоматически изменять сумму сделки. Возврат к независимой ручной сумме не предусмотрен.'))return;void mutate(async signal=>adoptAck(await request<unknown>(root(id)+'/adopt-total',token,'POST',{revision:b.revision,expected_amount:b.legacy_amount},signal),b),'Сумма принята. Дальнейшие изменения состава автоматически синхронизируют сумму сделки.')}
+ return <section data-deal-items={id}><Card title="Товары и услуги">
+  {activity&&<Guard dirty={!!draft} busy={busy} locked={locked} onGuardChange={onGuardChange}/>}
+  <p>Позиции хранят снимки исходных цен. Сумма состава рассчитана в копейках, с округлением каждой строки после скидки; НДС не пересчитывается и не добавляется.</p>
+  <button type="button" disabled={busy||disabled||loading} onClick={refresh}>Обновить позиции</button>
+  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{locked&&<p role="alert">Повтор заблокирован до обновления состава. Проверьте сумму сделки и историю.</p>}
+  {loading?<p role="status">Загрузка состава…</p>:data&&<>
+   <dl className="record-dl"><div><dt>Сумма состава</dt><dd data-deal-items-total>{amount(data.total_minor)}</dd></div><div><dt>Текущая сумма сделки</dt><dd data-deal-legacy-amount>{amount(data.legacy_amount)}</dd></div><div><dt>Режим суммы</dt><dd data-deal-amount-mode>{data.managed?'Управляется составом':'Независимая ручная сумма'}</dd></div><div><dt>Режим НДС состава</dt><dd>{data.vat_basis?vatLabels[data.vat_basis]:'Не задан'}</dd></div></dl>
+   {!data.managed&&<p>Сумма сделки не меняется при добавлении/редактировании позиций, пока вы явно не примете сумму состава.</p>}
+   {!data.editable||!writeAllowed?<p>Состав доступен только для просмотра.</p>:<div className="inline"><button type="button" disabled={!canAct||data.items.length>=100} onClick={()=>begin('product')}>Добавить товар</button><button type="button" disabled={!canAct||data.items.length>=100} onClick={()=>begin('service')}>Добавить услугу</button>{!data.managed&&<button data-deal-adopt-total type="button" disabled={!canAct||!data.items.length} onClick={adopt}>Принять сумму состава</button>}</div>}
+   <div className="table"><table><thead><tr>{['Позиция и снимок','Исходная цена','Ручная цена','Количество','Скидка','НДС','Итого','Действия'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{data.items.map(l=><tr key={l.id} data-deal-line-id={l.id} data-line-kind={l.kind}><td><strong>{l.snapshot.name}</strong>{l.kind==='product'&&<small>SKU {l.snapshot.sku} · {l.snapshot.column_label} [ID {l.column_id}] · {l.snapshot.effective_date} · {l.snapshot.source_label}{l.snapshot.source_column?' · '+l.snapshot.source_column:''} · рев. цены {l.snapshot.price_revision}</small>}{l.kind==='service'&&<small>Ручная услуга</small>}</td><td>{amount(l.unit_minor)}</td><td>{l.override_unit_minor===null?'—':<>{amount(l.override_unit_minor)}<small>{l.override_reason}</small></>}</td><td>{l.quantity}</td><td>{bpToPercent(l.discount_bp)}%</td><td>{vatText(l.snapshot)}</td><td data-line-total>{amount(l.line_total_minor)}</td><td>{data.editable&&writeAllowed&&<><button type="button" disabled={!canAct} onClick={()=>begin(l.kind,l)}>Изменить позицию</button><button type="button" disabled={!canAct} onClick={()=>remove(l)}>Удалить позицию</button></>}</td></tr>)}</tbody></table>{!data.items.length&&<p>Позиций нет.</p>}</div>
+  </>}
+  {draft&&data&&<form className="editor" data-deal-item-editor={draft.line?'edit':draft.kind} onSubmit={e=>{e.preventDefault();save()}}>
+   <h3>{draft.line?'Редактирование позиции':draft.kind==='product'?'Добавить товар':'Добавить услугу'}</h3>
+   {draft.line?<p>{draft.line.snapshot.name} · исходная цена {amount(draft.line.unit_minor)}. Исходный снимок не редактируется.</p>:draft.kind==='product'?<DealProductPicker request={request} token={token} disabled={busy||locked||disabled} vatBasis={data.vat_basis} onSelection={setSelection}/>:<>
+    <label>Наименование услуги<input name="name" disabled={busy||locked||disabled} required maxLength={250} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
+    <label>Цена услуги, ₽<input name="unit_amount" disabled={busy||locked||disabled} required inputMode="decimal" value={draft.unitAmount} onChange={e=>setDraft({...draft,unitAmount:e.target.value})}/></label>
+    <label>Режим НДС<select name="vat_mode" disabled={busy||locked||disabled||!!data.vat_basis} value={draft.vatMode} onChange={e=>setDraft({...draft,vatMode:e.target.value as Draft['vatMode'],vatRate:''})}><option value="">Выберите режим</option>{(['none','included','excluded'] as const).map(v=><option key={v} value={v}>{vatLabels[v]}</option>)}</select></label>
+    {(draft.vatMode==='included'||draft.vatMode==='excluded')&&<label>Ставка НДС, %<input name="vat_rate" disabled={busy||locked||disabled} required inputMode="decimal" value={draft.vatRate} onChange={e=>setDraft({...draft,vatRate:e.target.value})}/></label>}
+   </>}
+   <label>Количество<input name="quantity" disabled={busy||locked||disabled} required inputMode="numeric" value={draft.quantity} onChange={e=>setDraft({...draft,quantity:e.target.value})}/></label>
+   <label>Скидка, %<input name="discount_percent" disabled={busy||locked||disabled} required inputMode="decimal" value={draft.discount} onChange={e=>setDraft({...draft,discount:e.target.value})}/></label>
+   <label><input name="override_enabled" type="checkbox" disabled={busy||locked||disabled} checked={draft.override} onChange={e=>setDraft({...draft,override:e.target.checked,overrideAmount:'',reason:''})}/>Указать ручную цену вместо исходной</label>
+   {draft.override&&<><label>Ручная цена, ₽<input name="override_unit_amount" disabled={busy||locked||disabled} required inputMode="decimal" value={draft.overrideAmount} onChange={e=>setDraft({...draft,overrideAmount:e.target.value})}/></label><label>Причина изменения цены<input name="override_reason" disabled={busy||locked||disabled} required maxLength={500} value={draft.reason} onChange={e=>setDraft({...draft,reason:e.target.value})}/></label></>}
+   {estimate!==null&&<p>Предварительный итог строки: {amount(estimate)}. Сервер проверит итог и исходную ревизию.</p>}<button disabled={!editable||busy||!valid}>Сохранить позицию</button><button type="button" disabled={busy} onClick={cancel}>Отмена</button>
+  </form>}
+  </Card><Card title="История состава"><p className="muted">Последние сохранённые события с суммами до и после изменения.</p>{historyError?<p role="alert">{historyError}</p>:!history?<p role="status">Загрузка истории…</p>:<><div className="table"><table data-deal-items-history><thead><tr>{['Дата (UTC)','Операция','Позиция','Сумма до','Сумма после','Автор'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{history.rows.map(h=><tr key={h.id}><td>{h.created_at}</td><td>{{create:'Добавление',update:'Изменение',remove:'Удаление',adopt:'Принятие суммы'}[h.action]}</td><td>{h.after.item?.snapshot.name??h.before.item?.snapshot.name??'—'}</td><td>{amount(h.before.total_minor)}</td><td>{amount(h.after.total_minor)}</td><td>ID {h.actor_id}</td></tr>)}</tbody></table></div>{!history.rows.length&&<p>Нет сохранённых событий.</p>}<div className="inline"><button disabled={historyPage===1||busy} onClick={()=>setHistoryPage(n=>n-1)}>Назад</button><span>Страница {historyPage}</span><button disabled={!history.has_more||busy} onClick={()=>setHistoryPage(n=>n+1)}>Далее</button></div></>}</Card>
+ </section>
+}

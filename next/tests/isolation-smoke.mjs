@@ -25,7 +25,7 @@ for(const token of [manager,viewer]){
 }
 await call('clients/'+foreign.id+'/profile',manager,'GET',undefined,404);
 await call('clients/'+foreign.id,manager,'PATCH',{...client,name:'Blocked edit'},404);
-await call('clients/'+own.id,manager,'PATCH',{...client,name:own.name,owner_id:'1'},400);
+await call('clients/'+own.id,manager,'PATCH',{expected:{...client,name:own.name,owner_id:own.owner_id},data:{...client,name:own.name,owner_id:'1'}},400);
 
 const task={client_id:own.id,title:'DEMO ACL private task',due:'2099-12-31',status:'Открыта'};
 const secret=await call('tasks',admin,'POST',task,201);
@@ -40,8 +40,9 @@ for(const [token,expected] of [[admin,[secret.id,mine.id]],[manager,[mine.id]]])
 }
 await call('clients/'+own.id+'/360',viewer,'GET',undefined,404);
 await call('tasks/'+secret.id,manager,'PATCH',task,404);
-await call('tasks/'+mine.id,manager,'PATCH',{...task,client_id:null},409);
-await call('tasks/'+mine.id,manager,'PATCH',{...task,status:'Выполнена'});
+const mineExpected={title:mine.title,client_id:mine.client_id,status:mine.status,due:mine.due,owner_id:mine.owner_id};
+await call('tasks/'+mine.id,manager,'PATCH',{expected:mineExpected,data:{...task,client_id:null}},409);
+await call('tasks/'+mine.id,manager,'PATCH',{expected:mineExpected,data:{...task,status:'Выполнена'}});
 
 const lead={client_id:own.id,title:'DEMO ACL private lead',pipeline:'B2B',source:'Вручную',need:'Demo'};
 const privateLead=await call('sales/leads',admin,'POST',lead,201);

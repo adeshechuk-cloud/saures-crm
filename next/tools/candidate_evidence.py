@@ -17,6 +17,7 @@ WORKFLOW = '.github/workflows/release-validation.yml'
 JOBS = {'local-regression', 'target / core', 'postgres-recovery / backup-restore', 'qualification'}
 PINNED_BASELINE_HASH = '3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a'
 ARTIFACTS = {'saures-local-regression-evidence', 'saures-build-gate-evidence', 'saures-qualification-result'}
+CI_PAGE_LIMIT = 100
 HASH = re.compile(r'sha256:[a-f0-9]{64}')
 # CR-2.2-GOV section 4 defines these design conditions independently of E1 FR.
 FOUNDATION_CONDITIONS = (
@@ -309,6 +310,34 @@ def ci_job_evidence(jobs, commit):
     return required, ambiguous, records, blockers
 
 
+def complete_ci_page(page, kind):
+    """Reject incomplete or structurally ambiguous observations before filtering."""
+    total = page.get('total_count') if isinstance(page, dict) else None
+    rows = page.get(f'{kind}s') if isinstance(page, dict) else None
+    if (type(total) is not int or not 0 <= total <= CI_PAGE_LIMIT
+            or not isinstance(rows, list) or len(rows) != total
+            or any(not isinstance(row, dict) for row in rows)):
+        raise ValueError(f'The complete Actions {kind} list is required to record evidence')
+    seen = set()
+    for row in rows:
+        ident = row.get('id')
+        if type(ident) is not int or ident <= 0 or ident in seen:
+            raise ValueError(f'Invalid or duplicate Actions {kind} ID')
+        seen.add(ident)
+    return rows
+
+
+def require_ci_repository(run, run_id):
+    """Reject wrong repository, fork, run ID and malformed provenance before paging."""
+    origin = run.get('repository') if isinstance(run, dict) else None
+    head = run.get('head_repository') if isinstance(run, dict) else None
+    ident = run.get('id') if isinstance(run, dict) else None
+    if (type(run_id) is not int or run_id <= 0 or type(ident) is not int or ident != run_id
+            or not isinstance(origin, dict) or origin.get('full_name') != REPO
+            or not isinstance(head, dict) or head.get('full_name') != REPO):
+        raise ValueError('Actions run repository or run ID differs')
+
+
 def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical"):
     commit = command('git', 'rev-parse', '--verify', '--end-of-options', f'{revision}^{{commit}}')
     git_tree = command('git', 'rev-parse', f'{commit}^{{tree}}')
@@ -319,16 +348,22 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
     if digest('docs/spec/source-222.sha256') != PINNED_BASELINE_HASH:
         raise ValueError('Specification manifest differs from the pinned baseline')
     run = api(f'runs/{run_id}')
-    job_page = api(f'runs/{run_id}/attempts/{run["run_attempt"]}/jobs?per_page=100')
-    jobs = job_page['jobs']
-    if job_page.get('total_count') != len(jobs):
-        raise ValueError('The complete Actions job list is required to record evidence')
+    require_ci_repository(run, run_id)
+    attempt = run.get('run_attempt')
+    if type(attempt) is not int or attempt <= 0:
+        raise ValueError('Actions run attempt must be a positive integer')
+    run_blockers = ci_run_blockers(run, commit)
+    if 'CI_IDENTITY_MISMATCH' in run_blockers:
+        raise ValueError('Actions run commit, branch or workflow differs')
+    job_page = api(f'runs/{run_id}/attempts/{attempt}/jobs?per_page={CI_PAGE_LIMIT}')
+    jobs = complete_ci_page(job_page, 'job')
     required, ambiguous, job_records, job_blockers = ci_job_evidence(jobs, commit)
-    artifacts = api(f'runs/{run_id}/artifacts?per_page=100')['artifacts']
+    artifact_page = api(f'runs/{run_id}/artifacts?per_page={CI_PAGE_LIMIT}')
+    artifacts = complete_ci_page(artifact_page, 'artifact')
     valid = [item for item in artifacts if not item['expired']
              and item['created_at'] >= run['run_started_at']
              and HASH.fullmatch(item.get('digest') or '')]
-    blockers = ci_run_blockers(run, commit) + job_blockers
+    blockers = run_blockers + job_blockers
     if not ARTIFACTS <= {item['name'] for item in valid}:
         blockers.append('REQUIRED_ARTIFACT_DIGEST_MISSING')
     synthetic_ci_ok = not blockers
@@ -388,6 +423,7 @@ def collect(run_id, revision, archives=None, *, gate="G-E1", intent="technical")
         'lockfile_sha256': lockfile_hash,
         'source_manifest_sha256': digest('docs/spec/source-222.sha256'),
         'ci_run_id': run_id,
+        'ci_repository': REPO,
         'ci_attempt': run['run_attempt'],
         'ci_status': run.get('status'),
         'ci_conclusion': run.get('conclusion'),

@@ -7,13 +7,213 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 
+import candidate_evidence
 from candidate_evidence import (
     JOBS, archive_evidence, ci_job_evidence, ci_run_blockers, required_gate_evidence,
     synthetic_bindings, verify_archive_copy,
 )
+
+
+class CiArtifactPaginationTests(unittest.TestCase):
+    def collect(self, artifact_count=100, *, include_total=True, page_kind=None, mutate=None, mutate_run=None):
+        commit, tree = 'a' * 40, 'b' * 40
+        run = {
+            'id': 1,
+            'repository': {'full_name': candidate_evidence.REPO},
+            'head_repository': {'full_name': candidate_evidence.REPO},
+            'head_sha': commit, 'head_branch': 'release-candidate',
+            'path': candidate_evidence.WORKFLOW, 'status': 'completed', 'conclusion': 'success',
+            'run_attempt': 1, 'run_started_at': '2026-01-01T00:00:00Z',
+            'updated_at': '2026-01-01T00:01:00Z',
+        }
+        jobs = [{'id': i, 'name': name, 'head_sha': commit, 'status': 'completed',
+                 'conclusion': 'success', 'steps': []}
+                for i, name in enumerate(sorted(JOBS), 1)]
+        names = sorted(candidate_evidence.ARTIFACTS)
+        names += [f'extra-{i}' for i in range(100 - len(names))]
+        artifacts = [{'id': i, 'name': name, 'expired': False,
+                      'created_at': '2026-01-01T00:00:30Z', 'digest': 'sha256:' + 'c' * 64}
+                     for i, name in enumerate(names, 1)]
+        artifact_page = {'artifacts': artifacts}
+        if include_total:
+            artifact_page['total_count'] = artifact_count
+        pages = {
+            'runs/1': run,
+            'runs/1/attempts/1/jobs?per_page=100': {'jobs': jobs, 'total_count': len(jobs)},
+            'runs/1/artifacts?per_page=100': artifact_page,
+        }
+        if mutate_run is not None:
+            pages['runs/1'] = mutate_run(run)
+        if mutate is not None:
+            key = {'jobs': 'runs/1/attempts/1/jobs?per_page=100',
+                   'artifacts': 'runs/1/artifacts?per_page=100'}[page_kind]
+            pages[key] = mutate(pages[key], page_kind)
+        git = {
+            ('git', 'rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'): commit,
+            ('git', 'rev-parse', f'{commit}^{{tree}}'): tree,
+            ('git', 'rev-parse', 'HEAD'): commit,
+            ('git', 'status', '--porcelain'): '',
+            ('git', 'ls-files', 'next/tests', 'tests', 'deploy/staging'): '',
+        }
+        self.api_calls = []
+        def observed_api(resource):
+            self.api_calls.append(resource)
+            return pages[resource]
+        with patch.object(candidate_evidence, 'command', side_effect=lambda *args: git[args]), \
+                patch.object(candidate_evidence, 'api', side_effect=observed_api), \
+                patch.object(candidate_evidence, 'digest', return_value=candidate_evidence.PINNED_BASELINE_HASH), \
+                patch.object(candidate_evidence, 'required_gate_evidence', return_value=([], [])), \
+                patch.object(candidate_evidence.subprocess, 'run'):
+            return candidate_evidence.collect(1, 'HEAD')
+
+    def test_complete_artifact_page_does_not_change_successful_ci_decision(self):
+        evidence = self.collect()
+        self.assertTrue(evidence['synthetic_ci_ok'])
+        self.assertEqual(len(evidence['artifacts']), 100)
+        self.assertIn('REVIEW_PENDING', evidence['blockers'])
+
+    def test_exact_repository_identity_is_retained(self):
+        evidence = self.collect()
+        self.assertEqual(evidence['ci_repository'], candidate_evidence.REPO)
+        self.assertTrue(evidence['synthetic_ci_ok'])
+        self.assertIn('REVIEW_PENDING', evidence['blockers'])
+
+    def test_untrusted_run_identity_rejected_before_jobs_or_artifacts(self):
+        for field in ('id', 'repository', 'head_repository'):
+            if field == 'id':
+                invalid = (2, True, 1.0, '1', None)
+            else:
+                invalid = ({'full_name': 'andreydhn-afk/saures-crm'},
+                           {'full_name': 'fork-owner/saures-crm'}, {}, None, candidate_evidence.REPO)
+            for value in invalid:
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(ValueError, 'Actions run repository or run ID differs'):
+                        self.collect(mutate_run=lambda run: dict(run, **{field: value}))
+                    self.assertEqual(self.api_calls, ['runs/1'])
+
+    def test_missing_run_identity_rejected_before_jobs_or_artifacts(self):
+        for field in ('id', 'repository', 'head_repository'):
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, 'Actions run repository or run ID differs'):
+                    self.collect(mutate_run=lambda run: {key: value for key, value in run.items() if key != field})
+                self.assertEqual(self.api_calls, ['runs/1'])
+
+    def test_invalid_run_attempt_rejected_before_jobs_or_artifacts(self):
+        invalid = (0, -1, True, False, 1.0, '1', None, [], {}, '../artifacts')
+        for value in invalid:
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, 'Actions run attempt must be a positive integer'):
+                    self.collect(mutate_run=lambda run: dict(run, run_attempt=value))
+                self.assertEqual(self.api_calls, ['runs/1'])
+
+    def test_missing_run_attempt_rejected_before_jobs_or_artifacts(self):
+        with self.assertRaisesRegex(ValueError, 'Actions run attempt must be a positive integer'):
+            self.collect(mutate_run=lambda run: {key: value for key, value in run.items() if key != 'run_attempt'})
+        self.assertEqual(self.api_calls, ['runs/1'])
+
+    def test_wrong_commit_branch_or_workflow_rejected_before_jobs_or_artifacts(self):
+        for field, invalid in [('head_sha', 'b' * 40), ('head_branch', 'main'), ('path', 'other.yml')]:
+            with self.subTest(field=field):
+                with self.assertRaisesRegex(ValueError, 'Actions run commit, branch or workflow differs'):
+                    self.collect(mutate_run=lambda run: dict(run, **{field: invalid}))
+                self.assertEqual(self.api_calls, ['runs/1'])
+                with self.assertRaisesRegex(ValueError, 'Actions run commit, branch or workflow differs'):
+                    self.collect(mutate_run=lambda run: {key: value for key, value in run.items() if key != field})
+                self.assertEqual(self.api_calls, ['runs/1'])
+
+    def test_exact_failed_run_still_records_failure_and_never_qualifies(self):
+        evidence = self.collect(mutate_run=lambda run: dict(run, conclusion='failure'))
+        self.assertEqual(evidence['ci_attempt'], 1)
+        self.assertEqual(evidence['ci_conclusion'], 'failure')
+        self.assertFalse(evidence['synthetic_ci_ok'])
+        self.assertIn('CI_RUN_FAILED_OR_INCOMPLETE', evidence['blockers'])
+        self.assertIn('REVIEW_PENDING', evidence['blockers'])
+
+    def test_missing_artifact_page_cannot_certify_ci_success(self):
+        # A further page can contain another required artifact, making the name ambiguous.
+        with self.assertRaisesRegex(ValueError, 'complete Actions artifact list'):
+            self.collect(artifact_count=101)
+
+    def test_missing_artifact_total_cannot_certify_ci_success(self):
+        with self.assertRaisesRegex(ValueError, 'complete Actions artifact list'):
+            self.collect(include_total=False)
+
+    @staticmethod
+    def sized_page(page, kind, size):
+        rows = list(page[kind][:size])
+        for i in range(len(rows), size):
+            rows.append(dict(page[kind][0], id=i + 1, name=f'extra-{kind}-{i}'))
+        return {kind: rows, 'total_count': size}
+
+    def test_exact_complete_pages_at_limit_keep_successful_ci_decision(self):
+        evidence = self.collect(page_kind='jobs', mutate=lambda page, kind: self.sized_page(page, kind, 100))
+        self.assertTrue(evidence['synthetic_ci_ok'])
+        self.assertEqual(len(evidence['jobs']), len(JOBS))
+        self.assertEqual(len(evidence['artifacts']), 100)
+        self.assertIn('REVIEW_PENDING', evidence['blockers'])
+
+    def test_exact_empty_pages_remain_non_successful_ci_observations(self):
+        for kind in ('jobs', 'artifacts'):
+            with self.subTest(kind=kind):
+                evidence = self.collect(page_kind=kind, mutate=lambda page, kind: self.sized_page(page, kind, 0))
+                self.assertFalse(evidence['synthetic_ci_ok'])
+
+    def test_page_counts_require_exact_integer_and_hard_limit(self):
+        for kind in ('jobs', 'artifacts'):
+            for mode in ('float', 'true', 'false', 'negative', 'missing', 'over_limit'):
+                def mutate(page, kind):
+                    if mode == 'float':
+                        page['total_count'] = float(len(page[kind]))
+                    elif mode == 'missing':
+                        page.pop('total_count')
+                    elif mode == 'negative':
+                        page['total_count'] = -1
+                    else:
+                        size = {'true': 1, 'false': 0, 'over_limit': 101}[mode]
+                        page = self.sized_page(page, kind, size)
+                        if mode != 'over_limit':
+                            page['total_count'] = bool(size)
+                    return page
+                with self.subTest(kind=kind, mode=mode), self.assertRaisesRegex(ValueError, 'complete Actions .* list'):
+                    self.collect(page_kind=kind, mutate=mutate)
+
+    def test_page_rows_must_be_a_list_of_objects(self):
+        for kind in ('jobs', 'artifacts'):
+            for mode in ('page_not_object', 'rows_not_list', 'row_not_object'):
+                def mutate(page, kind):
+                    if mode == 'page_not_object':
+                        return []
+                    if mode == 'rows_not_list':
+                        page[kind] = {str(i): row for i, row in enumerate(page[kind])}
+                    else:
+                        page[kind][-1] = None
+                    return page
+                with self.subTest(kind=kind, mode=mode), self.assertRaisesRegex(ValueError, 'complete Actions .* list'):
+                    self.collect(page_kind=kind, mutate=mutate)
+
+    def test_page_ids_require_unique_positive_integers_before_filtering(self):
+        for kind in ('jobs', 'artifacts'):
+            for mode in ('duplicate_distinct_names', 'duplicate_filtered', 'missing', 'zero', 'negative', 'bool', 'float', 'str'):
+                def mutate(page, kind):
+                    rows = page[kind]
+                    if mode == 'duplicate_distinct_names':
+                        self.assertNotEqual(rows[0]['name'], rows[1]['name'])
+                        rows[1]['id'] = rows[0]['id']
+                    elif mode == 'duplicate_filtered':
+                        # The additional row is irrelevant to the required job or artifact set.
+                        # ID uniqueness still applies, even if a row would be excluded later.
+                        rows[-1] = dict(rows[0], name='extra-irrelevant', expired=True)
+                    elif mode == 'missing':
+                        rows[0].pop('id')
+                    else:
+                        rows[0]['id'] = {'zero': 0, 'negative': -1, 'bool': True, 'float': 1.0, 'str': '1'}[mode]
+                    return page
+                with self.subTest(kind=kind, mode=mode), self.assertRaisesRegex(ValueError, 'Actions .* ID'):
+                    self.collect(page_kind=kind, mutate=mutate)
 
 
 class CiRunIdentityTests(unittest.TestCase):

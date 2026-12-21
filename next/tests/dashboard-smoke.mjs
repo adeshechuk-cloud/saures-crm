@@ -12,5 +12,5 @@ const filtered=await call('dashboard?days=7&pipeline=B2B',admin);assert.equal(fi
 const stamp=new Date().toISOString().slice(0,10),title='DEMO-DASHBOARD-ADMIN-ONLY';
 const task=await call('tasks',admin,'POST',{title,client_id:null,due:stamp,status:'Открыта'},201);
 const aa=await call('dashboard',admin),mm=await call('dashboard',manager);assert.equal(aa.openTasks,a.openTasks+1);assert.equal(mm.openTasks,m.openTasks);assert(![...mm.tasks,...mm.recentTasks].some(t=>t.id===task.id));assert(aa.recentTasks.some(t=>t.id===task.id));
-await call('tasks/'+task.id,admin,'PATCH',{title,client_id:null,due:stamp,status:'Выполнена'});assert.equal((await call('dashboard',admin)).openTasks,a.openTasks);
+await call('tasks/'+task.id,admin,'PATCH',{expected:{title:task.title,client_id:task.client_id,due:task.due,status:task.status,owner_id:task.owner_id},data:{title,client_id:null,due:stamp,status:'Выполнена'}});assert.equal((await call('dashboard',admin)).openTasks,a.openTasks);
 console.log('Integrated dashboard smoke passed');

@@ -10,3 +10,13 @@ test('model sidecars and arbitrary integration transports fail closed',()=>{
   {generic_http_base_url:'synthetic-value'},
  ]) assert.throws(()=>assertRuntimePolicy(env), /disabled|Unapproved/);
 });
+test('live communication transport flags fail closed, not standalone fixture config',()=>{
+ for(const name of ['MAIL','SMTP','IMAP','TELEGRAM','MAX','WESTCALL','SPEECHKIT','BOT']){
+  const flag='SAURES_'+name+'_ENABLED';
+  assert.doesNotThrow(()=>assertRuntimePolicy({[flag]:'0'}));
+  assert.doesNotThrow(()=>assertRuntimePolicy({[flag]:undefined}));
+  for(const value of ['1','true','yes','','synthetic-secret'])assert.throws(()=>assertRuntimePolicy({[flag]:value}),{message:'Live communication transport is disabled'});
+ }
+ assert.throws(()=>assertRuntimePolicy({saures_telegram_enabled:'1'}),{message:'Live communication transport is disabled'});
+ assert.doesNotThrow(()=>assertRuntimePolicy({SAURES_PILOT_DEMO:'1',SAURES_MAIL_FIXTURE_PATH:'synthetic-fixture'}));
+});
