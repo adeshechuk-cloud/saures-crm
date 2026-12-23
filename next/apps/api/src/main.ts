@@ -80,15 +80,17 @@ class Pilot {
        OR EXISTS (SELECT 1 FROM pilot_client_requisites pr WHERE pr.client_id=c.id AND pr.inn=${digits}))
     ORDER BY c.id OFFSET ${skip} LIMIT ${take}`);
   }
+  const literal=q.replace(/[\\%_]/g,'\\$&');
   const filters:Prisma.ClientWhereInput[]=q?[
-   {name:{contains:q,mode:'insensitive'}},{city:{contains:q,mode:'insensitive'}},{kind:{contains:q,mode:'insensitive'}},
+   {name:{contains:literal,mode:'insensitive'}},{city:{contains:literal,mode:'insensitive'}},{kind:{contains:literal,mode:'insensitive'}},
   ]:[];
   if(id!==null)filters.push({id});
   return transport(await this.db.client.findMany({
    where:{merged_into:null,...scope,...(companiesOnly?{kind:{in:['Организация','ИП']}}:{}),...(filters.length?{OR:filters}:{})},orderBy:{id:'asc'},skip,take,
   }));
  }
- @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>{if(raw===undefined)return '';if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');return raw.trim()});if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:q,mode:'insensitive' as const}},{sku:{contains:q,mode:'insensitive' as const}},{category:{contains:q,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
+ @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>{if(raw===undefined)return '';if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');return raw.trim()});if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const literal=q.replace(/[\\%_]/g,'\\$&');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:literal,mode:'insensitive' as const}},{sku:{contains:literal,mode:'insensitive' as const}},{category:{contains:literal,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
+ @Get('products/:id') async product(@Param('id') raw:string){const pid=validate(()=>id(raw));const row=await this.db.product.findUnique({where:{id:pid}});if(!row)throw new NotFoundException();return transport(row)}
  @Get('orders') async orders(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
   const q=validate(()=>{
    if(raw===undefined)return '';
@@ -126,6 +128,7 @@ class Pilot {
  }
  @Get('tasks') async tasks(@Req() r:Request,@Query('page') p?:string,@Query('q') q?:string,@Query('status') status?:string,@Query('owner_id') owner?:string){return transport(await this.db.task.findMany({where:this.taskWhere(r,q,status,owner),orderBy:{id:'desc'},...this.page(p)}))}
  @Get('tasks/calendar') async calendar(@Req() r:Request,@Query('month') raw?:string,@Query('page') p?:string,@Query('q') q?:string,@Query('status') status?:string,@Query('owner_id') owner?:string){const due=validate(()=>calendarMonth(raw));const where:Prisma.TaskWhereInput={AND:[this.taskWhere(r,q,status,owner),{due}]};const page=validate(()=>pageNumber(p,1,100000)),size=200;const [count,rows]=await this.db.$transaction([this.db.task.count({where}),this.db.task.findMany({where,orderBy:[{due:'asc'},{id:'asc'}],skip:(page-1)*size,take:size})],{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});return transport({month:raw,count,page,pageSize:size,rows})}
+ @Get('tasks/:id') async task(@Req() r:Request,@Param('id') raw:string){const tid=validate(()=>id(raw));const row=await this.db.task.findFirst({where:{id:tid,...taskReadScope(r.actor)}});if(!row)throw new NotFoundException();return transport(row)}
  @Get('clients/:id/360') async client360(@Req() r:Request,@Param('id') raw:string){
   const cid=validate(()=>id(raw));
   const scope=ownedObjectScope(r.actor);

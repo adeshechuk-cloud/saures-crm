@@ -11,6 +11,7 @@ from integration_keyring import _dpapi,check_path
 MAGIC=b'SAURES-LOCAL-SYNTHETIC-DEMO\x01'
 BOOTSTRAP='saures_local_bootstrap'
 BARE_SCHEMA_SHA256='4b07e8201fa05dc08c9cfa5a29539a2aeb9a61e315055c89096a7fb864879ae6'
+BUSINESS_SEED_SHA256='f41beb6d74b6714ee09fa36ff3c1d24236d8e4845946d70f4f4494275bab51b4'
 SCRIPT_NAMES=('initialize_guard.sql','schema.sql','core.sql','auth-dev/001_security_challenges.sql','auth-dev/002_rate_limits.sql','auth-dev/003_restore_fence.sql')
 
 
@@ -19,6 +20,18 @@ def fingerprint():
     for name in SCRIPT_NAMES:
         h.update(name.encode()+b'\0'+(NEXT/'migration'/name).read_bytes()+b'\0')
     return h.hexdigest()
+
+
+def business_seed_sql(token):
+    """Single transaction with ownership+freshness fence; never an import tool."""
+    if not isinstance(token,str) or not re.fullmatch('[0-9a-f]{64}',token):
+        raise GateError('Invalid owned DEMO fixture identity')
+    raw=(NEXT/'tools/demo-business-seed.sql').read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=BUSINESS_SEED_SHA256:
+        raise GateError('Synthetic business fixture differs from approved content')
+    return ("BEGIN ISOLATION LEVEL SERIALIZABLE;\nSET LOCAL lock_timeout='5s';\n"
+            "SET LOCAL statement_timeout='30s';\nSET LOCAL TIME ZONE 'UTC';\n"
+            "SET LOCAL saures.local_demo_seed_token='"+token+"';\n"+raw.decode('utf-8')+"\nCOMMIT;\n")
 
 
 def exclusive_port(port):
@@ -186,6 +199,10 @@ class OwnedCluster:
         env=win.clean_env(self.cfg['demo_password'],self.cfg['rate_key']);env['PILOT_USER_PASSWORD']=self.admin_password
         self.cmd('admin bootstrap',[tool('node'),str(NEXT/'dist/api/apps/api/src/bootstrap.js'),'1','admin'],env=env,timeout=30)
         self.admin_password=None
+        # Fresh confirmed owned DEMO only. Existing initialized clusters take the
+        # verify_sql branch and never execute seed again (even if now empty).
+        self.verify_sql()
+        self.sql(business_seed_sql(self.cfg['cluster_token']))
         self.sql(None,file=NEXT/'migration/verify_integrations.sql') # physical schema checks, no secrets/logs
         win.atomic_marker(self.directory,'initialized.json',ready_identity(self.directory))
 

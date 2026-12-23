@@ -62,6 +62,23 @@ class OwnedDemo(unittest.TestCase):
    with patch.object(cluster,'sql',side_effect=w.GateError('fixture failure')):
     with self.assertRaises(w.GateError):cluster.atomic_schema_import()
    self.assertEqual(list(p.glob('bootstrap-*.sql')),[])
+ def test_r29_fixture_requires_pinned_file_and_owned_token(self):
+  import hashlib
+  raw=(d.NEXT/'tools/demo-business-seed.sql').read_bytes()
+  self.assertEqual(hashlib.sha256(raw).hexdigest(),d.BUSINESS_SEED_SHA256)
+  text=d.business_seed_sql('a'*64)
+  self.assertTrue(text.startswith('BEGIN ISOLATION LEVEL SERIALIZABLE;'))
+  self.assertTrue(text.endswith('COMMIT;\n'))
+  self.assertIn("saures.local_demo_seed_token='"+'a'*64+"'",text)
+  with self.assertRaises(w.GateError):d.business_seed_sql("x'; DROP SCHEMA saures_pilot; --")
+  with patch.object(d,'BUSINESS_SEED_SHA256','0'*64):
+   with self.assertRaisesRegex(w.GateError,'fixture differs'):d.business_seed_sql('a'*64)
+ def test_existing_ready_owned_demo_does_not_invoke_bootstrap(self):
+  with tempfile.TemporaryDirectory() as raw,patch.object(d,'tool',side_effect=lambda n:str(pathlib.Path(raw)/(n+'.exe'))),patch.object(d,'exclusive_port'),patch.object(w,'command'),patch.object(d,'ready_identity',return_value={'ready':True}):
+   p=pathlib.Path(raw);d.secret_path(p).touch();d.ready_path(p).write_text(json.dumps({'ready':True}));c=d.OwnedCluster(p,None)
+   with patch.object(d,'load_secrets',return_value={}),patch.object(c,'start_postgres'),patch.object(c,'verify_sql') as verify,patch.object(c,'bootstrap') as bootstrap:
+    with c: pass
+    verify.assert_called_once();bootstrap.assert_not_called()
  def test_config_pins_detect_changed_file(self):
   with tempfile.TemporaryDirectory() as raw:
    p=pathlib.Path(raw);(p/'data').mkdir()
