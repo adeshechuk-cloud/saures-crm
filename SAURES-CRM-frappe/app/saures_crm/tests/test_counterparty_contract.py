@@ -26,18 +26,20 @@ class CounterpartyContract(unittest.TestCase):
         for i in range(len(args)):
             diff=list(args);diff[i]="different";self.assertNotEqual(h,intent_hash(*diff))
 
-    def test_pinned_native_conversion_envelope_normalizes_only_status(self):
+    def test_pinned_native_conversion_envelope_normalizes_status_and_probability_echo(self):
         ids={"counterparty":"cp-1","owner":"manager","organization":"org-1","contact":None}
         native={"__newDocument":True,"doctype":"CRM Deal","status":"Qualification"}
-        self.assertEqual(native_deal_patch(native,**ids),"Qualification")
-        self.assertEqual(native_deal_patch({"status":"Qualification"},**ids),"Qualification")
-        self.assertEqual(native_deal_patch(json.dumps({**native,"deal_owner":"manager","custom_saures_counterparty":"cp-1","organization":"org-1","contact":""}),**ids),"Qualification")
-        self.assertIsNone(native_deal_patch({"__newDocument":True,"doctype":"CRM Deal"},**ids))
+        self.assertEqual(native_deal_patch(native,**ids),("Qualification",None))
+        self.assertEqual(native_deal_patch({"status":"Qualification"},**ids),("Qualification",None))
+        self.assertEqual(native_deal_patch({**native,"probability":10},**ids),("Qualification",10))
+        self.assertEqual(native_deal_patch(json.dumps({**native,"deal_owner":"manager","custom_saures_counterparty":"cp-1","organization":"org-1","contact":""}),**ids),("Qualification",None))
+        self.assertEqual(native_deal_patch({"__newDocument":True,"doctype":"CRM Deal"},**ids),(None,None))
         for payload in ({**native,"__newDocument":False},{**native,"__newDocument":1},{**native,"doctype":"CRM Lead"},
                         {**native,"deal_owner":"other"},{**native,"custom_saures_counterparty":"other"},{**native,"organization":"other"},
                         {**native,"contact":"other"},{**native,"lead":"other"},{**native,"owner":"other"},
                         {**native,"name":"other"},{**native,"products":[]},{**native,"converted":1},{**native,"ignore_permissions":True},
-                        {**native,"status":""},'{"status":"Qualification","status":"Other"}',[] ):
+                        {**native,"status":""},{**native,"probability":True},{**native,"probability":float("nan")},
+                        {**native,"probability":101},{"probability":10},'{"status":"Qualification","status":"Other"}',[] ):
             with self.subTest(payload=payload):
                 with self.assertRaises(ValueError):
                     native_deal_patch(payload,**ids)

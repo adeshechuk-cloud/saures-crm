@@ -33,10 +33,12 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
     contact=existing_contact or cp.native_contact or None
     if contact: native_match("Contact",contact,cp)
     try:
-        requested_status=native_deal_patch(deal,counterparty=cp.name,owner=source.lead_owner,organization=cp.native_organization or None,contact=contact)
+        requested_status, probability_echo=native_deal_patch(deal,counterparty=cp.name,owner=source.lead_owner,organization=cp.native_organization or None,contact=contact)
     except ValueError as exc:
         frappe.throw(str(exc),frappe.ValidationError)
     status=valid_status("CRM Deal Status",requested_status) if requested_status is not None else _status("CRM Deal Status",("Open",))
+    if probability_echo is not None and probability_echo != (frappe.db.get_value("CRM Deal Status",status,"probability") or 0):
+        frappe.throw("Conversion status probability differs from configured stage",SauresConflict)
     signature=intent_hash(source.name,cp.name,source.lead_owner,status,contact,cp.native_organization or None)
     if frappe.db.exists(RECEIPT,source.name):
         receipt=frappe.get_doc(RECEIPT,source.name,for_update=True); receipt.check_permission("read")

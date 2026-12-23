@@ -1,6 +1,7 @@
 """Pure validation of canonical CP data; does not infer a person or legal identity."""
 from __future__ import annotations
 import re
+import math
 from hashlib import sha256
 import json
 
@@ -50,7 +51,7 @@ def native_deal_patch(deal, *, counterparty, owner, organization, contact):
     CRM v16.10.0 ConvertToDealModal resets deal.doc to __newDocument and
     doctype before adding the required status. Any prefilled identity field
     must agree with the server-resolved lead/counterparty, and is never copied.
-    Only the required business field status is returned. Additional configured
+    Only the requested status and native status-probability echo are returned. Additional configured
     required fields remain blocked until explicitly specified and validated.
     """
     def reject_duplicate_keys(pairs):
@@ -72,9 +73,9 @@ def native_deal_patch(deal, *, counterparty, owner, organization, contact):
         raise ValueError("Invalid conversion request")
     exact = {"deal_owner": owner, "custom_saures_counterparty": counterparty,
              "organization": organization, "contact": contact}
-    allowed = {"status", "doctype", "__newDocument", *exact}
+    allowed = {"status", "probability", "doctype", "__newDocument", *exact}
     if set(deal) - allowed:
-        raise ValueError("Only the target deal status can be selected in this guarded conversion")
+        raise ValueError("Unsupported guarded conversion field")
     if "doctype" in deal and deal["doctype"] != "CRM Deal":
         raise ValueError("Invalid conversion DocType")
     if "__newDocument" in deal and deal["__newDocument"] is not True:
@@ -87,6 +88,10 @@ def native_deal_patch(deal, *, counterparty, owner, organization, contact):
                 raise ValueError("Invalid conversion relation")
             if (value or None) != (expected or None):
                 raise ValueError("Conversion identity differs from authorized source")
+    if "probability" in deal:
+        value = deal["probability"]
+        if "status" not in deal or type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= 100:
+            raise ValueError("Invalid conversion status probability")
     if "status" not in deal:
-        return None
-    return clean(deal["status"], "status", mandatory=True)
+        return None, None
+    return clean(deal["status"], "status", mandatory=True), deal.get("probability")

@@ -43,7 +43,8 @@ class ConversionRetry(unittest.TestCase):
             raise error(message)
 
         frappe = SimpleNamespace(
-            db=SimpleNamespace(exists=lambda doctype, name: doctype == "Saures Lead Conversion"),
+            db=SimpleNamespace(exists=lambda doctype, name: doctype == "Saures Lead Conversion",
+                               get_value=lambda doctype, name, field: 10),
             get_doc=get_doc, get_roles=lambda user: ["Sales User"], throw=throw,
             ValidationError=ValueError, PermissionError=PermissionError,
         )
@@ -52,7 +53,8 @@ class ConversionRetry(unittest.TestCase):
             "LINK": "custom_saures_counterparty", "SauresConflict": Conflict,
             "site_gate": lambda write: "manager", "require_permission": lambda *args: None,
             "get_cp": lambda *args, **kwargs: self.cp,
-            "native_deal_patch": lambda *args, **kwargs: None,
+            "native_deal_patch": lambda *args, **kwargs: (None, None),
+            "valid_status": lambda *args: "Qualification",
             "_status": lambda *args: "Open", "intent_hash": lambda *args: "intent",
             "hmac": SimpleNamespace(compare_digest=lambda left, right: left == right),
         }
@@ -71,6 +73,13 @@ class ConversionRetry(unittest.TestCase):
         self.receipt.signature = "different"
         with self.assertRaisesRegex(Conflict, "Conversion request differs"):
             self.convert("lead-1", if_converted="Return Existing")
+
+    def test_native_probability_echo_must_match_configured_status(self):
+        self.convert.__globals__["native_deal_patch"] = lambda *args, **kwargs: ("Qualification", 11)
+        with self.assertRaisesRegex(Conflict, "Conversion status probability differs"):
+            self.convert("lead-1", if_converted="Return Existing")
+        self.convert.__globals__["native_deal_patch"] = lambda *args, **kwargs: ("Qualification", 10)
+        self.assertEqual(self.convert("lead-1", if_converted="Return Existing"), "deal-1")
 
 
 if __name__ == "__main__":
