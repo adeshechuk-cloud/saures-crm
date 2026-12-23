@@ -11,6 +11,8 @@ function fixture(){let state={lead:{id:1n,owner_id:2n,client_id:10n,pipeline:'cu
  const tx={
  $queryRaw:async(strings,...args)=>{const q=Prisma.sql(strings,...args),s=q.sql,a=q.values,e=s.includes('pilot_lead_')?'lead':'deal',ss=e==='lead'?leadStages:dealStages;calls.push({sql:s,args:a});
   if(/SELECT current_database/.test(s))return[{ok:true}];if(/FROM pilot_sessions .*FOR SHARE/s.test(s))return[{digest:a[0]}];if(/FROM pilot_auth_factors/.test(s)||/FROM (pilot_credentials|users).*FOR UPDATE/s.test(s))return[{}];
+  if(/SELECT entity FROM saures_pilot\.pilot_custom_field_fences WHERE entity=\? FOR SHARE/.test(s)){assert.ok(['lead','deal'].includes(a[0]));return [{entity:a[0]}]}
+  if(/SELECT .*FROM saures_pilot\.pilot_custom_field_definitions WHERE entity=/s.test(s)){assert.ok(['lead','deal'].includes(a[0]));return []}
   if(/SELECT s\.\* FROM .* r JOIN .* s ON s.id=r.pipeline_stage_id WHERE r.id=/.test(s)){const row=state[e];return row?.id===a[0]?ss.filter(x=>x.id===row.pipeline_stage_id):[]}
   if(/SELECT pipeline_key FROM .*_pipeline_stages WHERE id=/.test(s))return ss.filter(x=>x.id===a[0]).map(x=>({pipeline_key:x.pipeline_key}));
   if(/SELECT \* FROM .*_pipelines WHERE pipeline_key=/.test(s))return pipelines.filter(x=>x.pipeline_key===a[0]);

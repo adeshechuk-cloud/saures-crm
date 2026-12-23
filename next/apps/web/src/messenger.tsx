@@ -6,6 +6,7 @@ import './messenger.css';
 type Requester=<T>(path:string,token?:string,method?:string,body?:unknown,signal?:AbortSignal)=>Promise<T>;
 type Channel='telegram'|'max';
 type Identity={id:string;channel:Channel;client_id:string;owner_id:string;account_alias:string;chat_alias:string;received_at:string;task_id:string};
+type InitialTarget={client_id:string;channel:Channel};
 type Row=Identity&{preview:string;client_name:string|null;client_kind:string|null;owner_name:string|null;task_status:string|null};
 type ChatPage={rows:Row[];page:number;pageSize:50;hasMore:boolean};
 type RecordRow=Record<string,string|null>;
@@ -28,7 +29,7 @@ function readContext(v:unknown,id:string):Context{
  if(!record(c.client)||c.client.id!==id||c.client.merged_into!==null||![c.leads,c.deals,c.tasks].every(rows=>Array.isArray(rows)&&rows.length<=50&&rows.every(row=>record(row)&&row.client_id===id&&validId(row.id)))||c.limit!==50)throw new Error('Связи клиента не подтверждены');
  return c;
 }
-export function Messenger({request,token,onBack,fixedChannel,onGuardChange,onOpenClient,onOpenSales,onEditTask}:{request:Requester;token:string;onBack:()=>void;fixedChannel?:Channel;onGuardChange:EditorGuardChange;onOpenClient?:(id:string)=>void;onOpenSales?:(tab:'leads'|'deals',id:string)=>void;onEditTask?:(row:RecordRow)=>void}){
+export function Messenger({request,token,onBack,fixedChannel,onGuardChange,onOpenClient,onOpenSales,onEditTask,initialMessageId=null,initialClientId=null,onReturnClient}:{request:Requester;token:string;onBack:()=>void;fixedChannel?:Channel;onGuardChange:EditorGuardChange;onOpenClient?:(id:string)=>void;onOpenSales?:(tab:'leads'|'deals',id:string)=>void;onEditTask?:(row:RecordRow)=>void;initialMessageId?:string|null;initialClientId?:string|null;onReturnClient?:(id:string)=>void}){
  const[rows,setRows]=useState<Row[]>([]),[page,setPage]=useState(1),[hasMore,setHasMore]=useState(false),[channel,setChannel]=useState<Channel|''>(fixedChannel??''),[query,setQuery]=useState(''),[search,setSearch]=useState(''),[detail,setDetail]=useState<Detail|null>(null),[draft,setDraft]=useState<Draft>(emptyDraft),[baseline,setBaseline]=useState<Draft>(emptyDraft),[error,setError]=useState(''),[listError,setListError]=useState(''),[busy,setBusy]=useState(false),[loadingDetail,setLoadingDetail]=useState(false),[loading,setLoading]=useState(true),[notice,setNotice]=useState(''),[needsReload,setNeedsReload]=useState(false),[context,setContext]=useState<Context|null>(null),[contextError,setContextError]=useState('');
  const detailRequest=useRef<AbortController>(),mutation=useRef<symbol|null>(null),lock=useRef(false),reloadLock=useRef(false),prepLock=useRef(false),reviewLock=useRef(false),dirty=!sameDraft(draft,baseline);
  const confirmExit=useEditorGuard(!!detail&&(dirty||needsReload),busy,onGuardChange,needsReload);
@@ -36,11 +37,12 @@ export function Messenger({request,token,onBack,fixedChannel,onGuardChange,onOpe
  useEffect(()=>{const a=new AbortController();clearDetail();setRows([]);setHasMore(false);setLoading(true);setListError('');request<ChatPage>('messenger/chats?page='+page+'&channel='+encodeURIComponent(channel)+'&q='+encodeURIComponent(query),token,'GET',undefined,a.signal).then(r=>{if(!a.signal.aborted){if(!Array.isArray(r?.rows)||r.page!==page||r.pageSize!==50||typeof r.hasMore!=='boolean'||r.rows.length>50||!r.rows.every(row=>identity(row)&&(!channel||row.channel===channel)&&typeof row.preview==='string'&&[row.client_name,row.client_kind,row.owner_name,row.task_status].every(x=>x===null||typeof x==='string'))||new Set(r.rows.map(chatKey)).size!==r.rows.length||new Set(r.rows.map(row=>row.id)).size!==r.rows.length)throw new Error('Не удалось проверить список чатов');setRows(r.rows);setHasMore(r.hasMore)}}).catch(e=>{if(!a.signal.aborted)setListError((e as Error).message)}).finally(()=>{if(!a.signal.aborted)setLoading(false)});return()=>{a.abort();detailRequest.current?.abort()}},[page,channel,query,token,request,clearDetail]);
  const contextId=detail?.message.client_id;
  useEffect(()=>{if(!contextId)return;const a=new AbortController();setContext(null);setContextError('');request<unknown>('clients/'+encodeURIComponent(contextId)+'/360',token,'GET',undefined,a.signal).then(r=>{if(!a.signal.aborted)setContext(readContext(r,contextId))}).catch(()=>{if(!a.signal.aborted)setContextError('Карточка клиента или связанные записи недоступны')});return()=>a.abort()},[contextId,detail?.message.id,token,request]);
- const loadMessage=useCallback(async(id:string,expected:Identity)=>{clearDetail();const a=new AbortController();detailRequest.current=a;setLoadingDetail(true);try{
+ const loadMessage=useCallback(async(id:string,expected:Identity|InitialTarget)=>{clearDetail();const a=new AbortController();detailRequest.current=a;setLoadingDetail(true);try{
   const d=await request<Detail>('messenger/messages/'+encodeURIComponent(id),token,'GET',undefined,a.signal);if(a.signal.aborted)return;
-  if(!identity(d?.message)||d.message.id!==id||!sameChat(d.message,expected)||(fixedChannel&&d.message.channel!==fixedChannel))throw new Error('Сообщение не соответствует выбранному диалогу. Откройте его заново.');
+  if(!identity(d?.message)||d.message.id!==id||d.message.client_id!==expected.client_id||d.message.channel!==expected.channel||('chat_alias'in expected&&!sameChat(d.message,expected))||(fixedChannel&&d.message.channel!==fixedChannel))throw new Error('Сообщение не соответствует выбранному диалогу. Откройте его заново.');
   const next=d.draft??{revision:'0',body:d.proposal.body};if(!isDraft(next)||(d.draft&&(!positiveRevision(next.revision)||next.message_id!==id)))throw new Error('Не удалось получить исходную ревизию черновика.');setDetail(d);setDraft(next);setBaseline(next);
  }catch(e){if(!a.signal.aborted)setError((e as Error).message)}finally{if(!a.signal.aborted)setLoadingDetail(false)}},[clearDetail,request,token,fixedChannel]);
+ useEffect(()=>{if(fixedChannel&&validId(initialMessageId)&&validId(initialClientId))void loadMessage(initialMessageId,{client_id:initialClientId,channel:fixedChannel})},[fixedChannel,initialMessageId,initialClientId,loadMessage]);
  function open(id:string,expected:Identity){if(lock.current||!confirmExit())return;void loadMessage(id,expected)}
  function changePage(next:number){if(lock.current||next===page||!confirmExit())return;clearDetail();setPage(next)}
  function changeChannel(next:Channel|''){if(lock.current||next===channel||!confirmExit())return;clearDetail();setChannel(next);setPage(1)}
@@ -68,7 +70,7 @@ export function Messenger({request,token,onBack,fixedChannel,onGuardChange,onOpe
  const selected=detail?rows.find(row=>sameChat(row,detail.message)):undefined;
  const clientContext=context?.client.id===contextId?context:null;
  return <main className="messenger-workspace">
-  <header className="messenger-heading"><div><h1>{fixedChannel?channelName(fixedChannel):'Мессенджеры'}</h1><p>Входящие чаты · внешнее подключение отключено. Ответы не отправляются.</p></div><button onClick={onBack}>Назад</button></header>
+  <header className="messenger-heading"><div><h1>{fixedChannel?channelName(fixedChannel):'Мессенджеры'}</h1><p>Входящие чаты · внешнее подключение отключено. Ответы не отправляются.</p></div><button onClick={onBack}>Назад</button>{initialClientId&&onReturnClient&&<button type="button" disabled={busy} onClick={()=>onReturnClient(initialClientId)}>К карточке клиента</button>}</header>
   <div className="messenger-panels">
    <section className="messenger-pane messenger-list" aria-label="Чаты">
     <h2>Чаты</h2>

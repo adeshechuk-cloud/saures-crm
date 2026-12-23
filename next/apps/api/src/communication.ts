@@ -1,6 +1,7 @@
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,Post,Query,Req,StreamableFile,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database} from './db';
+import {searchQuery,searchId} from './search-query';
 import {AuthGuard,Request} from './auth';
 import {verifyWriteActor} from './domain-authority';
 import {legacyPipelineStage,recordPipelineHistory} from './pipelines';
@@ -19,7 +20,17 @@ function recognitionConflict(){return new ConflictException({statusCode:409,code
 @Controller('api/pilot/communication') @UseGuards(AuthGuard)
 export class CommunicationController{
  constructor(private db:Database){}
- @Get('calls') async list(@Req() r:Request,@Query('page') p?:string){staff(r);return transport(await this.db.call.findMany({where:r.actor.role==='admin'?{}:{owner_id:r.actor.id},select:{id:true,client_id:true,owner_id:true,direction:true,outcome:true,occurred:true,duration:true,status:true,revision:true,provider:true},orderBy:{id:'desc'},skip:val(()=>(pageNumber(p,1,100000)-1)*50),take:50}))}
+ @Get('calls') async list(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
+  staff(r);const skip=val(()=>(pageNumber(p,1,100000)-1)*50),q=val(()=>searchQuery(raw));
+  if(!q)return transport(await this.db.call.findMany({where:ownedObjectScope(r.actor),select:{id:true,client_id:true,owner_id:true,direction:true,outcome:true,occurred:true,duration:true,status:true,revision:true,provider:true},orderBy:[{occurred:'desc'},{id:'desc'}],skip,take:50}));
+  const all=r.actor.role==='admin',cid=searchId(q);
+  return transport(await this.db.$queryRaw`
+   SELECT a.id,a.client_id,a.owner_id,a.direction,a.outcome,a.occurred,a.duration,a.status,a.revision,a.provider
+   FROM saures_pilot.calls a LEFT JOIN saures_pilot.clients c ON c.id=a.client_id AND c.merged_into IS NULL AND (${all} OR c.owner_id=${r.actor.id})
+   WHERE (${all} OR a.owner_id=${r.actor.id})
+    AND (a.id=${cid} OR strpos(lower(COALESCE(c.name,'')),lower(${q}))>0 OR strpos(lower(a.direction),lower(${q}))>0 OR strpos(lower(a.outcome),lower(${q}))>0 OR strpos(lower(a.status),lower(${q}))>0)
+   ORDER BY a.occurred DESC,a.id DESC OFFSET ${skip} LIMIT 50`);
+ }
  @Get('calls/:id') async detail(@Req() r:Request,@Param('id') raw:string){
   staff(r);
   const i=val(()=>id(raw));

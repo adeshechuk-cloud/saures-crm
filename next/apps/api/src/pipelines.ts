@@ -1,6 +1,7 @@
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database,requireDemo} from './db';
+import {searchQuery} from './search-query';
 import {AuthGuard,Request} from './auth';
 import {verifyWriteActor} from './domain-authority';
 import {id,stages,terminal,transport,txt} from '../../../packages/core';
@@ -113,7 +114,7 @@ export class PipelinesController{
   });
  }
  @Get(':entity/board') async board(@Req() r:Request,@Param('entity') raw:unknown,@Query('pipeline') rawKey:unknown,@Query('pipeline_stage_id') rawStage?:string,@Query('q') rawQ?:string,@Query('page') rawPage?:string){
-  reader(r);const e=pipelineEntity(raw),key=bad(()=>pipelineKey(rawKey)),selected=rawStage===undefined?null:bad(()=>id(rawStage)),q=bad(()=>txt(rawQ??'',100,false)),page=bad(()=>pageNumber(rawPage,1,100000)),owner=r.actor.id,all=r.actor.role==='admin',scope=Prisma.sql`(${all} OR r.owner_id=${owner})`,qid=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
+  reader(r);const e=pipelineEntity(raw),key=bad(()=>pipelineKey(rawKey)),selected=rawStage===undefined?null:bad(()=>id(rawStage)),q=bad(()=>searchQuery(rawQ,100,2000)),page=bad(()=>pageNumber(rawPage,1,100000)),owner=r.actor.id,all=r.actor.role==='admin',scope=Prisma.sql`(${all} OR r.owner_id=${owner})`,qid=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
   return transaction(this.db,r,false,async t=>{
    const p=await pipelineRow(t,e,key);if(!p)throw new NotFoundException();if(selected!==null){const [s]=await t.$queryRaw<PipelineStage[]>`SELECT * FROM ${tables(e).s} WHERE id=${selected} AND pipeline_key=${key}`;if(!s)throw new NotFoundException()}
    const search=q?(e==='lead'?Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(r.source),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0)`:Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0)`):Prisma.sql`true`;

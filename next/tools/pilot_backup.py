@@ -33,18 +33,21 @@ def key(passphrase, salt):
     validate_passphrase(passphrase)
     return hashlib.pbkdf2_hmac('sha256',passphrase.encode('utf-8'),salt,ROUNDS,32)
 
-def seal(dump, passphrase):
+def seal(dump, passphrase, *, revision=None):
     if not dump.startswith(b'PGDMP') or not 5 < len(dump) <= MAX_DUMP:
         raise BackupError('Invalid or oversized PostgreSQL custom archive')
     salt,nonce=secrets.token_bytes(16),secrets.token_bytes(12)
-    header=MAGIC+schema_id()+salt+nonce
+    revision=schema_id() if revision is None else revision
+    if not isinstance(revision,bytes) or len(revision)!=32:raise BackupError('Invalid backup schema revision')
+    header=MAGIC+revision+salt+nonce
     return header+AESGCM(key(passphrase,salt)).encrypt(nonce,dump,header)
 
-def unseal(blob, passphrase):
+def unseal(blob, passphrase, *, revision=None):
     if not HEADER_SIZE+16+5 < len(blob) <= HEADER_SIZE+16+MAX_DUMP or not blob.startswith(MAGIC):
         raise BackupError('Invalid or oversized encrypted pilot backup')
     header=blob[:HEADER_SIZE];off=len(MAGIC)
-    if header[off:off+32]!=schema_id():raise BackupError('Backup belongs to a different source schema revision')
+    revision=schema_id() if revision is None else revision
+    if not isinstance(revision,bytes) or len(revision)!=32 or header[off:off+32]!=revision:raise BackupError('Backup belongs to a different source schema revision')
     salt=header[off+32:off+48];nonce=header[-12:]
     try:dump=AESGCM(key(passphrase,salt)).decrypt(nonce,blob[HEADER_SIZE:],header)
     except InvalidTag:raise BackupError('Backup authentication failed (password or file)') from None
@@ -108,16 +111,18 @@ def require_database(env,fresh):
     if not fresh and psql(['-At','-c',TABLES_SQL],env)!=expected_tables():raise BackupError('Live table inventory differs from this pilot revision')
     check_versions(env)
 
-def validation_sql():
+def validation_sql(*, inventory=None, session_tables=SESSION_TABLES):
     """Use existing checks inside restore's single psql transaction, not a nested BEGIN/COMMIT."""
     lines=(NEXT/'migration/verify_integrations.sql').read_text(encoding='utf-8').splitlines()
     begin='BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;'
     if lines.count(begin)!=1 or lines.count('COMMIT;')!=1:raise BackupError('Unexpected validation script structure')
     body='\n'.join(line for line in lines if line not in (begin,'COMMIT;'))+'\n'
-    inventory=expected_tables()
+    inventory=expected_tables() if inventory is None else inventory
+    if not re.fullmatch(r'[a-z0-9_]+(?:,[a-z0-9_]+)*',inventory):raise BackupError('Invalid expected table inventory')
     body+=f"DO $$ BEGIN IF ({TABLES_SQL.rstrip(';')}) IS DISTINCT FROM '{inventory}' THEN RAISE EXCEPTION 'Restored table inventory differs'; END IF; END $$;\n"
     # Session data was excluded on dump; fail atomically if any unexpectedly exist.
-    for name in SESSION_TABLES:
+    for name in session_tables:
+        if not re.fullmatch(r'[a-z0-9_]+',name):raise BackupError('Invalid expected session table')
         body+=f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM saures_pilot.{name}) THEN RAISE EXCEPTION 'Restored sessions must be empty'; END IF; END $$;\n"
     return body
 

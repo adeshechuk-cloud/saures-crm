@@ -30,6 +30,7 @@ import {Prisma} from '@prisma/client';
 import {pageNumber,decimal,Summary} from '../../../packages/contracts';
 import {allowed,clientInput,clientExpectedInput,productInput,productExpectedInput,taskInput,taskExpectedInput,orderInput,orderHash,priceLine,totalPrice,id,transport,choice,obj,orderStatus,ownedObjectScope,taskReadScope,taskStatus,taskClientUnchanged,calendarMonth} from '../../../packages/core';
 import {Database,requireDemo} from './db';
+import {searchQuery} from './search-query';
 import {AuthController,AuthGuard,SecurityController,Request} from './auth';
 import {verifyWriteActor} from './domain-authority';
 import {canReadOrderDelivery, orderListFields, orderLineFields} from './order-access';
@@ -55,11 +56,7 @@ class Pilot {
  @Get('clients') async clients(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string,@Query('scope') clientScope?:string){
   if(clientScope!==undefined&&clientScope!=='companies')throw new BadRequestException('Некорректный фильтр клиентов');
   const companiesOnly=clientScope==='companies';
-  const q=validate(()=>{
-   if(raw===undefined)return '';
-   if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');
-   return raw.trim();
-  });
+  const q=validate(()=>searchQuery(raw));
   const digits=q.replace(/[^0-9]/g,'');
   // The SQLite register treats Russian trunk prefix 8 as country code 7.
   const alternate=/^[78][0-9]{10}$/.test(digits)?(digits[0]==='7'?'8':'7')+digits.slice(1):digits;
@@ -89,14 +86,10 @@ class Pilot {
    where:{merged_into:null,...scope,...(companiesOnly?{kind:{in:['Организация','ИП']}}:{}),...(filters.length?{OR:filters}:{})},orderBy:{id:'asc'},skip,take,
   }));
  }
- @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>{if(raw===undefined)return '';if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');return raw.trim()});if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const literal=q.replace(/[\\%_]/g,'\\$&');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:literal,mode:'insensitive' as const}},{sku:{contains:literal,mode:'insensitive' as const}},{category:{contains:literal,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
+ @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>searchQuery(raw));if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const literal=q.replace(/[\\%_]/g,'\\$&');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:literal,mode:'insensitive' as const}},{sku:{contains:literal,mode:'insensitive' as const}},{category:{contains:literal,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
  @Get('products/:id') async product(@Param('id') raw:string){const pid=validate(()=>id(raw));const row=await this.db.product.findUnique({where:{id:pid}});if(!row)throw new NotFoundException();return transport(row)}
  @Get('orders') async orders(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string){
-  const q=validate(()=>{
-   if(raw===undefined)return '';
-   if(typeof raw!=='string'||raw.length>100)throw Error('Некорректный поиск');
-   return raw.trim();
-  });
+  const q=validate(()=>searchQuery(raw));
   const {skip,take}=this.page(p);
   const scope=ownedObjectScope(r.actor);
   const number=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
@@ -149,11 +142,11 @@ class Pilot {
     devices:await tx.serviceDevice.findMany({where:{client_id:cid},...latest}),
     tickets:await tx.serviceTicket.findMany({where:owned,...latest}),
    }:{};
-   const calls=staff?await tx.call.findMany({where:owned,...latest,
+   const calls=staff?await tx.call.findMany({where:owned,orderBy:[{occurred:'desc'},{id:'desc'}],take:50,
     select:{id:true,occurred:true,direction:true,outcome:true,status:true}}):[];
-   const mail=staff?await tx.mailMessage.findMany({where:owned,...latest,
+   const mail=staff?await tx.mailMessage.findMany({where:owned,orderBy:[{received_at:'desc'},{id:'desc'}],take:50,
     select:{id:true,subject:true,received_at:true,task_id:true}}):[];
-   const messenger=staff?await tx.messengerMessage.findMany({where:owned,...latest,
+   const messenger=staff?await tx.messengerMessage.findMany({where:owned,orderBy:[{received_at:'desc'},{id:'desc'}],take:50,
     select:{id:true,channel:true,received_at:true,task_id:true}}):[];
    const commercial=staff?{
     quotes:await tx.quote.findMany({where:{deal_id:{in:deals.map(d=>d.id)}},...latest,

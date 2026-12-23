@@ -3,6 +3,7 @@ import {Prisma,type Lead,type Deal} from '@prisma/client';
 import {pageNumber} from '../../../packages/contracts';
 import {allowed,id,obj,txt,choice,pipelines,stages,leadInput,leadEditInput,leadExpectedInput,dealInput,dealExpectedInput,quoteInput,discountLine,quoteStatus,totalPrice,terminal,transport,ownedObjectScope} from '../../../packages/core';
 import {Database} from './db';
+import {searchQuery} from './search-query';
 import {AuthGuard,Request} from './auth';
 import {verifyWriteActor} from './domain-authority';
 import {editSnapshot,editConflict,editSerializationConflict,EditConflictCode} from './edit-snapshot';
@@ -14,7 +15,7 @@ const today=()=>now().slice(0,10);
 function val<T>(f:()=>T):T{try{return f()}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Некорректные данные')}}
 function pipelineFilter(raw:unknown){return raw===undefined?undefined:val(()=>choice(raw,pipelines))}
 const leadStatuses=['Новый','Квалифицирован','Конвертирован','Отклонён'];
-function searchFilter(raw:unknown){return val(()=>txt(raw??'',100,false))}
+function searchFilter(raw:unknown){return val(()=>searchQuery(raw,100,2000))}
 function searchId(q:string){return /^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null}
 function conversionConflict(){return new ConflictException({statusCode:409,code:'LEAD_CONVERSION_CONFLICT',message:'Состояние конвертации изменилось. Обновите карточку лида.'})}
 function stagedObject(v:unknown){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Некорректные данные');const {pipeline_stage_id,...base}=v as Record<string,unknown>;return {base,stageId:Object.hasOwn(v,'pipeline_stage_id')?id(pipeline_stage_id):undefined}}
