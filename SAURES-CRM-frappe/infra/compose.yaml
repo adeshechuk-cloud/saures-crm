@@ -1,0 +1,115 @@
+x-app: &app
+  image: ${SAURES_APP_IMAGE:?locked extension image required}
+  pull_policy: never
+  platform: linux/amd64
+  restart: 'no'
+  labels:
+    com.saures.frappetest.owner: ${SAURES_OWNER:?owner token required}
+  networks: [local]
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+  environment:
+    DB_HOST: db
+    DB_PORT: '3306'
+    REDIS_CACHE: redis-cache:6379
+    REDIS_QUEUE: redis-queue:6379
+    SOCKETIO_PORT: '9000'
+    SAURES_OWNER: ${SAURES_OWNER:?owner token required}
+
+services:
+  secret-init:
+    <<: *app
+    profiles: [ops]
+    user: '0:0'
+    entrypoint: [/home/frappe/frappe-bench/env/bin/python, /opt/saures/ops.py]
+    command: [secret-init]
+    volumes:
+      - db-secret:/run/saures-secret
+  db:
+    image: ${SAURES_DB_IMAGE:?locked MariaDB image required}
+    pull_policy: never
+    platform: linux/amd64
+    restart: 'no'
+    labels:
+      com.saures.frappetest.owner: ${SAURES_OWNER:?owner token required}
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci', '--skip-character-set-client-handshake', '--innodb-snapshot-isolation=OFF']
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/saures-secret/db-root
+    volumes:
+      - db-data:/var/lib/mysql
+      - db-secret:/run/saures-secret:ro
+    networks: [local]
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+  redis-cache:
+    image: ${SAURES_REDIS_IMAGE:?locked Redis image required}
+    pull_policy: never
+    platform: linux/amd64
+    restart: 'no'
+    labels:
+      com.saures.frappetest.owner: ${SAURES_OWNER:?owner token required}
+    networks: [local]
+  redis-queue:
+    image: ${SAURES_REDIS_IMAGE:?locked Redis image required}
+    pull_policy: never
+    platform: linux/amd64
+    restart: 'no'
+    labels:
+      com.saures.frappetest.owner: ${SAURES_OWNER:?owner token required}
+    networks: [local]
+    volumes:
+      - redis-queue:/data
+  ops:
+    <<: *app
+    profiles: [ops]
+    entrypoint: [/home/frappe/frappe-bench/env/bin/python, /opt/saures/ops.py]
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - logs:/home/frappe/frappe-bench/logs
+      - db-secret:/run/saures-secret:ro
+  backend:
+    <<: *app
+  websocket:
+    <<: *app
+    command: ['node', '/home/frappe/frappe-bench/apps/frappe/socketio.js']
+  frontend:
+    <<: *app
+    command: ['nginx-entrypoint.sh']
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      NGINX_LISTEN_PORT: '8080'
+      FRAPPE_SITE_NAME_HEADER: saures-test.localhost
+      TRUST_UPSTREAM_FORWARDED_PROTO: 'off'
+      UPSTREAM_REAL_IP_ADDRESS: '127.0.0.1'
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: 'off'
+      PROXY_READ_TIMEOUT: '120'
+      CLIENT_MAX_BODY_SIZE: 50m
+    depends_on: [backend, websocket]
+    ports: ['127.0.0.1:18800:8080']
+  # Scheduler and workers intentionally NOT started in the unqualified
+  # synthetic contour. Native queues/async functionality remain unqualified.
+
+volumes:
+  sites:
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+  logs:
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+  db-data:
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+  db-secret:
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+  redis-queue:
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+
+networks:
+  local:
+    driver: bridge
+    internal: true
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}

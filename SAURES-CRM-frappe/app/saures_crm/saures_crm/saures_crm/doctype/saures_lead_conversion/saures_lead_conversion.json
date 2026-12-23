@@ -1,0 +1,79 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Lead Conversion",
+  "module": "SAURES CRM",
+  "autoname": "field:lead",
+  "engine": "InnoDB",
+  "field_order": [
+    "lead",
+    "deal",
+    "counterparty",
+    "signature",
+    "lead_owner"
+  ],
+  "fields": [
+    {
+      "fieldname": "lead",
+      "label": "Lead",
+      "fieldtype": "Link",
+      "options": "CRM Lead",
+      "reqd": 1,
+      "unique": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "deal",
+      "label": "Deal",
+      "fieldtype": "Link",
+      "options": "CRM Deal",
+      "reqd": 1,
+      "unique": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "counterparty",
+      "label": "Counterparty",
+      "fieldtype": "Link",
+      "options": "Saures Counterparty",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "signature",
+      "label": "Request digest",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "read_only": 1
+    },
+    {
+      "fieldname": "lead_owner",
+      "label": "Lead owner",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1,
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "create": 1
+    },
+    {
+      "role": "Sales Manager",
+      "read": 1,
+      "create": 1
+    },
+    {
+      "role": "Sales User",
+      "read": 1,
+      "create": 1
+    }
+  ],
+  "track_changes": 1,
+  "allow_rename": 0,
+  "allow_import": 0,
+  "sort_field": "modified",
+  "sort_order": "DESC"
+}

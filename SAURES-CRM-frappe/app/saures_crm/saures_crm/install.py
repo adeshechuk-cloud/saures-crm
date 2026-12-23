@@ -1,0 +1,13 @@
+"""Bench lifecycle hooks. No data downloads, background jobs or seeding."""
+from saures_crm.catalog_import.install import ensure_schema
+from saures_crm.counterparty.install import ensure_links
+
+
+def after_install():
+    ensure_schema(); ensure_links()
+    from saures_crm.ui_setup import configure_ui
+    configure_ui()
+
+
+def after_migrate():
+    ensure_schema(); ensure_links()

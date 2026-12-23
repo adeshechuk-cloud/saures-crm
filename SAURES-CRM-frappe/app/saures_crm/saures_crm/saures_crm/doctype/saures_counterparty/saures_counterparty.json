@@ -1,0 +1,122 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Counterparty",
+  "module": "SAURES CRM",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "field_order": [
+    "display_name",
+    "kind",
+    "legal_name",
+    "inn",
+    "kpp",
+    "ogrn",
+    "city",
+    "phone",
+    "email",
+    "native_organization",
+    "native_contact"
+  ],
+  "fields": [
+    {
+      "fieldname": "display_name",
+      "label": "Наименование",
+      "fieldtype": "Data",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "kind",
+      "label": "Тип",
+      "fieldtype": "Select",
+      "options": "Физлицо\nИП\nОрганизация",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "legal_name",
+      "label": "Юридическое наименование",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "inn",
+      "label": "ИНН",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "kpp",
+      "label": "КПП",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "ogrn",
+      "label": "ОГРН / ОГРНИП",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "city",
+      "label": "Город",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "phone",
+      "label": "Телефон",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "email",
+      "label": "Email",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "native_organization",
+      "label": "Связанная CRM Organization",
+      "fieldtype": "Link",
+      "options": "CRM Organization",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "native_contact",
+      "label": "Связанный Contact",
+      "fieldtype": "Link",
+      "options": "Contact",
+      "read_only": 1,
+      "no_copy": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "create": 1,
+      "write": 1,
+      "select": 1
+    },
+    {
+      "role": "Sales Manager",
+      "read": 1,
+      "create": 1,
+      "write": 1,
+      "select": 1
+    },
+    {
+      "role": "Sales User",
+      "read": 1,
+      "create": 1,
+      "write": 1,
+      "select": 1
+    },
+    {
+      "role": "SAURES Viewer",
+      "read": 1,
+      "select": 1
+    }
+  ],
+  "track_changes": 1,
+  "allow_rename": 0,
+  "allow_import": 0,
+  "sort_field": "modified",
+  "sort_order": "DESC",
+  "title_field": "display_name"
+}

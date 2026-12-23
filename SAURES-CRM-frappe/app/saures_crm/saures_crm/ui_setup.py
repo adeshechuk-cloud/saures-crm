@@ -1,0 +1,86 @@
+"""One-time native CRM UI settings on the authorized synthetic site.
+
+No upstream source replacement. Existing standard Help/About items, sections,
+fields and customized settings remain intact. Role permissions stay server-side.
+"""
+
+import json
+from copy import deepcopy
+
+FIELD = "custom_saures_counterparty"
+MENU = (("/saures", "Контрагенты", "users"), ("/desk/crm-product", "Каталог товаров", "package"))
+MARKER = "saures_crm_ui_v1"
+
+
+def append_counterparty_section(layout, layout_type):
+    """Preserve pinned layout structure; append exactly one app-owned section.
+
+    CRM v16.10.0 stores flat sections (Side Panel) or tabs/sections (Data
+    Fields), with column fields saved as names. Never rewrite a whole layout.
+    """
+    if not isinstance(layout, list) or not layout or not all(isinstance(item, dict) for item in layout):
+        raise ValueError("Unsupported CRM Fields Layout")
+    result = deepcopy(layout)
+    has_tabs = any("sections" in item for item in result)
+    if has_tabs and (layout_type == "Side Panel" or not all(isinstance(item.get("sections"), list) for item in result)):
+        raise ValueError("Unexpected native CRM tabs layout")
+    sections = [section for tab in result for section in tab["sections"]] if has_tabs else result
+    if not all(isinstance(section, dict) for section in sections):
+        raise ValueError("Unexpected section format")
+    for section in sections:
+        for column in section.get("columns") or []:
+            for field in column.get("fields") or []:
+                if (field.get("fieldname") or field.get("name") if isinstance(field, dict) else field) == FIELD:
+                    return result, False
+    if any(section.get("name") == "saures_counterparty_section" for section in sections):
+        raise ValueError("Conflicting SAURES layout section")
+    new_section = {"name": "saures_counterparty_section", "label": "Контрагент", "opened": True,
+                   "columns": [{"name": "saures_counterparty_column", "fields": [FIELD]}]}
+    target = result[0]["sections"] if has_tabs else result
+    # Keep the protected contact section first on deals as native UI expects.
+    index = 1 if target and target[0].get("name") == "contacts_section" else 0
+    target.insert(index, new_section)
+    return result, True
+
+
+def configure_ui():
+    """Installer hook (not whitelisted); do not change preferences on migrations."""
+    import frappe
+
+    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
+        raise RuntimeError("SAURES UI setup is restricted to the explicit synthetic site")
+    if str(frappe.db.get_default(MARKER)) == "1":
+        return
+    settings = frappe.get_single("FCRM Settings")
+    changed = False
+    if not settings.brand_name or settings.brand_name == "Frappe CRM":
+        settings.brand_name = "SAURES CRM"
+        changed = True
+    if not settings.brand_logo:
+        settings.brand_logo = "/assets/saures_crm/images/saures-square.webp"
+        changed = True
+    for route, label, icon in MENU:
+        if not any(row.route == route for row in settings.dropdown_items):
+            settings.append("dropdown_items", {"type": "Route", "label": label, "route": route,
+                "icon": icon, "open_in_new_window": 0, "hidden": 0, "is_standard": 0})
+            changed = True
+    if changed:
+        settings.save()
+    for doctype in ("CRM Lead", "CRM Deal"):
+        if not frappe.get_meta(doctype).get_field(FIELD):
+            raise RuntimeError(f"Missing canonical counterparty link: {doctype}.{FIELD}")
+        for layout_type in ("Quick Entry", "Side Panel", "Data Fields"):
+            name = frappe.db.exists("CRM Fields Layout", {"dt": doctype, "type": layout_type})
+            if not name:
+                raise RuntimeError(f"Missing native layout: {doctype}/{layout_type}")
+            doc = frappe.get_doc("CRM Fields Layout", name)
+            layout, layout_changed = append_counterparty_section(json.loads(doc.layout), layout_type)
+            if layout_changed:
+                doc.layout = json.dumps(layout, ensure_ascii=False)
+                doc.save()
+    # Site language, not user preference. The Russian upstream catalog is incomplete.
+    system = frappe.get_single("System Settings")
+    if system.language == "en" and frappe.db.exists("Language", "ru"):
+        system.language = "ru"
+        system.save()
+    frappe.db.set_default(MARKER, "1")

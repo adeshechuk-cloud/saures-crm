@@ -1,0 +1,19 @@
+# Local-only secrets and generated/runtime state
+.env
+.env.*
+!.env.example
+!.env.template
+*.secret
+secrets/
+backups/
+*.sql
+*.sql.gz
+*.tar.gz
+*.zip
+*.pyc
+__pycache__/
+.pytest_cache/
+.venv/
+node_modules/
+.runtime/
+runtime/

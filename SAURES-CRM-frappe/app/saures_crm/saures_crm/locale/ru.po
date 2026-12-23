@@ -1,0 +1,13 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Counterparty"
+msgstr "Контрагент"
+
+msgid "Counterparties"
+msgstr "Контрагенты"
+
+msgid "Saures Counterparty"
+msgstr "Контрагент SAURES"

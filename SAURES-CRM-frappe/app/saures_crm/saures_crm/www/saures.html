@@ -1,0 +1,31 @@
+{% extends "templates/web.html" %}
+{% block style %}
+<link rel="stylesheet" href="/assets/saures_crm/css/counterparties.css">
+{% endblock %}
+{% block page_content %}
+<section id="saures-counterparties" class="sc" lang="ru" data-csrf="{{ csrf | e }}" data-create="{{ '1' if can_create else '0' }}" data-crm="{{ '1' if can_crm else '0' }}">
+  <header class="sc-header">
+    <div class="sc-brand"><img src="/assets/saures_crm/images/saures-square.webp" alt="SAURES" width="40" height="40"><div><strong>SAURES CRM</strong><small>Контрагенты</small></div></div>
+    <nav aria-label="Разделы CRM">{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
+  </header>
+  <div id="sc-list" class="sc-region">
+    <div class="sc-title"><div><h1>Контрагенты</h1><p>Единый реестр физических лиц, ИП и организаций</p></div><button id="sc-new" class="sc-primary" type="button" hidden>Создать контрагента</button></div>
+    <form id="sc-search" class="sc-toolbar" role="search">
+      <label>Поиск<input id="sc-q" maxlength="100" placeholder="Название, ИНН или ID" type="search"></label>
+      <label>Тип контрагента<select id="sc-kind"><option value="">Все типы</option><option value="Физлицо">Физическое лицо</option><option value="ИП">ИП</option><option value="Организация">Организация</option></select></label>
+      <button type="submit">Найти</button><button type="button" id="sc-reset">Сбросить</button>
+    </form>
+    <p id="sc-list-status" aria-live="polite">Загрузка реестра…</p>
+    <div class="sc-table-wrap"><table aria-label="Реестр контрагентов"><thead><tr><th>Название / ID</th><th>Тип</th><th>ИНН</th><th>Город</th><th>Телефон / почта</th></tr></thead><tbody id="sc-rows"></tbody></table></div>
+    <div class="sc-pagination"><button type="button" id="sc-prev" disabled>Назад</button><span id="sc-page">Страница 1</span><button type="button" id="sc-next" disabled>Далее</button></div>
+  </div>
+  <div id="sc-detail" class="sc-region" hidden>
+    <button id="sc-back" type="button" class="sc-back">← К реестру контрагентов</button>
+    <div id="sc-card" aria-live="polite"></div>
+  </div>
+  <noscript><p>Для интерактивного реестра требуется JavaScript. <a href="/desk/saures-counterparty">Открыть штатный список Desk</a>.</p></noscript>
+</section>
+{% endblock %}
+{% block script %}
+<script src="/assets/saures_crm/js/counterparties.js" defer></script>
+{% endblock %}
