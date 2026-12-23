@@ -1,3 +1,4 @@
+import {demoDatabasePort} from '../../../packages/core/demo-db';
 import {BadRequestException,ConflictException,ForbiddenException,NotFoundException} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {createHash,randomBytes} from 'node:crypto';
@@ -29,7 +30,7 @@ function revision(v:unknown,min=0n){if(typeof v!=='string'||!/^(0|[1-9][0-9]{0,1
 function staff(r:Request){if(!['admin','manager'].includes(r.actor.role))throw new ForbiddenException()}
 async function serial<T>(db:Database,r:Request,code:string,action:(t:TClient)=>Promise<T>){
  staff(r);requireDemo();try{return await db.$transaction(async t=>{
-  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=55432 AS ok`;
+  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=${demoDatabasePort()} AS ok`;
   if(identity?.ok!==true||(await t.meta.findUnique({where:{key:'mode'}}))?.value!=='demo')throw new ForbiddenException('Только изолированная синтетическая база');
   await verifyWriteActor(t,r);return action(t);
  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable})}

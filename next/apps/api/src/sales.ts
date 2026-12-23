@@ -50,22 +50,25 @@ export class SalesController {
  @Get('leads') async leads(@Req() r:Request,@Query('page') p?:string,@Query('pipeline') rawPipeline?:string,@Query('q') raw?:string,@Query('status') rawStatus?:string){
   const pipeline=pipelineFilter(rawPipeline),q=searchFilter(raw),status=rawStatus===undefined?undefined:val(()=>choice(rawStatus,leadStatuses));
   const {skip,take}=this.page(p),scope=ownedObjectScope(r.actor);
-  if(!q)return transport(await this.db.lead.findMany({where:{...scope,...(pipeline===undefined?{}:{pipeline}),...(status===undefined?{}:{status})},orderBy:{id:'desc'},skip,take}));
   return transport(await this.db.$queryRaw`
-   SELECT * FROM saures_pilot.leads
-   WHERE (${scope.owner_id===undefined} OR owner_id=${scope.owner_id??null})
-    AND (${pipeline===undefined} OR pipeline=${pipeline??null})
-    AND (${status===undefined} OR status=${status??null})
-    AND (id=${searchId(q)} OR strpos(lower(title),lower(${q}))>0
-      OR strpos(lower(pipeline),lower(${q}))>0 OR strpos(lower(status),lower(${q}))>0 OR strpos(lower(source),lower(${q}))>0)
-   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+   SELECT l.*,c.name AS client_name,c.kind AS client_kind FROM saures_pilot.leads l
+   LEFT JOIN saures_pilot.clients c ON c.id=l.client_id AND c.merged_into IS NULL
+    AND (${scope.owner_id===undefined} OR c.owner_id=${scope.owner_id??null})
+   WHERE (${scope.owner_id===undefined} OR l.owner_id=${scope.owner_id??null})
+    AND (${pipeline===undefined} OR l.pipeline=${pipeline??null})
+    AND (${status===undefined} OR l.status=${status??null})
+    AND (${q===''} OR l.id=${searchId(q)} OR strpos(lower(l.title),lower(${q}))>0
+      OR strpos(lower(l.pipeline),lower(${q}))>0 OR strpos(lower(l.status),lower(${q}))>0 OR strpos(lower(l.source),lower(${q}))>0
+      OR strpos(lower(c.name),lower(${q}))>0)
+   ORDER BY l.id DESC OFFSET ${skip} LIMIT ${take}`);
  }
  @Get('leads/:id') async leadDetail(@Req() r:Request,@Param('id') raw:string){
   const lid=val(()=>id(raw)),scope=ownedObjectScope(r.actor);
   return transport(await this.db.$transaction(async tx=>{
    const lead=await tx.lead.findFirst({where:{id:lid,...scope}});if(!lead)throw new NotFoundException();
    const linked=await tx.deal.findFirst({where:{lead_id:lid,client_id:lead.client_id,owner_id:lead.owner_id,...scope},select:{id:true}});
-   const binding=await recordPipelineStage(tx,'lead',lead.id);return {...lead,pipeline_stage_id:binding.id,converted_deal_id:linked?.id??null};
+   const cp=await tx.client.findFirst({where:{id:lead.client_id,merged_into:null,...scope},select:{name:true,kind:true}});
+   const binding=await recordPipelineStage(tx,'lead',lead.id);return {...lead,pipeline_stage_id:binding.id,converted_deal_id:linked?.id??null,client_name:cp?.name??null,client_kind:cp?.kind??null};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
  }
  @Get('deals') async deals(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string,@Query('pipeline') rawPipeline?:string,@Query('stage') rawStage?:string){
@@ -73,16 +76,17 @@ export class SalesController {
   const pipeline=pipelineFilter(rawPipeline);
   const {skip,take}=this.page(p);
   const scope=ownedObjectScope(r.actor);
-  if(!q)return transport(await this.db.deal.findMany({where:{...scope,...(pipeline===undefined?{}:{pipeline}),...(stage===undefined?{}:{stage})},orderBy:{id:'desc'},skip,take}));
-  const did=searchId(q);
   return transport(await this.db.$queryRaw`
-   SELECT * FROM saures_pilot.deals
-   WHERE (${scope.owner_id===undefined} OR owner_id=${scope.owner_id??null})
-    AND (${pipeline===undefined} OR pipeline=${pipeline??null})
-    AND (${stage===undefined} OR stage=${stage??null})
-    AND (id=${did} OR strpos(lower(title),lower(${q}))>0
-      OR strpos(lower(pipeline),lower(${q}))>0 OR strpos(lower(stage),lower(${q}))>0)
-   ORDER BY id DESC OFFSET ${skip} LIMIT ${take}`);
+   SELECT d.*,c.name AS client_name,c.kind AS client_kind FROM saures_pilot.deals d
+   LEFT JOIN saures_pilot.clients c ON c.id=d.client_id AND c.merged_into IS NULL
+    AND (${scope.owner_id===undefined} OR c.owner_id=${scope.owner_id??null})
+   WHERE (${scope.owner_id===undefined} OR d.owner_id=${scope.owner_id??null})
+    AND (${pipeline===undefined} OR d.pipeline=${pipeline??null})
+    AND (${stage===undefined} OR d.stage=${stage??null})
+    AND (${q===''} OR d.id=${searchId(q)} OR strpos(lower(d.title),lower(${q}))>0
+      OR strpos(lower(d.pipeline),lower(${q}))>0 OR strpos(lower(d.stage),lower(${q}))>0
+      OR strpos(lower(c.name),lower(${q}))>0)
+   ORDER BY d.id DESC OFFSET ${skip} LIMIT ${take}`);
  }
  @Get('deals/:id') async detail(@Req() r:Request,@Param('id') raw:string){
   const did=val(()=>id(raw));
@@ -95,7 +99,8 @@ export class SalesController {
     tx.salesDraft.findMany({where:{deal_id:d.id,...scope},orderBy:{id:'desc'},take:50}),
    ]);
    const tasks=await tx.task.findMany({where:{id:{in:links.map(x=>x.task_id)},...scope}});
-   const binding=await recordPipelineStage(tx,'deal',d.id);return {deal:{...d,pipeline_stage_id:binding.id},quotes,drafts,tasks,limit:50};
+   const cp=await tx.client.findFirst({where:{id:d.client_id,merged_into:null,...scope},select:{name:true,kind:true}});
+   const binding=await recordPipelineStage(tx,'deal',d.id);return {deal:{...d,pipeline_stage_id:binding.id,client_name:cp?.name??null,client_kind:cp?.kind??null},quotes,drafts,tasks,limit:50};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead}));
  }
  @Get('quotes/:id') async quote(@Req() r:Request,@Param('id') raw:string){

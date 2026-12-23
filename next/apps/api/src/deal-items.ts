@@ -1,3 +1,4 @@
+import {demoDatabasePort} from '../../../packages/core/demo-db';
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,HttpCode,HttpException,InternalServerErrorException,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database,requireDemo} from './db';
@@ -23,7 +24,7 @@ async function transaction<R>(db:Database,r:Request,write:boolean,f:(t:T)=>Promi
  staff(r,write);
  try{
   requireDemo();return await db.$transaction(async t=>{
-   const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=55432 AS ok`;
+   const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=${demoDatabasePort()} AS ok`;
    if(identity?.ok!==true||(await t.meta.findUnique({where:{key:'mode'}}))?.value!=='demo')throw new ForbiddenException();
    await verifyWriteActor(t,r);if(write)await lockCustomFieldEntities(t,'deal');return f(t);
   },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});

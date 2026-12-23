@@ -1,3 +1,4 @@
+import {demoDatabasePort} from '../../../packages/core/demo-db';
 // Synthetic Bot API draft snapshot and one-shot local fixture fence. Never a real send.
 // No provider contact, tokens, arbitrary recipient or personal-account access.
 import {createHash,randomBytes} from 'node:crypto';
@@ -34,7 +35,7 @@ async function serial<X>(db:Database,r:Request,fn:(t:T)=>Promise<X>){
  requireDemo();if(!['admin','manager'].includes(r.actor.role))throw new ForbiddenException();
  try{return await db.$transaction(async t=>{
   const [identity]=await t.$queryRaw<{demo:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo'
-   AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=55432 AND (SELECT value FROM saures_pilot.meta WHERE key='mode')='demo' AS demo`;
+   AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=${demoDatabasePort()} AND (SELECT value FROM saures_pilot.meta WHERE key='mode')='demo' AS demo`;
   if(identity?.demo!==true)throw new ForbiddenException('Только изолированная синтетическая база');
   await verifyWriteActor(t,r);return fn(t);
  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable})}

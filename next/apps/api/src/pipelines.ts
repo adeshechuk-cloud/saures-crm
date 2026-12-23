@@ -1,3 +1,4 @@
+import {demoDatabasePort} from '../../../packages/core/demo-db';
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,NotFoundException,Param,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database,requireDemo} from './db';
@@ -29,7 +30,7 @@ function admin(r:Request){if(r.actor.role!=='admin')throw new ForbiddenException
 function reader(r:Request){if(!['admin','manager','viewer'].includes(r.actor.role))throw new ForbiddenException()}
 async function transaction<R>(db:Database,r:Request,write:boolean,fn:(t:T)=>Promise<R>){
  requireDemo();try{return transport(await db.$transaction(async t=>{
-  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=55432 AS ok`;
+  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=${demoDatabasePort()} AS ok`;
   if(identity?.ok!==true||(await t.meta.findUnique({where:{key:'mode'}}))?.value!=='demo')throw new ForbiddenException();
   if(write)await verifyWriteActor(t,r);return fn(t);
  },{isolationLevel:write?Prisma.TransactionIsolationLevel.Serializable:Prisma.TransactionIsolationLevel.RepeatableRead}))}
@@ -117,10 +118,10 @@ export class PipelinesController{
   reader(r);const e=pipelineEntity(raw),key=bad(()=>pipelineKey(rawKey)),selected=rawStage===undefined?null:bad(()=>id(rawStage)),q=bad(()=>searchQuery(rawQ,100,2000)),page=bad(()=>pageNumber(rawPage,1,100000)),owner=r.actor.id,all=r.actor.role==='admin',scope=Prisma.sql`(${all} OR r.owner_id=${owner})`,qid=/^[1-9][0-9]{0,17}$/.test(q)?BigInt(q):null;
   return transaction(this.db,r,false,async t=>{
    const p=await pipelineRow(t,e,key);if(!p)throw new NotFoundException();if(selected!==null){const [s]=await t.$queryRaw<PipelineStage[]>`SELECT * FROM ${tables(e).s} WHERE id=${selected} AND pipeline_key=${key}`;if(!s)throw new NotFoundException()}
-   const search=q?(e==='lead'?Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(r.source),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0)`:Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0)`):Prisma.sql`true`;
-   const base=Prisma.sql`FROM ${tables(e).r} r JOIN ${tables(e).s} s ON s.id=r.pipeline_stage_id WHERE r.pipeline=${key} AND ${scope} AND ${search}`;
+   const search=q?(e==='lead'?Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(r.source),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0 OR strpos(lower(c.name),lower(${q}))>0)`:Prisma.sql`(r.id=${qid} OR strpos(lower(r.title),lower(${q}))>0 OR strpos(lower(s.label),lower(${q}))>0 OR strpos(lower(c.name),lower(${q}))>0)`):Prisma.sql`true`;
+   const base=Prisma.sql`FROM ${tables(e).r} r JOIN ${tables(e).s} s ON s.id=r.pipeline_stage_id LEFT JOIN saures_pilot.clients c ON c.id=r.client_id AND c.merged_into IS NULL AND (${all} OR c.owner_id=${owner}) WHERE r.pipeline=${key} AND ${scope} AND ${search}`;
    const stats=await t.$queryRaw<{pipeline_stage_id:bigint;count:bigint;amount:string|null}[]>`SELECT r.pipeline_stage_id,count(*)::bigint AS count,${e==='lead'?Prisma.sql`NULL::text`:Prisma.sql`sum(r.amount)::text`} AS amount ${base} GROUP BY r.pipeline_stage_id ORDER BY r.pipeline_stage_id`;
-   const rows=await t.$queryRaw<object[]>`SELECT r.* ${base} AND (${selected===null} OR r.pipeline_stage_id=${selected}) ORDER BY r.id DESC OFFSET ${(page-1)*50} LIMIT 51`;
+   const rows=await t.$queryRaw<object[]>`SELECT r.*,c.name AS client_name,c.kind AS client_kind ${base} AND (${selected===null} OR r.pipeline_stage_id=${selected}) ORDER BY r.id DESC OFFSET ${(page-1)*50} LIMIT 51`;
    return {pipeline_key:key,pipeline_stage_id:selected,page:String(page),rows:rows.slice(0,50),stats,has_more:rows.length>50};
   });
  }

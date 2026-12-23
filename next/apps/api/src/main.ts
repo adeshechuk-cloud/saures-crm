@@ -1,3 +1,4 @@
+import {demoApiPort} from '../../../packages/core/demo-db';
 import 'reflect-metadata';
 import {ClientProfileController} from './client-profile';
 import {ClientTimelineController} from './client-timeline';
@@ -54,9 +55,12 @@ class Pilot {
  constructor(private readonly db:Database){}
  private page(raw:unknown){return validate(()=>({skip:(pageNumber(raw,1,100000)-1)*50,take:50}))}
  @Get('summary') async summary(@Req() r:Request):Promise<Summary>{const [clients,products,orders]=await this.db.$transaction([this.db.client.count({where:{merged_into:null,...ownedObjectScope(r.actor)}}),this.db.product.count(),this.db.order.aggregate({where:ownedObjectScope(r.actor),_count:true,_sum:{total:true}})]);return {mode:'demo',clients:String(clients),products:String(products),orders:String(orders._count),orderTotal:decimal(orders._sum.total??0n)}}
- @Get('clients') async clients(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string,@Query('scope') clientScope?:string){
+ @Get('clients') async clients(@Req() r:Request,@Query('page') p?:string,@Query('q') raw?:string,@Query('scope') clientScope?:string,@Query('kind') rawKind?:string){
   if(clientScope!==undefined&&clientScope!=='companies')throw new BadRequestException('Некорректный фильтр клиентов');
   const companiesOnly=clientScope==='companies';
+  const kind=rawKind===undefined?undefined:validate(()=>choice(rawKind,clientKinds));
+  // Intersect exact kind and legacy company scope before search/pagination.
+  const kinds=kind===undefined?(companiesOnly?clientKinds.filter(k=>k!=='Физлицо'):undefined):[kind].filter(k=>!companiesOnly||k!=='Физлицо');
   const q=validate(()=>searchQuery(raw));
   const digits=q.replace(/[^0-9]/g,'');
   // The SQLite register treats Russian trunk prefix 8 as country code 7.
@@ -69,6 +73,7 @@ class Pilot {
     SELECT c.* FROM clients c
     WHERE c.merged_into IS NULL AND (${r.actor.role==='admin'} OR c.owner_id=${scope.owner_id ?? null})
       AND (${!companiesOnly} OR c.kind IN ('Организация','ИП'))
+      AND (${kind??null}::text IS NULL OR c.kind=${kind??null})
       AND (c.id=${id} OR strpos(lower(c.name),lower(${q}))>0
        OR strpos(lower(c.city),lower(${q}))>0 OR strpos(lower(c.kind),lower(${q}))>0
        OR EXISTS (SELECT 1 FROM legacy_client_details d WHERE d.id=c.id AND
@@ -84,7 +89,7 @@ class Pilot {
   ]:[];
   if(id!==null)filters.push({id});
   return transport(await this.db.client.findMany({
-   where:{merged_into:null,...scope,...(companiesOnly?{kind:{in:['Организация','ИП']}}:{}),...(filters.length?{OR:filters}:{})},orderBy:{id:'asc'},skip,take,
+   where:{merged_into:null,...scope,...(kinds===undefined?{}:{kind:{in:kinds}}),...(filters.length?{OR:filters}:{})},orderBy:{id:'asc'},skip,take,
   }));
  }
  @Get('products') async products(@Query('page') p?:string,@Query('q') raw?:string,@Query('active') active?:string){const q=validate(()=>searchQuery(raw));if(active!==undefined&&active!=='1')throw new BadRequestException('Некорректный фильтр активности');const literal=q.replace(/[\\%_]/g,'\\$&');const where:Prisma.ProductWhereInput={...(active==='1'?{active:1n}:{}),...(q?{OR:[{name:{contains:literal,mode:'insensitive' as const}},{sku:{contains:literal,mode:'insensitive' as const}},{category:{contains:literal,mode:'insensitive' as const}}]}:{})};return transport(await this.db.product.findMany({where,orderBy:{id:'asc'},...this.page(p)}))}
@@ -264,7 +269,7 @@ class Pilot {
 @Module({controllers:[OrderExportController,ApiDocumentationController,CoreDiagnosticsController,ModuleFlagsController,PilotHealthController,PlatformHealthController,ClientProfileController,ClientTimelineController,CustomFieldsController,TaskAssignmentController,AutomationController,DashboardController,AiController,LogisticsController,MessengerController,MailController,IntegrationController,IntegrationSettingsController,CatalogPricingController,SecurityController,CustomerAdminController,CustomerAuthController,CustomerController,CommunicationController,AnalyticsController,ServiceController,Pilot,AuthController,SalesController,DealItemsController,PipelinesController,DispatchController,PartnerAuthController,PartnerController],providers:[Database,OutboxLifecycle,HealthService,AuthGuard,PartnerGuard,CustomerGuard]}) class AppModule{}
 async function main(){requireDemo();
 const graceMs = syntheticGraceMs();
-const port = process.env.SAURES_PILOT_PORT === '8791' && process.env.SAURES_SYNTHETIC_OUTBOX === '1' ? 8791 : 8790;
+const port = demoApiPort();
 const hosts = [`127.0.0.1:${port}`,`localhost:${port}`,'127.0.0.1:5173','localhost:5173'];
 const app=await NestFactory.create<NestExpressApplication>(AppModule,{bodyParser:false,logger:['error','warn']});app.use(requestEvidence);app.use((req:{headers:Record<string,unknown>},res:{setHeader:(name:string,value:string)=>void;statusCode:number;end:(body:string)=>void},next:()=>void)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');const host=req.headers.host,origin=req.headers.origin;if(typeof host!=='string'||!hosts.includes(host)||(origin!==undefined&&!hosts.some(allowed => origin === 'http://' + allowed))){res.statusCode=403;res.end('Forbidden');return}next()});
 const outbox = app.get(OutboxLifecycle);
@@ -277,5 +282,5 @@ app.use((req: { method: string }, res: { statusCode: number; setHeader: (name: s
   }
   next();
 });
-app.useBodyParser('json',{limit:'3mb'});app.use(redactIntegrationBodyError);if(process.env.SAURES_PILOT_WEB==='1'){const web=resolve(__dirname,'../../../../web');if(!existsSync(resolve(web,'index.html')))throw Error('Build the web pilot before enabling static serving');app.use((_req:unknown,res:{setHeader:(name:string,value:string)=>void},next:()=>void)=>{res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");next()});app.useStaticAssets(web,{index:'index.html',dotfiles:'deny',fallthrough:true})}installShutdown(app,outbox,graceMs);if(port===8791)await app.listen(8791,'127.0.0.1');else await app.listen(8790,'127.0.0.1')}
+app.useBodyParser('json',{limit:'3mb'});app.use(redactIntegrationBodyError);if(process.env.SAURES_PILOT_WEB==='1'){const web=resolve(__dirname,'../../../../web');if(!existsSync(resolve(web,'index.html')))throw Error('Build the web pilot before enabling static serving');app.use((_req:unknown,res:{setHeader:(name:string,value:string)=>void},next:()=>void)=>{res.setHeader('X-Frame-Options','DENY');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");next()});app.useStaticAssets(web,{index:'index.html',dotfiles:'deny',fallthrough:true})}installShutdown(app,outbox,graceMs);await app.listen(port,'127.0.0.1')}
 main().catch(()=>{console.error('Pilot startup failed. Check local PostgreSQL, schema and demo mode.');process.exit(1)});

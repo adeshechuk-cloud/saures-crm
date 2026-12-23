@@ -1,3 +1,4 @@
+import {demoDatabasePort} from '../../../packages/core/demo-db';
 import {BadRequestException,Body,ConflictException,Controller,ForbiddenException,Get,HttpCode,NotFoundException,Param,Patch,Post,Put,Query,Req,UseGuards} from '@nestjs/common';
 import {Prisma} from '@prisma/client';
 import {Database,requireDemo} from './db';
@@ -17,7 +18,7 @@ function rev(v:unknown,zero=false){if(typeof v!=='string'||!/^(0|[1-9][0-9]{0,18
 function staff(r:Request,admin=false){if(admin?r.actor.role!=='admin':!['admin','manager'].includes(r.actor.role))throw new ForbiddenException()}
 async function transaction<T>(db:Database,r:Request,write:boolean,fn:(t:TClient)=>Promise<T>){
  requireDemo();try{return await db.$transaction(async t=>{
-  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=55432 AS ok`;
+  const [identity]=await t.$queryRaw<{ok:boolean}[]>`SELECT current_database()='saures_demo' AND current_user='saures_demo' AND inet_server_addr()='127.0.0.1'::inet AND inet_server_port()=${demoDatabasePort()} AS ok`;
   if(identity?.ok!==true||(await t.meta.findUnique({where:{key:'mode'}}))?.value!=='demo')throw new ForbiddenException();
   if(write)await verifyWriteActor(t,r);return fn(t);
  },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable})}
