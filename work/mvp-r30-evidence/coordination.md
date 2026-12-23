@@ -1,0 +1,9 @@
+# R30 — coordination (22.12.2026)
+
+- R29 source snapshot copied to `SAURES-CRM-mvp-r30`; R29 exact tested runtime and owner data remain untouched.
+- R29 evidence `work/mvp-r29-evidence/qa-r29-final-verification.json` confirms ten live scenario groups across V2/V3, not full FR acceptance. Earlier failures and scoped restart proofs retained.
+- R30 priority: remaining client/contact/linked record, sales state transitions and task/date/assignment validation; frontend usability/accessibility/error states supported by real API; actual isolated PostgreSQL backup/restore and safe owner-operable workflow, then targeted independent browser/API and security review. No repeat of prior tests unless changed risk or full required gate.
+- All six roles preserved: existing specialist chats had no local R29 filesystem access (previous verified coordination); local internal agents reused for actual implementation independently, no duplicate tasks. Architect and auditor to review exact R30 delta after authors complete.
+- Real transports, real import, production data and configuration must not be used in DEMO. `docs/COMMUNICATION-PROVIDER-READINESS.md` and `docs/blockers.md` identify external prerequisites; do not fake delivery or close gates. G-E0/G-E1 OPEN.
+- Exact weekly use counter unavailable: daily 7.5% planning target only. No external publication, dependencies install, real account or owner state mutation.
+- Owner clarification during R30: Windows local contour only for the next qualification; some dedicated test provider connections may exist, details to be identified later. No passwords/tokens requested or collected. Docker CLI present, engine unavailable; WSL access denied in current execution environment. Linux staging/production and actual provider qualification remain objective external blockers, not PASS.

@@ -1,0 +1,293 @@
+{
+  "name": "saures-qa-render-only",
+  "networks": {
+    "local": {
+      "name": "saures-qa-render-only_local",
+      "driver": "bridge",
+      "ipam": {},
+      "internal": true,
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    }
+  },
+  "services": {
+    "backend": {
+      "restart": "no",
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "DB_HOST": "db",
+        "DB_PORT": "3306",
+        "REDIS_CACHE": "redis-cache:6379",
+        "REDIS_QUEUE": "redis-queue:6379",
+        "SAURES_OWNER": "4444444444444444444444444444444444444444444444444444444444444444",
+        "SOCKETIO_PORT": "9000"
+      },
+      "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "sites",
+          "target": "/home/frappe/frappe-bench/sites",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "logs",
+          "target": "/home/frappe/frappe-bench/logs",
+          "volume": {}
+        }
+      ]
+    },
+    "db": {
+      "restart": "no",
+      "command": [
+        "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci",
+        "--skip-character-set-client-handshake",
+        "--innodb-snapshot-isolation=OFF"
+      ],
+      "entrypoint": null,
+      "environment": {
+        "MARIADB_ROOT_PASSWORD_FILE": "/run/saures-secret/db-root"
+      },
+      "image": "mariadb@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "db-data",
+          "target": "/var/lib/mysql",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "db-secret",
+          "target": "/run/saures-secret",
+          "read_only": true,
+          "volume": {}
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "healthcheck.sh",
+          "--connect",
+          "--innodb_initialized"
+        ],
+        "timeout": "5s",
+        "interval": "5s",
+        "retries": 20,
+        "start_period": "20s"
+      }
+    },
+    "frontend": {
+      "restart": "no",
+      "command": [
+        "nginx-entrypoint.sh"
+      ],
+      "entrypoint": null,
+      "environment": {
+        "BACKEND": "backend:8000",
+        "CLIENT_MAX_BODY_SIZE": "50m",
+        "FRAPPE_SITE_NAME_HEADER": "saures-test.localhost",
+        "NGINX_LISTEN_PORT": "8080",
+        "PROXY_READ_TIMEOUT": "120",
+        "SOCKETIO": "websocket:9000",
+        "TRUST_UPSTREAM_FORWARDED_PROTO": "off",
+        "UPSTREAM_REAL_IP_ADDRESS": "127.0.0.1",
+        "UPSTREAM_REAL_IP_HEADER": "X-Forwarded-For",
+        "UPSTREAM_REAL_IP_RECURSIVE": "off"
+      },
+      "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "sites",
+          "target": "/home/frappe/frappe-bench/sites",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "logs",
+          "target": "/home/frappe/frappe-bench/logs",
+          "volume": {}
+        }
+      ],
+      "depends_on": {
+        "backend": {
+          "condition": "service_started",
+          "required": true
+        },
+        "websocket": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 8080,
+          "published": "18800",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "redis-cache": {
+      "restart": "no",
+      "command": null,
+      "entrypoint": null,
+      "image": "redis@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never"
+    },
+    "redis-queue": {
+      "restart": "no",
+      "command": null,
+      "entrypoint": null,
+      "image": "redis@sha256:3333333333333333333333333333333333333333333333333333333333333333",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "redis-queue",
+          "target": "/data",
+          "volume": {}
+        }
+      ]
+    },
+    "websocket": {
+      "restart": "no",
+      "command": [
+        "node",
+        "/home/frappe/frappe-bench/apps/frappe/socketio.js"
+      ],
+      "entrypoint": null,
+      "environment": {
+        "DB_HOST": "db",
+        "DB_PORT": "3306",
+        "REDIS_CACHE": "redis-cache:6379",
+        "REDIS_QUEUE": "redis-queue:6379",
+        "SAURES_OWNER": "4444444444444444444444444444444444444444444444444444444444444444",
+        "SOCKETIO_PORT": "9000"
+      },
+      "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      },
+      "networks": {
+        "local": null
+      },
+      "platform": "linux/amd64",
+      "pull_policy": "never",
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "sites",
+          "target": "/home/frappe/frappe-bench/sites",
+          "volume": {}
+        },
+        {
+          "type": "volume",
+          "source": "logs",
+          "target": "/home/frappe/frappe-bench/logs",
+          "volume": {}
+        }
+      ]
+    }
+  },
+  "volumes": {
+    "db-data": {
+      "name": "saures-qa-render-only_db-data",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    "db-secret": {
+      "name": "saures-qa-render-only_db-secret",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    "logs": {
+      "name": "saures-qa-render-only_logs",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    "redis-queue": {
+      "name": "saures-qa-render-only_redis-queue",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    "sites": {
+      "name": "saures-qa-render-only_sites",
+      "labels": {
+        "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    }
+  },
+  "x-app": {
+    "environment": {
+      "DB_HOST": "db",
+      "DB_PORT": "3306",
+      "REDIS_CACHE": "redis-cache:6379",
+      "REDIS_QUEUE": "redis-queue:6379",
+      "SAURES_OWNER": "4444444444444444444444444444444444444444444444444444444444444444",
+      "SOCKETIO_PORT": "9000"
+    },
+    "image": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "labels": {
+      "com.saures.frappetest.owner": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "networks": [
+      "local"
+    ],
+    "platform": "linux/amd64",
+    "pull_policy": "never",
+    "restart": "no",
+    "volumes": [
+      "sites:/home/frappe/frappe-bench/sites",
+      "logs:/home/frappe/frappe-bench/logs"
+    ]
+  }
+}

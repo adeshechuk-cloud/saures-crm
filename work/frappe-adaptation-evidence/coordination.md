@@ -1,0 +1,10 @@
+# Coordination — Frappe migration
+- Owner approval v16.10.0; advanced ACL deferred only, preserve native authorization.
+- 22.12.2026: DevOps fresh probe confirmed Docker engine unavailable; Compose CLI present, WSL E_ACCESSDENIED. Owner asked to manually open Docker Desktop.
+- Current tasks: architecture (contracts), backend (native extension/import), DevOps (isolated deploy lifecycle); frontend, QA and independent audit follow when interfaces/implementation available.
+- No owner data, host services or prior source changed. No PASS.
+- Token ceiling 7.5% nominal; precise counter unavailable.
+- Implemented by role agents in SAURES-CRM-frappe: app structure and XML catalog parser/preview/apply (177 public offers observed, 8 missing vendor SKU, CSV format not verified), canonical counterparty + native links, protected conversion, native UI menu/layout/ru partial and `/saures` registry, isolated Windows launcher/backup/restore candidate. No actual data import or app install.
+- QA source-level/standalone tests observed, pinpointed search ID mismatch fixed. Native conversion modal default envelope mismatch was confirmed and fixed. Independent audit found linked organization rename mismatch and parser complexity; protected rename/merge, linear category traversal, disabled/managed product guards added by backend, targeted independent retest requested.
+- Native sales staff share record visibility by owner choice; extended row scope deferred. Native basic auth and data integrity remain. Real communications, timers/workers, full translation, full CP timeline, exact monetary rounding/transaction acceptance and native UI runtime still incomplete/unverified. No production data. No PASS/G-E0/G-E1 closure. GitHub backup not created: network access restricted, no remote mutation.
+- Final Docker probe: engine pipe not found, Docker config access denied. Local GitHub/GHCR acquisition denied. Owner must launch Docker Desktop; retry preflight then official image acquisition/verification, isolated setup, native feature checks and independent acceptance. No automatic repair of host or use alternate cloud.

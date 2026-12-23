@@ -1,0 +1,8 @@
+# R29 coordination — 22.12.2026
+
+- Source baseline: `SAURES-CRM-mvp-r28`, copied unchanged into `SAURES-CRM-mvp-r29`. The root is not a Git checkout. R28 candidate and retained runtime remain untouched.
+- R28 confirmed root cause: `next/tools/pilot_demo_cluster.py:185` creates only administrator account on a fresh PostgreSQL cluster; no business fixture. Prior `work/mvp-r28-evidence/qa-final-verification.json` covers only one durable task write and two scoped browser reads, not business module population on fresh owner demo.
+- Normative trace inventory: `docs/spec/trace-222.tsv`, 410 rows: 398 FR + 12 SUP; 82 PARTIAL, 303 REVIEW_REQUIRED, 22 NO_TARGET_IMPLEMENTATION_IDENTIFIED, 3 BLOCKED_EXTERNAL. Original MVP A 222 rows: 82 PARTIAL, 129 REVIEW_REQUIRED, 8 NO_TARGET_IMPLEMENTATION_IDENTIFIED, 3 BLOCKED_EXTERNAL. These are inherited statuses, not fresh 410-row acceptance results. The owner-approved 18.12 narrower working scope incl. tasks/catalog supersedes priority, not acceptance or technical safeguards.
+- Backend, frontend and independent QA dispatched internally. Permanent architect, DevOps and auditor chats reached; architect/DevOps explicitly lack exact PC source access. Their criteria are advisory, not implementation evidence. Local DevOps and final independent security review required.
+- Do not use owner data directory, provider keys, production transports, desktop publishing, external push or real imports. Only isolated synthetic PG, known local cached toolchain. Preserve previous runtime and all historical modules; no migration/gate weakening.
+- G-E0/G-E1 OPEN. No whole-product approval. Daily token percentage cannot be verified without a usage counter.
