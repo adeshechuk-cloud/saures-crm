@@ -147,7 +147,7 @@ def get_counterparty(name: str):
     site_gate(); cp = get_cp(name)
     writable = bool(cp.has_permission("write") and set(frappe.get_roles()).intersection(STAFF))
     return {"counterparty":row(cp), "contacts":related("Contact",cp,["name","first_name","last_name","email_id","mobile_no","phone"]),
-            "leads":related("CRM Lead",cp,["name","lead_name","status"]), "deals":related("CRM Deal",cp,["name","status","deal_value"]), "limit":50,
+            "leads":related("CRM Lead",cp,["name","lead_name","status"]), "deals":related("CRM Deal",cp,["name","status","net_total"]), "limit":50,
             "can_open_organization":_can_open("CRM Organization",cp.native_organization,cp), "can_open_contact":_can_open("Contact",cp.native_contact,cp), "can_write":writable, "can_create_lead":writable and permission("CRM Lead","create"), "can_create_deal":writable and permission("CRM Deal","create"), "can_create_contact":writable and permission("Contact","create")}
 
 
