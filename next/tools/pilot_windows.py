@@ -4,7 +4,7 @@ The foreground owner keeps custody of the child process; STOP only requests that
 owner to stop its own API and database children, never kills an arbitrary PID or service.
 """
 from __future__ import annotations
-import argparse, ctypes, getpass, hashlib, json, os, re, secrets, shutil, signal, stat, subprocess, sys, time, webbrowser
+import argparse, ctypes, hashlib, json, os, re, secrets, shutil, signal, stat, subprocess, sys, time, unicodedata, webbrowser
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener, ProxyHandler, Request
@@ -196,6 +196,111 @@ def status(directory=None):
     return {'owned_api':owned,'http_listener_present':bool(got),'loopback_ready':bool(owned and got==[(f'{HOST}:{PORT}',marker['pid'])]),'owned_postgresql':db_owned,'postgresql_listener_present':bool(db_got),'persistent_demo_initialized':state_path(db_dir,'initialized.json').is_file(),'production':False,'external_transport':False}
 
 
+INITIAL_PASSWORD_MIN=12
+INITIAL_PASSWORD_MAX=128 # Match compiled Node passwordHash/verifyPassword UTF-16 length.
+PASSWORD_LENGTH_ERROR='Пароль: от 12 до 128 символов (UTF-16); введите заново. / Password must be 12-128 UTF-16 units; try again.'
+PASSWORD_CONTROL_ERROR='Недопустимый управляющий или специальный символ; введите пароль заново. / Unsupported control, special key or malformed Unicode; try again.'
+
+
+class PasswordEntryError(GateError):pass
+
+
+def password_units(value):
+    return len(value.encode('utf-16-le','strict'))//2
+
+
+def validate_initial_password(password):
+    if not isinstance(password,str):raise PasswordEntryError(PASSWORD_LENGTH_ERROR)
+    if any(unicodedata.category(c) in ('Cc','Cs','Zl','Zp') for c in password):raise PasswordEntryError(PASSWORD_CONTROL_ERROR)
+    try:units=password_units(password)
+    except UnicodeError:raise PasswordEntryError(PASSWORD_CONTROL_ERROR) from None
+    if not INITIAL_PASSWORD_MIN<=units<=INITIAL_PASSWORD_MAX:raise PasswordEntryError(PASSWORD_LENGTH_ERROR)
+    return password
+
+
+def require_interactive_console():
+    if os.name!='nt' or not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise GateError('Требуется интерактивная консоль Windows. / Interactive Windows console required; no password in command arguments.')
+    import msvcrt
+    # isatty alone also admits some non-console devices; fail closed rather
+    # than falling back to an echoing prompt or redirected input.
+    try:
+        for stream in (sys.stdin,sys.stdout):
+            mode=ctypes.c_ulong()
+            if not ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(msvcrt.get_osfhandle(stream.fileno())),ctypes.byref(mode)):
+                raise GateError('Требуется консоль Windows. / Interactive Windows console required.')
+    except (OSError,ValueError,AttributeError):
+        raise GateError('Требуется консоль Windows. / Interactive Windows console required.') from None
+
+
+def _read_masked_password_keys(prompt,getwch,stream):
+    """Consume only no-echo console key input. Write prompts and stars, never input."""
+    chars=[]; units=0; overflow=0; high=None; invalid=False
+    def write(value):stream.write(value);stream.flush()
+    write(prompt)
+    try:
+        while True:
+            key=getwch()
+            if not isinstance(key,str) or len(key)!=1:raise GateError('Console password input failed')
+            if key=='\x03':raise KeyboardInterrupt
+            if key in ('\r','\n'):
+                if high is not None:invalid=True
+                break
+            if key in ('\x00','\xe0'):
+                # Windows special-key prefix, ambiguous with literal U+00E0.
+                # Consume the second key but reject the entire attempt rather
+                # than silently accept a different password from that typed.
+                invalid=True;high=None; second=getwch()
+                if second=='\x03':raise KeyboardInterrupt
+                if second in ('\r','\n'):break
+                continue
+            if key=='\b':
+                if high is not None:high=None
+                elif overflow:overflow-=1;write('\b \b')
+                elif chars:
+                    units-=password_units(chars.pop());write('\b \b')
+                continue
+            code=ord(key)
+            if 0xd800<=code<=0xdbff:
+                if high is not None:invalid=True
+                high=code;continue
+            if 0xdc00<=code<=0xdfff:
+                if high is None:invalid=True;continue
+                key=chr(0x10000+((high-0xd800)<<10)+(code-0xdc00));high=None
+            elif high is not None:invalid=True;high=None
+            if unicodedata.category(key) in ('Cc','Cs','Zl','Zp'):
+                invalid=True;continue
+            count=password_units(key)
+            # Keep bounded secret memory; excess keystrokes are masked and
+            # tracked, not silently truncated. Backspace can remove excess.
+            if overflow or units+count>INITIAL_PASSWORD_MAX:overflow+=1
+            else:chars.append(key);units+=count
+            write('*')
+        if invalid:raise PasswordEntryError(PASSWORD_CONTROL_ERROR)
+        if overflow:raise PasswordEntryError(PASSWORD_LENGTH_ERROR)
+        return validate_initial_password(''.join(chars))
+    finally:write('\n')
+
+
+def read_masked_password(prompt):
+    require_interactive_console()
+    import msvcrt
+    return _read_masked_password_keys(prompt,msvcrt.getwch,sys.stdout)
+
+
+def prompt_initial_password():
+    while True:
+        password=repeat=None
+        try:
+            password=read_masked_password('Новый пароль администратора / New admin password (12-128 UTF-16, *): ')
+            repeat=read_masked_password('Повторите пароль / Confirm password (*): ')
+            if password!=repeat:
+                raise PasswordEntryError('Пароли не совпадают. Введите оба заново. / Passwords do not match; try both again.')
+            return validate_initial_password(password)
+        except PasswordEntryError as e:print(str(e),flush=True)
+        finally:password=repeat=None
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['check','start','stop','status']);args=p.parse_args()
     try:
@@ -209,15 +314,14 @@ def main():
                 if not same_process(marker) and not state_path(directory/'owned-db','postgres-owner.json').exists():print('Owned local DEMO stopped; database data retained.');return 0
                 time.sleep(.25)
             raise GateError('Original owner did not finish STOP in time; no arbitrary process killed')
-        if not sys.stdin.isatty() or not sys.stdout.isatty():raise GateError('Interactive terminal required; no password in command arguments')
+        require_interactive_console()
         from pilot_demo_cluster import ManagedDemo,ready_path
         directory=state_directory()
         print('Only this dedicated, persistent synthetic DEMO is permitted. No production or real data.')
         if input('Confirm you want to start this synthetic DEMO (type DEMO): ').strip()!='DEMO':raise GateError('Local synthetic ownership not confirmed')
         password=None
         if not ready_path(directory/'owned-db').is_file():
-            password=getpass.getpass('Choose NEW synthetic administrator password (12+ characters): ')
-            if password!=getpass.getpass('Repeat synthetic administrator password: '):raise GateError('Passwords differ')
+            password=prompt_initial_password()
         with ManagedDemo(directory,password) as demo:
             password=None
             pilot=demo.api

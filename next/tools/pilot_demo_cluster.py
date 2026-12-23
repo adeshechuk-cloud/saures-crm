@@ -12,13 +12,22 @@ MAGIC=b'SAURES-LOCAL-SYNTHETIC-DEMO\x01'
 BOOTSTRAP='saures_local_bootstrap'
 BARE_SCHEMA_SHA256='4b07e8201fa05dc08c9cfa5a29539a2aeb9a61e315055c89096a7fb864879ae6'
 BUSINESS_SEED_SHA256='f41beb6d74b6714ee09fa36ff3c1d24236d8e4845946d70f4f4494275bab51b4'
-SCRIPT_NAMES=('initialize_guard.sql','schema.sql','core.sql','auth-dev/001_security_challenges.sql','auth-dev/002_rate_limits.sql','auth-dev/003_restore_fence.sql')
+UPDATE_019='updates/019_client_timeline_comments.sql'
+UPDATE_019_SHA256='a8ff035105b05dd9073fe66271c9eb0d729fe26d169d2f640d5c073511fc1dfa'
+SCRIPT_NAMES=('initialize_guard.sql','schema.sql','core.sql','auth-dev/001_security_challenges.sql','auth-dev/002_rate_limits.sql','auth-dev/003_restore_fence.sql',UPDATE_019)
+
+
+def update_019_bytes():
+    raw=(NEXT/'migration'/UPDATE_019).read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=UPDATE_019_SHA256:raise GateError('Managed fresh update 019 differs from approved SQL')
+    return raw
 
 
 def fingerprint():
     h=hashlib.sha256()
     for name in SCRIPT_NAMES:
-        h.update(name.encode()+b'\0'+(NEXT/'migration'/name).read_bytes()+b'\0')
+        raw=update_019_bytes() if name==UPDATE_019 else (NEXT/'migration'/name).read_bytes()
+        h.update(name.encode()+b'\0'+raw+b'\0')
     return h.hexdigest()
 
 
@@ -130,9 +139,13 @@ class OwnedCluster:
             token=self.cfg['cluster_token']
             if self.sql("SELECT (SELECT value FROM saures_pilot.meta WHERE key='owned-local-demo:"+token+"')='demo';")!='t':raise GateError('Dedicated synthetic DEMO database ownership mismatch')
             win.verify_db(self.cfg['demo_password'],win.clean_env(self.cfg['demo_password']))
+            if self.sql("""SELECT to_regclass('saures_pilot.pilot_client_timeline_comments') IS NOT NULL AND
+                EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('saures_pilot.pilot_client_timeline_comments') AND tgfoid=to_regprocedure('saures_pilot.r31_timeline_comment_immutable()') AND tgname='pilot_client_timeline_comments_immutable' AND tgtype=27 AND tgenabled IN ('O','A')) AND
+                EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('saures_pilot.pilot_client_timeline_comments') AND tgfoid=to_regprocedure('saures_pilot.r31_timeline_comment_immutable()') AND tgname='pilot_client_timeline_comments_no_truncate' AND tgtype=34 AND tgenabled IN ('O','A'));""")!='t':
+                raise GateError('Owned DEMO comment timeline schema or immutable triggers missing; no automatic migration')
 
     def initialize(self):
-        if not isinstance(self.admin_password,str) or not (12<=len(self.admin_password)<=200) or any(c in self.admin_password for c in '\x00\r\n'):raise GateError('Initial synthetic admin password: 12-200 characters, no line breaks')
+        win.validate_initial_password(self.admin_password)
         self.cfg={'directory':str(self.directory.resolve()),'project':str(NEXT.resolve()),'schema':fingerprint(),**{k:secrets.token_hex(32) for k in ('bootstrap_password','demo_password','rate_key','cluster_token')}}
         save_secrets(self.directory,self.cfg)
         # Windows initdb's console password prompt cannot reliably read redirected stdin.
@@ -170,21 +183,28 @@ class OwnedCluster:
     def atomic_schema_import(self):
         raw=(NEXT/'migration/schema.sql').read_bytes()
         if hashlib.sha256(raw).hexdigest()!=BARE_SCHEMA_SHA256:raise GateError('Bare schema SQL differs from approved release')
+        update=update_019_bytes()
+        token=self.cfg['cluster_token']
+        if not isinstance(token,str) or not re.fullmatch('[a-f0-9]{64}',token):raise GateError('Invalid owned DEMO schema identity')
         content=raw.decode('utf-8')
         if any(re.match(r'^\s*(BEGIN|START TRANSACTION|COMMIT|ROLLBACK)\b',line,re.I) for line in content.splitlines() if not line.lstrip().startswith('--')):
             raise GateError('Unexpected bare schema transaction command')
         schema_path=win.state_path(self.directory,'bootstrap-schema-'+secrets.token_hex(16)+'.sql')
+        update_path=win.state_path(self.directory,'bootstrap-update019-'+secrets.token_hex(16)+'.sql')
         bundle=win.state_path(self.directory,'bootstrap-import-'+secrets.token_hex(16)+'.sql')
-        created=False;assembled=False
+        created=False;update_created=False;assembled=False
         try:
             with schema_path.open('x',encoding='utf-8',newline='\n') as f:
                 created=True
-                f.write("BEGIN;\n"+content+"\nINSERT INTO saures_pilot.meta(key,value) VALUES ('mode','demo'),('owned-local-demo:"+self.cfg['cluster_token']+"','demo');\nCOMMIT;\n")
-            prepare_atomic_import(bundle,NEXT/'migration'/SCRIPT_NAMES[0],schema_path,*(NEXT/'migration'/n for n in SCRIPT_NAMES[2:]))
+                f.write("BEGIN;\n"+content+"\nINSERT INTO saures_pilot.meta(key,value) VALUES ('mode','demo'),('owned-local-demo:"+token+"','demo');\nSET LOCAL saures.local_demo_schema_token='"+token+"';\nCOMMIT;\n")
+            with update_path.open('xb') as f:
+                update_created=True;f.write(update)
+            prepare_atomic_import(bundle,NEXT/'migration'/SCRIPT_NAMES[0],schema_path,*(NEXT/'migration'/n for n in SCRIPT_NAMES[2:-1]),update_path)
             assembled=True
             self.sql(None,file=bundle,atomic=True)
         finally:
             if assembled:bundle.unlink(missing_ok=True)
+            if update_created:update_path.unlink(missing_ok=True)
             if created:schema_path.unlink(missing_ok=True)
 
     def bootstrap(self):
@@ -210,7 +230,9 @@ class OwnedCluster:
         if os.name!='nt':raise GateError('Managed local DEMO requires Windows')
         import msvcrt
         # Root directory MUST be an absolute unredirected path. Fresh creates under the launch state.
-        win.state_path(self.directory,'cluster.dpapi');self.directory.mkdir(parents=True,exist_ok=True)
+        secret=win.state_path(self.directory,'cluster.dpapi')
+        if not secret.exists():win.validate_initial_password(self.admin_password)
+        self.directory.mkdir(parents=True,exist_ok=True)
         self.lock=win.state_path(self.directory,'cluster.lock').open('a+b')
         try:
             if self.lock.seek(0,os.SEEK_END)==0:self.lock.write(b'0');self.lock.flush()

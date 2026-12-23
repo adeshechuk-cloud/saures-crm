@@ -23,6 +23,13 @@ class OwnedDemo(unittest.TestCase):
    p=pathlib.Path(raw);(p/'foreign-data').write_text('must stay');cluster=d.OwnedCluster(p,'synthetic-only-password')
    with self.assertRaisesRegex(w.GateError,'nonempty'):cluster.__enter__()
    self.assertEqual((p/'foreign-data').read_text(),'must stay');start.assert_not_called()
+ def test_invalid_fresh_password_refused_before_any_marker_or_directory(self):
+  with tempfile.TemporaryDirectory() as raw,patch.object(d,'tool',side_effect=lambda n:str(pathlib.Path(raw)/(n+'.exe'))),patch.object(d.OwnedCluster,'start_postgres') as start:
+   p=pathlib.Path(raw)/'new'
+   for password in ('short','x'*129,'\ud800'+'x'*12):
+    with self.assertRaises(w.PasswordEntryError):d.OwnedCluster(p,password).__enter__()
+    self.assertFalse(p.exists())
+   start.assert_not_called()
  def test_scram_verifier_no_plain_password(self):
   import base64,hashlib,hmac
   pw='a'*64
@@ -51,11 +58,17 @@ class OwnedDemo(unittest.TestCase):
     self.assertTrue(atomic);combined=file.read_text(encoding='utf8')
     self.assertEqual(combined.count('CREATE SCHEMA saures_pilot;'),1)
     self.assertIn("('mode','demo')",combined);self.assertIn('auth_restore_ready',combined)
+    self.assertIn("SET LOCAL saures.local_demo_schema_token='"+'a'*64+"'",combined)
+    self.assertEqual(combined.count('CREATE TABLE saures_pilot.pilot_client_timeline_comments ('),1)
     self.assertFalse(any(line.strip() in ('BEGIN;','COMMIT;') for line in combined.splitlines()))
    with patch.object(cluster,'sql',side_effect=observe) as sql:cluster.atomic_schema_import();sql.assert_called_once()
    self.assertEqual(list(p.glob('bootstrap-*.sql')),[])
    with patch.object(d,'BARE_SCHEMA_SHA256','0'*64):
     with self.assertRaisesRegex(w.GateError,'schema SQL differs'):cluster.atomic_schema_import()
+   with patch.object(d,'UPDATE_019_SHA256','0'*64):
+    with self.assertRaisesRegex(w.GateError,'019 differs'):cluster.atomic_schema_import()
+    with self.assertRaisesRegex(w.GateError,'019 differs'):d.fingerprint()
+   self.assertEqual(list(p.glob('bootstrap-*.sql')),[])
  def test_atomic_wrapper_cleanup_on_sql_failure(self):
   with tempfile.TemporaryDirectory() as raw,patch.object(d,'tool',side_effect=lambda n:str(pathlib.Path(raw)/(n+'.exe'))):
    p=pathlib.Path(raw);cluster=d.OwnedCluster(p,None);cluster.cfg={'cluster_token':'a'*64}
@@ -79,6 +92,18 @@ class OwnedDemo(unittest.TestCase):
    with patch.object(d,'load_secrets',return_value={}),patch.object(c,'start_postgres'),patch.object(c,'verify_sql') as verify,patch.object(c,'bootstrap') as bootstrap:
     with c: pass
     verify.assert_called_once();bootstrap.assert_not_called()
+ def test_pre019_marker_refused_before_postgres(self):
+  import hashlib
+  prior=hashlib.sha256()
+  for n in d.SCRIPT_NAMES[:-1]:prior.update(n.encode()+b'\0'+(d.NEXT/'migration'/n).read_bytes()+b'\0')
+  with tempfile.TemporaryDirectory() as raw,patch.object(d,'tool',side_effect=lambda n:str(pathlib.Path(raw)/(n+'.exe'))),patch.object(d,'exclusive_port'),patch.object(w,'command'):
+   p=pathlib.Path(raw);(p/'data').mkdir()
+   for n in ('postgresql.conf','postgresql.auto.conf','pg_hba.conf','pg_ident.conf'):(p/'data'/n).write_text('synthetic')
+   old=d.ready_identity(p);old['schema']=prior.hexdigest();d.ready_path(p).write_text(json.dumps(old));d.secret_path(p).touch()
+   c=d.OwnedCluster(p,None)
+   with patch.object(c,'start_postgres') as start,patch.object(c,'bootstrap') as bootstrap:
+    with self.assertRaisesRegex(w.GateError,'incomplete or incompatible'):c.__enter__()
+    start.assert_not_called();bootstrap.assert_not_called()
  def test_config_pins_detect_changed_file(self):
   with tempfile.TemporaryDirectory() as raw:
    p=pathlib.Path(raw);(p/'data').mkdir()

@@ -8,3 +8,5 @@
 .workspace-tabs button[aria-pressed=true]:hover:not(:disabled),.workspace-tabs button[aria-pressed=true]:focus-visible{background:var(--brand);border-color:var(--brand);color:#fff}
 
 .client-picker{display:grid;gap:8px;min-width:0;margin:6px 0 14px;padding:12px;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 18%,transparent);border-radius:8px}.client-picker legend{font-weight:600;padding:0 6px}.client-picker select,.client-picker input{width:100%;min-width:0}.client-picker .inline{flex-wrap:wrap}.client-picker p{margin:0}.client-picker small{display:block}
+
+.client-live-timeline .timeline-comment-form{margin:0 0 16px}.timeline-comment-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.timeline-author{font-size:.875rem;color:var(--muted);margin:8px 0}.client-live-timeline .client-timeline>li>div{min-width:0;max-width:100%}.client-live-timeline .client-timeline{margin:12px 0}

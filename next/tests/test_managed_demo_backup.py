@@ -17,6 +17,7 @@ class ManagedBackupTests(unittest.TestCase):
     def test_full_schema_and_transient_inventory(self):
         tables=set(b.expected_tables().split(','));self.assertTrue(set(b.TRANSIENT).issubset(tables))
         self.assertTrue({'pilot_auth_fence','pilot_first_admin','pilot_auth_factors','pilot_auth_recovery'}.issubset(tables))
+        self.assertIn('pilot_client_timeline_comments',tables)
         sql=enc.validation_sql(inventory=b.expected_tables(),session_tables=b.TRANSIENT)
         for item in b.TRANSIENT:self.assertIn('saures_pilot.'+item,sql)
     def test_absent_owner_state_refuses_before_subprocess(self):
@@ -41,5 +42,12 @@ class ManagedBackupTests(unittest.TestCase):
             self.assertEqual(b.checked_file(base/'new.enc'),base/'new.enc')
     def test_legacy_and_managed_archive_are_distinct(self):
         blob=enc.seal(b'PGDMP old','fixture-passphrase-only')
+        with self.assertRaises(enc.BackupError):enc.unseal(blob,'fixture-passphrase-only',revision=b.revision())
+    def test_pre019_managed_archive_rejected(self):
+        import hashlib,pilot_demo_cluster as m
+        old=hashlib.sha256()
+        for n in m.SCRIPT_NAMES[:-1]:old.update(n.encode()+b'\0'+(m.NEXT/'migration'/n).read_bytes()+b'\0')
+        self.assertNotEqual(old.digest(),b.revision())
+        blob=enc.seal(b'PGDMP pre019 synthetic','fixture-passphrase-only',revision=old.digest())
         with self.assertRaises(enc.BackupError):enc.unseal(blob,'fixture-passphrase-only',revision=b.revision())
 if __name__=='__main__':unittest.main()

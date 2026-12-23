@@ -106,7 +106,7 @@ class RehearsalCluster(managed.OwnedCluster):
     """Internal disposable empty target, never a launcher-admissible state."""
     def __init__(self,directory):
         directory=Path(directory)
-        if not directory.is_absolute() or directory.name!='owned-db' or not re.fullmatch(r'mvp-r30-restore-[a-f0-9]{10,24}',directory.parent.name) or directory.parent.parent.resolve()!=NEXT.parents[1].resolve() or directory.parent.exists():
+        if not directory.is_absolute() or directory.name!='owned-db' or not re.fullmatch(r'mvp-r31-restore-[a-f0-9]{10,24}',directory.parent.name) or directory.parent.parent.resolve()!=NEXT.parents[1].resolve() or directory.parent.exists():
             raise enc.BackupError('Separate new work restore fixture required; no owner target accepted')
         super().__init__(directory,'unused-synthetic-rehearsal-password')
     def bootstrap(self):
@@ -134,6 +134,10 @@ DO $$ BEGIN
     OR (SELECT count(*) FROM saures_pilot.meta WHERE key LIKE 'owned-local-demo:%')<>1
     OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid='saures_pilot.auth_restore_ready()'::regprocedure AND a.grantee=0 AND a.privilege_type='EXECUTE')
     OR EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE c.oid='saures_pilot.pilot_auth_fence'::regclass AND a.grantee=0)
+    OR EXISTS(SELECT 1 FROM pg_class c CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a WHERE c.oid='saures_pilot.pilot_client_timeline_comments'::regclass AND a.grantee=0)
+    OR EXISTS(SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE p.oid='saures_pilot.r31_timeline_comment_immutable()'::regprocedure AND a.grantee=0)
+    OR NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='saures_pilot.pilot_client_timeline_comments'::regclass AND tgfoid='saures_pilot.r31_timeline_comment_immutable()'::regprocedure AND tgname='pilot_client_timeline_comments_immutable' AND tgtype=27 AND tgenabled IN ('O','A'))
+    OR NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid='saures_pilot.pilot_client_timeline_comments'::regclass AND tgfoid='saures_pilot.r31_timeline_comment_immutable()'::regprocedure AND tgname='pilot_client_timeline_comments_no_truncate' AND tgtype=34 AND tgenabled IN ('O','A'))
  THEN RAISE EXCEPTION 'Restored synthetic ownership or protected ACL differs'; END IF;
 END $$;
 UPDATE saures_pilot.pilot_auth_fence SET admitted_timeline='00000000',reset_at=clock_timestamp();
