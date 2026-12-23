@@ -79,6 +79,7 @@ services:
     command: ['node', '/home/frappe/frappe-bench/apps/frappe/socketio.js']
   frontend:
     <<: *app
+    networks: [local, ingress]
     command: ['nginx-entrypoint.sh']
     environment:
       BACKEND: backend:8000
@@ -112,4 +113,13 @@ networks:
   local:
     driver: bridge
     internal: true
+    ipam:
+      config:
+        - subnet: ${SAURES_SUBNET:?isolated subnet required}
+    labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
+  ingress:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${SAURES_INGRESS_SUBNET:?isolated ingress subnet required}
     labels: {com.saures.frappetest.owner: '${SAURES_OWNER:?owner token required}'}
