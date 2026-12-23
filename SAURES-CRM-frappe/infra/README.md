@@ -1,6 +1,6 @@
-# SAURES Frappe CRM 16.10.0 — отдельный локальный контур Windows
+# SAURES Frappe CRM 16.10.0 — отдельный локальный контур
 
-**Развёртывание пока заблокировано Docker Engine/WSL.** Скрипты подготовлены, но контейнеры, сайт, резервирование и восстановление здесь не запускались. Не выдавать их за проверенную установленную CRM.
+Скрипты запуска поддерживают Windows и macOS с локальным Docker Desktop. Контейнеры, сайт, резервирование и восстановление необходимо проверять на каждой машине; наличие скриптов не означает установленную CRM.
 
 Из папки `SAURES-CRM-frappe/infra` в обычной Windows-консоли:
 
@@ -12,6 +12,19 @@ SAURES-FRAPPE.cmd start
 SAURES-FRAPPE.cmd status
 SAURES-FRAPPE.cmd stop
 ```
+
+На macOS в терминале из той же папки:
+
+```sh
+python3 local.py preflight
+python3 local.py prepare-images
+python3 local.py install
+python3 local.py start
+python3 local.py status
+python3 local.py stop
+```
+
+Для macOS принимается только контекст Docker Desktop `desktop-linux` с локальным сокетом `~/.docker/run/docker.sock`. Другие контексты и перенаправление Docker через переменные окружения отклоняются.
 
 По умолчанию двойной клик по CMD выполняет только preflight. Требуется вручную запущенный Docker Desktop (локальный Linux Engine/Compose) и доступ к официальным registry. `prepare-images` требует подтверждения `FETCH`, загружает официальный `ghcr.io/frappe/crm:v16.10.0`, `mariadb:11.8`, `redis:7.2-alpine`, фиксирует фактические digest и собирает только локальный слой `app/saures_crm` с отключённой сетью сборки. Версия тега CRM недостаточна: проверяются 1264 отслеживаемых исходных файла release commit `3f710ff8f656032a52e9ba7a582d760d78df0d2a`, CRM 16.10.0, Frappe 16.x, Python 3.14 и ID образа. Если образ с этим тегом не соответствует release, установка блокируется. Digest не угадывается, нет `latest` и автоматического обхода проверки.
 

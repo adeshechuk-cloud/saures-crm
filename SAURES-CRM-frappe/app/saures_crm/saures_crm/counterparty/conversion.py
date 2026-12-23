@@ -40,6 +40,8 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
     signature=intent_hash(source.name,cp.name,source.lead_owner,status,contact,cp.native_organization or None)
     if frappe.db.exists(RECEIPT,source.name):
         receipt=frappe.get_doc(RECEIPT,source.name,for_update=True); receipt.check_permission("read")
+        if if_converted == "Fail":
+            frappe.throw("Lead already converted", SauresConflict)
         if receipt.counterparty!=cp.name or receipt.lead_owner!=source.lead_owner or not hmac.compare_digest(str(receipt.signature),signature) or not source.converted:
             frappe.throw("Conversion request differs from the original",SauresConflict)
         previous=frappe.get_doc("CRM Deal",receipt.deal); previous.check_permission("read")

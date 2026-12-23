@@ -1,4 +1,4 @@
-"""Guarded Windows-local, synthetic Frappe CRM lifecycle. No remote context."""
+"""Guarded local Docker Desktop synthetic Frappe CRM lifecycle. No remote context."""
 from __future__ import annotations
 import argparse, getpass, hashlib, io, json, os, re, secrets, shutil, socket, stat, subprocess, sys, tempfile, warnings
 from contextlib import contextmanager
@@ -25,7 +25,7 @@ def save_new(path,value):
 def read_json(path):return json.loads(checked(path).read_text(encoding='utf-8'))
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def confirm(prompt,want):
-    if not sys.stdin.isatty() or not sys.stdout.isatty():refuse('interactive Windows console required')
+    if not sys.stdin.isatty() or not sys.stdout.isatty():refuse('interactive console required')
     if input(prompt).strip()!=want:refuse('not confirmed')
 def secret(prompt,minlen=16,maxlen=128,repeat=True):
     if not sys.stdin.isatty() or not sys.stdout.isatty():refuse('interactive console required; no secrets on command line')
@@ -56,14 +56,21 @@ def port_free():
     except OSError:refuse('loopback port 18800 occupied; no existing process touched')
 class Docker:
     def __init__(self):
-        if os.name!='nt':refuse('Windows-only local launcher')
+        if os.name!='nt' and sys.platform!='darwin':refuse('Windows or macOS Docker Desktop required')
         if any(os.environ.get(k) for k in ('DOCKER_HOST','DOCKER_CONTEXT','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH')):refuse('explicit Docker remote/context overrides refused')
         exe=shutil.which('docker')
         if not exe:refuse('Docker CLI unavailable')
         self.exe=exe;self.context=run([exe,'context','show'])
         meta=json.loads(run([exe,'context','inspect',self.context]))
-        if len(meta)!=1 or meta[0].get('Endpoints',{}).get('docker',{}).get('Host') not in ('npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine'):
-            refuse('only local Windows Docker Desktop named pipe allowed')
+        if len(meta)!=1:refuse('invalid Docker context')
+        host=meta[0].get('Endpoints',{}).get('docker',{}).get('Host')
+        if os.name=='nt':
+            if host not in ('npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine'):
+                refuse('only local Windows Docker Desktop named pipe allowed')
+        else:
+            expected=Path.home()/'.docker'/'run'/'docker.sock'
+            if self.context!='desktop-linux' or host!='unix://'+str(expected) or not expected.is_socket() or expected.is_symlink():
+                refuse('only local macOS Docker Desktop socket allowed')
         try:ostype=self.call('info','--format','{{.OSType}}')
         except Blocked:refuse('Docker Engine is unavailable; start Docker Desktop manually and verify docker version (no services changed)')
         if ostype!='linux':refuse('local Linux Docker Engine required (start Docker Desktop manually)')
@@ -219,15 +226,22 @@ def restore(d,l,name):
     print('Rehearsal restored and stopped; no web frontend was created. Original untouched.')
 @contextmanager
 def operation_lock():
-    import msvcrt
     checked(STATE).mkdir(exist_ok=True)
     with checked(STATE/'operation.lock').open('a+b') as f:
         if not f.seek(0,os.SEEK_END):f.write(b'0');f.flush()
         f.seek(0)
-        try:msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
-        except OSError:refuse('another local operation is active')
+        if os.name=='nt':
+            import msvcrt
+            try:msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+            except OSError:refuse('another local operation is active')
+        else:
+            import fcntl
+            try:fcntl.flock(f.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except OSError:refuse('another local operation is active')
         try:yield
-        finally:f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
+        finally:
+            if os.name=='nt':f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
+            else:fcntl.flock(f.fileno(),fcntl.LOCK_UN)
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['preflight','prepare-images','install','start','stop','status','backup','verify-backup','restore-rehearsal']);p.add_argument('archive',nargs='?');a=p.parse_args()
     try:
