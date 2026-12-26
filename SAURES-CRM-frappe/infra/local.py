@@ -209,6 +209,8 @@ def start(d,r,l):
         ingress_name=r['project']+'_ingress'
         for item in result['container']:
             service=item.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')
+            if service=='websocket' and item['HostConfig'].get('Init') is not True:
+                refuse('WebSocket requires Docker init; migrate the stopped service before starting')
             networks=set(item.get('NetworkSettings',{}).get('Networks',{}))
             if (ingress_name in networks)!=(service=='frontend'):refuse('unexpected ingress network membership')
     except BaseException:stop(d,r,l);raise
@@ -226,7 +228,15 @@ def unseal(blob,phrase,l):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.exceptions import InvalidTag
     i=len(MAGIC);head=blob[:i+60]
-    if not i+76<len(blob)<=i+76+MAX_PAYLOAD or not blob.startswith(MAGIC) or head[i:i+32]!=hashlib.sha256(json.dumps(l,sort_keys=True).encode()).digest():refuse('archive format/version differs')
+    if not i+76<len(blob)<=i+76+MAX_PAYLOAD or not blob.startswith(MAGIC):refuse('archive format/version differs')
+    revisions=[l]
+    # The WebSocket init migration changes only host files. Accept the exact
+    # previous lock for the same image, retaining all other lock fields.
+    previous='057d240e5835bbff73dec9ce53e7a4b0a65c28302c303162e8b635833cf08d26'
+    if l['app_tag']=='saures-frappe-extension:'+previous[:16]:
+        revisions.append(dict(l,source_hash=previous))
+    if not any(head[i:i+32]==hashlib.sha256(json.dumps(lock,sort_keys=True).encode()).digest() for lock in revisions):
+        refuse('archive format/version differs')
     try:return AESGCM(key(phrase,head[i+32:i+48])).decrypt(head[-12:],blob[len(head):],head)
     except InvalidTag:refuse('wrong passphrase or tampered archive')
 def backup(d,r,l,name):

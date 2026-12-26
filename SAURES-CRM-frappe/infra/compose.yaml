@@ -76,6 +76,8 @@ services:
     <<: *app
   websocket:
     <<: *app
+    # Node must run as a child so its SIGTERM handler can terminate it.
+    init: true
     command: ['node', '/home/frappe/frappe-bench/apps/frappe/socketio.js']
   frontend:
     <<: *app
