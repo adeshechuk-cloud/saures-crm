@@ -2,13 +2,30 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import datetime
+from functools import wraps
+from hashlib import sha256
+from html import unescape
+from inspect import signature
+import json
+import re
+
 import frappe
+from pypika.terms import Criterion
+from frappe.core.doctype.comment.comment import get_document_comments
+from frappe.desk.form.load import get_versions
+from frappe.query_builder.functions import Replace
+from frappe.utils import strip_html
+
 from .install import LINK
-from .validation import FIELDS, KINDS, clean, counterparty_data
+from .validation import FIELDS, KINDS, clean, counterparty_data, multiline, request_key
 
 CP = "Saures Counterparty"
 RECEIPT = "Saures Lead Conversion"
-ROW_FIELDS = ("name", *FIELDS, "native_organization", "native_contact", "modified")
+CREATION_RECEIPT = "Saures Creation Receipt"
+CATEGORY = "Saures Counterparty Category"
+SOURCE = "CRM Lead Source"
+ROW_FIELDS = ("name", *FIELDS, "native_organization", "native_contact", "creation", "owner", "modified")
 STAFF = {"System Manager", "Sales Manager", "Sales User"}
 
 
@@ -52,15 +69,17 @@ def get_cp(name, write=False, lock=False):
 
 
 def native_match(dt, name, cp, write=False):
+    name = parse(clean, name, "native ID", mandatory=True)
     doc = frappe.get_doc(dt, name)
     doc.check_permission("write" if write else "read")
-    if doc.get(LINK) != cp.name:
+    if doc.get(LINK) != cp.name or (dt == "Contact" and cp.native_contact and cp.native_contact != doc.name):
         frappe.throw("Native relation does not belong to this counterparty", frappe.ValidationError)
     return doc
 
 
 def row(doc):
     result = {k: doc.get(k) for k in ROW_FIELDS}
+    result["creation"] = str(result["creation"])
     result["modified"] = str(result["modified"])
     return result
 
@@ -75,6 +94,66 @@ def internal_write(flag):
         frappe.flags[flag] = previous
 
 
+def create_once(doctype):
+    """Bind a retry to the actor, operation and input within the insert transaction."""
+    def decorate(fn):
+        params = signature(fn)
+
+        @wraps(fn)
+        def execute(*args, **kwargs):
+            actor = site_gate(True)
+            bound = params.bind(*args, **kwargs)
+            bound.apply_defaults()
+            payload = dict(bound.arguments)
+            key = payload.pop("request_id")
+            # Older callers of the original creation methods predate request IDs.
+            if key is None and doctype not in ("CRM Task", "Comment"):
+                return fn(*args, **kwargs)
+            key = parse(request_key, key)
+            if doctype == CP:
+                payload["data"] = parse(counterparty_data, payload["data"])
+                payload.pop("confirm_duplicates")
+            intent = json.dumps([actor, doctype, payload], sort_keys=True)
+            digest = sha256(intent.encode()).hexdigest()
+            require_permission(CREATION_RECEIPT, "create")
+            # Lock an existing row before looking for a possibly absent receipt.
+            # A locking read sees the other request's commit even under repeatable read.
+            frappe.db.get_value("User", actor, "name", for_update=True)
+            if frappe.db.get_value(CREATION_RECEIPT, key, "name", for_update=True):
+                receipt = frappe.get_doc(CREATION_RECEIPT, key, for_update=True)
+                receipt.check_permission("read")
+                if receipt.owner != actor or receipt.intent_hash != digest or receipt.target_doctype != doctype:
+                    frappe.throw("Request ID already used", SauresConflict)
+                if doctype == CP:
+                    return row(get_cp(receipt.target_name))
+                cp = get_cp(payload["counterparty"], write=True)
+                if doctype == "Comment":
+                    comments = get_document_comments(CP, cp.name, ["name"], ["Comment"],
+                                                     extra_filters=[["name", "=", receipt.target_name]])
+                    if not comments:
+                        frappe.throw("Comment unavailable", frappe.PermissionError)
+                elif doctype == "CRM Task":
+                    task = frappe.get_doc(doctype, receipt.target_name)
+                    task.check_permission("read")
+                    if task.reference_doctype != CP or task.reference_docname != cp.name:
+                        frappe.throw("Task relation changed", SauresConflict)
+                else:
+                    native_match(doctype, receipt.target_name, cp)
+                return {"name": receipt.target_name}
+
+            result = fn(*args, **kwargs)
+            if not result.get("conflict"):
+                with internal_write("saures_creation"):
+                    frappe.get_doc({
+                        "doctype": CREATION_RECEIPT, "request_id": key, "intent_hash": digest,
+                        "target_doctype": doctype, "target_name": str(result["name"]),
+                    }).insert()
+            return result
+
+        return execute
+    return decorate
+
+
 def valid_status(dt, name, create=True):
     status = parse(clean, name, "status", mandatory=True)
     doc = frappe.get_doc(dt, status)
@@ -84,15 +163,16 @@ def valid_status(dt, name, create=True):
     return status
 
 
-def native_contact(cp, first_name, last_name="", phone="", email=""):
+def native_contact(cp, first_name, last_name="", phone="", email="", designation=""):
     require_permission("Contact", "create")
     first_name = parse(clean, first_name, "first name", mandatory=True)
     last_name = parse(clean, last_name, "last name")
     phone = parse(clean, phone, "phone", maximum=32)
     email = parse(clean, email, "email")
+    designation = parse(clean, designation, "designation")
     # Validate optional contact inputs with same format, never invent a phone/email.
     parse(counterparty_data, {"display_name":first_name, "kind":KINDS[0], "legal_name":"", "inn":"", "kpp":"", "ogrn":"", "city":"", "phone":phone, "email":email})
-    data = {"doctype":"Contact", "first_name":first_name, "last_name":last_name, LINK:cp.name}
+    data = {"doctype":"Contact", "first_name":first_name, "last_name":last_name, "designation":designation, LINK:cp.name}
     if phone:
         data["phone_nos"] = [{"phone":phone, "is_primary_phone":1}]
     if email:
@@ -109,27 +189,90 @@ def _page(raw):
 
 
 def re_fullmatch_page(s):
-    import re
     return re.fullmatch(r"[1-9][0-9]{0,4}", s) is not None
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def list_counterparties(q: str | None = None, kind: str | None = None, page: int = 1):
+def list_counterparties(q: str | None = None, kind: str | None = None, page: int = 1,
+                        category: str | None = None, sort: str = "name", direction: str = "asc"):
     site_gate(); require_permission(CP,"read")
     p = _page(page); q = parse(clean, q or "", "search", maximum=100)
-    if kind is not None and kind not in KINDS:
+    if kind and kind not in KINDS:
         frappe.throw("Invalid counterparty type", frappe.ValidationError)
+    if sort not in ("name", "modified", "display_name") or direction not in ("asc", "desc"):
+        frappe.throw("Invalid sort order", frappe.ValidationError)
     filters = {"kind":kind} if kind else {}
+    if category:
+        filters["category"] = parse(clean, category, "category", mandatory=True)
     literal = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     or_filters = [[field,"like",f"%{literal}%"] for field in ("name","display_name","legal_name","inn","phone","email","city")] if q else []
-    records = frappe.get_list(CP, fields=list(ROW_FIELDS), filters=filters, or_filters=or_filters, order_by="name asc", limit_start=(p-1)*50, limit_page_length=51)
-    return {"rows":[row(doc) for doc in records[:50]], "next_page":p+1 if len(records)>50 else None}
+    order = f"{sort} {direction}" + (", name asc" if sort != "name" else "")
+    records = frappe.get_list(CP, fields=list(ROW_FIELDS), filters=filters, or_filters=or_filters,
+                              order_by=order, offset=(p-1)*50, limit=51)
+    return {"rows":[row(doc) for doc in records[:50]], "next_page":p+1 if len(records)>50 else None,
+            **options()}
+
+
+def staff_users(name=None):
+    if not permission("User", "select"):
+        return []
+    filters = {"enabled": 1, "user_type": "System User", "name": ["!=", "Guest"]}
+    if name:
+        filters["name"] = name
+    users = frappe.get_list("User", fields=["name", "full_name"], filters=filters, order_by="full_name asc")
+    return [user for user in users if STAFF.intersection(frappe.get_roles(user.name))]
+
+
+def options():
+    def choices(dt):
+        return frappe.get_list(dt, pluck="name", order_by="name asc") if permission(dt, "read") else []
+    return {"categories": choices(CATEGORY), "users": staff_users(), "sources": choices(SOURCE)}
+
+
+def check_staff(user):
+    if user and not staff_users(user):
+        frappe.throw("Select an enabled CRM user", frappe.PermissionError)
+
+
+def check_links(data, cp=None):
+    for field, dt in (("category", CATEGORY), ("source", SOURCE)):
+        if data.get(field) and (not cp or data[field] != cp.get(field)):
+            frappe.get_doc(dt, data[field]).check_permission("read")
+    if data.get("responsible") and (not cp or data["responsible"] != cp.responsible):
+        check_staff(data["responsible"])
+    if data.get("primary_contact"):
+        if not cp:
+            frappe.throw("Select a contact after creating the counterparty", frappe.ValidationError)
+        native_match("Contact", data["primary_contact"], cp)
+
+
+def duplicates(data, confirm, cp=None):
+    if type(confirm) is not int or confirm not in (0, 1):
+        frappe.throw("Invalid duplicate confirmation", frappe.ValidationError)
+    if confirm:
+        return None
+    table = frappe.qb.DocType(CP)
+    matches = []
+    for field in ("inn", "ogrn", "email", "display_name", "legal_name"):
+        value = data[field]
+        if value:
+            matches.append(table[field] == value)
+    if data["phone"]:
+        phone = table.phone
+        for char in "+() .-":
+            phone = Replace(phone, char, "")
+        matches.append(phone == re.sub(r"\D", "", data["phone"]))
+    query = frappe.qb.get_query(CP, fields=["name", "display_name"], ignore_permissions=False,
+                                filters={"name": ["!=", cp.name]} if cp else None, order_by="name asc")
+    candidates = query.where(Criterion.any(matches)).run(as_dict=True)
+    if candidates:
+        return {"conflict": True, "duplicates": candidates}
 
 
 def related(dt, cp, fields):
     if not permission(dt,"read"):
         return []
-    return frappe.get_list(dt, filters={LINK:cp.name}, fields=fields, order_by="modified desc, name asc", limit_page_length=50)
+    return frappe.get_list(dt, filters={LINK:cp.name}, fields=fields, order_by="modified desc, name asc", limit=50)
 
 
 def _can_open(dt, name, cp):
@@ -142,18 +285,65 @@ def _can_open(dt, name, cp):
         return False
 
 
+def history(cp):
+    events = []
+    for version in get_versions(cp):
+        changes = [{"field": field, "old": old, "new": new}
+                   for field, old, new in json.loads(version.data).get("changed", [])
+                   if field in FIELDS]
+        if changes:
+            events.append({"creation": str(version.creation), "owner": version.owner, "changes": changes})
+    events.append({"creation": str(cp.creation), "owner": cp.owner, "changes": []})
+    return events
+
+
+def comments(cp):
+    rows = get_document_comments(CP, cp.name, ["name", "content", "owner", "creation"], ["Comment"],
+                                 order_by="creation desc, name asc", limit=50)
+    for item in rows:
+        item.content = unescape(strip_html(item.content or ""))
+    return rows
+
+
+def tasks(cp):
+    if not permission("CRM Task", "read"):
+        return []
+    rows = frappe.get_list("CRM Task", filters={"reference_doctype": CP, "reference_docname": cp.name},
+                           fields=["name", "title", "assigned_to", "due_date", "status"],
+                           order_by="modified desc, name asc", limit=50)
+    for item in rows:
+        item.name = str(item.name)
+    return rows
+
+
 @frappe.whitelist(methods=["GET", "POST"])
 def get_counterparty(name: str):
     site_gate(); cp = get_cp(name)
     writable = bool(cp.has_permission("write") and set(frappe.get_roles()).intersection(STAFF))
-    return {"counterparty":row(cp), "contacts":related("Contact",cp,["name","first_name","last_name","email_id","mobile_no","phone"]),
-            "leads":related("CRM Lead",cp,["name","lead_name","status"]), "deals":related("CRM Deal",cp,["name","status","net_total"]), "limit":50,
-            "can_open_organization":_can_open("CRM Organization",cp.native_organization,cp), "can_open_contact":_can_open("Contact",cp.native_contact,cp), "can_write":writable, "can_create_lead":writable and permission("CRM Lead","create"), "can_create_deal":writable and permission("CRM Deal","create"), "can_create_contact":writable and permission("Contact","create")}
+    return {
+        "counterparty": row(cp), **options(), "limit": 50,
+        "contacts": related("Contact", cp, ["name", "first_name", "last_name", "designation", "email_id", "mobile_no", "phone"]),
+        "leads": related("CRM Lead", cp, ["name", "lead_name", "status", "custom_saures_contact"]),
+        "deals": related("CRM Deal", cp, ["name", "status", "net_total", "contact", "custom_saures_project", "currency"]),
+        "tasks": tasks(cp), "comments": comments(cp), "history": history(cp),
+        "can_open_organization": _can_open("CRM Organization", cp.native_organization, cp),
+        "can_open_contact": _can_open("Contact", cp.native_contact, cp),
+        "can_write": writable, "can_comment": writable,
+        "can_create_lead": writable and permission("CRM Lead", "create"),
+        "can_create_deal": writable and permission("CRM Deal", "create"),
+        "can_create_contact": writable and cp.kind != KINDS[0] and permission("Contact", "create"),
+        "can_create_task": writable and permission("CRM Task", "create"),
+    }
 
 
 @frappe.whitelist(methods=["POST"])
-def create_counterparty(data: dict | str):
-    site_gate(True); require_permission(CP,"create"); data = parse(counterparty_data,data)
+@create_once(CP)
+def create_counterparty(data: dict | str, request_id: str | None = None, confirm_duplicates: int = 0):
+    require_permission(CP,"create"); data = parse(counterparty_data,data)
+    check_links(data)
+    conflict = duplicates(data, confirm_duplicates)
+    if conflict:
+        return conflict
     with internal_write("saures_cp_write"):
         cp = frappe.get_doc({"doctype":CP,**data}).insert()
         if cp.kind == KINDS[0]:
@@ -172,12 +362,16 @@ def create_counterparty(data: dict | str):
 
 
 @frappe.whitelist(methods=["POST"])
-def update_counterparty(name: str, expected_modified: str, data: dict | str):
+def update_counterparty(name: str, expected_modified: str, data: dict | str, confirm_duplicates: int = 0):
     site_gate(True); clean_data = parse(counterparty_data,data); cp = get_cp(name,write=True,lock=True)
     if expected_modified != str(cp.modified):
         frappe.throw("Counterparty changed; refresh", SauresConflict)
     if clean_data["kind"] != cp.kind:
         frappe.throw("Counterparty type is immutable; separate reviewed change required", SauresConflict)
+    check_links(clean_data, cp)
+    conflict = duplicates(clean_data, confirm_duplicates, cp)
+    if conflict:
+        return conflict
     # Canonical CP data edited; independent native contact/org names are not
     # silently renamed, merged or modified by this operation.
     with internal_write("saures_cp_write"):
@@ -186,18 +380,28 @@ def update_counterparty(name: str, expected_modified: str, data: dict | str):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_contact(counterparty: str, first_name: str, last_name: str, phone: str, email: str):
-    site_gate(True); cp = get_cp(counterparty,write=True,lock=True)
-    doc = native_contact(cp,first_name,last_name,phone,email)
+@create_once("Contact")
+def create_contact(counterparty: str, first_name: str, last_name: str, phone: str, email: str,
+                   designation: str = "", request_id: str | None = None):
+    cp = get_cp(counterparty,write=True,lock=True)
+    if cp.kind == KINDS[0]:
+        frappe.throw("A person already has a native contact", frappe.ValidationError)
+    doc = native_contact(cp,first_name,last_name,phone,email,designation)
     return {"name":doc.name}
 
 
 @frappe.whitelist(methods=["POST"])
-def create_lead(counterparty: str, first_name: str, status: str):
-    actor = site_gate(True); require_permission("CRM Lead","create")
+@create_once("CRM Lead")
+def create_lead(counterparty: str, first_name: str, status: str, contact: str | None = None,
+                request_id: str | None = None):
+    actor = frappe.session.user; require_permission("CRM Lead","create")
     cp = get_cp(counterparty,write=True,lock=True)
     name = parse(clean,first_name,"lead name",mandatory=True)
     fields={"doctype":"CRM Lead","first_name":name,"status":valid_status("CRM Lead Status",status),"lead_owner":actor,LINK:cp.name}
+    fields["source"] = cp.source
+    chosen = contact or cp.primary_contact or cp.native_contact
+    if chosen:
+        fields["custom_saures_contact"] = native_match("Contact", chosen, cp).name
     if cp.native_organization:
         fields["organization"] = native_match("CRM Organization",cp.native_organization,cp).organization_name
     doc=frappe.get_doc(fields).insert()
@@ -217,8 +421,71 @@ def deal_fields(cp,status,actor,contact=None):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_deal(counterparty: str, status: str):
-    actor = site_gate(True); require_permission("CRM Deal","create")
+@create_once("CRM Deal")
+def create_deal(counterparty: str, status: str, contact: str | None = None, request_id: str | None = None,
+                project: str = ""):
+    actor = frappe.session.user; require_permission("CRM Deal","create")
     cp=get_cp(counterparty,write=True,lock=True)
-    doc=frappe.get_doc(deal_fields(cp,status,actor)).insert()
+    fields = deal_fields(cp, status, actor, contact or cp.primary_contact)
+    fields["source"] = cp.source
+    fields["custom_saures_project"] = parse(clean, project, "project")
+    fields["currency"] = frappe.db.get_single_value("FCRM Settings", "currency")
+    doc = frappe.get_doc(fields).insert()
     return {"name":doc.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def create_native_deal(doc: dict):
+    """Resolve the CRM quick entry from the canonical party, never from names."""
+    actor = site_gate(True)
+    require_permission("CRM Deal", "create")
+    cp = get_cp(doc.get(LINK), write=True, lock=True)
+    if doc.get("deal_owner") not in (None, "", actor):
+        frappe.throw("Record owner cannot be injected", frappe.PermissionError)
+    if doc.get("lead") or doc.get("contacts") or doc.get("products") or doc.get("converted"):
+        frappe.throw("Unsupported quick entry fields", frappe.ValidationError)
+    if doc.get("organization") and doc["organization"] != cp.native_organization:
+        frappe.throw("Selected organization differs from counterparty", SauresConflict)
+    if any(doc.get(k) for k in ("organization_name", "first_name", "last_name", "mobile_no", "email")):
+        frappe.throw("Select the existing counterparty and contact", frappe.ValidationError)
+    fields = deal_fields(cp, doc.get("status"), actor, doc.get("contact") or cp.primary_contact)
+    fields["currency"] = frappe.db.get_single_value("FCRM Settings", "currency")
+    fields["source"] = cp.source
+    for key in ("custom_saures_project", "custom_saures_description", "expected_closure_date",
+                "expected_deal_value", "next_step", "territory", "industry", "source"):
+        if doc.get(key):
+            fields[key] = doc[key]
+    return frappe.get_doc(fields).insert().name
+
+
+@frappe.whitelist(methods=["POST"])
+@create_once("CRM Task")
+def create_task(counterparty: str, title: str, description: str = "", assigned_to: str = "",
+                due_date: str = "", request_id: str | None = None):
+    require_permission("CRM Task", "create")
+    cp = get_cp(counterparty, write=True, lock=True)
+    title = parse(clean, title, "title", mandatory=True)
+    description = parse(multiline, description, "description")
+    assigned_to = parse(clean, assigned_to, "assigned_to")
+    check_staff(assigned_to)
+    fields = {"doctype": "CRM Task", "title": title, "description": description,
+              "assigned_to": assigned_to, "priority": "Medium", "status": "Todo",
+              "reference_doctype": CP, "reference_docname": cp.name}
+    due_date = parse(clean, due_date, "due date", maximum=19)
+    if due_date:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?", due_date):
+            frappe.throw("Invalid due date", frappe.ValidationError)
+        fields["due_date"] = parse(datetime.fromisoformat, due_date)
+        fields["all_day"] = int(len(due_date) == 10)
+    doc = frappe.get_doc(fields).insert()
+    return {"name": str(doc.name)}
+
+
+@frappe.whitelist(methods=["POST"])
+@create_once("Comment")
+def add_comment(counterparty: str, content: str, request_id: str | None = None):
+    cp = get_cp(counterparty, write=True, lock=True)
+    cp.check_permission("read")
+    content = parse(multiline, content, "content", mandatory=True)
+    doc = cp.add_comment("Comment", text=frappe.utils.escape_html(content))
+    return {"name": doc.name}

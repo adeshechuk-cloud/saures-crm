@@ -5,9 +5,13 @@ from saures_crm.counterparty.install import ensure_links
 
 def after_install():
     ensure_schema(); ensure_links()
-    from saures_crm.ui_setup import configure_ui
+    from saures_crm.ui_setup import configure_ui, configure_sales_layouts
     configure_ui()
+    configure_sales_layouts()
 
 
 def after_migrate():
     ensure_schema(); ensure_links()
+
+    from saures_crm.ui_setup import configure_sales_layouts
+    configure_sales_layouts()

@@ -1,0 +1,47 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Counterparty Category",
+  "module": "SAURES CRM",
+  "autoname": "field:category_name",
+  "engine": "InnoDB",
+  "field_order": [
+    "category_name"
+  ],
+  "fields": [
+    {
+      "fieldname": "category_name",
+      "fieldtype": "Data",
+      "label": "Категория",
+      "unique": 1,
+      "reqd": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "create": 1,
+      "write": 1
+    },
+    {
+      "role": "Sales Manager",
+      "read": 1,
+      "select": 1,
+      "create": 1,
+      "write": 1
+    },
+    {
+      "role": "Sales User",
+      "read": 1,
+      "select": 1
+    },
+    {
+      "role": "SAURES Viewer",
+      "read": 1,
+      "select": 1
+    }
+  ],
+  "allow_rename": 0,
+  "allow_import": 0
+}

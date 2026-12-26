@@ -30,7 +30,10 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
         frappe.throw("Only lead owner or System Manager can convert",frappe.PermissionError)
     if existing_organization and existing_organization!=cp.native_organization:
         frappe.throw("Selected organization differs from current counterparty",SauresConflict)
-    contact=existing_contact or cp.native_contact or None
+    linked_contact = source.get("custom_saures_contact") or cp.native_contact
+    if linked_contact and existing_contact and existing_contact != linked_contact:
+        frappe.throw("Selected contact differs from the lead", SauresConflict)
+    contact = linked_contact or existing_contact or None
     if contact: native_match("Contact",contact,cp)
     try:
         requested_status, probability_echo=native_deal_patch(deal,counterparty=cp.name,owner=source.lead_owner,organization=cp.native_organization or None,contact=contact)
@@ -49,6 +52,9 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
         previous=frappe.get_doc("CRM Deal",receipt.deal); previous.check_permission("read")
         if previous.lead!=source.name or previous.get(LINK)!=cp.name or previous.deal_owner!=source.lead_owner:
             frappe.throw("Conversion relation changed",SauresConflict)
+        if (previous.get("organization") or None) != (cp.native_organization or None) or (
+                previous.get("contact") or None) != contact:
+            frappe.throw("Conversion contact or organization changed", SauresConflict)
         return previous.name
     if source.converted or frappe.db.exists("CRM Deal",{"lead":source.name}):
         frappe.throw("Lead already converted or inconsistent",SauresConflict)
@@ -57,6 +63,12 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
     end_status=_status("CRM Lead Status",("Won",))
     fields=deal_fields(cp,status,source.lead_owner,contact)
     fields["lead"]=source.name
+    fields["custom_saures_project"] = source.lead_name
+    fields["custom_saures_description"] = source.get("custom_saures_need")
+    fields["next_step"] = source.get("custom_saures_next_step")
+    fields["source"] = source.source
+    fields["custom_saures_estimate"] = source.get("custom_saures_estimate")
+    fields["currency"] = frappe.db.get_single_value("FCRM Settings", "currency")
     # Native product totals recalculate on insert; copy only actual linked rows.
     fields["products"]=[{"product_code":r.product_code,"product_name":r.product_name,"qty":r.qty,"rate":r.rate,"discount_percentage":r.discount_percentage} for r in source.get("products") or []]
     with internal_write("saures_conversion"):

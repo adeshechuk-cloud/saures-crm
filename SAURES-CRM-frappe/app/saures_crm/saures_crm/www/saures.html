@@ -11,12 +11,21 @@
   <div id="sc-list" class="sc-region">
     <div class="sc-title"><div><h1>Контрагенты</h1><p>Единый реестр физических лиц, ИП и организаций</p></div><button id="sc-new" class="sc-primary" type="button" hidden>Создать контрагента</button></div>
     <form id="sc-search" class="sc-toolbar" role="search">
-      <label>Поиск<input id="sc-q" maxlength="100" placeholder="Название, ИНН или ID" type="search"></label>
+      <label>Поиск<input id="sc-q" maxlength="100" placeholder="Название, ФИО, телефон, email, ИНН, город или ID" type="search"></label>
       <label>Тип контрагента<select id="sc-kind"><option value="">Все типы</option><option value="Физлицо">Физическое лицо</option><option value="ИП">ИП</option><option value="Организация">Организация</option></select></label>
+      <label>Категория<select id="sc-category"><option value="">Все категории</option></select></label>
+      <label>Сортировка<select id="sc-sort">
+        <option value="modified:desc">Сначала изменённые</option>
+        <option value="modified:asc">Сначала давние</option>
+        <option value="display_name:asc">Название А–Я</option>
+        <option value="display_name:desc">Название Я–А</option>
+        <option value="name:asc">ID по возрастанию</option>
+        <option value="name:desc">ID по убыванию</option>
+      </select></label>
       <button type="submit">Найти</button><button type="button" id="sc-reset">Сбросить</button>
     </form>
     <p id="sc-list-status" aria-live="polite">Загрузка реестра…</p>
-    <div class="sc-table-wrap"><table aria-label="Реестр контрагентов"><thead><tr><th>Название / ID</th><th>Тип</th><th>ИНН</th><th>Город</th><th>Телефон / почта</th></tr></thead><tbody id="sc-rows"></tbody></table></div>
+    <div class="sc-table-wrap"><table aria-label="Реестр контрагентов"><thead><tr><th>Название / ID</th><th>Тип</th><th>Категория</th><th>Ответственный</th><th>ИНН</th><th>Город</th><th>Телефон / почта</th></tr></thead><tbody id="sc-rows"></tbody></table></div>
     <div class="sc-pagination"><button type="button" id="sc-prev" disabled>Назад</button><span id="sc-page">Страница 1</span><button type="button" id="sc-next" disabled>Далее</button></div>
   </div>
   <div id="sc-detail" class="sc-region" hidden>

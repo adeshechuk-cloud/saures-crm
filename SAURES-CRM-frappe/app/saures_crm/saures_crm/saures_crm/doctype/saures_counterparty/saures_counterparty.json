@@ -14,6 +14,14 @@
     "city",
     "phone",
     "email",
+    "category",
+    "responsible",
+    "primary_contact",
+    "website",
+    "source",
+    "legal_address",
+    "actual_address",
+    "description",
     "native_organization",
     "native_contact"
   ],
@@ -67,6 +75,50 @@
       "fieldname": "email",
       "label": "Email",
       "fieldtype": "Data"
+    },
+    {
+      "fieldname": "category",
+      "fieldtype": "Link",
+      "label": "Категория",
+      "options": "Saures Counterparty Category"
+    },
+    {
+      "fieldname": "responsible",
+      "fieldtype": "Link",
+      "label": "Ответственный",
+      "options": "User"
+    },
+    {
+      "fieldname": "primary_contact",
+      "fieldtype": "Link",
+      "label": "Основное контактное лицо",
+      "options": "Contact"
+    },
+    {
+      "fieldname": "website",
+      "fieldtype": "Data",
+      "label": "Сайт"
+    },
+    {
+      "fieldname": "source",
+      "fieldtype": "Link",
+      "label": "Источник",
+      "options": "CRM Lead Source"
+    },
+    {
+      "fieldname": "legal_address",
+      "fieldtype": "Small Text",
+      "label": "Юридический адрес"
+    },
+    {
+      "fieldname": "actual_address",
+      "fieldtype": "Small Text",
+      "label": "Фактический адрес"
+    },
+    {
+      "fieldname": "description",
+      "fieldtype": "Small Text",
+      "label": "Описание"
     },
     {
       "fieldname": "native_organization",

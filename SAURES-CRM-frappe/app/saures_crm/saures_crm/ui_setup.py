@@ -84,3 +84,53 @@ def configure_ui():
         system.language = "ru"
         system.save()
     frappe.db.set_default(MARKER, "1")
+
+SALES_FIELDS = {
+    "CRM Lead": ["custom_saures_contact", "custom_saures_need", "custom_saures_estimate",
+                 "custom_saures_next_step", "source", "lead_owner"],
+    "CRM Deal": ["custom_saures_project", "custom_saures_description", "lead", "currency",
+                 "expected_closure_date", "custom_saures_estimate", "expected_deal_value", "deal_owner", "net_total"],
+}
+
+
+def add_sales_fields(layout, doctype, layout_type):
+    result, changed = append_counterparty_section(layout, layout_type)
+    sections = result[0]["sections"] if "sections" in result[0] else result
+    all_sections = [s for tab in result for s in tab["sections"]] if "sections" in result[0] else result
+    existing = {
+        (f.get("fieldname") or f.get("name")) if isinstance(f, dict) else f
+        for section in all_sections for column in section.get("columns", [])
+        for f in column.get("fields", [])
+    }
+    fields = list(SALES_FIELDS[doctype])
+    if layout_type == "Data Fields":
+        fields += ["products", "total", "net_total"]
+    if layout_type == "Quick Entry":
+        fields = fields[:2]
+    missing = [f for f in dict.fromkeys(fields) if f not in existing]
+    if missing:
+        target = next((s for s in sections if s.get("name") == "saures_sales_fields"), None)
+        if target:
+            target["columns"][0]["fields"].extend(missing)
+            return result, True
+        sections.append({"name": "saures_sales_fields", "label": "Продажи", "opened": True,
+                         "columns": [{"name": "saures_sales_column", "fields": missing}]})
+    return result, changed or bool(missing)
+
+
+def configure_sales_layouts():
+    import frappe
+
+    marker = "saures_crm_sales_v2"
+    if str(frappe.db.get_default(marker)) == "1":
+        return
+    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
+        raise RuntimeError("SAURES UI setup is restricted to the explicit synthetic site")
+    for dt in SALES_FIELDS:
+        for kind in ("Side Panel", "Quick Entry", "Data Fields"):
+            doc = frappe.get_doc("CRM Fields Layout", {"dt": dt, "type": kind})
+            layout, changed = add_sales_fields(json.loads(doc.layout), dt, kind)
+            if changed:
+                doc.layout = json.dumps(layout, ensure_ascii=False)
+                doc.save()
+    frappe.db.set_default(marker, "1")

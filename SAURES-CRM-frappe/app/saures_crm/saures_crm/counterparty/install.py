@@ -23,4 +23,26 @@ def ensure_links():
         if found and (found.fieldtype != "Link" or found.options != "Saures Counterparty"):
             raise RuntimeError(f"Conflicting native link field: {dt}")
         specs[dt] = [{"fieldname": LINK, "label": "Контрагент SAURES", "fieldtype": "Link", "options": "Saures Counterparty", "insert_after": after, "no_copy": 1, "read_only": 1 if dt in ("CRM Organization", "Contact") else 0}]
+    extra = {
+        "CRM Lead": [
+            ("custom_saures_contact", "Контактное лицо", "Link", "Contact"),
+            ("custom_saures_need", "Потребность", "Small Text", None),
+            ("custom_saures_estimate", "Предполагаемая сумма", "Currency", None),
+            ("custom_saures_next_step", "Следующее действие", "Data", None),
+        ],
+        "CRM Deal": [
+            ("custom_saures_estimate", "Прогноз по лиду", "Currency", None),
+            ("custom_saures_project", "Название сделки", "Data", None),
+            ("custom_saures_description", "Описание проекта", "Small Text", None),
+        ],
+    }
+    for dt, fields in extra.items():
+        after = LINK
+        for field, label, fieldtype, options in fields:
+            found = frappe.get_meta(dt).get_field(field)
+            if found and (found.fieldtype != fieldtype or (found.options or None) != options):
+                raise RuntimeError(f"Conflicting native field: {dt}.{field}")
+            specs[dt].append({"fieldname": field, "label": label, "fieldtype": fieldtype,
+                              "options": options, "insert_after": after, "no_copy": 1})
+            after = field
     create_custom_fields(specs, update=True)

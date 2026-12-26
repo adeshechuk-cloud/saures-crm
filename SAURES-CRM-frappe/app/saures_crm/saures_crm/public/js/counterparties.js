@@ -11,18 +11,46 @@
   const canCreate = root.dataset.create === '1', canCRM = root.dataset.crm === '1';
   const kinds = ['Физлицо', 'ИП', 'Организация'];
   const kindLabel = (k) => k === 'Физлицо' ? 'Физическое лицо' : k;
-  const labels = {display_name:'Название / имя', kind:'Тип', legal_name:'Юридическое наименование', inn:'ИНН', kpp:'КПП', ogrn:'ОГРН / ОГРНИП', city:'Город', phone:'Телефон', email:'Электронная почта'};
-  const fields = Object.keys(labels);
+  const labels = {display_name:'Название / имя', kind:'Тип', legal_name:'Юридическое наименование', inn:'ИНН', kpp:'КПП', ogrn:'ОГРН / ОГРНИП', city:'Город', phone:'Телефон', email:'Электронная почта',
+    category:'Категория', responsible:'Ответственный', website:'Сайт', legal_address:'Юридический адрес',
+    actual_address:'Фактический адрес', source:'Источник обращения', description:'Описание',
+    primary_contact:'Основное контактное лицо', modified:'Изменено', creation:'Создано', owner:'Автор'};
+  const fields = Object.keys(labels).filter(k=>!['modified','creation','owner'].includes(k));
+  const contactName = r=>r.full_name||[r.first_name,r.last_name].filter(Boolean).join(' ')||r.name;
+  const userName = (users,id)=>users.find(u=>u.name===id)?.full_name||id;
+  const options = (items,caption)=>[['',caption],...items.map(item=>[item,item])];
+  const userOptions = users=>[['','Не выбран'],...users.map(u=>[u.name,u.full_name||u.name])];
+  const contactOptions = contacts=>[['','Не выбран'],...contacts.map(c=>[c.name,contactName(c)+' · '+c.name])];
   const list = $('sc-list'), detail = $('sc-detail'), card = $('sc-card'), rows = $('sc-rows');
-  let page = 1, nextPage = null, activeQuery = '', activeKind = '', listAbort, detailAbort, formState = null, currentName = null;
+  let page = 1, nextPage = null, listAbort, detailAbort, formState = null;
+  let choices = {categories:[],users:[],sources:[]};
+  const search = $('sc-search');
+  const filters = ()=> {
+    const [sort,direction]=$('sc-sort').value.split(':');
+    return {q:$('sc-q').value.trim(),kind:$('sc-kind').value,category:$('sc-category').value,sort,direction};
+  };
+  let active = filters();
   const el = (tag, text, cls) => {const e=document.createElement(tag); if (text !== undefined) e.textContent=String(text); if(cls)e.className=cls; return e;};
   const append = (parent, ...children) => {parent.append(...children);return parent;};
   const button = (text, fn, cls) => {const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
   const link = (href, text) => {const a=el('a',text);a.href=href;return a;};
-  const nativeLink = (type,id,text) => link((canCRM?'/crm/'+type:'/desk/'+({leads:'crm-lead',deals:'crm-deal',organizations:'crm-organization',contacts:'contact'}[type]))+'/'+encodeURIComponent(id),text);
+  const nativeLink = (type,id,text) => {
+    const desk = {leads:'crm-lead',deals:'crm-deal',organizations:'crm-organization',contacts:'contact',tasks:'crm-task'};
+    const base = canCRM && type!=='tasks' ? '/crm/'+type : '/desk/'+desk[type];
+    return link(base+'/'+encodeURIComponent(id),text);
+  };
+  function requestId(){
+    if(crypto.randomUUID)return crypto.randomUUID();
+    const bytes=crypto.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]&15)|64;
+    bytes[8]=(bytes[8]&63)|128;
+    const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+  }
   const hasName = (x) => !!x && typeof x.name === 'string' && x.name.length>0 && x.name.length<=140;
   const obj = (x) => x && typeof x==='object' && !Array.isArray(x);
   const rowOK = (x) => hasName(x) && typeof x.display_name==='string' && x.display_name.trim() && kinds.includes(x.kind) && typeof x.modified==='string' && x.modified.length>0 && fields.every(k=>typeof x[k]==='string'||x[k]===null);
+  const choicesOK = d=>Array.isArray(d.categories)&&Array.isArray(d.sources)&&Array.isArray(d.users)&&d.users.every(hasName);
   const showValue = (x) => x === '' || x === null || x === undefined ? '—' : String(x);
   class RequestError extends Error {constructor(message,status=0){super(message);this.status=status;}}
   const failureText = (status) => status===401?'Сессия истекла. Войдите заново.':status===403?'Недостаточно прав либо сессия истекла.':status===404?'Запись недоступна или не существует.':status===409?'Запись изменилась или возник конфликт. Обновите карточку.':status===417||status===400?'Сервер отклонил данные. Проверьте обязательные поля, реквизиты, связи и допустимые значения.':status?'Запрос не выполнен (HTTP '+status+').':'Сервер не подтвердил результат запроса.';
@@ -49,82 +77,364 @@
     listAbort?.abort();const a=new AbortController();listAbort=a;rows.replaceChildren();nextPage=null;setListBusy(true);
     $('sc-list-status').className='';$('sc-list-status').textContent='Загрузка реестра…';$('sc-page').textContent='Страница '+page;
     try{
-      const response=await request(api+'list_counterparties',{q:activeQuery,kind:activeKind||undefined,page},false,a.signal);
-      if(!obj(response)||!Array.isArray(response.rows)||response.rows.length>50||!response.rows.every(rowOK)||!(response.next_page===null||response.next_page===page+1))throw new Error('Формат списка не подтверждён.');
+      const response=await request(api+'list_counterparties',{...active,kind:active.kind||undefined,category:active.category||undefined,page},false,a.signal);
+      if(!obj(response)||!choicesOK(response)||!Array.isArray(response.rows)||response.rows.length>50||!response.rows.every(rowOK)||!(response.next_page===null||response.next_page===page+1))throw new Error('Формат списка не подтверждён.');
       if(a.signal.aborted)return;
+      choices={categories:response.categories,users:response.users,sources:response.sources};
+      const category=$('sc-category');
+      const selected=category.value;
+      category.replaceChildren(...options(choices.categories,'Все категории').map(([value,text])=>new Option(text,value)));
+      category.value=selected;
       nextPage=response.next_page;
-      for(const row of response.rows){const tr=el('tr');const b=button(row.display_name,()=>openDetail(row.name));const cell=append(el('td'),b,el('small',row.name,'sc-id'));append(tr,cell,el('td',kindLabel(row.kind)),el('td',showValue(row.inn)),el('td',showValue(row.city)),el('td',[row.phone,row.email].filter(Boolean).join(' · ')||'—'));rows.append(tr);}
+      for(const row of response.rows){
+        const tr=el('tr');
+        const open=button(row.display_name,()=>openDetail(row.name));
+        const cell=append(el('td'),open,el('small',row.name,'sc-id'));
+        const contact=[row.phone,row.email].filter(Boolean).join(' · ');
+        append(tr,cell,el('td',kindLabel(row.kind)),el('td',showValue(row.category)),
+          el('td',showValue(userName(choices.users,row.responsible))),el('td',showValue(row.inn)),
+          el('td',showValue(row.city)),el('td',showValue(contact)));
+        rows.append(tr);
+      }
       $('sc-list-status').textContent=response.rows.length?`Записей на странице: ${response.rows.length}`:'Нет доступных записей по текущему фильтру.';
     }catch(e){if(!a.signal.aborted){$('sc-list-status').className='sc-error';$('sc-list-status').textContent=e.message;}}
     finally{if(!a.signal.aborted)setListBusy(false);}
   }
-  function showRegistry(){if(!canLeave())return;detailAbort?.abort();formState=null;currentName=null;setQueryName(null);detail.hidden=true;list.hidden=false;void loadList();}
+  function showRegistry(){if(!canLeave())return;detailAbort?.abort();formState=null;setQueryName(null);detail.hidden=true;list.hidden=false;void loadList();}
   $('sc-back').addEventListener('click',showRegistry);
-  $('sc-search').addEventListener('submit',(e)=>{e.preventDefault();activeQuery=$('sc-q').value.trim();activeKind=$('sc-kind').value;page=1;void loadList();});
-  $('sc-kind').addEventListener('change',()=>{$('sc-search').requestSubmit();});
-  $('sc-reset').addEventListener('click',()=>{$('sc-q').value='';$('sc-kind').value='';$('sc-search').requestSubmit();});
+  search.addEventListener('submit',e=>{
+    e.preventDefault();
+    active=filters();
+    page=1;
+    void loadList();
+  });
+  for(const select of search.querySelectorAll('select'))select.addEventListener('change',()=>search.requestSubmit());
+  $('sc-reset').addEventListener('click',()=>{search.reset();search.requestSubmit();});
   $('sc-prev').addEventListener('click',()=>{if(page>1){page--;void loadList();}});
   $('sc-next').addEventListener('click',()=>{if(nextPage!==null){page=nextPage;void loadList();}});
   function dataPanel(title,entries){const section=el('section',undefined,'sc-panel');const dl=el('dl',undefined,'sc-fields');for(const [label,value] of entries)append(dl,append(el('div'),el('dt',label),el('dd',showValue(value))));return append(section,el('h2',title),dl);}
-  function relationPanel(title,items,type,nameField,second,action){const section=el('section',undefined,'sc-panel');const ul=el('ul',undefined,'sc-linked');for(const row of items){const name=nameField(row)||row.name;const item=append(el('div'),nativeLink(type,row.name,name),el('small',row.name));const extra=second(row);if(extra)item.append(el('small',extra));ul.append(append(el('li'),item));}append(section,el('h2',title),items.length?ul:el('p','Нет доступных связанных записей.'));if(action)section.append(action);return section;}
-  function cardShell(cp){const header=el('header',undefined,'sc-card-head');const meta=append(el('div',undefined,'sc-meta'),el('span',kindLabel(cp.kind),'sc-pill'),el('small',cp.name));if(cp.city)meta.append(el('span',cp.city));append(header,append(el('div'),el('h1',cp.display_name),meta));return header;}
+  function relationPanel(title,items,type,nameField,second){
+    const section=append(el('section',undefined,'sc-panel'),el('h2',title));
+    if(!items.length)return append(section,el('p','Нет доступных связанных записей.'));
+    const ul=el('ul',undefined,'sc-linked');
+    for(const row of items){
+      const name=nameField(row)||row.name;
+      const item=append(el('div'),nativeLink(type,row.name,name));
+      if(name!==row.name)item.append(el('small',row.name));
+      const extra=second(row);
+      if(extra)item.append(el('small',extra));
+      ul.append(append(el('li'),item));
+    }
+    return append(section,ul);
+  }
+  function cardShell(cp){const header=el('header',undefined,'sc-card-head');const meta=append(el('div',undefined,'sc-meta'),el('span',kindLabel(cp.kind),'sc-pill'),el('small',cp.name));if(cp.category)meta.append(el('span',cp.category));append(header,append(el('div'),el('h1',cp.display_name),meta));return header;}
+  function historyPanel(d){
+    const section=append(el('section',undefined,'sc-panel'),el('h2','История взаимодействий'));
+    const events=[
+      ...d.comments.map(comment=>({...comment,text:comment.content})),
+      ...d.history.map(event=>({...event,text:event.changes.map(change=>
+        (labels[change.field]||change.field)+' · '+showValue(change.old)+' → '+showValue(change.new)
+      ).join('\n')||'Контрагент создан'}))
+    ];
+    events.sort((a,b)=>b.creation.localeCompare(a.creation));
+    for(const event of events){
+      const author=userName(d.users,event.owner);
+      section.append(append(el('div',undefined,'sc-event'),el('small',event.creation+' · '+author),el('p',event.text)));
+    }
+    if(!events.length)section.append(el('p','История пока пуста.'));
+    return section;
+  }
   function renderDetail(d){
-    const cp=d.counterparty;formState=null;card.replaceChildren();const head=cardShell(cp),actions=el('div',undefined,'sc-actions');
-    if(d.can_write===true)actions.append(button('Изменить контрагента',()=>editCounterparty(cp),'sc-primary'));
-    actions.append(button('Обновить',()=>openDetail(cp.name)));head.append(actions);
+    const cp=d.counterparty;
+    formState=null;
+    card.replaceChildren();
+    const head=cardShell(cp),actions=el('div',undefined,'sc-actions');
+    const meta=head.querySelector('.sc-meta');
+    meta.append(el('span','Ответственный · '+showValue(userName(d.users,cp.responsible))));
+    if(d.can_write===true)actions.append(button('Изменить',()=>editCounterparty(cp,d),'sc-primary'));
+    const addAction=(allowed,label,type)=>{
+      if(allowed===true)actions.append(button(label,()=>linkedForm(d,type)));
+    };
+    addAction(d.can_create_lead,'Создать лид','lead');
+    addAction(d.can_create_deal,'Создать сделку','deal');
+    addAction(d.can_create_task,'Создать задачу','task');
+    addAction(d.can_create_contact,'Добавить контакт','contact');
+    addAction(d.can_comment,'Добавить комментарий','comment');
+    actions.append(button('Обновить',()=>openDetail(cp.name)));
+    head.append(actions);
+
     const left=el('div',undefined,'sc-stack'),right=el('div',undefined,'sc-stack');
-    left.append(dataPanel('Основные данные',fields.filter(k=>k!=='kind'&&k!=='display_name').map(k=>[labels[k],cp[k]])));
-    const native=el('section',undefined,'sc-panel');native.append(el('h2','Связанные исходные записи'));
-    if(d.can_open_organization===true&&typeof cp.native_organization==='string'&&cp.native_organization)native.append(append(el('p'),nativeLink('organizations',cp.native_organization,'Карточка организации · '+cp.native_organization)));
-    if(d.can_open_contact===true&&typeof cp.native_contact==='string'&&cp.native_contact)native.append(append(el('p'),nativeLink('contacts',cp.native_contact,'Основной контакт · '+cp.native_contact)));
-    if(d.can_open_organization!==true&&d.can_open_contact!==true)native.append(el('p','Нет доступных исходных записей.'));
-    left.append(native,relationPanel('Контактные лица',d.contacts,'contacts',r=>[r.first_name,r.last_name].filter(Boolean).join(' '),r=>[r.mobile_no||r.phone,r.email_id].filter(Boolean).join(' · '),d.can_create_contact===true?button('Добавить контакт',()=>linkedForm(cp,'contact')):null));
-    right.append(relationPanel('Лиды',d.leads,'leads',r=>r.lead_name,r=>r.status,d.can_create_lead===true?button('Создать лид',()=>linkedForm(cp,'lead'),'sc-primary'):null),relationPanel('Сделки',d.deals,'deals',r=>r.name,r=>r.status,d.can_create_deal===true?button('Создать сделку',()=>linkedForm(cp,'deal'),'sc-primary'):null));
-    const history=el('section',undefined,'sc-panel');append(history,el('h2','История взаимодействий'),el('p','История конкретного лида или сделки открывается в его штатной карточке CRM. Общая лента контрагента ещё не подключена.'),el('p','MAX, Telegram и WestCall: подключения не подтверждены.','sc-warning'));right.append(history);
-    append(card,head,append(el('div',undefined,'sc-columns'),left,right));card.append(el('p','До '+d.limit+' связанных записей каждого типа, доступных по правам.','sc-note'));
+    const main=['phone','email','website','city','source','description','creation','owner','modified'];
+    const info=dataPanel('Общая информация',main.filter(k=>cp[k]).map(k=>[labels[k],k==='owner'?userName(d.users,cp[k]):cp[k]]));
+    if(d.can_open_organization&&cp.native_organization)info.append(append(el('p'),nativeLink('organizations',cp.native_organization,'Карточка организации · '+cp.native_organization)));
+    if(d.can_open_contact&&cp.native_contact)info.append(append(el('p'),nativeLink('contacts',cp.native_contact,'Карточка контакта · '+cp.native_contact)));
+    const organization=cp.kind==='Организация';
+    const relationStatus=(row,id)=>{
+      const contact=d.contacts.find(c=>c.name===id);
+      return [row.status,contact&&contactName(contact)].filter(Boolean).join(' · ');
+    };
+    const details=organization?['legal_name','display_name','inn','kpp','ogrn','legal_address','actual_address']:
+      cp.kind==='ИП'?['legal_name','inn','ogrn','actual_address']:['display_name','inn','actual_address'];
+    if(!organization&&cp.legal_address)details.push('legal_address');
+    const requisites=dataPanel('Реквизиты',details.map(k=>[fieldLabel(k,cp.kind),cp[k]]));
+    if(d.can_write)requisites.append(button('Изменить реквизиты',()=>editCounterparty(cp,d,'inn')));
+    left.append(info,requisites);
+    left.append(relationPanel('Контактные лица',d.contacts,'contacts',contactName,r=>[
+      r.name===(cp.primary_contact||cp.native_contact)?'Основной контакт':'',r.designation,r.mobile_no,r.phone,r.email_id
+    ].filter(Boolean).join(' · ')));
+    right.append(
+      relationPanel('Лиды',d.leads,'leads',r=>r.lead_name,r=>relationStatus(r,r.custom_saures_contact)),
+      relationPanel('Сделки',d.deals,'deals',r=>r.custom_saures_project||r.name,r=>[
+        relationStatus(r,r.contact),r.net_total!=null?Number(r.net_total).toLocaleString('ru-RU')+' '+(r.currency||''):''
+      ].filter(Boolean).join(' · ')),
+      relationPanel('Задачи',d.tasks,'tasks',r=>r.title,r=>[
+        ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
+        userName(d.users,r.assigned_to),r.due_date
+      ].filter(Boolean).join(' · ')),
+      historyPanel(d)
+    );
+    append(card,head,append(el('div',undefined,'sc-columns'),left,right));
+    if([d.contacts,d.leads,d.deals,d.tasks].some(items=>items.length===d.limit)){
+      card.append(el('p','Показано до '+d.limit+' записей каждого типа.','sc-note'));
+    }
   }
   async function openDetail(name,skipGuard=false){
-    if(!skipGuard&&!canLeave())return;listAbort?.abort();detailAbort?.abort();const a=new AbortController();detailAbort=a;formState=null;currentName=name;setQueryName(name);list.hidden=true;detail.hidden=false;card.replaceChildren(el('p','Загрузка карточки…'));
-    try{const d=await request(api+'get_counterparty',{name},false,a.signal);if(!obj(d)||!rowOK(d.counterparty)||d.counterparty.name!==name||!['contacts','leads','deals'].every(k=>Array.isArray(d[k])&&d[k].length<=50&&d[k].every(hasName))||!Number.isInteger(d.limit)||d.limit<1||d.limit>50)throw new Error('Сервер не подтвердил карточку.');if(!a.signal.aborted)renderDetail(d);}
+    if(!skipGuard&&!canLeave())return;
+    listAbort?.abort();
+    detailAbort?.abort();
+    const a=new AbortController();
+    detailAbort=a;
+    formState=null;
+    setQueryName(name);
+    list.hidden=true;
+    detail.hidden=false;
+    card.replaceChildren(el('p','Загрузка карточки…'));
+    try{
+      const d=await request(api+'get_counterparty',{name},false,a.signal);
+      const related=['contacts','leads','deals','tasks','comments'];
+      if(!obj(d)||!choicesOK(d)||!rowOK(d.counterparty)||d.counterparty.name!==name||
+         !related.every(k=>Array.isArray(d[k])&&d[k].length<=50&&d[k].every(hasName))||
+         !Array.isArray(d.history)||!Number.isInteger(d.limit)||d.limit<1||d.limit>50){
+        throw new Error('Сервер не подтвердил карточку.');
+      }
+      if(!a.signal.aborted)renderDetail(d);
+    }
     catch(e){if(!a.signal.aborted)card.replaceChildren(errorNode(e.message),button('Повторить загрузку',()=>openDetail(name)));}
   }
-  function input(label,name,value='',options=null,required=false,readonly=false){const wrap=el('label',label);const control=el(options?'select':'input');control.name=name;control.required=required;if(options){for(const [key,text] of options){const o=el('option',text);o.value=key;control.append(o);}}else{control.type=name==='email'?'email':'text';control.maxLength=['inn','kpp','ogrn'].includes(name)?15:name==='phone'?32:140; if(['inn','kpp','ogrn'].includes(name))control.inputMode='numeric';}
-    control.value=value??'';if(readonly)options?control.disabled=true:control.readOnly=true;wrap.append(control);return wrap;
+  function fieldLabel(key,kind){
+    if(key==='display_name')return kind==='Организация'?'Сокращённое наименование':'ФИО';
+    if(key==='legal_name')return kind==='Организация'?'Полное наименование':'ФИО по документам';
+    if(key==='ogrn')return kind==='ИП'?'ОГРНИП':'ОГРН';
+    if(key==='actual_address'&&kind!=='Организация')return 'Адрес';
+    return labels[key];
+  }
+  function input(label,name,value='',options=null,required=false,readonly=false){
+    const wrap=el('label',label);
+    const multiline=['description','content'].includes(name)||name.endsWith('_address');
+    const control=el(options?'select':multiline?'textarea':'input');
+    control.name=name;
+    control.required=required;
+    if(options){
+      for(const [key,text] of options)control.append(new Option(text,key));
+      if(value&&!options.some(([key])=>key===value))control.append(new Option(value,value));
+    }else if(multiline){
+      wrap.className='sc-wide';
+      control.rows=name.endsWith('_address')?2:4;
+      control.maxLength=name.endsWith('_address')?500:2000;
+    }else{
+      control.type={email:'email',due_date:'date',phone:'tel'}[name]||'text';
+      control.maxLength=['inn','kpp','ogrn'].includes(name)?15:name==='phone'?32:140;
+      if(['inn','kpp','ogrn'].includes(name))control.inputMode='numeric';
+    }
+    control.value=value??'';
+    if(readonly)options?control.disabled=true:control.readOnly=true;
+    wrap.append(control);
+    return wrap;
   }
   function formContainer(title,cancel,submit,build){
-    const form=el('form',undefined,'sc-panel sc-form');const section=el('div',undefined,'sc-form-grid'),notice=el('p','');notice.setAttribute('role','alert');const state={dirty:false,busy:false,uncertain:false};formState=state;const submitButton=el('button','Сохранить','sc-primary');submitButton.type='submit';const cancelButton=button('Отмена',()=>{if(canLeave()){formState=null;cancel();}});
-    const help=build(section,submitButton);append(form,el('h1',title),section);if(help)form.append(help);append(form,notice,append(el('div',undefined,'sc-actions'),submitButton,cancelButton));
-    form.addEventListener('input',()=>{state.dirty=true;});form.addEventListener('change',()=>{state.dirty=true;});
-    form.addEventListener('submit',async(e)=>{e.preventDefault();if(state.busy||state.uncertain||submitButton.disabled||!form.reportValidity())return;state.busy=true;const values=Object.fromEntries(new FormData(form));const controls=Array.from(form.elements);const disabled=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);notice.className='';notice.textContent='Сохранение…';
-      try{await submit(values);formState=null;}
-      catch(err){if(!form.isConnected)return;const conflict=err.status===409;state.uncertain=!(err instanceof RequestError)||err.status===0||err.status>=500||conflict;notice.className='sc-error';notice.textContent=err.message+(state.uncertain?' Повтор сохранения заблокирован. Отмените форму и проверьте реестр перед новой операцией.':'');}
-      finally{state.busy=false;if(form.isConnected){controls.forEach((c,i)=>c.disabled=disabled[i]);if(state.uncertain)submitButton.disabled=true;}}
-    });return form;
+    const form=el('form',undefined,'sc-panel sc-form');
+    const section=el('div',undefined,'sc-form-grid'),notice=el('div');
+    notice.setAttribute('role','alert');
+    const state={dirty:false,busy:false,uncertain:false};
+    formState=state;
+    const submitButton=el('button','Сохранить','sc-primary');
+    submitButton.type='submit';
+    const cancelButton=button('Отмена',()=>{if(canLeave()){formState=null;cancel();}});
+    build(section,submitButton);
+    append(form,el('h1',title),section);
+    append(form,notice,append(el('div',undefined,'sc-actions'),submitButton,cancelButton));
+    let confirmDuplicates=false;
+    const changed=()=>{
+      state.dirty=true;
+      confirmDuplicates=false;
+      notice.replaceChildren();
+    };
+    form.addEventListener('input',changed);
+    form.addEventListener('change',changed);
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(state.busy||state.uncertain||submitButton.disabled||!form.reportValidity())return;
+      state.busy=true;
+      const values=Object.fromEntries(new FormData(form));
+      const controls=Array.from(form.elements);
+      const disabled=controls.map(c=>c.disabled);
+      controls.forEach(c=>c.disabled=true);
+      notice.className='';
+      notice.textContent='Сохранение…';
+      try{
+        const conflict=await submit(values,confirmDuplicates);
+        if(!conflict)return;
+        state.dirty=true;
+        notice.className='sc-warning';
+        notice.replaceChildren(el('p','Возможный дубль. Откройте существующего контрагента или подтвердите сохранение.'));
+        for(const item of conflict.duplicates){
+          notice.append(button(item.display_name+' · '+item.name,()=>openDetail(item.name)));
+        }
+        notice.append(button('Сохранить несмотря на совпадение',()=>{
+          confirmDuplicates=true;
+          form.requestSubmit();
+          confirmDuplicates=false;
+        }));
+      }catch(err){
+        if(!form.isConnected)return;
+        state.uncertain=!(err instanceof RequestError)||err.status===0||err.status>=500||err.status===409;
+        notice.className='sc-error';
+        notice.textContent=err.message+(state.uncertain?' Проверьте запись перед новой операцией.':'');
+      }finally{
+        state.busy=false;
+        if(form.isConnected){
+          controls.forEach((c,i)=>c.disabled=disabled[i]);
+          if(state.uncertain)submitButton.disabled=true;
+        }
+      }
+    });
+    return form;
   }
-  function editCounterparty(cp=null){
-    if(!canLeave())return;listAbort?.abort();detailAbort?.abort();list.hidden=true;detail.hidden=false;currentName=cp?.name??null;setQueryName(currentName);
-    const form=formContainer(cp?'Редактирование контрагента':'Новый контрагент',()=>cp?void openDetail(cp.name,true):showRegistry(),async(values)=>{
-      const data=Object.fromEntries(fields.map(k=>[k,k==='kind'&&cp?cp.kind:String(values[k]??'').trim()]));const args=cp?{name:cp.name,expected_modified:cp.modified,data}:{data};
-      const saved=await request(api+(cp?'update_counterparty':'create_counterparty'),args,true);if(!rowOK(saved)||cp&&saved.name!==cp.name||saved.kind!==data.kind||fields.some(k=>(saved[k]??'')!==data[k]))throw new RequestError('Сервер не подтвердил сохранение.');await openDetail(saved.name,true);
-    },grid=>{for(const k of fields){grid.append(input(labels[k],k,cp?.[k]??(k==='kind'?'Организация':''),k==='kind'?kinds.map(v=>[v,kindLabel(v)]):null,k==='display_name'||k==='kind',k==='kind'&&!!cp));}const kind=grid.querySelector('[name=kind]'), legal=grid.querySelector('[name=legal_name]'), inn=grid.querySelector('[name=inn]'), kpp=grid.querySelector('[name=kpp]'), ogrn=grid.querySelector('[name=ogrn]'); const applyKind=()=>{const v=kind.value;legal.required=v!=='Физлицо'; inn.pattern=v==='Организация'?'[0-9]{10}':'[0-9]{12}';kpp.pattern=v==='Организация'?'[0-9]{9}':'';ogrn.pattern=v==='Организация'?'[0-9]{13}':v==='ИП'?'[0-9]{15}':'';kpp.setCustomValidity(v!=='Организация'&&kpp.value?'КПП допустим только для организации. Очистите поле.':'');ogrn.setCustomValidity(v==='Физлицо'&&ogrn.value?'ОГРН/ОГРНИП не применяется к физическому лицу. Очистите поле.':'');};kind.addEventListener('change',applyKind);kpp.addEventListener('input',applyKind);ogrn.addEventListener('input',applyKind);applyKind();return el('p','Юридическое наименование обязательно для ИП и организации. ИНН/КПП/ОГРН указываются только при наличии подтверждённых данных. Тип сохранённой записи не меняется.','sc-note');});card.replaceChildren(form);
+  function editCounterparty(cp=null,d=choices,focusField='display_name'){
+    if(!canLeave())return;
+    listAbort?.abort();
+    detailAbort?.abort();
+    list.hidden=true;
+    detail.hidden=false;
+    setQueryName(cp?.name);
+    const request_id=cp?undefined:requestId();
+    const save=async(values,confirmDuplicates)=>{
+      const data=Object.fromEntries(fields.map(k=>[k,String(values[k]??cp?.[k]??'').trim()]));
+      const args={data,confirm_duplicates:Number(confirmDuplicates)};
+      if(cp)Object.assign(args,{name:cp.name,expected_modified:cp.modified});
+      else args.request_id=request_id;
+      const saved=await request(api+(cp?'update_counterparty':'create_counterparty'),args,true);
+      if(saved?.conflict===true&&Array.isArray(saved.duplicates)&&saved.duplicates.length&&saved.duplicates.every(hasName))return saved;
+      if(!rowOK(saved)||cp&&saved.name!==cp.name||saved.kind!==data.kind)throw new RequestError('Сервер не подтвердил сохранение.');
+      await openDetail(saved.name,true);
+    };
+    const build=grid=>{
+      const initialKind=cp?.kind||'Организация';
+      const selects={
+        kind:kinds.map(v=>[v,kindLabel(v)]),
+        category:options(d.categories,'Не выбрана'),
+        responsible:userOptions(d.users),
+        source:options(d.sources,'Не указан'),
+        primary_contact:contactOptions(d.contacts||[])
+      };
+      for(const k of fields){
+        const value=cp?.[k]??(k==='kind'?initialKind:'');
+        grid.append(input(fieldLabel(k,initialKind),k,value,selects[k],k==='display_name'||k==='kind',k==='kind'&&!!cp));
+      }
+      const field=k=>grid.querySelector('[name='+k+']');
+      const kind=field('kind'),legal=field('legal_name'),inn=field('inn'),kpp=field('kpp'),ogrn=field('ogrn');
+      const applyKind=()=>{
+        const organization=kind.value==='Организация';
+        const person=kind.value==='Физлицо';
+        for(const k of ['display_name','legal_name','ogrn','actual_address']){
+          field(k).parentNode.firstChild.textContent=fieldLabel(k,kind.value);
+        }
+        legal.required=!person;
+        inn.pattern=organization?'[0-9]{10}':'[0-9]{12}';
+        kpp.pattern='[0-9]{9}';
+        ogrn.pattern=organization?'[0-9]{13}':'[0-9]{15}';
+        const visibility={
+          legal_name:!person, kpp:organization, ogrn:!person, legal_address:organization||!!cp?.legal_address, primary_contact:!person&&!!cp
+        };
+        for(const [k,visible] of Object.entries(visibility)){
+          const control=field(k);
+          control.disabled=!visible;
+          control.parentNode.hidden=!visible;
+        }
+      };
+      kind.addEventListener('change',applyKind);
+      applyKind();
+    };
+    const form=formContainer(cp?'Редактирование контрагента':'Новый контрагент',
+      ()=>cp?void openDetail(cp.name,true):showRegistry(),save,build);
+    card.replaceChildren(form);
+    form.elements.namedItem(focusField).focus();
   }
-  function linkedForm(cp,type){
-    if(!canLeave())return;const label={lead:'лид',deal:'сделку',contact:'контакт'}[type];
-    let stageSelect,statusReady=type==='contact';
-    const form=formContainer('Создать '+label,()=>void openDetail(cp.name,true),async(values)=>{
-      if(type!=='contact'&&!statusReady)throw new RequestError('Стадии не загружены.',400);let args={counterparty:cp.name};
-      if(type==='contact')Object.assign(args,{first_name:String(values.first_name??'').trim(),last_name:String(values.last_name??'').trim(),phone:String(values.phone??'').trim(),email:String(values.email??'').trim()});
-      else {args.status=values.status;if(type==='lead')args.first_name=String(values.first_name??'').trim();}
-      const saved=await request(api+'create_'+type,args,true);if(!hasName(saved))throw new RequestError('Сервер не подтвердил создание.');
-      formState=null;card.replaceChildren(el('p','Запись создана.'),nativeLink(type==='lead'?'leads':type==='deal'?'deals':'contacts',saved.name,'Открыть штатную карточку'),button('Вернуться к контрагенту',()=>openDetail(cp.name,true)));
-    },(grid,submitButton)=>{
-      grid.append(input('Контрагент','counterparty_display',cp.display_name+' · '+cp.name,null,false,true));
-      if(type!=='deal')grid.append(input('Имя','first_name','',null,true));
-      if(type==='contact')grid.append(input('Фамилия','last_name'),input('Телефон','phone'),input('Почта','email'));
-      else{const wrap=input('Начальный этап','status','',[['','Загрузка этапов…']],true);stageSelect=wrap.querySelector('select');stageSelect.disabled=true;submitButton.disabled=true;grid.append(wrap);const doctype=type==='lead'?'CRM Lead Status':'CRM Deal Status';
-        request('frappe.client.get_list',{doctype,fields:['name','type','position'],filters:[['type','in',['Open','Ongoing','On Hold']]],order_by:'position asc, name asc',limit_page_length:100}).then(r=>{if(!form.isConnected)return;if(!Array.isArray(r)||!r.every(x=>hasName(x)&&['Open','Ongoing','On Hold'].includes(x.type)))throw new Error('Список этапов не подтверждён.');stageSelect.replaceChildren(el('option','Выберите этап'));stageSelect.firstChild.value='';for(const row of r){const option=el('option',row.name);option.value=row.name;stageSelect.append(option);}if(r.length){stageSelect.disabled=false;submitButton.disabled=false;statusReady=true;}else{stageSelect.firstChild.textContent='Нет доступных начальных этапов';}}).catch(()=>{if(form.isConnected)stageSelect.firstChild.textContent='Этапы недоступны. Отмените и повторите.';});}
-      return el('p','Будет создана связанная запись с выбранным контрагентом. Ответственного и допустимость связи проверяет сервер.','sc-note');
-    });card.replaceChildren(form);
+  async function loadStages(form,select,submitButton,type){
+    const doctype=type==='lead'?'CRM Lead Status':'CRM Deal Status';
+    try{
+      const rows=await request('frappe.client.get_list',{
+        doctype,fields:['name','type','position'],filters:[['type','in',['Open','Ongoing','On Hold']]],
+        order_by:'position asc, name asc',limit_page_length:100
+      });
+      if(!form.isConnected)return;
+      if(!Array.isArray(rows)||!rows.every(x=>hasName(x)&&['Open','Ongoing','On Hold'].includes(x.type)))throw new Error();
+      if(!rows.length){
+        select.firstChild.textContent='Нет доступных начальных этапов';
+        return;
+      }
+      select.replaceChildren(new Option('Выберите этап',''),...rows.map(row=>new Option(row.name,row.name)));
+      select.disabled=false;
+      submitButton.disabled=false;
+    }catch{
+      if(form.isConnected)select.firstChild.textContent='Этапы недоступны. Отмените и повторите.';
+    }
+  }
+  function linkedForm(d,type){
+    if(!canLeave())return;
+    const cp=d.counterparty;
+    const titles={lead:'Создать лид',deal:'Создать сделку',contact:'Добавить контакт',task:'Создать задачу',comment:'Добавить комментарий'};
+    const request_id=requestId();
+    const save=async values=>{
+      const args={counterparty:cp.name,request_id};
+      for(const [key,value] of Object.entries(values))args[key]=value.trim();
+      const saved=await request(api+(type==='comment'?'add_comment':'create_'+type),args,true);
+      if(!hasName(saved))throw new RequestError('Сервер не подтвердил создание.');
+      if(type==='comment'){
+        await openDetail(cp.name,true);
+        return;
+      }
+      formState=null;
+      card.replaceChildren(el('p','Запись создана.'),nativeLink(type+'s',saved.name,'Открыть штатную карточку'),
+        button('Вернуться к контрагенту',()=>openDetail(cp.name,true)));
+    };
+    const build=(grid,submitButton)=>{
+      grid.append(append(el('div',undefined,'sc-wide'),el('strong',cp.display_name),el('small',' · '+cp.name)));
+      if(type==='contact'){
+        grid.append(input('Имя','first_name','',null,true),input('Фамилия','last_name'),input('Должность','designation'),
+          input('Телефон','phone'),input('Почта','email'));
+      }else if(type==='task'){
+        grid.append(input('Название','title','',null,true),input('Ответственный','assigned_to',cp.responsible,userOptions(d.users)),
+          input('Срок','due_date'),input('Описание','description'));
+      }else if(type==='comment'){
+        grid.append(input('Комментарий','content','',null,true));
+      }else{
+        if(type==='lead')grid.append(input('Название лида','first_name','',null,true));
+        else grid.append(input('Название сделки','project'));
+        const chosen=cp.primary_contact||cp.native_contact;
+        const contacts=contactOptions(d.contacts);
+        if(chosen)contacts.shift();
+        grid.append(input('Контактное лицо','contact',chosen,contacts,!!chosen));
+        const wrap=input('Начальный этап','status','',[['','Загрузка этапов…']],true);
+        const select=wrap.querySelector('select');
+        select.disabled=true;
+        submitButton.disabled=true;
+        grid.append(wrap);
+        queueMicrotask(()=>loadStages(form,select,submitButton,type));
+      }
+    };
+    const form=formContainer(titles[type],()=>void openDetail(cp.name,true),save,build);
+    card.replaceChildren(form);
   }
   $('sc-new').hidden=!canCreate;if(canCreate)$('sc-new').addEventListener('click',()=>editCounterparty());
   const focus=new URLSearchParams(location.search).get('counterparty');if(focus&&focus.length<=140)void openDetail(focus,true);else void loadList();

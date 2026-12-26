@@ -4,9 +4,13 @@ import re
 import math
 from hashlib import sha256
 import json
+from urllib.parse import urlsplit
+from uuid import UUID
 
 KINDS = ("Физлицо", "ИП", "Организация")
-FIELDS = ("display_name", "kind", "legal_name", "inn", "kpp", "ogrn", "city", "phone", "email")
+BASE_FIELDS = ("display_name", "kind", "legal_name", "inn", "kpp", "ogrn", "city", "phone", "email")
+FIELDS = (*BASE_FIELDS, "category", "responsible", "website", "legal_address", "actual_address",
+          "source", "description", "primary_contact")
 
 
 def clean(value, label, maximum=140, mandatory=False):
@@ -18,16 +22,46 @@ def clean(value, label, maximum=140, mandatory=False):
     return value
 
 
+def multiline(value, label, maximum=2000, mandatory=False):
+    if not isinstance(value, str):
+        raise ValueError(f"Invalid {label}")
+    value = value.replace("\r\n", "\n").replace("\r", "\n").strip()
+    clean(value.replace("\n", " "), label, maximum, mandatory)
+    return value
+
+
+def request_key(value):
+    value = clean(value, "request_id", maximum=36, mandatory=True)
+    key = UUID(value)
+    if str(key) != value.lower() or not key.int:
+        raise ValueError("Invalid request_id")
+    return str(key)
+
+
 def counterparty_data(data):
     if isinstance(data, str):
         try: data = json.loads(data)
         except (ValueError, TypeError) as exc: raise ValueError("Invalid counterparty data") from exc
-    if not isinstance(data, dict) or set(data) != set(FIELDS):
+    if not isinstance(data, dict) or not set(BASE_FIELDS) <= data.keys() <= set(FIELDS):
         raise ValueError("Counterparty fields must be explicit")
-    result = {k: clean(data[k], k, mandatory=k in ("display_name", "kind")) for k in FIELDS}
+    result = {k: clean(data[k], k, mandatory=k in ("display_name", "kind")) for k in BASE_FIELDS}
+    for key in ("category", "responsible", "website", "source", "primary_contact"):
+        if key in data:
+            result[key] = clean(data[key], key)
+    for key in ("legal_address", "actual_address", "description"):
+        if key in data:
+            result[key] = multiline(data[key], key, 2000 if key == "description" else 500)
+    website = result.get("website")
+    if website:
+        url = urlsplit(website if "://" in website else "https://" + website)
+        if (url.scheme not in ("http", "https") or not url.hostname or url.username is not None
+                or url.password is not None or url.port == 0 or any(c.isspace() or c in ('\\', '"', "'") for c in website)):
+            raise ValueError("Invalid website")
     kind = result["kind"]
     if kind not in KINDS:
         raise ValueError("Invalid counterparty type")
+    if kind == KINDS[0] and result.get("primary_contact"):
+        raise ValueError("A person uses their own native contact")
     if kind != KINDS[0] and not result["legal_name"]:
         raise ValueError("Legal name is required for IP and organization")
     sizes = {"inn": 10 if kind == "Организация" else 12, "kpp": 9 if kind == "Организация" else 0, "ogrn": 13 if kind == "Организация" else 15 if kind == "ИП" else 0}
