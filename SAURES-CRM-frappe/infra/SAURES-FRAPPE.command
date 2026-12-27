@@ -14,7 +14,7 @@ url=http://127.0.0.1:18800
 for attempt in {1..60}; do
   code=$(/usr/bin/curl -q --noproxy '*' -s --max-time 2 -o /dev/null -w '%{http_code}' "$url/login") || code=000
   if [[ $code == 200 ]]; then
-    exec /usr/bin/open "$url/saures"
+    exec /usr/bin/open "$url/crm"
   fi
   sleep 2
 done

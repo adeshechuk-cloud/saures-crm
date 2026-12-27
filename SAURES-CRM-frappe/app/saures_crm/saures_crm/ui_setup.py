@@ -134,3 +134,34 @@ def configure_sales_layouts():
                 doc.layout = json.dumps(layout, ensure_ascii=False)
                 doc.save()
     frappe.db.set_default(marker, "1")
+
+
+def configure_stage2():
+    """Apply Russian defaults once on the synthetic site, including restored sites."""
+    import frappe
+
+    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
+        raise RuntimeError("SAURES UI setup requires the synthetic site")
+    marker = "saures_crm_ui_v2"
+    if str(frappe.db.get_default(marker)) == "1":
+        return
+    if not frappe.db.exists("Language", "ru"):
+        raise RuntimeError("Russian language pack is missing")
+
+    logo = "/assets/saures_crm/images/saures-square.webp"
+    system = frappe.get_single("System Settings")
+    system.update(dict(language="ru", date_format="dd.mm.yyyy", time_format="HH:mm",
+                       number_format="# ###,##", app_name="SAURES CRM"))
+    system.save()
+    website = frappe.get_single("Website Settings")
+    website.update(dict(app_name="SAURES CRM", app_logo=logo, favicon=logo))
+    website.save()
+    crm = frappe.get_single("FCRM Settings")
+    crm.update(dict(brand_name="SAURES CRM", brand_logo=logo, favicon=logo))
+    crm.save()
+    for user in frappe.get_all("User", filters={"language": "en"}, pluck="name"):
+        if user.startswith("qa-") and user.endswith("@example.org"):
+            frappe.db.set_value("User", user, "language", "ru")
+            frappe.clear_document_cache("User", user)
+    frappe.db.set_default(marker, "1")
+    frappe.clear_cache()

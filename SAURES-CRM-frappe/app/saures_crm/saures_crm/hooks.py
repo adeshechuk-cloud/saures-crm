@@ -18,6 +18,8 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "crm.api.dashboard.get_dashboard": "saures_crm.dashboard.get_dashboard",
+    "crm.api.dashboard.get_chart": "saures_crm.dashboard.get_chart",
     "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout": "saures_crm.native_ui.get_fields_layout",
     "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections": "saures_crm.native_ui.get_sidepanel_sections",
     "crm.api.doc.get_data": "saures_crm.pipelines.native_view",

@@ -86,6 +86,14 @@
       category.replaceChildren(...options(choices.categories,'Все категории').map(([value,text])=>new Option(text,value)));
       category.value=selected;
       nextPage=response.next_page;
+      if(canCreate && params.get('create')==='1'){
+        params.delete('create');
+        const url=new URL(location.href);
+        url.searchParams.delete('create');
+        history.replaceState(null,'',url.pathname+url.search);
+        editCounterparty();
+        return;
+      }
       for(const row of response.rows){
         const tr=el('tr');
         const open=button(row.display_name,()=>openDetail(row.name));

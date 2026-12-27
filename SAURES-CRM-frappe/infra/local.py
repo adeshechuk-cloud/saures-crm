@@ -7,7 +7,7 @@ from pathlib import Path
 INFRA=Path(__file__).resolve().parent; APP=INFRA.parent/'app'/'saures_crm'; STATE=INFRA/'.runtime'; LOCK=STATE/'images.json'
 OWNER=STATE/'owner.json'; BACKUPS=INFRA/'backups'; PORT=18800
 TAGS={'crm':'ghcr.io/frappe/crm:v16.10.0','db':'mariadb:11.8','redis':'redis:7.2-alpine'}
-FILES=('Dockerfile','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
+FILES=('Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
 LABEL='com.saures.frappetest.owner'; MAX_PAYLOAD=129*1024*1024; MAGIC=b'SAURES-FRAPPE-BACKUP\x01'
 class Blocked(RuntimeError):pass
 def refuse(message):raise Blocked(message)

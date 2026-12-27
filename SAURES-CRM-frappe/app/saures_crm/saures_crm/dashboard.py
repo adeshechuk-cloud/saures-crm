@@ -1,0 +1,279 @@
+"""SAURES metrics for the native Frappe CRM Dashboard (v16.10.0)."""
+
+from collections import Counter
+from calendar import monthrange
+from datetime import date, datetime, time
+from decimal import Decimal
+
+import frappe
+from crm.api.dashboard import _dashboard_scope
+from crm.utils import sales_user_only
+from frappe.utils import now_datetime
+
+from saures_crm.catalog_import.planner import PRICE_CURRENCY, PRICE_HASH, SOURCE_ID
+from saures_crm.pipelines import KEY, LABEL, OPEN, catalog
+
+TASK_STATES = ["Backlog", "Todo", "In Progress"]
+MODULES = ("CRM Lead", "CRM Deal", "CRM Task", "CRM Product", "Saures Counterparty")
+CARDS = {
+    "new_leads": "Новые лиды",
+    "active_leads": "Активные лиды",
+    "active_deals": "Активные сделки",
+    "active_amount": "Сумма активных сделок",
+    "won_deals": "Успешные сделки",
+    "won_amount": "Сумма успешных сделок",
+    "lost_deals": "Проигранные сделки",
+    "conversion": "Конверсия лидов",
+    "today_tasks": "Задачи на сегодня",
+    "overdue_tasks": "Просроченные задачи",
+}
+CHARTS = {
+    "lead_stages": "Лиды по этапам",
+    "deal_stages": "Сделки по этапам",
+    "lead_trend": "Поступление лидов",
+    "sales_trend": "Успешные продажи",
+}
+
+
+def _period(start, end, today):
+    try:
+        start = date.fromisoformat(start) if start else today.replace(day=1)
+        end = date.fromisoformat(end) if end else start.replace(day=monthrange(start.year, start.month)[1])
+        if start > end:
+            raise ValueError
+        return start, end
+    except (TypeError, ValueError):
+        frappe.throw("Укажите корректный период", frappe.ValidationError)
+
+
+def _scope(field, user, allowed):
+    if user:
+        return {field: user}
+    if allowed is not None:
+        return {field: ["in", allowed]}
+    return {}
+
+
+def _rows(doctype, fields, filters):
+    # Parent permissions, user permissions and CRM query hooks apply before
+    # the framework retrieves the two child tables for the visible deals.
+    frappe.has_permission(doctype, "read", throw=True)
+    rows = frappe.get_list(doctype, fields=fields, filters=filters, limit=0)
+    if any(not all(key in row for key in fields if isinstance(key, str)) for row in rows):
+        raise frappe.PermissionError
+    return rows
+
+
+def _pipeline_scope(pipeline):
+    pipes = catalog()["pipelines"]
+    selected = next((pipe for pipe in pipes if pipe.name == pipeline), None)
+    if pipeline and not selected:
+        frappe.throw("Недоступная воронка", frappe.ValidationError)
+    filters = {"CRM Lead": {}, "CRM Deal": {}}
+    if selected:
+        filters[selected.kind][KEY] = selected.name
+    stages = {"CRM Lead": {}, "CRM Deal": {}}
+    labels = {}
+    for pipe in pipes:
+        for stage in pipe.stages:
+            stages[pipe.kind][stage.name] = stage.type
+            labels[stage.name] = stage.get(LABEL) or stage.name
+    default_deal = next((pipe for pipe in pipes if pipe.kind == "CRM Deal" and pipe.is_default), None)
+    deal_pipe = selected if selected and selected.kind == "CRM Deal" else default_deal
+    return pipes, filters, stages, labels, deal_pipe
+
+
+def _products(deals):
+    codes = {line["product_code"] for deal in deals for line in deal.get("products", []) if line.get("product_code")}
+    if not codes or not frappe.has_permission("CRM Product", "read"):
+        return {}
+    fields = ["name", SOURCE_ID, PRICE_HASH, PRICE_CURRENCY]
+    return {row.name: row for row in _rows("CRM Product", fields, {"name": ["in", sorted(codes)]})}
+
+
+def _amount(deal, products):
+    # Saved net_total is calculated from line amounts after discounts.
+    # A zero rate is ambiguous. A fully discounted positive rate is valid.
+    if deal.currency != "RUB" or not deal.get("products") or deal.net_total is None:
+        return None
+    for line in deal.products:
+        product = products.get(line.get("product_code"))
+        if not product or not line.get("rate") or line["rate"] <= 0 or not line.get("qty") or line["qty"] <= 0:
+            return None
+        if product.get(SOURCE_ID) and (not product.get(PRICE_HASH) or product.get(PRICE_CURRENCY) != "RUB"):
+            return None
+    return Decimal(str(deal.net_total))
+
+
+def _amount_card(deals, products):
+    amounts = [_amount(deal, products) for deal in deals]
+    known = [amount for amount in amounts if amount is not None]
+    missing = len(amounts) - len(known)
+    text = f"{sum(known):,.2f} ₽".translate(str.maketrans({",": "\u00a0", ".": ","})) if known else "—"
+    note = f"Сумма позиций после скидок в рублях. Без подтверждённой суммы: {missing}."
+    return text, note
+
+
+def _closing_day(deal, stage):
+    if stage == "Won" and deal.closed_date:
+        return deal.closed_date
+    # CRM does not set closed_date on Lost. Use the current stage entry,
+    # never the mutable document modification time.
+    history = deal.get("status_change_log")
+    if history:
+        last = history[-1]
+        if last.get("from") == deal.status and last.get("from_date"):
+            return last["from_date"].date()
+    return None
+
+
+def _chart(key, counts, trend=False):
+    rows = [{"label": label, "Количество": count} for label, count in sorted(counts.items())]
+    return {
+        "title": CHARTS[key],
+        "data": rows,
+        "xAxis": {"key": "label", "type": "category"},
+        "series": [{"name": "Количество", "type": "line" if trend else "bar", "showDataPoints": True}],
+    }
+
+
+def _metrics(leads, deals, tasks, lead_types, deal_types, products, start, end, today, labels=None):
+    labels = labels or {}
+    new = [row for row in leads if start <= row.creation.date() <= end]
+    active_leads = [row for row in leads if not row.converted and lead_types.get(row.status) in OPEN]
+    active = [row for row in deals if deal_types.get(row.status) in OPEN]
+    closed = {"Won": [], "Lost": []}
+    sales = Counter()
+    for deal in deals:
+        stage = deal_types.get(deal.status)
+        if stage not in closed:
+            continue
+        day = _closing_day(deal, stage)
+        if day and start <= day <= end:
+            closed[stage].append(deal)
+            if stage == "Won":
+                sales[day] += 1
+    won = closed["Won"]
+    due = [row for row in tasks if row.due_date and row.due_date.date() == today]
+    overdue = [row for row in tasks if row.due_date and row.due_date.date() < today]
+    conversion = f"{100 * sum(bool(row.converted) for row in new) / len(new):.1f}%".replace(".", ",") if new else "—"
+    numbers = {
+        "new_leads": (len(new), "Лиды, созданные за выбранный период"),
+        "active_leads": (len(active_leads), "Незавершённые лиды на текущую дату"),
+        "active_deals": (len(active), "Незавершённые сделки на текущую дату"),
+        "active_amount": _amount_card(active, products),
+        "won_deals": (len(won), "Сделки, успешно закрытые за выбранный период"),
+        "won_amount": _amount_card(won, products),
+        "lost_deals": (len(closed["Lost"]), "Сделки, проигранные за выбранный период"),
+        "conversion": (conversion, "Доля конвертированных среди лидов, созданных за выбранный период"),
+        "today_tasks": (len(due), "Незавершённые задачи со сроком сегодня"),
+        "overdue_tasks": (len(overdue), "Незавершённые задачи со сроком до начала сегодняшнего дня"),
+    }
+    data = {key: {"title": CARDS[key], "value": value, "tooltip": tooltip}
+            for key, (value, tooltip) in numbers.items()}
+    data["lead_stages"] = _chart("lead_stages", Counter(labels.get(row.status, row.status) for row in new))
+    data["deal_stages"] = _chart("deal_stages", Counter(
+        labels.get(row.status, row.status) for row in active + won + closed["Lost"]))
+    daily = Counter(row.creation.date() for row in new)
+    for key, dates in (("lead_trend", daily), ("sales_trend", sales)):
+        fmt = "%Y-%m" if (end - start).days > 90 else "%Y-%m-%d"
+        buckets = Counter()
+        for day, count in dates.items():
+            buckets[day.strftime(fmt)] += count
+        data[key] = _chart(key, buckets, trend=True)
+    return data, active, overdue
+
+
+def _layout(data):
+    layout = []
+    for idx, key in enumerate(CARDS):
+        layout.append({"name": key, "type": "number_chart", "data": data[key],
+                       "layout": {"i": key, "x": 4 * (idx % 5), "y": 3 * (idx // 5), "w": 4, "h": 3}})
+    for idx, key in enumerate(CHARTS):
+        if data[key]["data"]:
+            layout.append({"name": key, "type": "axis_chart", "data": data[key],
+                           "layout": {"i": key, "x": 10 * (idx % 2), "y": 6 + 8 * (idx // 2), "w": 10, "h": 8}})
+    return layout
+
+
+def _interactions(leads, deals, start, end):
+    if not frappe.has_permission("Communication", "read"):
+        return []
+    items = []
+    for doctype, rows in (("CRM Lead", leads), ("CRM Deal", deals)):
+        if not rows:
+            continue
+        filters = {
+            "reference_doctype": doctype,
+            "reference_name": ["in", [row.name for row in rows]],
+            "communication_type": "Communication",
+            "communication_date": ["between", [start, end]],
+        }
+        fields = ["name", "reference_doctype", "reference_name", "communication_date", "communication_medium"]
+        recent = frappe.get_list("Communication", filters=filters, fields=fields,
+                                 order_by="communication_date desc", limit=5)
+        for row in recent:
+            if frappe.has_permission("Communication", "read", doc=row.name):
+                items.append({key: row[key] for key in fields if key != "name"})
+    return sorted(items, key=lambda row: row["communication_date"], reverse=True)[:5]
+
+
+def _snapshot(from_date, to_date, user, details, pipeline=None):
+    today = now_datetime().date()
+    start, end = _period(from_date, to_date, today)
+    user, allowed = _dashboard_scope(user or None)
+    pipes, filters, stages, labels, deal_pipe = _pipeline_scope(pipeline)
+    lead_filter = {**_scope("lead_owner", user, allowed), **filters["CRM Lead"]}
+    leads = _rows("CRM Lead", ["name", "creation", "status", "converted"], lead_filter)
+    deal_filter = {**_scope("deal_owner", user, allowed), **filters["CRM Deal"]}
+    deals = _rows("CRM Deal", ["name", "status", "closed_date", "currency", "net_total",
+                              {"products": ["product_code", "rate", "qty"]},
+                              {"status_change_log": ["from", "from_date"]}], deal_filter)
+    task_filter = {**_scope("assigned_to", user, allowed), "status": ["in", TASK_STATES]}
+    tasks = _rows("CRM Task", ["name", "title", "due_date"], task_filter)
+    data, active, overdue = _metrics(leads, deals, tasks, stages["CRM Lead"], stages["CRM Deal"],
+                                     _products(deals), start, end, today, labels)
+    if not details:
+        return data
+    # The native list requires one pipeline even for an all-pipeline dashboard.
+    active_statuses = [stage.name for stage in deal_pipe.stages if stage.type in OPEN] if deal_pipe else []
+    active_filters = {**deal_filter, "status": ["in", active_statuses]}
+    if deal_pipe:
+        active_filters[KEY] = deal_pipe.name
+    upcoming = sorted((row for row in tasks if row.due_date and row.due_date.date() >= today),
+                      key=lambda row: row.due_date)[:5]
+    return {
+        "layout": _layout(data),
+        "users": allowed,
+        "pipelines": [{"name": pipe.name, "kind": pipe.kind, "title": pipe.title} for pipe in pipes],
+        "selected_pipeline": pipeline or None,
+        "selected_user": user,
+        "today": today.isoformat(),
+        "active_statuses": active_statuses,
+        "active_filters": active_filters,
+        "today_filters": {**task_filter, "due_date": ["between", [today.isoformat(), today.isoformat()]]},
+        "overdue_filters": {**task_filter, "due_date": ["<", str(datetime.combine(today, time.min))]},
+        "active_names": [row.name for row in active] if len(active) <= 100 else None,
+        "overdue_names": [row.name for row in overdue] if len(overdue) <= 100 else None,
+        "upcoming_tasks": upcoming,
+        "interactions": _interactions(leads, deals, start, end),
+        "permissions": {dt: {action: bool(frappe.has_permission(dt, action)) for action in ("read", "create")}
+                        for dt in MODULES},
+    }
+
+
+@frappe.whitelist()
+@sales_user_only
+def get_dashboard(from_date: str | None = None, to_date: str | None = None,
+                  user: str | None = None, include_users: bool = False, pipeline: str | None = None):
+    result = _snapshot(from_date, to_date, user, include_users, pipeline)
+    return result if include_users else _layout(result)
+
+
+@frappe.whitelist()
+@sales_user_only
+def get_chart(name: str, type: str, from_date: str | None = None,
+              to_date: str | None = None, user: str | None = None, pipeline: str | None = None):
+    if name not in CARDS and name not in CHARTS:
+        return {"error": "Недоступный показатель"}
+    return _snapshot(from_date, to_date, user, False, pipeline)[name]

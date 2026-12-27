@@ -1,0 +1,51 @@
+Dashboard,Главная
+CRM Dashboard,Главная
+Home,Главная
+Counterparty,Контрагент
+Counterparties,Контрагенты
+Owner,Ответственный
+Lead Owner,Ответственный за лид
+Deal Owner,Ответственный за сделку
+Contact,Контактное лицо
+Contacts,Контактные лица
+Activity,История взаимодействий
+Activities,История взаимодействий
+Won,Успешная сделка
+Lost,Проигранная сделка
+Edit,Редактировать
+Search,Поиск
+Filter,Фильтр
+Filters,Фильтры
+New Deal,Новая сделка
+Create a lead,Создать лид
+Create a deal,Создать сделку
+Create Lead,Создать лид
+Create Deal,Создать сделку
+Create Task,Создать задачу
+Select an option,Выберите вариант
+Enter a valid phone number,Введите корректный номер телефона
+Mobile number should be a number,Введите номер мобильного телефона цифрами
+Show all records,Показать все записи
+App menu,Меню приложения
+New replies,Новые ответы
+Copy link,Скопировать ссылку
+Follow up with {0},Связаться с {0}
+Set status: {0},Установить статус: {0}
+Cannot convert a lost lead to deal,Нельзя создать сделку по потерянному лиду
+Add email...,Добавить адрес почты…
+Add mobile no...,Добавить мобильный номер…
+All categories,Все категории
+Reminders,Напоминания
+From import,Из импорта
+Could not move the card. Reverting.,Не удалось переместить карточку. Восстановлено исходное положение.
+Do nothing,Оставить без изменений
+Preferences updated successfully,Настройки сохранены
+Configure your brand name,Настроить название
+Configure general settings for your application.,Общие настройки приложения
+Double-click to rename,Дважды нажмите для переименования
+Customized,Настроено
+Backlog,В очереди
+Todo,К выполнению
+In Progress,В работе
+Done,Выполнено
+Cancelled,Отменено

@@ -1,0 +1,660 @@
+--- a/src/router.js
++++ b/src/router.js
+@@ -3,5 +3,5 @@
+ import { sessionStore } from '@/stores/session'
+ import { viewsStore } from '@/stores/views'
+-import { getLandingPage, landingRoute, viewRoute } from '@/utils/landingPage'
++import { getLandingPage, landingRoute } from '@/utils/landingPage'
+ 
+ let setupChecked = false
+@@ -149,15 +149,7 @@
+ }
+ 
+-async function mobileHomeRoute() {
+-  const { views, getDefaultView } = viewsStore()
+-  await views.promise
+-
+-  const defaultView = getDefaultView()
+-  return defaultView ? viewRoute(defaultView) : { name: 'Leads' }
+-}
+-
+ async function landingPageRoute() {
+   const page = getLandingPage()
+-  if (page === 'Home') return null
++  if (page === 'Home') return { name: 'Dashboard' }
+ 
+   const { views } = viewsStore()
+@@ -197,10 +189,9 @@
+   } else if (to.name === 'Not Permitted' && isLoggedIn && isCrmUser()) {
+     next({ name: 'Home' })
+-  } else if (to.name === 'Home' && isLoggedIn && isMobileView()) {
+-    next(await mobileHomeRoute())
+   } else if (to.name === 'Home' && isLoggedIn && from === START_LOCATION) {
+     const landing = await landingPageRoute()
+-    if (landing) next(landing)
+-    else next()
++    next(landing || { name: 'Dashboard' })
++  } else if (to.name === 'Home' && isLoggedIn) {
++    next({ name: 'Dashboard' })
+   } else if (!isLoggedIn) {
+     window.location.href = '/login?redirect-to=/crm'
+--- a/src/utils/navigation.js
++++ b/src/utils/navigation.js
+@@ -1,28 +1,19 @@
+-import ContactsIcon from '@/components/Icons/ContactsIcon.vue'
++
+ import DealsIcon from '@/components/Icons/DealsIcon.vue'
+ import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
+-import NoteIcon from '@/components/Icons/NoteIcon.vue'
+-import OrganizationsIcon from '@/components/Icons/OrganizationsIcon.vue'
+-import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
++
++
++
+ import TaskIcon from '@/components/Icons/TaskIcon.vue'
+-import LucideHouse from '~icons/lucide/house'
++
+ import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
+ import router from '@/router'
+ 
+ export const navigationItems = [
+-  { label: 'Home', icon: LucideHouse, route: 'Home', desktopOnly: true },
+-  {
+-    label: 'Dashboard',
+-    icon: LucideLayoutDashboard,
+-    route: 'Dashboard',
+-    desktopOnly: true,
+-  },
++  { label: 'Dashboard', icon: LucideLayoutDashboard, route: 'Dashboard' },
+   { label: 'Leads', icon: LeadsIcon, route: 'Leads' },
+   { label: 'Deals', icon: DealsIcon, route: 'Deals' },
+-  { label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
+-  { label: 'Organizations', icon: OrganizationsIcon, route: 'Organizations' },
+-  { label: 'Notes', icon: NoteIcon, route: 'Notes' },
+   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
+-  { label: 'Call Logs', icon: PhoneIcon, route: 'Call Logs' },
++
+ ]
+ 
+--- a/src/components/Layouts/AppSidebar.vue
++++ b/src/components/Layouts/AppSidebar.vue
+@@ -17,5 +17,5 @@
+     >
+       <div class="flex h-full flex-col p-2">
+-        <UserDropdown :isCollapsed="isCollapsed" />
++        <UserDropdown :isCollapsed="isCollapsed" class="text-sky-700" />
+ 
+         <!-- overflow-y-auto forces overflow-x to clip too, which would slice the
+@@ -123,4 +123,8 @@
+             </template>
+             <nav class="flex flex-col gap-1">
++              <SidebarItem v-if="section.hideLabel" label="Контрагенты" @click="openPage('/saures')">
++                <template #prefix><Icon icon="lucide-users" class="size-4" /></template>
++                <span v-if="!isCollapsed">Контрагенты</span>
++              </SidebarItem>
+               <SidebarItem
+                 v-for="link in section.views"
+@@ -143,4 +147,8 @@
+                 </Tooltip>
+               </SidebarItem>
++              <SidebarItem v-if="section.hideLabel" label="Каталог" @click="openPage('/desk/crm-product')">
++                <template #prefix><Icon icon="lucide-package" class="size-4" /></template>
++                <span v-if="!isCollapsed">Каталог</span>
++              </SidebarItem>
+             </nav>
+           </CollapsibleSection>
+@@ -157,4 +165,8 @@
+               <LucideMessageSquare class="size-4 text-ink-gray-7" />
+             </template>
++          </SidebarItem>
++          <SidebarItem :label="__('Settings')" @click="showSettings = true">
++            <template #prefix><Icon icon="lucide-settings" class="size-4" /></template>
++            <span v-if="!isCollapsed">{{ __('Settings') }}</span>
+           </SidebarItem>
+           <UserMenu :isCollapsed="isCollapsed" />
+@@ -170,7 +182,5 @@
+   </div>
+ 
+-  <template v-if="!mobile">
+-    <Settings />
+-  </template>
++  <Settings />
+ </template>
+ 
+@@ -200,5 +210,5 @@
+   notificationsStore,
+ } from '@/stores/notifications'
+-import { mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
++import { showSettings, mobileSidebarOpened, closeMobileSidebar } from '@/composables/settings'
+ import {
+   KeyboardShortcut,
+@@ -233,4 +243,8 @@
+ const canSendFeedback = useCanSendTrialFeedback()
+ const openFeedback = () => (showTrialFeedbackModal.value = true)
++
++function openPage(path) {
++  window.location.assign(path)
++}
+ 
+ const links = getNavigationItems({ mobile: props.mobile })
+--- a/index.html
++++ b/index.html
+@@ -1,4 +1,4 @@
+ <!doctype html>
+-<html class="h-full" lang="en">
++<html class="h-full" lang="ru">
+   <head>
+     <meta charset="UTF-8" />
+@@ -7,7 +7,7 @@
+       content="width=device-width, initial-scale=1.0, viewport-fit=cover maximum-scale=1.0, user-scalable=no"
+     />
+-    <title>Frappe CRM</title>
++    <title>SAURES CRM</title>
+     <meta name="mobile-web-app-capable" content="yes" />
+-    <meta name="apple-mobile-web-app-title" content="Frappe CRM" />
++    <meta name="apple-mobile-web-app-title" content="SAURES CRM" />
+     <meta name="apple-mobile-web-app-status-bar-style" content="white" />
+ 
+@@ -15,7 +15,6 @@
+     <link
+       rel="icon"
+-      type="image/png"
+-      sizes="196x196"
+-      href="/assets/crm/manifest/apple-icon-180.png"
++      type="image/webp"
++      href="/assets/saures_crm/images/saures-square.webp"
+     />
+     <link
+--- a/src/components/ViewControls.vue
++++ b/src/components/ViewControls.vue
+@@ -516,8 +516,8 @@
+   if (currentView.value.is_standard) {
+     let routeName = route.name
+-    label = `${routeName} - ${label}`
++    label = `${__(routeName)} · ${__(label)}`
+   }
+   return {
+-    title: label,
++    title: `${label} · ${brand.name || "SAURES CRM"}`,
+     emoji: isEmoji(currentView.value.icon) ? currentView.value.icon : '',
+     icon: brand.favicon,
+--- a/src/utils/dashboard.ts
++++ b/src/utils/dashboard.ts
+@@ -21,10 +21,10 @@
+ export function formatter(range: DashboardDateRange) {
+   const [from, to] = parseDateRange(range)
+-  return `${formatRange(from)} to ${formatRange(to)}`
++  return `${formatRange(from)} – ${formatRange(to)}`
+ }
+ 
+ export function formatRange(date: string) {
+   const dateObj = new Date(date)
+-  return dateObj.toLocaleDateString('en-US', {
++  return dateObj.toLocaleDateString('ru-RU', {
+     month: 'short',
+     day: 'numeric',
+--- a/src/pages/Dashboard.vue
++++ b/src/pages/Dashboard.vue
+@@ -7,42 +7,15 @@
+       </template>
+       <template #right-header>
+-        <InstallInsightsButton v-if="!editing" />
++
+         <Button
+-          v-if="!editing"
+           :label="__('Refresh')"
+           :iconLeft="LucideRefreshCcw"
+           @click="dashboardItems.reload"
+         />
+-        <Button
+-          v-if="!editing && isAdmin()"
+-          :label="__('Edit')"
+-          :iconLeft="LucidePenLine"
+-          @click="enableEditing"
+-        />
+-        <Button
+-          v-if="editing"
+-          :label="__('Chart')"
+-          iconLeft="lucide-plus"
+-          @click="showAddChartModal = true"
+-        />
+-        <Button
+-          v-if="editing && isAdmin()"
+-          :label="__('Reset to Default')"
+-          :iconLeft="LucideUndo2"
+-          @click="resetToDefault"
+-        />
+-        <Button v-if="editing" :label="__('Cancel')" @click="cancel" />
+-        <Button
+-          v-if="editing"
+-          variant="solid"
+-          :label="__('Save')"
+-          :disabled="!dirty"
+-          :loading="saveDashboard.loading"
+-          @click="save"
+-        />
+       </template>
+     </LayoutHeader>
+ 
+-    <div class="p-5 pb-2 flex items-center gap-4">
++    <div class="min-h-0 overflow-y-auto">
++    <div class="p-4 pb-2 flex flex-wrap items-center gap-2">
+       <Dropdown
+         v-if="!showDatePicker"
+@@ -73,6 +46,6 @@
+               showDatePicker = false
+               if (!v) {
+-                filters.period = getLastXDays()
+-                preset = 'Last 30 Days'
++                filters.period = period('This Month')
++                preset = 'This Month'
+               } else {
+                 preset = formatter(v)
+@@ -118,30 +91,76 @@
+         </template>
+       </Link>
++      <select
++        v-if="report?.pipelines?.length"
++        class="h-7 max-w-full rounded border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
++        aria-label="Воронка"
++        :value="filters.pipeline"
++        @change="updateFilter('pipeline', $event.target.value)"
++      >
++        <option value="">Все воронки</option>
++        <option v-for="pipe in report.pipelines" :key="pipe.name" :value="pipe.name">
++          {{ pipe.kind === 'CRM Lead' ? 'Лиды' : 'Сделки' }} · {{ pipe.title }}
++        </option>
++      </select>
+     </div>
+ 
+-    <div class="w-full overflow-y-scroll">
++    <div v-if="dashboardItems.error" role="alert" class="p-4 text-ink-red-3">
++      Не удалось загрузить показатели.
++      <Button label="Повторить" @click="refresh" />
++    </div>
++    <div v-else-if="dashboardItems.loading" role="status" class="p-4">Загрузка показателей…</div>
++    <div v-else-if="report">
++      <div class="flex flex-wrap items-center gap-2 px-4 py-2">
++        <Button v-if="report.permissions['Saures Counterparty'].create" label="Создать контрагента" @click="openCounterparty" />
++        <Button v-if="report.permissions['CRM Lead'].create" label="Создать лид" @click="lead = true" />
++        <Button v-if="report.permissions['CRM Deal'].create" label="Создать сделку" @click="deal = true" />
++        <Button v-if="report.permissions['CRM Task'].create" label="Создать задачу" @click="task()" />
++        <Button v-if="report.permissions['CRM Product'].read" label="Каталог" @click="openCatalog" />
++        <Button v-if="report.permissions['CRM Deal'].read" label="Активные сделки" @click="openList(true)" />
++        <Button v-if="report.pipelines?.length" label="Аналитика воронок" @click="openPipelines" />
++        <Button v-if="report.permissions['CRM Task'].read" label="Просроченные задачи" @click="openList(false)" />
++      </div>
++      <div class="grid gap-4 px-5 pt-2 sm:grid-cols-2 text-sm text-ink-gray-8">
++        <section v-if="report.upcoming_tasks?.length">
++          <h3 class="font-medium mb-2">Ближайшие задачи</h3>
++          <button v-for="item in report.upcoming_tasks" :key="item.name"
++            class="flex w-full items-center gap-2 text-left py-1 hover:underline" @click="task(item.name)">
++            <span class="shrink-0">{{ dateTime(item.due_date) }}</span>
++            <span class="truncate">{{ item.title }}</span>
++          </button>
++        </section>
++        <section v-if="report.interactions?.length">
++          <h3 class="font-medium mb-2">Последние взаимодействия</h3>
++          <div v-for="(item, index) in report.interactions" :key="index" class="py-1 break-words">
++            {{ dateTime(item.communication_date) }} · {{ __(item.communication_medium) }} · {{ item.reference_name }}
++          </div>
++        </section>
++      </div>
++      <p v-if="!dashboardItems.data?.length" class="p-4">За выбранный период нет данных</p>
++
+       <DashboardGrid
+         v-if="!dashboardItems.loading && dashboardItems.data"
+         v-model="dashboardItems.data"
+         class="pt-1"
+-        :editing="editing"
++        :editing="false"
+       />
+     </div>
++    <LeadModal v-if="lead" v-model="lead" />
++    <DealModal v-if="deal" v-model="deal" />
++    </div>
+   </div>
+-  <AddChartModal
+-    v-if="showAddChartModal"
+-    v-model="showAddChartModal"
+-    v-model:items="dashboardItems.data"
+-  />
+ </template>
+ 
+ <script setup lang="ts">
+-import AddChartModal from '@/components/Dashboard/AddChartModal.vue'
++
+ import LucideRefreshCcw from '~icons/lucide/refresh-ccw'
+-import LucideUndo2 from '~icons/lucide/undo-2'
+-import LucidePenLine from '~icons/lucide/pen-line'
++
++
+ import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
+ import InsightsDashboard from '@/components/Dashboard/InsightsDashboard.vue'
+-import InstallInsightsButton from '@/components/Dashboard/InstallInsightsButton.vue'
++import LeadModal from '@/components/Modals/LeadModal.vue'
++import DealModal from '@/components/Modals/DealModal.vue'
++import { useDoctypeModal } from '@/composables/doctypeModal'
++import { useRouter } from 'vue-router'
+ import UserAvatar from '@/components/UserAvatar.vue'
+ import ViewBreadcrumbs from '@/components/ViewBreadcrumbs.vue'
+@@ -150,7 +169,6 @@
+ import { usersStore } from '@/stores/users'
+ import { getSettings } from '@/stores/settings'
+-import { copy } from '@/utils'
++
+ import {
+-  getLastXDays,
+   formatter,
+   formatRange,
+@@ -171,14 +189,60 @@
+ const { brand } = getSettings()
+ 
+-const editing = ref(false)
++const router = useRouter()
++const { showModal } = useDoctypeModal()
++const report = ref(null)
++const lead = ref(false)
++const deal = ref(false)
++
++function task(name = null) {
++  showModal({
++    doctype: 'CRM Task', name, title: 'Task',
++    defaults: { status: 'Backlog', priority: 'Low' },
++    callbacks: { afterInsert: refresh, afterUpdate: refresh },
++  })
++}
++
++function openCounterparty() {
++  window.location.assign('/saures?create=1')
++}
++
++function openPipelines() {
++  window.location.assign('/saures?tab=dashboard')
++}
++
++function openCatalog() {
++  window.location.assign('/desk/crm-product')
++}
++
++function refresh() {
++  dashboardItems.reload()
++}
++
++function openList(active) {
++  const { active_statuses, today, selected_user } = report.value
++  const query = active
++    ? { sales: 'active', stages: active_statuses.join(',') }
++    : { sales: 'late', before: today }
++  const selected = report.value.pipelines?.find(pipe => pipe.name === report.value.selected_pipeline)
++  if (active && selected?.kind === 'CRM Deal') query.pipeline = selected.name
++  if (selected_user) query.staff = selected_user
++  router.push({ name: active ? 'Deals' : 'Tasks', params: { viewType: 'list' }, query })
++}
++
++function dateTime(value) {
++  return value?.slice(0, 16).replace('T', ' ').replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3.$2.$1')
++}
++
++
+ 
+ const showDatePicker = ref(false)
+ const datePickerRef = ref(null)
+-const preset = ref('Last 30 Days')
+-const showAddChartModal = ref(false)
++const preset = ref('This Month')
++
+ 
+ const filters = reactive({
+-  period: getLastXDays(),
++  period: period('This Month'),
+   user: null,
++  pipeline: '',
+ })
+ 
+@@ -197,42 +261,27 @@
+ }
+ 
++function period(key) {
++  const parts = new Intl.DateTimeFormat('en-CA', {
++    timeZone: window.timezone.system,
++    year: 'numeric', month: '2-digit', day: '2-digit',
++  }).formatToParts(new Date())
++  const [y, m, d] = ['year', 'month', 'day'].map(k => Number(parts.find(p => p.type === k).value))
++  const end = new Date(Date.UTC(y, m - 1, d))
++  const start = new Date(end)
++  if (key === 'This Week') start.setUTCDate(d - (end.getUTCDay() + 6) % 7)
++  if (key === 'This Month') start.setUTCDate(1)
++  if (key === 'This Quarter') start.setUTCMonth(Math.floor((m - 1) / 3) * 3, 1)
++  if (key === 'This Year') start.setUTCMonth(0, 1)
++  return [start, end].map(date => date.toISOString().slice(0, 10)).join(',')
++}
++
+ const options = computed(() => [
+   {
+     group: 'Presets',
+     hideLabel: true,
+-    options: [
+-      {
+-        label: __('Last 7 Days'),
+-        onClick: () => {
+-          preset.value = 'Last 7 Days'
+-          filters.period = getLastXDays(7)
+-          dashboardItems.reload()
+-        },
+-      },
+-      {
+-        label: __('Last 30 Days'),
+-        onClick: () => {
+-          preset.value = 'Last 30 Days'
+-          filters.period = getLastXDays(30)
+-          dashboardItems.reload()
+-        },
+-      },
+-      {
+-        label: __('Last 60 Days'),
+-        onClick: () => {
+-          preset.value = 'Last 60 Days'
+-          filters.period = getLastXDays(60)
+-          dashboardItems.reload()
+-        },
+-      },
+-      {
+-        label: __('Last 90 Days'),
+-        onClick: () => {
+-          preset.value = 'Last 90 Days'
+-          filters.period = getLastXDays(90)
+-          dashboardItems.reload()
+-        },
+-      },
+-    ],
++    options: ['Today', 'This Week', 'This Month', 'This Quarter', 'This Year'].map(key => ({
++      label: __(key),
++      onClick: () => updateFilter('period', period(key), () => (preset.value = key)),
++    })),
+   },
+   {
+@@ -263,7 +312,9 @@
+       user: filters.user,
+       include_users: true,
++      pipeline: filters.pipeline,
+     }
+   },
+-  transform({ layout, users }) {
++  transform({ layout, users, ...summary }) {
++    report.value = summary
+     allowedUsers.value = users
+     return layout
+@@ -272,62 +323,10 @@
+ })
+ 
+-const dirty = computed(() => {
+-  if (!editing.value) return false
+-  return JSON.stringify(dashboardItems.data) !== JSON.stringify(oldItems.value)
+-})
+-
+-const oldItems = ref([])
+-
+ provide('fromDate', fromDate)
+ provide('toDate', toDate)
+ provide('filters', filters)
+ 
+-function enableEditing() {
+-  editing.value = true
+-  oldItems.value = copy(dashboardItems.data)
+-}
+-
+-function cancel() {
+-  editing.value = false
+-  dashboardItems.data = copy(oldItems.value)
+-}
+-
+-const saveDashboard = createResource({
+-  url: 'frappe.client.set_value',
+-  method: 'POST',
+-  onSuccess: () => {
+-    dashboardItems.reload()
+-    editing.value = false
+-  },
+-})
+-
+-function save() {
+-  const dashboardItemsCopy = copy(dashboardItems.data)
+-
+-  dashboardItemsCopy.forEach((item: Record<string, unknown>) => {
+-    delete item.data
+-  })
+-
+-  saveDashboard.submit({
+-    doctype: 'CRM Dashboard',
+-    name: 'Manager Dashboard',
+-    fieldname: 'layout',
+-    value: JSON.stringify(dashboardItemsCopy),
+-  })
+-}
+-
+-function resetToDefault() {
+-  createResource({
+-    url: 'crm.api.dashboard.reset_to_default',
+-    auto: true,
+-    onSuccess: () => {
+-      dashboardItems.reload()
+-      editing.value = false
+-    },
+-  })
+-}
+-
+ usePageMeta(() => {
+-  return { title: __('CRM Dashboard'), icon: brand.favicon }
++  return { title: `${__('Dashboard')} · ${brand.name || 'SAURES CRM'}`, icon: brand.favicon }
+ })
+ </script>
+--- a/src/composables/briefFilter.js
++++ b/src/composables/briefFilter.js
+@@ -38,9 +38,30 @@
+   const ready = computed(() => !list.value || listNames.value !== null)
+ 
++  const sales = computed(() => {
++    const { sales, staff, before, stages, pipeline } = route.query
++    if (sales === 'active' && route.name === 'Deals' && typeof stages === 'string') {
++      return {
++        status: ['in', stages.split(',')],
++        ...(staff ? { deal_owner: staff } : {}),
++        ...(pipeline ? { custom_saures_pipeline: pipeline } : {}),
++      }
++    }
++    if (sales === 'late' && route.name === 'Tasks' && /^\d{4}-\d{2}-\d{2}/.test(before)) {
++      return {
++        status: ['in', ['Backlog', 'Todo', 'In Progress']],
++        due_date: ['<', before],
++        ...(staff ? { assigned_to: staff } : {}),
++      }
++    }
++    return null
++  })
++
+   const filters = computed(() => {
++    if (sales.value) return sales.value
+     if (list.value) return { name: ['in', listNames.value || []] }
+     return names.value.length ? { name: ['in', names.value] } : {}
+   })
+   const label = computed(() => {
++    if (sales.value) return route.name === 'Deals' ? 'Активные сделки' : 'Просроченные задачи'
+     if (OLDER_LISTS.includes(list.value?.kind))
+       return __("Older than 30 days, from today's brief")
+@@ -51,4 +72,5 @@
+     const query = { ...route.query }
+     for (const key of [BRIEF_QUERY, ...BRIEF_LIST_QUERY]) delete query[key]
++    for (const key of ['sales', 'staff', 'before', 'stages', 'pipeline']) delete query[key]
+     router.replace({ query })
+   }
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -582,5 +582,5 @@
+ 
+ usePageMeta(() => {
+-  return { title: title.value, icon: brand.favicon }
++  return { title: `${title.value} · ${brand.name || "SAURES CRM"}`, icon: brand.favicon }
+ })
+ 
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -746,5 +746,5 @@
+ usePageMeta(() => {
+   return {
+-    title: title.value,
++    title: `${title.value} · ${brand.name || "SAURES CRM"}`,
+     icon: brand.favicon,
+   }
+--- a/src/pages/MobileLead.vue
++++ b/src/pages/MobileLead.vue
+@@ -286,5 +286,5 @@
+ usePageMeta(() => {
+   return {
+-    title: title.value,
++    title: `${title.value} · ${brand.name || "SAURES CRM"}`,
+     icon: brand.favicon,
+   }
+--- a/src/pages/MobileDeal.vue
++++ b/src/pages/MobileDeal.vue
+@@ -422,5 +422,5 @@
+ usePageMeta(() => {
+   return {
+-    title: title.value,
++    title: `${title.value} · ${brand.name || "SAURES CRM"}`,
+     icon: brand.favicon,
+   }
+--- a/src/components/Settings/Settings.vue
++++ b/src/components/Settings/Settings.vue
+@@ -9,8 +9,8 @@
+     <template #default>
+       <Dialog.Title class="sr-only">{{ __('Settings') }}</Dialog.Title>
+-      <div class="flex h-[calc(100vh_-_8rem)] bg-surface-gray-1">
++      <div class="flex flex-col sm:flex-row h-[calc(100vh_-_8rem)] bg-surface-gray-1">
+         <div
+           ref="sidebarContainer"
+-          class="flex flex-col m-1 rounded-l-6 w-56 shrink-0 bg-surface-gray-1 overflow-y-auto"
++          class="flex flex-col m-1 rounded-l-6 w-full sm:w-56 max-h-40 sm:max-h-full shrink-0 bg-surface-gray-1 overflow-y-auto"
+         >
+           <template v-for="(tab, i) in tabs" :key="tab.label">
+--- a/src/components/Dashboard/DashboardGrid.vue
++++ b/src/components/Dashboard/DashboardGrid.vue
+@@ -6,5 +6,5 @@
+       :class="[editing ? 'mb-[20rem] !select-none' : 'dashboard-grid--still']"
+       :col-num="20"
+-      :cols="{ lg: 20, md: 20, sm: 20, xs: 1, xxs: 1 }"
++      :cols="{ lg: 20, md: 20, sm: 1, xs: 1, xxs: 1 }"
+       :row-height="42"
+       :margin="[0, 0]"
+--- a/src/components/Dashboard/DashboardItem.vue
++++ b/src/components/Dashboard/DashboardItem.vue
+@@ -3,7 +3,7 @@
+     <div
+       v-if="item.type == 'number_chart'"
+-      class="flex h-full w-full overflow-hidden cursor-pointer"
++      class="flex h-full w-full overflow-hidden"
+     >
+-      <Tooltip :text="__(item.data.tooltip)">
++      <Tooltip :text="item.data?.tooltip || null">
+         <NumberCard
+           v-if="item.data"
