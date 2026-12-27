@@ -9,7 +9,7 @@ import frappe
 from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password, remove_encrypted_password
 
-from . import bots, tasks
+from . import bots, tasks, messenger_files
 from .counterparty import api
 from .counterparty.archive import ensure_active
 from .mail_accounts import _admin, _staff, _text, _flag
@@ -22,7 +22,7 @@ post = frappe.whitelist(methods=["POST"])
 PUBLIC = ("name", "title", "channel", "employee", "verified", "enabled", "checked", "synced",
           "error", "external_id")
 FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply", "lead", "deal",
-          "task", "edited", "attachment")
+          "task", "edited", "attachment", "filename", "size", "mime", "sha", "available")
 UNKNOWN = "Результат неизвестен"
 PENDING = "Отправляется"
 
@@ -209,6 +209,13 @@ def _apply(account, event):
                         direction="in", status="Получено"))
         dialog.unread = (dialog.unread or 0) + 1
     event["body"] = escape(event["body"], quote=False)
+    if doc.blob:
+        # An edit must never silently replace the verified copy.
+        for field in ("source", "filename", "mime", "size", "attachment"):
+            event.pop(field)
+    else:
+        doc.update(dict(source=None, filename=None, size=0, available=0, mime=None))
+        messenger_files.incoming(event, account.channel)
     doc.update(event)
     _store(doc)
     if not dialog.last or event["stamp"] >= dialog.last:
@@ -354,10 +361,26 @@ def _result(doc):
 
 
 @post
-def send(name, body, operation, reply=""):
+def download(name):
+    account, _, doc = _message(name)
+    if not _visible(doc):
+        raise frappe.PermissionError
+    if not doc.blob:
+        if not doc.available or not doc.source:
+            raise frappe.ValidationError("Вложение недоступно")
+        file = messenger_files.fetch(doc, account.channel, _ready(account))
+        messenger_files.save(doc, file)
+        _store(doc)
+    return messenger_files.response(doc)
+
+
+@post
+def send(name, body, operation, reply="", filename="", content=""):
     account, dialog = _dialog(name, True)
     operation = api.parse(api.request_key, operation)
-    if not isinstance(body, str) or not body.strip() or len(body) > 4000 or "\x00" in body:
+    file = messenger_files.outgoing(filename, content)
+    if (not isinstance(body, str) or not (body.strip() or file) or len(body) > 4000
+            or "\x00" in body or (file and account.channel == "Telegram" and len(body) > 1024)):
         raise frappe.ValidationError("Введите текст до 4000 символов")
     stored = escape(body, quote=False)
     old = frappe.db.get_value(MESSAGE, {"operation": operation}, "name", for_update=True)
@@ -365,6 +388,8 @@ def send(name, body, operation, reply=""):
         doc = frappe.get_doc(MESSAGE, old, for_update=True)
         if (doc.dialog, doc.body, doc.reply or "", doc.actor) != (name, stored, reply, frappe.session.user):
             raise api.SauresConflict("Конфликт операции")
+        if (doc.filename or "") != filename or (doc.sha or "") != (sha256(file[1]).hexdigest() if file else ""):
+            raise api.SauresConflict("Содержимое вложения изменилось")
         return _result(doc)
     token = _ready(account)
     if reply:
@@ -380,6 +405,10 @@ def send(name, body, operation, reply=""):
     doc.update(dict(dialog=name, account=account.name, operation=operation, body=stored, reply=reply,
                     actor=frappe.session.user, direction="out", stamp=now_datetime(), status=PENDING))
     _store(doc)
+    if file:
+        doc.attachment = "document" if account.channel == "Telegram" else "file"
+        messenger_files.save(doc, file)
+        _store(doc)
     account.last_send = dialog.last = doc.stamp
     _store(account)
     _store(dialog)
@@ -397,7 +426,9 @@ def send(name, body, operation, reply=""):
         if parent.dialog != name or not parent.external_id or not _visible(parent):
             raise frappe.PermissionError
     try:
-        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "")
+        if file:
+            file = (doc.filename, messenger_files.read(doc), doc.mime)
+        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file)
         doc.external_id = mid
         doc.event_key = _key(name, mid)
         doc.status = "Принято провайдером"

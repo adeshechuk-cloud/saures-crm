@@ -24,7 +24,14 @@
     "deal",
     "task",
     "operation",
-    "actor"
+    "actor",
+    "filename",
+    "size",
+    "mime",
+    "sha",
+    "available",
+    "blob",
+    "source"
   ],
   "fields": [
     {
@@ -157,6 +164,58 @@
       "read_only": 1,
       "no_copy": 1,
       "options": "User"
+    },
+    {
+      "fieldname": "filename",
+      "fieldtype": "Data",
+      "label": "Filename",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "size",
+      "fieldtype": "Int",
+      "label": "Size",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "mime",
+      "fieldtype": "Data",
+      "label": "Mime",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "sha",
+      "fieldtype": "Data",
+      "label": "Sha",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "available",
+      "fieldtype": "Check",
+      "label": "Available",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "blob",
+      "fieldtype": "Link",
+      "label": "Blob",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "File",
+      "hidden": 1
+    },
+    {
+      "fieldname": "source",
+      "fieldtype": "Long Text",
+      "label": "Source",
+      "read_only": 1,
+      "no_copy": 1,
+      "hidden": 1
     }
   ],
   "permissions": []

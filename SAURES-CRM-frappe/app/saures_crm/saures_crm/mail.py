@@ -19,6 +19,7 @@ from .counterparty.archive import ensure_active
 from .counterparty.install import LINK
 
 COMM = "Communication"
+MESSENGER_FILE = "Saures Messenger Message"
 QUEUE = "Email Queue"
 TARGETS = {CP: "display_name", "CRM Lead": "lead_name", "CRM Deal": "custom_saures_project"}
 MAX_FILES = 5 * 1024 * 1024
@@ -92,7 +93,7 @@ class FileGuard:
 
     def validate_private_file_access(self):
         if self.file_url and frappe.db.exists("File", {"file_url": self.file_url,
-                                                        "attached_to_doctype": ["in", [COMM, "CRM Call Log"]]}):
+                                                        "attached_to_doctype": ["in", [COMM, "CRM Call Log", MESSENGER_FILE]]}):
             raise frappe.PermissionError
         return super().validate_private_file_access()
 
@@ -108,6 +109,8 @@ def managed(doc):
     if doc.doctype == QUEUE:
         return doc.communication and frappe.db.get_value(COMM, doc.communication, "saures_key")
     if doc.doctype == "File":
+        if doc.attached_to_doctype == MESSENGER_FILE:
+            return True
         if doc.attached_to_doctype == "CRM Call Log":
             return str(doc.attached_to_name or "").startswith("WC-")
         return doc.attached_to_doctype == COMM and frappe.db.get_value(
@@ -127,7 +130,8 @@ def native_query(user=None, doctype=None):
     if doctype == COMM:
         return "COALESCE(`tabCommunication`.saures_key, '') = ''"
     if doctype == "File":
-        return """NOT (COALESCE(`tabFile`.attached_to_doctype, '') = 'CRM Call Log' AND
+        return """COALESCE(`tabFile`.attached_to_doctype, '') != 'Saures Messenger Message'
+                  AND NOT (COALESCE(`tabFile`.attached_to_doctype, '') = 'CRM Call Log' AND
                   LEFT(COALESCE(`tabFile`.attached_to_name, ''), 3) = 'WC-')
                   AND NOT EXISTS (SELECT 1 FROM `tabCommunication` m
                   WHERE `tabFile`.attached_to_doctype = 'Communication'
@@ -142,7 +146,7 @@ def protect_share(doc, method=None):
 
 
 def protect(doc, method=None, *args, **kwargs):
-    if doc.doctype == "File" and doc.is_new() and doc.attached_to_doctype == "CRM Call Log":
+    if doc.doctype == "File" and doc.is_new() and doc.attached_to_doctype in ("CRM Call Log", MESSENGER_FILE):
         from .telephony import _writing
         if _writing.get() is doc:
             return

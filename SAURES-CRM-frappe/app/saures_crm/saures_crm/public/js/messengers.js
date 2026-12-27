@@ -3,10 +3,80 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
   const url=name=>'/saures?tab=messengers&dialog='+encodeURIComponent(name);
   const cpUrl=name=>'/saures?counterparty='+encodeURIComponent(name);
   const cpType='Saures Counterparty';
+  const maxSize=5*1024*1024;
+  const previewTypes=['image/png','image/jpeg'];
   const attachmentLabels={document:'Документ',photo:'Фото',image:'Изображение',audio:'Аудио',
     video:'Видео',voice:'Голосовое сообщение',file:'Файл'};
   const channels=[['','Все каналы'],['Telegram','Telegram'],['MAX','MAX']];
   const panel=title=>append(el('section',undefined,'sc-panel sc-stack'),el('h2',title));
+
+  function attachmentInfo(row){
+    const type=row.attachment.split(', ').map(key=>attachmentLabels[key]||key).join(', ');
+    return ['Вложение',type,row.filename,row.size&&row.size+' Б',row.mime,row.sha&&'SHA-256 '+row.sha]
+      .filter(Boolean).join(' · ');
+  }
+
+  function attachmentControls(row,metadata){
+    const area=el('div',undefined,'sc-stack');
+    const status=el('small');
+    status.setAttribute('role','status');
+    let blob,loading=false;
+    async function receive(preview){
+      if(loading)return;
+      loading=true;
+      status.textContent='Загрузка…';
+      try{
+        if(!blob){
+          const file=await call('download',{name:row.name});
+          if(file.size>maxSize||file.size<1||file.content.length>Math.ceil(maxSize/3)*4||
+             !/^[a-f0-9]{64}$/.test(file.sha)||(row.sha&&file.sha!==row.sha))throw new Error();
+          const bytes=Uint8Array.from(atob(file.content),char=>char.charCodeAt(0));
+          if(bytes.length!==file.size)throw new Error();
+          if(crypto.subtle){
+            const digest=await crypto.subtle.digest('SHA-256',bytes);
+            const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+            if(hash!==file.sha)throw new Error();
+          }
+          blob=new Blob([bytes],{type:previewTypes.includes(file.mime)?file.mime:'application/octet-stream'});
+          const {filename,mime,size,sha}=file;
+          Object.assign(row,{filename,mime,size,sha});
+          metadata.textContent=attachmentInfo(row);
+          previewButton.hidden=!previewTypes.includes(mime);
+        }
+        const src=URL.createObjectURL(blob);
+        status.replaceChildren();
+        if(preview){
+          if(!previewTypes.includes(blob.type)){
+            URL.revokeObjectURL(src);
+            throw new Error();
+          }
+          const image=el('img');
+          image.alt=row.filename;
+          image.style.maxWidth='100%';
+          image.onload=()=>URL.revokeObjectURL(src);
+          image.onerror=()=>{
+            URL.revokeObjectURL(src);
+            status.textContent='Изображение недоступно.';
+          };
+          image.src=src;
+          status.append(image);
+        }else{
+          const download=link(src,'Скачать');
+          download.download=row.filename;
+          download.click();
+          setTimeout(()=>URL.revokeObjectURL(src),30000);
+        }
+      }catch{
+        status.textContent='Не удалось загрузить вложение.';
+      }finally{
+        loading=false;
+      }
+    }
+    const previewButton=button('Просмотреть',()=>receive(true));
+    previewButton.hidden=!previewTypes.includes(row.mime);
+    const actions=append(el('div',undefined,'sc-actions'),button('Скачать',()=>receive(false)),previewButton);
+    return append(area,actions,status);
+  }
 
   function message(row){
     const label=[row.stamp,row.direction==='in'?'Входящее':'Исходящее',row.status,
@@ -15,8 +85,9 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     if(row.reply)item.append(el('small','Ответ на '+row.reply));
     item.append(el('p',row.body||''));
     if(row.attachment){
-      const attachment=row.attachment.split(', ').map(type=>attachmentLabels[type]||type).join(', ');
-      item.append(el('small','Вложение · '+attachment));
+      const metadata=el('small',attachmentInfo(row));
+      item.append(metadata);
+      if(row.available===1)item.append(attachmentControls(row,metadata));
     }
     return item;
   }
@@ -109,6 +180,19 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     body.rows=3;
     body.placeholder='Введите сообщение';
     body.setAttribute('aria-label','Текст сообщения');
+    const file=el('input');
+    file.type='file';
+    const attach=append(el('label','Вложение до 5 МиБ'),file);
+    const remove=button('Убрать вложение',()=>{
+      file.value='';
+      remove.hidden=true;
+      operation='';
+    });
+    remove.hidden=true;
+    file.addEventListener('change',()=>{
+      remove.hidden=!file.files.length;
+      operation='';
+    });
     let replyTo='',operation='',offset=0;
     function resetReply(){
       replyTo='';
@@ -116,28 +200,44 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       operation='';
     }
     const send=button('Отправить',()=>run(send,async()=>{
-      if(!body.value.trim())return 'Введите сообщение.';
+      const selectedFile=file.files[0];
+      if(!body.value.trim()&&!selectedFile)return 'Введите сообщение или выберите файл.';
+      if(selectedFile&&(!selectedFile.size||selectedFile.size>maxSize))return 'Выберите файл размером от 1 Б до 5 МиБ.';
       body.readOnly=true;
+      file.disabled=remove.disabled=true;
       operation ||= requestId();
       try{
-        const result=await call('send',{name,body:body.value,operation,reply:replyTo});
+        const args={name,body:body.value,operation,reply:replyTo};
+        if(selectedFile){
+          const reader=new FileReader();
+          args.filename=selectedFile.name;
+          args.content=await new Promise((resolve,reject)=>{
+            reader.onload=()=>resolve(reader.result.split(',')[1]);
+            reader.onerror=reader.onabort=()=>reject(new Error('Не удалось прочитать файл.'));
+            reader.readAsDataURL(selectedFile);
+          });
+        }
+        const result=await call('send',args);
         if(result.status==='Ошибка отправки'||result.status==='Отменено'){
-          operation='';
+          await refresh();
           return result.status;
         }
         body.value='';
+        file.value='';
+        remove.hidden=true;
         resetReply();
         await refresh();
         return result.status;
       }finally{
         body.readOnly=false;
+        file.disabled=remove.disabled=false;
       }
     }),'sc-primary');
     body.addEventListener('input',()=>{operation='';});
     const more=button('Загрузить предыдущие',()=>run(more,load));
     const refreshButton=button('Обновить',()=>run(refreshButton,refresh));
     center.append(append(el('div',undefined,'sc-actions'),more,refreshButton),messages);
-    const composer=append(el('div',undefined,'sc-stack'),reply,body,send);
+    const composer=append(el('div',undefined,'sc-stack'),reply,body,attach,remove,send);
     const unavailable=el('p','Отправка недоступна. Проверьте состояние аккаунта.');
     center.append(composer,unavailable);
     const connections=el('div',undefined,'sc-stack');
@@ -192,7 +292,8 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         if(body.readOnly)return;
         replyTo=row.name;
         operation='';
-        reply.replaceChildren('Ответ · '+(row.body||row.attachment||'').slice(0,80),button('Отменить',resetReply));
+        reply.replaceChildren('Ответ · '+(row.body||row.attachment||'').slice(0,80),
+          button('Отменить',()=>{if(!body.readOnly)resetReply();}));
         body.focus();
       }));
       for(const [key,label,doctype] of [['lead','Лид','CRM Lead'],['deal','Сделка','CRM Deal']]){

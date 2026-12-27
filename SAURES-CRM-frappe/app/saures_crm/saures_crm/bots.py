@@ -4,13 +4,17 @@ from contextlib import closing
 from datetime import datetime, timezone, timedelta
 from http.client import HTTPSConnection
 import json
+import logging
 import re
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
+from urllib3.filepost import encode_multipart_formdata
 
 import frappe
 import maxapi
 from maxapi.client.default import DefaultConnectionProperties
 from maxapi.types.message import NewMessageLink
+from maxapi.types.attachments.upload import AttachmentUpload, AttachmentPayload
+from maxapi.enums.upload_type import UploadType
 import telegram
 from telegram.request import BaseRequest
 
@@ -18,6 +22,7 @@ from . import mail_transport
 
 HOSTS = {"Telegram": "api.telegram.org", "MAX": "platform-api2.max.ru"}
 LIMIT = 2 * 1024 * 1024
+MAX_FILE = 5 * 1024 * 1024
 
 
 class Failure(Exception):
@@ -34,26 +39,13 @@ def validate_token(channel, token):
         raise frappe.ValidationError("Проверьте формат токена бота")
 
 
-def exchange(channel, token, method, params):
+def _network():
     if (frappe.local.site == "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode")
             or frappe.conf.get("saures_messenger_network") != 1):
         raise Failure("Внешняя сеть отключена", rejected=True)
-    validate_token(channel, token)
-    host = HOSTS[channel]
-    headers = {"Content-Type": "application/json"}
-    verb, body = "POST", json.dumps(params).encode()
-    if channel == "Telegram":
-        path = "/bot" + token + "/" + method
-    else:
-        headers["Authorization"] = token
-        path = method
-        if method in ("/me", "/updates"):
-            verb, body = "GET", None
-            if params:
-                path += "?" + urlencode(params)
-        else:
-            path += "?" + urlencode({"chat_id": params["chat_id"]})
-            body = json.dumps({k: v for k, v in params.items() if k != "chat_id"}).encode()
+
+
+def _https(host, path, verb, headers, body, limit):
     try:
         with closing(HTTPSConnection(host, timeout=mail_transport.TIMEOUT)) as client:
             client.sock = mail_transport._connect(host, 443, mail_transport.TIMEOUT)
@@ -64,16 +56,89 @@ def exchange(channel, token, method, params):
             if response.status == 429:
                 delay = response.getheader("Retry-After", "60")
                 raise Failure("Ограничение частоты", retry=int(delay) if delay.isdigit() else 60, rejected=True)
-            if response.status != 200 or response.length and response.length > LIMIT:
+            if response.status != 200 or response.length and response.length > limit:
                 raise Failure("Ошибка ответа провайдера")
-            raw = response.read(LIMIT + 1)
-            if len(raw) > LIMIT or response.length:
+            raw = response.read(limit + 1)
+            if not raw or len(raw) > limit or response.length:
                 raise Failure("Неполный или слишком большой ответ")
-            return json.loads(raw)
+            return raw
     except Failure:
         raise
     except Exception:
         raise Failure("Ошибка соединения") from None
+
+
+def _target(channel, url):
+    if not isinstance(url, str) or len(url) > 4096 or not re.fullmatch(r"[!-~]+", url):
+        raise Failure("Недопустимый адрес вложения")
+    try:
+        target = urlsplit(url)
+    except ValueError:
+        raise Failure("Недопустимый адрес вложения") from None
+    if (target.scheme != "https" or not target.hostname or target.fragment or not target.path.startswith("/")
+            or target.netloc != target.hostname or "\\" in url):
+        raise Failure("Недопустимый адрес вложения")
+    host = target.hostname
+    path = target.path + ("?" + target.query if target.query else "")
+    if channel == "Telegram":
+        prefix = "/file/bot0:local/"
+        if (host != HOSTS[channel] or not path.startswith(prefix)
+                or not re.fullmatch(r"[a-zA-Z0-9_./-]+", path[len(prefix):])
+                or ".." in path or "//" in path):
+            raise Failure("Недопустимый путь Telegram")
+        path = path[len(prefix):]
+    else:
+        # A CDN must be explicitly approved on the server. Never forward bot credentials to it.
+        approved = frappe.conf.get("saures_max_media_hosts") or []
+        if host != HOSTS[channel] and (not isinstance(approved, list) or host not in approved):
+            raise Failure("Домен вложений MAX не разрешён")
+    return host, path
+
+
+def media(channel, url, token, upload=None):
+    _network()
+    validate_token(channel, token)
+    host, path = _target(channel, url)
+    if channel == "Telegram":
+        if upload:
+            raise Failure("Неверный тип загрузки")
+        path = "/file/bot" + token + "/" + path
+    if upload:
+        filename, raw = upload
+        body, content_type = encode_multipart_formdata({"data": (filename, raw, "application/octet-stream")})
+        return _https(host, path, "POST", {"Content-Type": content_type}, body, LIMIT)
+    return _https(host, path, "GET", {}, None, MAX_FILE)
+
+
+def exchange(channel, token, method, params):
+    _network()
+    validate_token(channel, token)
+    host = HOSTS[channel]
+    headers = {"Content-Type": "application/json"}
+    verb, body = "POST", None
+    if channel == "Telegram":
+        path = "/bot" + token + "/" + method
+        if method == "sendDocument":
+            fields = {k: json.dumps(v) if isinstance(v, dict) else str(v) for k, v in params.items()
+                      if k != "document"}
+            fields["document"] = params["document"]
+            body, headers["Content-Type"] = encode_multipart_formdata(fields)
+        else:
+            body = json.dumps(params).encode()
+    else:
+        headers["Authorization"] = token
+        path = method
+        if method in ("/me", "/updates", "/uploads"):
+            verb = "POST" if method == "/uploads" else "GET"
+            if params:
+                path += "?" + urlencode(params)
+        else:
+            path += "?" + urlencode({"chat_id": params["chat_id"]})
+            body = json.dumps({k: v for k, v in params.items() if k != "chat_id"}).encode()
+    try:
+        return json.loads(_https(host, path, verb, headers, body, LIMIT))
+    except ValueError:
+        raise Failure("Неверный ответ провайдера") from None
 
 
 class TelegramRequest(BaseRequest):
@@ -91,10 +156,13 @@ class TelegramRequest(BaseRequest):
 
     async def do_request(self, url, method, request_data=None, **kwargs):
         endpoint = url.rsplit("/", 1)[-1]
-        if method != "POST" or endpoint not in ("getMe", "getUpdates", "sendMessage"):
+        if method != "POST" or endpoint not in ("getMe", "getUpdates", "sendMessage", "getFile", "sendDocument"):
             raise Failure("Запрещён метод Telegram")
         try:
-            data = exchange("Telegram", self.token, endpoint, request_data.parameters if request_data else {})
+            params = request_data.parameters if request_data else {}
+            if endpoint == "sendDocument":
+                params.update(request_data.multipart_data)
+            data = exchange("Telegram", self.token, endpoint, params)
         except Failure as exc:
             self.failure = exc
             raise
@@ -119,7 +187,7 @@ class MaxBot(maxapi.Bot):
 
     async def request(self, method, url, params, **kwargs):
         path = url.removeprefix("https://" + HOSTS["MAX"])
-        if (method, path) not in (("GET", "/me"), ("GET", "/updates"), ("POST", "/messages")):
+        if (method, path) not in (("GET", "/me"), ("GET", "/updates"), ("POST", "/messages"), ("POST", "/uploads")):
             raise Failure("Запрещён метод MAX")
         data = exchange("MAX", self.headers["Authorization"], path, {**params, **kwargs.get("json", {})})
         if data.get("success") is False or data.get("code"):
@@ -129,6 +197,8 @@ class MaxBot(maxapi.Bot):
 
 async def _call(channel, token, method, params):
     if channel == "Telegram":
+        if logging.getLogger("telegram.Bot").isEnabledFor(logging.DEBUG):
+            raise Failure("Отключите отладочное журналирование Telegram", rejected=True)
         request = TelegramRequest(token)
         # Bot logs its URL in debug mode. Only the isolated transport receives the actual token.
         bot = telegram.Bot("0:local", request=request, get_updates_request=request)
@@ -137,6 +207,15 @@ async def _call(channel, token, method, params):
                 return (await bot.get_me()).to_dict()
             if method == "getUpdates":
                 return [item.to_dict() for item in await bot.get_updates(**params)]
+            if method == "getFile":
+                item = await bot.get_file(params["file_id"])
+                if not item.file_path or not item.file_path.startswith("https://api.telegram.org/file/bot0:local/"):
+                    raise Failure("Недопустимый путь Telegram")
+                if item.file_size and item.file_size > MAX_FILE:
+                    raise Failure("Слишком большой файл")
+                return media(channel, item.file_path, token)
+            if method == "sendDocument":
+                return (await bot.send_document(**params)).to_dict()
             if method == "sendMessage":
                 return (await bot.send_message(**params)).to_dict()
         except telegram.error.TelegramError:
@@ -153,6 +232,14 @@ async def _call(channel, token, method, params):
         if method == "/updates":
             return await bot.get_updates(**params)
         if method == "/messages":
+            attachment = params.pop("file", None)
+            if attachment:
+                address = await bot.get_upload_url(UploadType.FILE)
+                uploaded = json.loads(media(channel, address.url, token, upload=attachment))
+                if not isinstance(uploaded.get("token"), str) or not uploaded["token"]:
+                    raise Failure("Нет подтверждения загрузки", rejected=True)
+                params["attachments"] = [AttachmentUpload(type=UploadType.FILE,
+                                           payload=AttachmentPayload(token=uploaded["token"]))]
             result = await bot.send_message(**params)
             return result.model_dump()
     raise Failure("Неизвестный метод")
@@ -172,6 +259,8 @@ def request(channel, token, method, params):
         raise Failure("Ошибка авторизации", revoked=True, rejected=True) from None
     except Exception:
         raise Failure("Неверный ответ провайдера") from None
+
+
 def identity(channel, token):
     data = request(channel, token, "getMe" if channel == "Telegram" else "/me", {})
     key = "id" if channel == "Telegram" else "user_id"
@@ -202,6 +291,8 @@ def batch(channel, token, cursor):
 
 
 def event(channel, update):
+    source = filename = mime = ""
+    size = 0
     if channel == "Telegram":
         msg = update.get("edited_message") or update.get("message")
         if not msg or msg["chat"]["type"] != "private":
@@ -216,6 +307,12 @@ def event(channel, update):
         body = msg.get("text") or msg.get("caption") or ""
         reply = msg.get("reply_to_message", {}).get("message_id")
         attachment = next((k for k in ("document", "photo", "audio", "video", "voice") if msg.get(k)), "")
+        if attachment:
+            item = msg[attachment][-1] if attachment == "photo" else msg[attachment]
+            source = item.get("file_id") or ""
+            filename = item.get("file_name") or ""
+            mime = item.get("mime_type") or ""
+            size = item.get("file_size") or 0
     else:
         if update["update_type"] not in ("message_created", "message_edited"):
             return
@@ -229,27 +326,47 @@ def event(channel, update):
         edited = update["timestamp"] / 1000 if update["update_type"] == "message_edited" else None
         body = data.get("text") or ""
         reply = (msg.get("link") or {}).get("message", {}).get("mid")
-        attachment = ", ".join(a["type"] for a in data.get("attachments") or [])[:100]
+        items = data.get("attachments") or []
+        attachment = ", ".join(a["type"] for a in items)[:100]
+        if len(items) == 1 and attachment in ("file", "image", "audio", "video"):
+            item = items[0]
+            source = (item.get("payload") or {}).get("url") or ""
+            if attachment == "video" and not source:
+                urls = item.get("urls") or {}
+                source = next((urls[k] for k in ("mp4_360", "mp4_480", "mp4_720", "mp4_1080")
+                               if urls.get(k)), "")
+            filename = item.get("filename") or ""
+            mime = item.get("mime_type") or ""
+            size = item.get("size") or 0
     if (type(peer) is not int or type(sender) is not int or not isinstance(mid, str)
             or not mid or len(mid) > 140 or not isinstance(body, str) or len(body) > 4096):
         raise Failure("Неверное сообщение")
     return dict(peer=str(peer), sender=str(sender), title=title[:120], external_id=mid,
                 stamp=datetime.fromtimestamp(stamp, timezone.utc).replace(tzinfo=None),
                 edited=datetime.fromtimestamp(edited, timezone.utc).replace(tzinfo=None) if edited else None,
-                body=body, reply=str(reply or ""), attachment=attachment)
+                body=body, reply=str(reply or ""), attachment=attachment, source=source,
+                filename=filename, size=size, mime=mime)
 
 
-def transmit(channel, token, peer, body, reply):
+def transmit(channel, token, peer, body, reply, file=None):
     params = dict(chat_id=int(peer), text=body)
     if channel == "Telegram":
         if reply:
             params["reply_parameters"] = telegram.ReplyParameters(message_id=int(reply))
-        data = request(channel, token, "sendMessage", params)
+        if file:
+            filename, raw, mime = file
+            params["document"] = telegram.InputFile(raw, filename=filename)
+            params["caption"] = params.pop("text")
+            data = request(channel, token, "sendDocument", params)
+        else:
+            data = request(channel, token, "sendMessage", params)
         if data["chat"]["id"] != int(peer) or type(data["message_id"]) is not int:
             raise Failure("Не подтверждён адресат")
         return str(data["message_id"])
     if reply:
         params["link"] = NewMessageLink(type="reply", mid=reply)
+    if file:
+        params["file"] = file[:2]
     data = request(channel, token, "/messages", params)["message"]
     if data["recipient"]["chat_id"] != int(peer):
         raise Failure("Не подтверждён адресат")
