@@ -77,7 +77,13 @@ def _pipeline_scope(pipeline):
     for pipe in pipes:
         for stage in pipe.stages:
             stages[pipe.kind][stage.name] = stage.type
-            labels[stage.name] = stage.get(LABEL) or stage.name
+            label = frappe._(stage.get(LABEL) or stage.name)
+            labels[pipe.kind, stage.name] = (label, pipe.title)
+    counts = Counter((kind, label) for (kind, _), (label, _) in labels.items())
+    labels = {
+        key: f"{title} · {label}" if counts[key[0], label] > 1 else label
+        for key, (label, title) in labels.items()
+    }
     return pipes, filters, stages, labels
 
 
@@ -168,9 +174,10 @@ def _metrics(leads, deals, tasks, lead_types, deal_types, products, start, end, 
     }
     data = {key: {"title": CARDS[key], "value": value, "tooltip": tooltip}
             for key, (value, tooltip) in numbers.items()}
-    data["lead_stages"] = _chart("lead_stages", Counter(labels.get(row.status, row.status) for row in new))
+    data["lead_stages"] = _chart("lead_stages", Counter(
+        labels.get(("CRM Lead", row.status), row.status) for row in new))
     data["deal_stages"] = _chart("deal_stages", Counter(
-        labels.get(row.status, row.status) for row in active + won + closed["Lost"]))
+        labels.get(("CRM Deal", row.status), row.status) for row in active + won + closed["Lost"]))
     daily = Counter(row.creation.date() for row in new)
     for key, dates in (("lead_trend", daily), ("sales_trend", sales)):
         fmt = "%Y-%m" if (end - start).days > 90 else "%Y-%m-%d"

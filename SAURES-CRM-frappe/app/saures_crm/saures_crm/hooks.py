@@ -8,6 +8,7 @@ required_apps = ["crm"]
 after_request = ["saures_crm.native_ui.crm_assets"]
 app_include_js = ["/assets/saures_crm/js/native.js"]
 app_include_css = ["/assets/saures_crm/css/native.css"]
+web_include_js = ["/assets/saures_crm/js/login.js"]
 before_install = "saures_crm.counterparty.install.before_install"
 after_install = "saures_crm.install.after_install"
 after_migrate = "saures_crm.install.after_migrate"

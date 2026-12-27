@@ -84,6 +84,19 @@ class DashboardTests(TestCase):
         result = self.metrics(deals=[deal("Z", "New", net_total=0)])
         self.assertEqual(result["active_amount"]["value"], "0,00 ₽")
 
+    def test_stage_labels_distinguish_pipelines(self):
+        pipes = [
+            frappe._dict(name="main", title="Основная", kind="CRM Deal",
+                         stages=[frappe._dict(name="Won", type="Won")]),
+            frappe._dict(name="other", title="Проекты", kind="CRM Deal",
+                         stages=[frappe._dict(name="custom", type="Won", custom_saures_label="Успешная сделка")]),
+        ]
+        with patch.object(dashboard, "catalog", return_value={"pipelines": pipes}), \
+                patch.object(frappe, "_", side_effect=lambda text: "Успешная сделка" if text == "Won" else text):
+            _, _, _, labels = dashboard._pipeline_scope(None)
+        self.assertEqual(labels["CRM Deal", "Won"], "Основная · Успешная сделка")
+        self.assertEqual(labels["CRM Deal", "custom"], "Проекты · Успешная сделка")
+
     def test_scope(self):
         pipes = [
             frappe._dict(name="lead", title="Лиды", kind="CRM Lead", is_default=1, stages=[]),
@@ -93,6 +106,7 @@ class DashboardTests(TestCase):
                          stages=[frappe._dict(name="Next", type="Ongoing")]),
         ]
         with patch.object(dashboard, "_dashboard_scope", return_value=("rep", ["rep"])), \
+                patch.object(frappe, "_", side_effect=lambda text: text), \
                 patch.object(dashboard, "catalog", return_value={"pipelines": pipes}), \
                 patch.object(dashboard, "now_datetime", return_value=datetime(2026, 12, 26)), \
                 patch.object(frappe, "has_permission", return_value=True), \

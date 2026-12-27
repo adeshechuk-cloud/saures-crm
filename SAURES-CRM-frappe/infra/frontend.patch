@@ -1,3 +1,54 @@
+--- a/src/main.js
++++ b/src/main.js
+@@ -22,5 +22,4 @@
+ } from 'frappe-ui'
+ 
+-import { telemetryPlugin } from '@framework/ui/telemetry'
+ // injects the lucide SVG sprite into the DOM so the IconPicker and lucide Icons
+ // (used for view icons) can render from it
+@@ -50,5 +49,4 @@
+   app.component(key, globalComponents[key])
+ }
+-app.use(telemetryPlugin, { app_name: 'crm' })
+ 
+ app.config.globalProperties.$dialog = createDialog
+--- a/src/pages/Setup.vue
++++ b/src/pages/Setup.vue
+@@ -31,13 +31,4 @@
+       </div>
+     </template>
+-    <template #footer="{ step }">
+-      <TelemetryConsent
+-        v-if="step.name !== 'connect_email'"
+-        app-name="crm"
+-        class="mx-auto w-full max-w-md"
+-        :label="__('Help improve Frappe CRM by sharing anonymous usage data')"
+-        :error-message="__('Could not save your choice. Please try again.')"
+-      />
+-    </template>
+     <template #preview="{ step }">
+       <SetupPreview
+@@ -61,5 +52,5 @@
+ import { preloadLayout } from '@/components/Layouts/layouts'
+ import { call, usePageMeta } from 'frappe-ui'
+-import { SetupFlow, TelemetryConsent } from '@framework/ui/components/SetupFlow'
++import { SetupFlow } from '@framework/ui/components/SetupFlow'
+ import { markRaw, provide, reactive, ref } from 'vue'
+ import { useRouter } from 'vue-router'
+--- a/src/socket.js
++++ b/src/socket.js
+@@ -3,10 +3,5 @@
+ 
+ export function initSocket() {
+-  let socketio_port = window.socketio_port || 9000
+-  let host = window.location.hostname
+-  let siteName = window.site_name
+-  let port = window.location.port ? `:${socketio_port}` : ''
+-  let protocol = port ? 'http' : 'https'
+-  let url = `${protocol}://${host}${port}/${siteName}`
++  const url = `${window.location.origin}/${window.site_name}`
+ 
+   let socket = io(url, {
 --- a/src/router.js
 +++ b/src/router.js
 @@ -3,5 +3,5 @@
@@ -551,7 +602,7 @@
  </script>
 --- a/src/composables/briefFilter.js
 +++ b/src/composables/briefFilter.js
-@@ -38,9 +38,30 @@
+@@ -38,9 +38,34 @@
    const ready = computed(() => !list.value || listNames.value !== null)
  
 +  const sales = computed(() => {
@@ -563,10 +614,14 @@
 +        ...(pipeline ? { custom_saures_pipeline: pipeline } : {}),
 +      }
 +    }
-+    if (sales === 'late' && route.name === 'Tasks' && /^\d{4}-\d{2}-\d{2}/.test(before)) {
++    if (sales === 'late' && route.name === 'Tasks' && /^\d{4}-\d{2}-\d{2}$/.test(before)) {
++      const day = new Date(before + 'T00:00:00Z')
++      if (!Number.isFinite(day.getTime())) return null
++      day.setUTCDate(day.getUTCDate() - 1)
++      const previousDay = day.toISOString().slice(0, 10)
 +      return {
 +        status: ['in', ['Backlog', 'Todo', 'In Progress']],
-+        due_date: ['<', before],
++        due_date: ['between', ['1000-01-01', previousDay]],
 +        ...(staff ? { assigned_to: staff } : {}),
 +      }
 +    }
@@ -582,7 +637,7 @@
 +    if (sales.value) return route.name === 'Deals' ? 'Активные сделки' : 'Просроченные задачи'
      if (OLDER_LISTS.includes(list.value?.kind))
        return __("Older than 30 days, from today's brief")
-@@ -51,4 +72,5 @@
+@@ -51,4 +76,5 @@
      const query = { ...route.query }
      for (const key of [BRIEF_QUERY, ...BRIEF_LIST_QUERY]) delete query[key]
 +    for (const key of ['sales', 'staff', 'before', 'stages', 'pipeline']) delete query[key]
@@ -648,7 +703,7 @@
        :margin="[0, 0]"
 --- a/src/components/Dashboard/DashboardItem.vue
 +++ b/src/components/Dashboard/DashboardItem.vue
-@@ -3,7 +3,7 @@
+@@ -3,11 +3,11 @@
      <div
        v-if="item.type == 'number_chart'"
 -      class="flex h-full w-full overflow-hidden cursor-pointer"
@@ -658,3 +713,52 @@
 +      <Tooltip :text="item.data?.tooltip || null">
          <NumberCard
            v-if="item.data"
+           :key="index"
+-          class="h-full"
++          class="h-full [&_span.truncate]:whitespace-normal"
+           v-bind="numberCardProps"
+         />
+--- a/src/components/ListViews/LeadsListView.vue
++++ b/src/components/ListViews/LeadsListView.vue
+@@ -298,4 +298,5 @@
+ 
+ function getLabel(label, column) {
++  if (['status'].includes(column.key)) return __(label)
+   if (column.type === 'Duration') return formatDuration(label)
+   if (column.options && isTranslatable(column.options)) return __(label)
+--- a/src/components/ListViews/DealsListView.vue
++++ b/src/components/ListViews/DealsListView.vue
+@@ -295,4 +295,5 @@
+ 
+ function getLabel(label, column) {
++  if (['status'].includes(column.key)) return __(label)
+   if (column.type === 'Duration') return formatDuration(label)
+   if (column.options && isTranslatable(column.options)) return __(label)
+--- a/src/components/ListViews/TasksListView.vue
++++ b/src/components/ListViews/TasksListView.vue
+@@ -245,4 +245,5 @@
+ 
+ function getLabel(label, column) {
++  if (['status', 'priority'].includes(column.key)) return __(label)
+   if (column.type === 'Duration') return formatDuration(label)
+   if (column.options && isTranslatable(column.options)) return __(label)
+--- a/src/utils/task.js
++++ b/src/utils/task.js
+@@ -8,6 +8,6 @@
+ 
+ const FORMATS = {
+-  short: { allDay: 'D MMM', timed: 'D MMM, hh:mm a' },
+-  long: { allDay: 'ddd, MMM D, YYYY', timed: 'ddd, MMM D, YYYY | hh:mm a' },
++  short: { allDay: 'DD.MM', timed: 'DD.MM, HH:mm' },
++  long: { allDay: 'DD.MM.YYYY', timed: 'DD.MM.YYYY HH:mm' },
+ }
+ 
+--- a/src/composables/useTimelinePreferences.js
++++ b/src/composables/useTimelinePreferences.js
+@@ -31,5 +31,5 @@
+ export function timestampCell(date) {
+   if (!date) return { label: '', timeAgo: '' }
+-  const exact = formatDate(date)
++  const exact = formatDate(date, 'DD.MM.YYYY HH:mm')
+   const relative = __(timeAgo(date))
+   const showExact =
