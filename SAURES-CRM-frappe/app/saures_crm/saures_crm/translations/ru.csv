@@ -74,3 +74,14 @@ Negotiation,Переговоры
 Proposal/Quotation,Коммерческое предложение
 Demo/Making,Демонстрация
 Qualification,Квалификация
+Add CRM Product,Добавить товар
+name,Идентификатор
+product_name,Название товара
+SAURES Vendor SKU (empty if missing),Артикул поставщика
+SAURES Offer ID (technical),Идентификатор предложения SAURES
+SAURES Category ID,Код категории SAURES
+SAURES Category,Категория SAURES
+SAURES Catalog Source,Источник каталога
+SAURES Approved Price Currency,Валюта утверждённой цены
+SAURES Price Approved By,Кто утвердил цену
+SAURES Price Approved At,Дата утверждения цены
