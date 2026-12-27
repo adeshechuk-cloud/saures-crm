@@ -1,7 +1,8 @@
 """SAURES controls for the standalone CRM shell and its native field layouts."""
 import frappe
 
-from .fields import FIELD_NAME
+from .counterparty.api import CP, SauresConflict, get_cp, internal_write, site_gate
+from .fields import FIELD_NAME, accepted_values, list_fields
 
 
 def crm_assets(request, response):
@@ -49,3 +50,19 @@ def get_sidepanel_sections(doctype: str):
     sections = native(doctype)
     mark_choices(doctype, sections)
     return sections
+
+
+@frappe.whitelist(methods=["POST"])
+def save_counterparty_choice(name: str, modified: str, fieldname: str, values: list):
+    # Desk cannot save a canonical counterparty through the generic document API.
+    site_gate(True)
+    doc = get_cp(name, write=True, lock=True)
+    if str(doc.modified) != modified:
+        frappe.throw("Карточка изменилась. Обновите её перед сохранением.", SauresConflict)
+    if not any(spec["fieldname"] == fieldname and spec["fieldtype"] == "MultiSelect"
+               and spec["state"] == "active" for spec in list_fields(CP)):
+        frappe.throw("Недоступное поле", frappe.PermissionError)
+    with internal_write("saures_cp_write"):
+        doc.update(accepted_values(CP, {fieldname: values}))
+        doc.save()
+    return {"modified": str(doc.modified)}

@@ -1,3 +1,7 @@
+textarea[hidden][placeholder^="saures-choice:"],
+textarea.saures-choice-source[hidden] {
+  display: none !important;
+}
 .saures-choice,
 .saures-home {
   color: var(--ink-gray-8, var(--text-color, #183247));

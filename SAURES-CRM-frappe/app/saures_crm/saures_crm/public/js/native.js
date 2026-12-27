@@ -49,14 +49,24 @@
       summary.setAttribute('aria-label', field.label + ' — ' + summary.textContent);
       notice.textContent = '';
     }
-    const apply = button('Применить', () => {
+    const apply = button('Применить', async () => {
       const values = selected();
       if (!values.length && field.required) {
         notice.textContent = 'Выберите хотя бы одно значение.';
         return;
       }
       const raw = values.length ? JSON.stringify(values) : '';
-      if (raw !== input.value) save(raw);
+      if (raw !== input.value) {
+        apply.disabled = true;
+        try {
+          await save(raw);
+        } catch {
+          notice.textContent = 'Сохранение не подтверждено. Обновите карточку.';
+          return;
+        } finally {
+          apply.disabled = false;
+        }
+      }
       panel.open = false;
       refresh();
       summary.focus();
@@ -79,6 +89,7 @@
       }
     });
     refresh();
+    input.classList.add('saures-choice-source');
     input.hidden = true;
     input.after(panel);
     return refresh;
@@ -97,9 +108,19 @@
             if (!input.sauresRefresh) {
               input.sauresRefresh = choiceEditor(input, {
                 options: df.options.split('\n'), label: df.label, required: df.reqd
-              }, raw => {
+              }, async raw => {
+                if (type === 'Saures Counterparty') {
+                  if (frm.is_dirty() || frm.is_new()) throw new Error('Unsaved counterparty');
+                  await frappe.call({
+                    method: 'saures_crm.native_ui.save_counterparty_choice',
+                    args: {name: frm.doc.name, modified: frm.doc.modified,
+                           fieldname: df.fieldname, values: JSON.parse(raw || '[]')}
+                  });
+                  await frm.reload_doc();
+                } else {
+                  await frm.set_value(df.fieldname, raw);
+                }
                 input.value = raw;
-                frm.set_value(df.fieldname, raw);
               });
             }
             input.sauresRefresh();
@@ -130,7 +151,8 @@
       }
       const fields = await definitions.get(type);
       const meta = fields.find(f => f.fieldname === key && f.fieldtype === 'MultiSelect' && f.state === 'active');
-      if (!input.isConnected || !meta) return;
+      if (!input.isConnected) return;
+      if (!meta) throw new Error('Field unavailable');
       input.sauresRefresh = choiceEditor(input, meta, raw => {
         input.value = raw;
         input.dispatchEvent(new Event('input', {bubbles: true}));
