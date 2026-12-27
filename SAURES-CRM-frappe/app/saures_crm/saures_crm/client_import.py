@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 import frappe
 
 from .counterparty import api
+from .fields import accepted_values, list_fields
 from .counterparty.validation import counterparty_data, clean, multiline
 from .catalog_import.tables import unique_keys
 from .catalog_import.line_policy import TYPE
@@ -59,8 +60,15 @@ def identities(data, seen, ref):
         seen[key] = ref
 
 
-def validate(client, seen, lock):
-    require(isinstance(client, dict) and set(client) <= {"id", "dealer", "data", "contact", "deals"}
+def extra(doctype, row, schema):
+    values = accepted_values(doctype, row.get("extra_values"))
+    require(all(not spec["required"] or spec["fieldname"] in values for spec in schema[doctype]),
+            "Missing required custom field")
+    return values
+
+
+def validate(client, seen, lock, schema):
+    require(isinstance(client, dict) and set(client) <= {"id", "dealer", "data", "contact", "deals", "extra_values", "contact_values"}
             and client.get("dealer") is False and not DEALER.search(json.dumps({k: v for k, v in client.items() if k != "dealer"}, ensure_ascii=False)),
             "Dealer or unclassified project")
     ref = identifier(client.get("id"))
@@ -68,22 +76,31 @@ def validate(client, seen, lock):
     require(cp["display_name"].startswith("DEMO-") and not cp.get("primary_contact")
             and not cp.get("website") and not cp.get("responsible"), "Synthetic client only")
     api.check_links(cp)
+    extra(api.CP, client, schema)
+    if cp["kind"] == "Физлицо":
+        extra("Contact", {"extra_values": client.get("contact_values")}, schema)
+    else:
+        require(not client.get("contact_values"), "Use the contact record")
     require(ref not in seen, "Duplicate source")
     seen[ref] = ref
     identities(cp, seen, ref)
     contact = client.get("contact")
     if contact is not None:
         require(cp["kind"] != "Физлицо" and isinstance(contact, dict)
-                and set(contact) <= {"first_name", "last_name", "phone", "email", "designation"}
+                and set(contact) <= {"first_name", "last_name", "phone", "email", "designation", "extra_values"}
                 and field(contact, "first_name").startswith("DEMO-"), "Invalid contact")
+        extra("Contact", contact, schema)
         for k, value in contact.items():
+            if k == "extra_values":
+                continue
             api.parse(clean, value, k)
         identities(contact, seen, ref)
     deals = client.get("deals")
     require(isinstance(deals, list) and 0 < len(deals) <= 20, "Missing projects")
     for deal in deals:
         require(isinstance(deal, dict) and set(deal) <= {"id", "source", "project", "status", "pipeline",
-                "description", "tasks", "products"}, "Invalid deal")
+                "description", "tasks", "products", "extra_values"}, "Invalid deal")
+        extra(DEAL, deal, schema)
         project = identifier(deal.get("id"))
         source = identifier(deal.get("source"))
         require(("source", source) not in seen and seen.get(("existing_source", source), ref) == ref,
@@ -133,12 +150,17 @@ def validate(client, seen, lock):
 
 def plan(content, lock=False):
     admin()
+    # Creation receipts are owner-scoped for managers. Only the administrator
+    # can check every existing source before committing a linked batch.
+    if frappe.session.user != "Administrator":
+        frappe.throw("Administrator required for cross-owner duplicate checks", frappe.PermissionError)
     clients = load(content)
     if lock:
         frappe.db.get_value("DocType", api.CP, "name", for_update=True)
     for dt in (api.CP, DEAL, "Contact", "CRM Task", api.CREATION_RECEIPT):
         api.require_permission(dt, "read")
         api.require_permission(dt, "create")
+    schema = {dt: list_fields(dt) for dt in (api.CP, DEAL, "Contact")}
     seen, rows = {}, []
     currency = frappe.db.get_single_value("FCRM Settings", "currency")
     for dt, fieldname in (("Contact Email", "email_id"), ("Contact Phone", "phone")):
@@ -157,7 +179,7 @@ def plan(content, lock=False):
         for _, source in batch["projects"]:
             seen["existing_source", source] = batch["source"]
     for client in clients:
-        state = list(validate(client, seen, lock))
+        state = list(validate(client, seen, lock, schema))
         ref = client["id"]
         digest = sha256(json.dumps(client, sort_keys=True).encode()).hexdigest()
         receipt = frappe.db.get_value(api.CREATION_RECEIPT, key(ref), "name", for_update=lock)
@@ -172,7 +194,7 @@ def plan(content, lock=False):
                             for k, owner in seen.items())
             action = "conflict" if duplicate or api.duplicates(counterparty_data(client["data"]), 0) else "create"
         rows.append(dict(id=ref, action=action, digest=digest, revisions=list(map(str, state))))
-    preview = sha256(json.dumps([frappe.session.user, currency, rows], sort_keys=True).encode()).hexdigest()
+    preview = sha256(json.dumps([frappe.session.user, currency, schema, rows], sort_keys=True).encode()).hexdigest()
     return clients, {"rows": rows, "preview_sha256": preview}
 
 
@@ -183,12 +205,13 @@ def preview_import(content: str):
 
 def create(client, digest):
     ref = client["id"]
-    cp = api.create_counterparty(client["data"], request_id=key(ref, "cp"))
+    cp = api.create_counterparty(client["data"], request_id=key(ref, "cp"), extra_values=client.get("extra_values"),
+                                 contact_values=client.get("contact_values"))
     require(not cp.get("conflict"), "Concurrent duplicate")
     contact = cp.get("native_contact")
     if client.get("contact"):
         person = client["contact"]
-        contact = api.create_contact(cp["name"], request_id=key(ref, "contact"),
+        contact = api.create_contact(cp["name"], request_id=key(ref, "contact"), extra_values=person.get("extra_values"),
                                      **{k: person.get(k, "") for k in ("first_name", "last_name", "phone", "email", "designation")})["name"]
     records = [(api.CP, cp["name"])]
     if contact:
@@ -197,9 +220,15 @@ def create(client, digest):
         records.append(("CRM Organization", cp["native_organization"]))
     for deal in client["deals"]:
         fields = api.deal_fields(api.get_cp(cp["name"], write=True), deal["status"], frappe.session.user, contact)
+        fields.update(accepted_values(DEAL, deal.get("extra_values")))
+        products = []
+        for item in deal.get("products", []):
+            product = frappe.get_doc("CRM Product", item["product_code"], for_update=True)
+            product.check_permission("read")
+            products.append(dict(item, product_name=product.product_name, **{TYPE: "Индивидуальная"}))
         fields.update(custom_saures_project=deal["project"], custom_saures_description=deal.get("description", ""),
                       custom_saures_pipeline=deal["pipeline"], currency=frappe.db.get_single_value("FCRM Settings", "currency"),
-                      source=cp.get("source"), products=[dict(item, **{TYPE: "Индивидуальная"}) for item in deal.get("products", [])])
+                      source=cp.get("source"), products=products)
         doc = frappe.get_doc(fields).insert()
         for row, source in zip(doc.products, deal.get("products", []), strict=True):
             require(all(Decimal(str(row.get(k))) == Decimal(str(source[k]))
