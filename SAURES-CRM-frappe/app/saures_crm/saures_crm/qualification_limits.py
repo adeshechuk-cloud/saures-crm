@@ -194,6 +194,27 @@ def check_payload(attempt):
         require(attempt.filename == "", "unexpected attachment")
 
 
+def check_attempt(plan, rules, attempt, used, operations, previous):
+    require(type(attempt) is Attempt and attempt.site == QUALIFICATION_SITE
+            and attempt.user == "Administrator" and attempt.automatic is False, "wrong execution context")
+    require(type(attempt.batch_size) is int and attempt.batch_size == 1
+            and attempt.copies == () and attempt.private is True, "bulk or unapproved recipient")
+    require(type(attempt.at) is datetime and attempt.at.tzinfo is timezone.utc
+            and previous <= attempt.at < plan.expires, "outside time window")
+    rule = attempt.rule
+    validate_rule(rule)
+    require(rules.get(rule.action) == rule, "outside scope")
+    require(type(attempt.operation) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", attempt.operation)
+            and attempt.operation not in operations and rule.action not in used, "repeat forbidden")
+    check_payload(attempt)
+    if rule.action.endswith((".download", ".upload")):
+        require(rule.action.split(".")[0] + ".receive" in used, "unconfirmed inbound event")
+    if rule.action == "WestCall.history":
+        require(rule.history[1] <= attempt.at, "history interval has not ended")
+    if rule.action == "WestCall.recording":
+        require("WestCall.history" in used, "unconfirmed call")
+
+
 def rehearse(plan, attempts):
     """Check proposed operations in order, never execute them."""
     rules = validate_plan(plan)
@@ -203,25 +224,9 @@ def rehearse(plan, attempts):
     speech_id = None
     previous = plan.starts
     for attempt in attempts:
-        require(type(attempt) is Attempt and attempt.site == QUALIFICATION_SITE
-                and attempt.user == "Administrator" and attempt.automatic is False, "wrong execution context")
-        require(type(attempt.batch_size) is int and attempt.batch_size == 1
-                and attempt.copies == () and attempt.private is True, "bulk or unapproved recipient")
-        require(type(attempt.at) is datetime and attempt.at.tzinfo is timezone.utc
-                and previous <= attempt.at < plan.expires, "outside time window")
+        check_attempt(plan, rules, attempt, used, operations, previous)
         previous = attempt.at
         rule = attempt.rule
-        validate_rule(rule)
-        require(rules.get(rule.action) == rule, "outside scope")
-        require(type(attempt.operation) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", attempt.operation)
-                and attempt.operation not in operations and rule.action not in used, "repeat forbidden")
-        check_payload(attempt)
-        if rule.action.endswith((".download", ".upload")):
-            require(rule.action.split(".")[0] + ".receive" in used, "unconfirmed inbound event")
-        if rule.action == "WestCall.history":
-            require(rule.history[1] <= attempt.at, "history interval has not ended")
-        if rule.action == "WestCall.recording":
-            require("WestCall.history" in used, "unconfirmed call")
         if rule.action == "SpeechKit.submit":
             require(type(attempt.provider_id) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", attempt.provider_id),
                     "missing SpeechKit operation ID")

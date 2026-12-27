@@ -159,3 +159,12 @@ for dt in ("Saures Messenger Account", "Saures Messenger Dialog", "Saures Messen
                       ("before_insert", "before_validate", "on_trash", "before_rename")}
     has_permission[dt] = "saures_crm.messenger.deny"
     permission_query_conditions[dt] = "saures_crm.messenger.hidden"
+
+qualification_request = "Saures Qualification Request"
+doc_events[qualification_request] = {
+    event: "saures_crm.qualification_journal.guard"
+    for event in ("before_insert", "before_validate", "on_trash", "before_rename", "before_change", "on_change")
+}
+doc_events["DocShare"]["before_validate"].append("saures_crm.qualification_journal.guard")
+has_permission[qualification_request] = "saures_crm.messenger.deny"
+permission_query_conditions[qualification_request] = "saures_crm.messenger.hidden"

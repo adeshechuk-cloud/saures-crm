@@ -1,0 +1,102 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Qualification Request",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "field_order": [
+    "plan_id",
+    "plan_hash",
+    "action",
+    "operation",
+    "request_hash",
+    "budget",
+    "reserved",
+    "status",
+    "response_hash",
+    "provider_id_hash"
+  ],
+  "fields": [
+    {
+      "fieldname": "plan_id",
+      "fieldtype": "Data",
+      "label": "Plan Id",
+      "read_only": 1,
+      "no_copy": 1,
+      "search_index": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "plan_hash",
+      "fieldtype": "Data",
+      "label": "Plan Hash",
+      "read_only": 1,
+      "no_copy": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "action",
+      "fieldtype": "Data",
+      "label": "Action",
+      "read_only": 1,
+      "no_copy": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "operation",
+      "fieldtype": "Data",
+      "label": "Operation",
+      "read_only": 1,
+      "no_copy": 1,
+      "search_index": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "request_hash",
+      "fieldtype": "Data",
+      "label": "Request Hash",
+      "read_only": 1,
+      "no_copy": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "budget",
+      "fieldtype": "Int",
+      "label": "Budget",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "reserved",
+      "fieldtype": "Int",
+      "label": "Reserved",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "Status",
+      "read_only": 1,
+      "no_copy": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "response_hash",
+      "fieldtype": "Data",
+      "label": "Response Hash",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "provider_id_hash",
+      "fieldtype": "Data",
+      "label": "Provider Id Hash",
+      "read_only": 1,
+      "no_copy": 1
+    }
+  ],
+  "permissions": []
+}
