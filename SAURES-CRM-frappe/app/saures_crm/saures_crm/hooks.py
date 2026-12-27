@@ -51,6 +51,7 @@ override_whitelisted_methods = {
 }
 
 doc_events = {
+    "Version": {"before_insert": "saures_crm.integration_log.redact_version"},
     "CRM Task": {"before_validate": "saures_crm.counterparty.guards.guard_task",
                  "on_trash": "saures_crm.tasks.protect_request"},
     "Comment": {"validate": "saures_crm.counterparty.guards.guard_comment",

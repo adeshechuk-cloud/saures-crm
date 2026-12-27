@@ -13,6 +13,7 @@ from uuid import UUID
 import frappe
 from frappe.utils import now_datetime, validate_email_address
 
+from .integration_log import post
 from . import mail_accounts, mail_transport
 from .fields import _lock_name
 from .counterparty.api import CP, internal_write, site_gate
@@ -25,7 +26,6 @@ QUEUE = "Email Queue"
 TARGETS = {CP: "display_name", "CRM Lead": "lead_name", "CRM Deal": "custom_saures_project"}
 MAX_FILES = 5 * 1024 * 1024
 BATCH = 20
-post = frappe.whitelist(methods=["POST"])
 
 
 def ensure_schema():

@@ -14,6 +14,7 @@ import frappe
 from frappe.utils import get_datetime, get_system_timezone, now_datetime
 from frappe.utils.password import encrypt, set_encrypted_password
 
+from .integration_log import post
 from . import mail_transport, westcall
 from .counterparty import api
 from .counterparty.archive import ensure_active
@@ -23,7 +24,6 @@ CALL = "CRM Call Log"
 SETTINGS = "Saures Telephony Settings"
 CP = api.CP
 SALES = ("CRM Lead", "CRM Deal")
-post = frappe.whitelist(methods=["POST"])
 _writing = ContextVar("telephony_write", default=None)
 FLAGS = ("west_confirmed", "west_enabled", "auto_task", "auto_audio", "consent", "speech_enabled", "auto")
 LIMITS = ("min_seconds", "max_seconds", "daily_count", "daily_seconds", "daily_limit", "monthly_limit")

@@ -10,6 +10,7 @@ import frappe
 from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password, remove_encrypted_password
 
+from .integration_log import post
 from . import bots, tasks, messenger_files
 from .counterparty import api
 from .counterparty.archive import ensure_active
@@ -19,7 +20,6 @@ from .telephony import writing, _writing, site_time
 ACCOUNT = "Saures Messenger Account"
 DIALOG = "Saures Messenger Dialog"
 MESSAGE = "Saures Messenger Message"
-post = frappe.whitelist(methods=["POST"])
 PUBLIC = ("name", "title", "channel", "employee", "verified", "enabled", "checked", "synced",
           "error", "external_id", "retry_at", "sync_failures")
 FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply", "lead", "deal",
@@ -410,6 +410,8 @@ def dialogs():
             if row.cp and not frappe.has_permission(api.CP, "read", row.cp):
                 continue
             row.channel = account["channel"]
+            # The browser only needs an opaque namespace for the outstanding operation.
+            row.send_scope = _key(frappe.local.site, [frappe.session.user, row.name])
             result.append(row)
     return sorted(result, key=lambda row: row.last, reverse=True)
 
@@ -533,6 +535,22 @@ def reconcile(name, decision):
         doc.status = REVIEWED[decision]
         _store(doc)
     return _result(doc)
+
+
+@post
+def send_status(name, operation):
+    """Read an existing reservation, without sending or changing the unread cursor."""
+    account, dialog = _dialog(name)
+    operation = api.parse(api.request_key, operation)
+    row = frappe.db.get_value(MESSAGE, {
+        "dialog": dialog.name, "account": account.name, "actor": frappe.session.user,
+        "direction": "out", "operation": operation,
+    }, ["name", "status", "lead", "deal", "task"], as_dict=True)
+    if not row:
+        return {"status": "not_found"}
+    if not _visible(row):
+        raise frappe.PermissionError
+    return _result(row)
 
 
 def _attachment(name, preview_page=None):

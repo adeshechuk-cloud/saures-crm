@@ -12,6 +12,7 @@ from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password
 
+from .integration_log import post
 from . import mail_transport
 from .counterparty.api import STAFF, site_gate
 
@@ -97,7 +98,7 @@ def _public(doc):
     return result
 
 
-@frappe.whitelist(methods=["POST"])
+@post
 def list_accounts():
     user = site_gate(write=True)
     filters = {"saures_responsible": ("is", "set")}
@@ -127,7 +128,7 @@ def _cancel(doc):
     doc.saures_enabled = doc.saures_sync = 0
 
 
-@frappe.whitelist(methods=["POST"])
+@post
 def save(title, email, sender, imap_host, imap_port, smtp_host, smtp_port, login, responsible,
          signature="", password="", name="", clear_password=0):
     _admin()
@@ -241,7 +242,7 @@ def _inbox(doc):
         raise mail_transport.MailError("Сервер не вернул UIDNEXT и UIDVALIDITY")
 
 
-@frappe.whitelist(methods=["POST"])
+@post
 def check(name):
     _admin()
     doc = account(name, active=False, lock=True)
@@ -300,7 +301,7 @@ def _initial_history(doc, history, confirm_all):
     return True
 
 
-@frappe.whitelist(methods=["POST"])
+@post
 def toggle(name, enabled, sync=0, history="", confirm_all=0):
     _admin()
     doc = account(name, active=False, lock=True)

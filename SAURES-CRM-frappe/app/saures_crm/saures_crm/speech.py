@@ -11,6 +11,7 @@ import wave
 import frappe
 from frappe.utils import get_datetime, getdate, now_datetime
 
+from .integration_log import post
 from . import telephony, westcall
 from .mail_accounts import _admin
 
@@ -162,7 +163,7 @@ def _reserve(cfg, doc, automatic):
     telephony.save_call(doc)
 
 
-@frappe.whitelist(methods=["POST"])
+@post
 def request(name: str, confirm=0):
     _admin()
     if str(confirm) != "1":

@@ -289,42 +289,137 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     const remove=button('Убрать вложение',()=>{
       file.value='';
       remove.hidden=true;
-      operation='';
     });
     remove.hidden=true;
-    file.addEventListener('change',()=>{
-      remove.hidden=!file.files.length;
-      operation='';
-    });
+    file.addEventListener('change',()=>{remove.hidden=!file.files.length;});
     let replyTo='',operation='',offset=0;
     const warning=el('div',undefined,'sc-stack');
-    warning.append(el('p','Результат отправки неизвестен. Проверьте историю перед новой отправкой.'),
-      button('Отменить повтор',()=>{
-        if(busy||!confirm('Отменить повтор запроса? Если сообщение уже принято, новая отправка создаст дубликат.'))return;
-        finishAttempt();
-      }));
     warning.setAttribute('role','alert');
     warning.hidden=true;
-    function finishAttempt(){
-      warning.hidden=true;
-      send.textContent='Отправить';
-      operation='';
-      body.readOnly=file.disabled=remove.disabled=false;
+    const slot='saures:send:'+dialog.send_scope;
+    const terminal=['Ошибка отправки','Отменено','Принято провайдером',
+      'Сверено вручную: найдено в переписке','Сверено вручную: не найдено в переписке'];
+    const pending=['Результат неизвестен','Отправляется'];
+
+    function validResult(result){
+      return typeof result?.name==='string'&&result.name.trim()&&
+        (terminal.includes(result.status)||pending.includes(result.status));
     }
+
+    function readOperation(){
+      if(!/^[a-f0-9]{64}$/.test(dialog.send_scope))throw new Error();
+      const saved=localStorage.getItem(slot);
+      if(saved!==null&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(saved))throw new Error();
+      return saved;
+    }
+
+    // Only the opaque scope and UUID survive a reload. Never persist the draft.
+    function changeOperation(reserve){
+      const update=()=>{
+        if(readOperation()!==(operation||null))throw new Error();
+        const next=reserve?(operation||requestId()):'';
+        if(next)localStorage.setItem(slot,next);
+        else localStorage.removeItem(slot);
+        if(readOperation()!==(next||null))throw new Error();
+        operation=next;
+      };
+      return navigator.locks?navigator.locks.request(slot,update):update();
+    }
+
+    function lockComposer(locked){
+      body.readOnly=file.disabled=remove.disabled=locked;
+    }
+
+    function block(text,action){
+      warning.replaceChildren(el('p',text));
+      if(action)warning.append(action);
+      warning.hidden=false;
+      lockComposer(true);
+      send.hidden=true;
+    }
+
+    function storageError(){
+      block('Не удалось проверить сохранённую отправку. Проверьте доступ к хранилищу браузера и обновите страницу.');
+    }
+
+    function unlock(){
+      warning.hidden=true;
+      send.hidden=false;
+      send.textContent=operation?'Повторить запрос с тем же идентификатором':'Отправить';
+      lockComposer(false);
+    }
+
     function resetReply(){
       replyTo='';
       reply.replaceChildren();
-      operation='';
     }
+
+    function clearDraft(){
+      body.value=file.value='';
+      remove.hidden=true;
+      resetReply();
+    }
+
+    function checkButton(){
+      const check=button('Проверить отправку',()=>run(check,checkStatus));
+      return check;
+    }
+
+    async function checkStatus(){
+      let saved;
+      try{
+        saved=readOperation();
+      }catch{
+        storageError();
+        return;
+      }
+      if(!saved&&!operation)return;
+      if(!saved||(operation&&operation!==saved)){
+        storageError();
+        return;
+      }
+      operation=saved;
+      block('Проверяем предыдущую отправку…');
+      let result;
+      try{
+        result=await call('send_status',{name,operation});
+      }catch{
+        block('Статус отправки не подтверждён. Проверьте историю.',checkButton());
+        return;
+      }
+      const status=result?.status;
+      if(validResult(result)&&terminal.includes(status)){
+        const fresh=button('Новое сообщение',()=>run(fresh,async()=>{
+          try{
+            await changeOperation(false);
+          }catch{
+            storageError();
+            return;
+          }
+          clearDraft();
+          unlock();
+        }));
+        block('Предыдущая отправка · '+status,fresh);
+      }else if(status==='not_found'){
+        const retry=button('Повторить с тем же идентификатором',()=>{
+          if(busy)return;
+          unlock();
+          body.focus();
+        });
+        block('Запись пока не найдена. Для повтора введите прежние данные и заново выберите вложение.',retry);
+      }else{
+        block(validResult(result)?status:'Статус отправки не подтверждён.',checkButton());
+      }
+    }
+
     const send=button('Отправить',()=>run(send,async()=>{
+      if(send.hidden)return;
       const selectedFile=file.files[0];
       if(!body.value.trim()&&!selectedFile)return 'Введите сообщение или выберите файл.';
       if(selectedFile&&(!selectedFile.size||selectedFile.size>maxSize))return 'Выберите файл размером от 1 Б до 5 МиБ.';
-      operation ||= requestId();
-      body.readOnly=true;
-      file.disabled=remove.disabled=true;
+      lockComposer(true);
       try{
-        const args={name,body:body.value,operation,reply:replyTo};
+        const args={name,body:body.value,reply:replyTo};
         if(selectedFile){
           const reader=new FileReader();
           args.filename=selectedFile.name;
@@ -334,24 +429,35 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
             reader.readAsDataURL(selectedFile);
           });
         }
+        try{
+          await changeOperation(true);
+          args.operation=operation;
+        }catch{
+          storageError();
+          return;
+        }
         let result;
         try{
           result=await call('send',args);
-          if(!['Ошибка отправки','Отменено','Принято провайдером','Результат неизвестен','Отправляется',
-            'Сверено вручную: найдено в переписке','Сверено вручную: не найдено в переписке']
-            .includes(result?.status))throw new Error();
+          if(!validResult(result))throw new Error();
         }catch{
-          warning.hidden=false;
+          block('Результат отправки неизвестен. Проверьте историю перед новой отправкой.',checkButton());
+          send.hidden=false;
           send.textContent='Повторить запрос с тем же идентификатором';
           return 'Сервер не подтвердил результат отправки.';
         }
-        finishAttempt();
-        if(!['Ошибка отправки','Отменено'].includes(result.status)){
-          body.value='';
-          file.value='';
-          remove.hidden=true;
-          resetReply();
+        if(pending.includes(result.status)){
+          block(result.status,checkButton());
+        }else{
+          try{
+            await changeOperation(false);
+          }catch{
+            storageError();
+            return result.status;
+          }
+          unlock();
         }
+        if(!['Ошибка отправки','Отменено'].includes(result.status))clearDraft();
         try{
           await refresh();
         }catch{
@@ -359,10 +465,9 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         }
         return result.status;
       }finally{
-        body.readOnly=file.disabled=remove.disabled=!warning.hidden;
+        lockComposer(!warning.hidden);
       }
     }),'sc-primary');
-    body.addEventListener('input',()=>{if(!body.readOnly)operation='';});
     const more=button('Загрузить предыдущие',()=>run(more,load));
     const refreshButton=button('Обновить',()=>run(refreshButton,refresh));
     center.append(append(el('div',undefined,'sc-actions'),more,refreshButton),messages);
@@ -438,7 +543,6 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       if(active?.enabled&&active.verified&&active.business_reply!==false&&row.external_id&&row.status!=='Удалено в Telegram')actions.append(button('Ответить',()=>{
         if(body.readOnly)return;
         replyTo=row.name;
-        operation='';
         reply.replaceChildren('Ответ · '+(row.body||row.attachment||'').slice(0,80),
           button('Отменить',()=>{if(!body.readOnly)resetReply();}));
         body.focus();
@@ -481,6 +585,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       if(!initial)[dialogs,accounts]=await Promise.all([call('dialogs'),call('accounts')]);
       const current=dialogs.find(d=>d.name===name);
       if(!current)throw new Error('Диалог недоступен.');
+      if(current.send_scope!==dialog.send_scope)throw new Error('Сеанс изменился. Обновите страницу.');
       Object.assign(dialog,current);
       const active=accountOf(dialog);
       filter();
@@ -517,6 +622,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       unavailable.hidden=!composer.hidden;
       if(!offset)messages.append(el('p','История пока пуста.'));
       else messages.scrollTop=messages.scrollHeight;
+      if(initial||!warning.hidden)await checkStatus();
     }
     await run(refreshButton,()=>refresh(true));
   }
