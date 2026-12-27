@@ -119,6 +119,7 @@ class DashboardTests(TestCase):
             self.assertEqual(query.call_args_list[2].kwargs["filters"]["status"], ["in", dashboard.TASK_STATES])
             self.assertEqual(result["active_names"], [])
             self.assertEqual(result["overdue_names"], [])
+            self.assertEqual(result["overdue_filters"]["due_date"], ["between", ["1000-01-01", "2026-12-25"]])
             self.assertEqual(result["active_statuses"], ["Draft", "Next"])
             self.assertNotIn(dashboard.KEY, result["active_filters"])
             self.assertEqual(result["pipelines"][2], {"name": "custom", "title": "Продажи", "kind": "CRM Deal"})

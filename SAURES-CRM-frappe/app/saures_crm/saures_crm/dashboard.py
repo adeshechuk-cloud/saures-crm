@@ -2,7 +2,7 @@
 
 from collections import Counter
 from calendar import monthrange
-from datetime import date, datetime, time
+from datetime import date, timedelta
 from decimal import Decimal
 
 import frappe
@@ -256,7 +256,9 @@ def _snapshot(from_date, to_date, user, details, pipeline=None):
         "active_statuses": active_statuses,
         "active_filters": active_filters,
         "today_filters": {**task_filter, "due_date": ["between", [today.isoformat(), today.isoformat()]]},
-        "overdue_filters": {**task_filter, "due_date": ["<", str(datetime.combine(today, time.min))]},
+        # Frappe's less-than filter substitutes a minimum date for NULL.
+        "overdue_filters": {**task_filter, "due_date": ["between", ["1000-01-01",
+                                                                    (today - timedelta(days=1)).isoformat()]]},
         "active_names": [row.name for row in active] if len(active) <= 100 else None,
         "overdue_names": [row.name for row in overdue] if len(overdue) <= 100 else None,
         "upcoming_tasks": upcoming,
