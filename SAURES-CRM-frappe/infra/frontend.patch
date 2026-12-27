@@ -5371,3 +5371,669 @@ new file mode 100644
 +          <div v-else class="min-w-0 flex-1 break-words text-ink-gray-7">
              {{ option.label }}
            </div>
+--- a/src/components/Activities/DataFields.vue
++++ b/src/components/Activities/DataFields.vue
+@@ -29,5 +29,5 @@
+       </div>
+     </div>
+-    <FadedScrollableDiv class="flex min-h-0 flex-1 flex-col overflow-y-auto">
++    <div class="data-fields flex min-h-0 flex-1 flex-col overflow-y-auto">
+       <div
+         v-if="document.get.loading"
+@@ -53,5 +53,5 @@
+         />
+       </div>
+-    </FadedScrollableDiv>
++    </div>
+   </div>
+   <DataFieldsModal
+@@ -72,5 +72,4 @@
+ import DataFieldsModal from '@/components/Modals/DataFieldsModal.vue'
+ import FieldLayout from '@/components/FieldLayout/FieldLayout.vue'
+-import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
+ import { Badge, createResource } from 'frappe-ui'
+ import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
+@@ -79,5 +78,5 @@
+ import { provideEnrichedFieldnames } from '@/data/enrichedFields'
+ import { isMobileView } from '@/composables/settings'
+-import { ref, watch, getCurrentInstance, computed } from 'vue'
++import { ref, watch, getCurrentInstance, computed, provide } from 'vue'
+ 
+ const props = defineProps({
+@@ -85,4 +84,6 @@
+   docname: { type: String, required: true },
+ })
++
++provide('wrapFields', true)
+ 
+ const emit = defineEmits(['beforeSave', 'afterSave'])
+@@ -179,2 +180,14 @@
+ )
+ </script>
++
++<style scoped>
++.data-fields {
++  container-type: inline-size;
++}
++
++@container (max-width: 650px) {
++  .data-fields :deep(.columns) {
++    flex-direction: column;
++  }
++}
++</style>
+--- a/src/components/Controls/FormattedInput.vue
++++ b/src/components/Controls/FormattedInput.vue
+@@ -7,4 +7,6 @@
+       ...(wrap ? { modelValue: displayValue, rows: 1 } : { value: displayValue }),
+     }"
++    @paste="checkNumberPaste"
++    @drop="checkNumberPaste"
+     @focus="handleFocus"
+     @blur="isFocused = false"
+@@ -26,4 +28,10 @@
+ const inputRef = ref(null)
+ 
++function checkNumberPaste(event) {
++  if (!props.wrap) return
++  const pasted = (event.clipboardData || event.dataTransfer)?.getData('text/plain')
++  if (/[\r\n]/.test(pasted?.trim())) event.preventDefault()
++}
++
+ function handleFocus() {
+   isFocused.value = true
+--- a/src/components/Controls/DurationInput.vue
++++ b/src/components/Controls/DurationInput.vue
+@@ -1,7 +1,10 @@
+ <template>
+-  <TextInput
++  <component
++    :is="wrap ? Textarea : TextInput"
+     ref="inputRef"
+-    :value="displayValue"
+-    v-bind="attrs"
++    v-bind="{
++      ...attrs,
++      ...(wrap ? { modelValue: displayValue, rows: 1 } : { value: displayValue }),
++    }"
+     :placeholder="placeholder"
+     @focus="handleFocus"
+@@ -21,8 +24,9 @@
+ <script setup>
+ import { formatDuration } from '@/utils'
+-import { TextInput } from 'frappe-ui'
++import { Textarea, TextInput } from 'frappe-ui'
+ import { ref, computed, nextTick, useAttrs } from 'vue'
+ 
+ const props = defineProps({
++  wrap: Boolean,
+   value: { type: Number, default: null },
+   placeholder: { type: String, default: '1h 30m 45s' },
+--- a/src/utils/fieldTransforms.js
++++ b/src/utils/fieldTransforms.js
+@@ -1,3 +1,14 @@
+ import { evaluateExpression } from '@/utils/expressions'
++
++// Visual wrapping must not introduce newlines into a single-line field.
++export function singleLine(event) {
++  return event.target.value.replace(/[\r\n]/g, '')
++}
++
++export function commitLine(event) {
++  if (event.target.tagName !== 'TEXTAREA' || event.isComposing) return
++  event.preventDefault()
++  event.target.blur()
++}
+ 
+ // CRM Fields Layout sends generated English placeholders alongside custom ones.
+--- a/src/components/SidePanelLayout.vue
++++ b/src/components/SidePanelLayout.vue
+@@ -235,5 +235,5 @@
+                         <FormattedInput
+                           wrap
+-                          @keydown.enter.prevent="(e) => e.target.blur()"
++                          @keydown.enter="commitLine"
+                           v-else-if="field.fieldtype === 'Percent'"
+                           class="form-control"
+@@ -258,5 +258,5 @@
+                         <FormattedInput
+                           wrap
+-                          @keydown.enter.prevent="(e) => e.target.blur()"
++                          @keydown.enter="commitLine"
+                           v-else-if="field.fieldtype === 'Int'"
+                           class="form-control"
+@@ -270,5 +270,5 @@
+                         <FormattedInput
+                           wrap
+-                          @keydown.enter.prevent="(e) => e.target.blur()"
++                          @keydown.enter="commitLine"
+                           v-else-if="field.fieldtype === 'Float'"
+                           class="form-control"
+@@ -284,5 +284,5 @@
+                         <FormattedInput
+                           wrap
+-                          @keydown.enter.prevent="(e) => e.target.blur()"
++                          @keydown.enter="commitLine"
+                           v-else-if="field.fieldtype === 'Currency'"
+                           class="form-control"
+@@ -372,5 +372,5 @@
+                           v-else
+                           :rows="1"
+-                          @keydown.enter.prevent="(e) => e.target.blur()"
++                          @keydown.enter="commitLine"
+                           class="form-control"
+                           variant="ghost"
+@@ -441,5 +441,5 @@
+ import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
+ import { getMeta } from '@/stores/meta'
+-import { fieldPlaceholder, parseLinkFilters } from '@/utils/fieldTransforms'
++import { fieldPlaceholder, parseLinkFilters, singleLine, commitLine } from '@/utils/fieldTransforms'
+ import { usersStore } from '@/stores/users'
+ import { isMobileView } from '@/composables/settings'
+@@ -594,8 +594,4 @@
+ }
+ 
+-function singleLine(event) {
+-  return event.target.value.replace(/[\r\n]/g, '')
+-}
+-
+ async function fieldChange(value, df) {
+   if (props.preview) return
+--- a/src/components/FieldLayout/Field.vue
++++ b/src/components/FieldLayout/Field.vue
+@@ -1,4 +1,4 @@
+ <template>
+-  <div v-if="field.visible" class="field">
++  <div v-if="field.visible" class="field" :class="{ 'wrap-fields': wrapFields }">
+     <div
+       v-if="
+@@ -47,5 +47,6 @@
+       "
+       v-model="data[field.fieldname]"
+-      type="text"
++      :type="wrapFields ? 'textarea' : 'text'"
++      :rows="wrapFields ? 1 : undefined"
+       :placeholder="fieldPlaceholder(field)"
+       :disabled="true"
+@@ -118,5 +119,5 @@
+     >
+       <Link
+-        class="form-control flex-1 truncate"
++        class="form-control flex-1 min-w-0"
+         :value="data[field.fieldname]"
+         :doctype="
+@@ -186,5 +187,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', false, true, false)"
+-      :placeholder="fieldPlaceholder(field)"
++      :placeholder="pickerPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -195,5 +196,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', true, true, false)"
+-      :placeholder="fieldPlaceholder(field)"
++      :placeholder="pickerPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -204,5 +205,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', true, false, false)"
+-      :placeholder="fieldPlaceholder(field)"
++      :placeholder="pickerPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -230,39 +231,44 @@
+     <FormattedInput
+       v-else-if="field.fieldtype === 'Int'"
+-      type="text"
++      :wrap="wrapFields"
+       :placeholder="fieldPlaceholder(field)"
+       :value="data[field.fieldname] || '0'"
+       :disabled="Boolean(field.disabled)"
+       :description="__(field.description)"
+-      @change="fieldChange($event.target.value, field)"
++      @keydown.enter="commitLine"
++      @change="fieldChange(singleLine($event), field)"
+     />
+     <FormattedInput
+       v-else-if="field.fieldtype === 'Percent'"
+-      type="text"
++      :wrap="wrapFields"
+       :value="getFormattedPercent(field.fieldname, data)"
+       :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       :description="__(field.description)"
+-      @change="fieldChange(flt($event.target.value), field)"
++      @keydown.enter="commitLine"
++      @change="fieldChange(flt(singleLine($event)), field)"
+     />
+     <FormattedInput
+       v-else-if="field.fieldtype === 'Float'"
+-      type="text"
++      :wrap="wrapFields"
+       :value="getFormattedFloat(field.fieldname, data)"
+       :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       :description="__(field.description)"
+-      @change="fieldChange(flt($event.target.value), field)"
++      @keydown.enter="commitLine"
++      @change="fieldChange(flt(singleLine($event)), field)"
+     />
+     <FormattedInput
+       v-else-if="field.fieldtype === 'Currency'"
+-      type="text"
++      :wrap="wrapFields"
+       :value="getFormattedCurrency(field.fieldname, data, parentDoc)"
+       :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       :description="__(field.description)"
+-      @change="fieldChange(flt($event.target.value), field)"
++      @keydown.enter="commitLine"
++      @change="fieldChange(flt(singleLine($event)), field)"
+     />
+     <DurationInput
++      :wrap="wrapFields"
+       v-else-if="field.fieldtype === 'Duration'"
+       :value="data[field.fieldname]"
+@@ -317,7 +323,8 @@
+     <FormControl
+       v-else-if="field.options === 'Phone'"
+-      type="text"
+-      :placeholder="fieldPlaceholder(field)"
+-      :value="data[field.fieldname]"
++      :type="wrapFields ? 'textarea' : 'text'"
++      :rows="wrapFields ? 1 : undefined"
++      :placeholder="fieldPlaceholder(field)"
++      :model-value="data[field.fieldname]"
+       :disabled="Boolean(field.disabled)"
+       :description="__(field.description)"
+@@ -327,15 +334,18 @@
+           : undefined
+       "
+-      @change="fieldChange($event.target.value, field)"
++      @keydown.enter="commitLine"
++      @change="fieldChange(singleLine($event), field)"
+     />
+     <div v-else class="flex items-center gap-1">
+       <FormControl
+-        class="flex-1"
+-        type="text"
++        class="min-w-0 flex-1"
++        :type="wrapFields ? 'textarea' : 'text'"
++        :rows="wrapFields ? 1 : undefined"
+         :placeholder="fieldPlaceholder(field)"
+-        :value="data[field.fieldname]"
++        :model-value="data[field.fieldname]"
+         :disabled="Boolean(field.disabled)"
+         :description="__(field.description)"
+-        @change="fieldChange($event.target.value, field)"
++        @keydown.enter="commitLine"
++        @change="fieldChange(singleLine($event), field)"
+       />
+       <ArrowUpRightIcon
+@@ -381,4 +391,6 @@
+   parseLinkFilters,
+   fieldPlaceholder,
++  singleLine,
++  commitLine,
+   applyStateFieldOptions,
+ } from '@/utils/fieldTransforms'
+@@ -408,4 +420,5 @@
+ const preview = inject('preview')
+ const isGridRow = inject('isGridRow')
++const wrapFields = inject('wrapFields', false)
+ // Provided by the Data tab, and empty for any other record, so the icon
+ // never shows in a modal's fields (Quick Entry, layout preview).
+@@ -651,4 +664,8 @@
+   return interpolateTemplate(field.value.options || '', data.value)
+ })
++
++function pickerPlaceholder(field) {
++  return wrapFields && !field.placeholder ? __('Select') : fieldPlaceholder(field)
++}
+ 
+ const getOptions = (options) => {
+@@ -727,3 +744,44 @@
+   padding-left: 2rem;
+ }
++.wrap-fields {
++  min-width: 0;
++  overflow-wrap: anywhere;
++}
++
++.wrap-fields :deep(textarea) {
++  field-sizing: content;
++  resize: none;
++  min-height: 28px;
++  overflow-wrap: anywhere;
++}
++
++.wrap-fields :deep(.select-trigger-sizer),
++.wrap-fields :deep(.multi-select-trigger-sizer) {
++  display: none;
++}
++
++.wrap-fields :deep(.truncate),
++.wrap-fields :deep(.whitespace-nowrap) {
++  white-space: normal;
++  overflow-wrap: anywhere;
++  text-overflow: clip;
++  min-width: 0;
++}
++
++.wrap-fields :deep(button:has(.truncate)),
++.wrap-fields :deep(.form-control button) {
++  height: auto;
++  min-height: 28px;
++  text-align: left;
++  white-space: normal;
++}
++
++.wrap-fields :deep(button > div.absolute.truncate) {
++  position: static;
++  padding-right: 0;
++}
++
++.wrap-fields :deep(.form-control button .lucide-chevron-down) {
++  flex-shrink: 0;
++}
+ </style>
+--- a/src/components/Controls/Grid.vue
++++ b/src/components/Controls/Grid.vue
+@@ -1,4 +1,4 @@
+ <template>
+-  <div class="flex flex-col flex-1 text-base">
++  <div class="flex flex-col flex-1 min-w-0 text-base" :class="{ 'wrap-grid': wrapFields }">
+     <div v-if="label" class="mb-1.5 text-sm text-ink-gray-5">
+       {{ __(label) }}
+@@ -11,8 +11,8 @@
+       <!-- Header -->
+       <div
+-        class="grid-header flex items-center rounded-t-[7px] bg-surface-gray-2 text-ink-gray-5 truncate"
++        class="grid-header flex items-stretch rounded-t-[7px] bg-surface-gray-2 text-ink-gray-5"
+       >
+         <div
+-          class="inline-flex items-center justify-center border-r border-outline-gray-2 h-8 p-2 w-12 shrink-0"
++          class="inline-flex items-center justify-center border-r border-outline-gray-2 min-h-8 p-2 w-12 shrink-0"
+         >
+           <Checkbox
+@@ -28,5 +28,5 @@
+         </div>
+         <div
+-          class="grid w-full min-w-0 truncate"
++          class="grid w-full min-w-0"
+           :style="{ gridTemplateColumns: gridTemplateColumns }"
+         >
+@@ -34,5 +34,5 @@
+             v-for="field in fields"
+             :key="field.fieldname"
+-            class="border-r border-outline-gray-2 p-2 truncate"
++            class="border-r border-outline-gray-2 p-2 break-words"
+             :class="
+               ['Int', 'Float', 'Currency', 'Percent'].includes(field.fieldtype)
+@@ -75,5 +75,5 @@
+           <template #item="{ element: row, index }">
+             <div
+-              class="grid-row flex cursor-pointer items-center border-b border-outline-elevation-2 bg-surface-elevation-2 last:rounded-b-4 last:border-b-0"
++              class="grid-row flex cursor-pointer items-stretch border-b border-outline-elevation-2 bg-surface-elevation-2 last:rounded-b-4 last:border-b-0"
+               @click.stop="
+                 () => {
+@@ -85,5 +85,5 @@
+             >
+               <div
+-                class="grid-row-checkbox inline-flex h-9.5 items-center bg-surface-base justify-center border-r border-outline-elevation-2 p-2 w-12 shrink-0"
++                class="grid-row-checkbox inline-flex min-h-9.5 items-center bg-surface-base justify-center border-r border-outline-elevation-2 p-2 w-12 shrink-0"
+               >
+                 <Checkbox
+@@ -94,10 +94,10 @@
+               </div>
+               <div
+-                class="flex h-9.5 items-center justify-center bg-surface-base border-r border-outline-elevation-2 py-2 px-1 text-sm text-ink-gray-8 w-12 shrink-0"
++                class="flex min-h-9.5 items-center justify-center bg-surface-base border-r border-outline-elevation-2 py-2 px-1 text-sm text-ink-gray-8 w-12 shrink-0"
+               >
+                 {{ index + 1 }}
+               </div>
+               <div
+-                class="grid w-full min-w-0 h-9.5"
++                class="grid w-full min-w-0"
+                 :style="{ gridTemplateColumns: gridTemplateColumns }"
+               >
+@@ -109,6 +109,19 @@
+                   <div
+                     v-if="!getRowFieldObj(baseField, row).hidden"
+-                    class="border-r border-outline-elevation-2 h-9.5"
++                    class="grid-cell min-w-0 border-r border-outline-elevation-2"
+                   >
++                    <div v-if="wrapFields" class="grid-cell-label">
++                      {{ __(baseField.label) }}
++                      <span v-if="baseField.reqd" class="text-ink-red-4">*</span>
++                    </div>
++                    <div
++                      v-if="wrapFields && baseField.fieldname === 'product_code' &&
++                        baseField.options === 'CRM Product' &&
++                        row.product_name && row.product_name !== row.product_code &&
++                        productNameField && !getRowFieldObj(productNameField, row).hidden"
++                      class="px-2 pt-2 text-ink-gray-8 break-words"
++                    >
++                      {{ row.product_name }}
++                    </div>
+                     <template
+                       v-for="field in [getRowFieldObj(baseField, row)]"
+@@ -134,6 +147,7 @@
+                           ].includes(field.fieldtype)
+                         "
+-                        v-model="row[field.fieldname]"
+-                        type="text"
++                        :model-value="row[field.fieldname]"
++                        :type="wrapFields ? 'textarea' : 'text'"
++                        :rows="wrapFields ? 1 : undefined"
+                         :placeholder="field.placeholder"
+                         :disabled="true"
+@@ -151,7 +165,8 @@
+                         "
+                         :filters="field.filters"
++                        :placeholder="field.placeholder"
+                         :disabled="Boolean(field.disabled)"
+                         :onCreate="
+-                          (value, close) => field.create(v, field, row, close)
++                          (value, close) => field.create(value, field, row, close)
+                         "
+                         @change="(v) => fieldChange(v, field, row)"
+@@ -237,4 +252,6 @@
+                         "
+                         rows="1"
++                        :disabled="Boolean(field.disabled)"
++                        :placeholder="field.placeholder"
+                         type="textarea"
+                         variant="outline"
+@@ -262,39 +279,42 @@
+                       <FormattedInput
+                         v-else-if="field.fieldtype === 'Int'"
+-                        class="[&_input]:text-right"
+-                        type="text"
++                        class="[&_input]:text-right [&_textarea]:text-right"
++                        :wrap="wrapFields"
+                         variant="outline"
+                         :value="row[field.fieldname] || '0'"
+                         :disabled="Boolean(field.disabled)"
+-                        @change="fieldChange($event.target.value, field, row)"
++                        @keydown.enter="commitLine"
++                        @change="fieldChange(singleLine($event), field, row)"
+                       />
+                       <FormattedInput
+                         v-else-if="field.fieldtype === 'Percent'"
+-                        class="[&_input]:text-right"
+-                        type="text"
++                        class="[&_input]:text-right [&_textarea]:text-right"
++                        :wrap="wrapFields"
+                         variant="outline"
+                         :value="getFloatWithPrecision(field.fieldname, row)"
+                         :formattedValue="(row[field.fieldname] || '0') + '%'"
+                         :disabled="Boolean(field.disabled)"
++                        @keydown.enter="commitLine"
+                         @change="
+-                          fieldChange(flt($event.target.value), field, row)
++                          fieldChange(flt(singleLine($event)), field, row)
+                         "
+                       />
+                       <FormattedInput
+                         v-else-if="field.fieldtype === 'Float'"
+-                        class="[&_input]:text-right"
+-                        type="text"
++                        class="[&_input]:text-right [&_textarea]:text-right"
++                        :wrap="wrapFields"
+                         variant="outline"
+                         :value="getFloatWithPrecision(field.fieldname, row)"
+                         :formattedValue="row[field.fieldname]"
+                         :disabled="Boolean(field.disabled)"
++                        @keydown.enter="commitLine"
+                         @change="
+-                          fieldChange(flt($event.target.value), field, row)
++                          fieldChange(flt(singleLine($event)), field, row)
+                         "
+                       />
+                       <FormattedInput
+                         v-else-if="field.fieldtype === 'Currency'"
+-                        class="[&_input]:text-right"
+-                        type="text"
++                        class="[&_input]:text-right [&_textarea]:text-right"
++                        :wrap="wrapFields"
+                         variant="outline"
+                         :value="getCurrencyWithPrecision(field.fieldname, row)"
+@@ -303,9 +323,11 @@
+                         "
+                         :disabled="Boolean(field.disabled)"
++                        @keydown.enter="commitLine"
+                         @change="
+-                          fieldChange(flt($event.target.value), field, row)
++                          fieldChange(flt(singleLine($event)), field, row)
+                         "
+                       />
+                       <DurationInput
++                        :wrap="wrapFields"
+                         v-else-if="field.fieldtype === 'Duration'"
+                         :value="row[field.fieldname]"
+@@ -387,5 +409,5 @@
+                           :fixed-menu="false"
+                           :bubble-menu="true"
+-                          editorClass="w-full !min-h-[38px] !h-[38px]"
++                          editorClass="w-full !min-h-[38px] !max-h-none"
+                           :value="row[field.fieldname]"
+                           :placeholder="field.placeholder"
+@@ -406,10 +428,13 @@
+                       <FormControl
+                         v-else
+-                        v-model="row[field.fieldname]"
++                        :model-value="row[field.fieldname]"
+                         class="text-sm text-ink-gray-8"
+-                        type="text"
+-                        variant="outline"
+-                        :options="field.options"
+-                        @change="fieldChange($event.target.value, field, row)"
++                        :type="wrapFields ? 'textarea' : 'text'"
++                        :rows="wrapFields ? 1 : undefined"
++                        variant="outline"
++                        :placeholder="field.placeholder"
++                        :disabled="Boolean(field.disabled)"
++                        @keydown.enter="commitLine"
++                        @change="fieldChange(singleLine($event), field, row)"
+                       />
+                     </template>
+@@ -504,5 +529,5 @@
+ import { usersStore } from '@/stores/users'
+ import { getMeta } from '@/stores/meta'
+-import { fieldPlaceholder, parseLinkFilters } from '@/utils/fieldTransforms'
++import { fieldPlaceholder, parseLinkFilters, singleLine, commitLine } from '@/utils/fieldTransforms'
+ import { isFetchedFromLink } from '@/utils/fetchFrom'
+ import { createDocument } from '@/composables/document'
+@@ -520,4 +545,6 @@
+ import { ref, reactive, computed, inject, provide } from 'vue'
+ 
++const wrapFields = inject('wrapFields', false)
++
+ const props = defineProps({
+   label: { type: String, default: '' },
+@@ -618,4 +645,8 @@
+ })
+ 
++const productNameField = computed(() =>
++  allFields.value.find((field) => field.fieldname === 'product_name'),
++)
++
+ function getFieldObj(field) {
+   // Clone to avoid mutating cached meta
+@@ -669,5 +700,8 @@
+         ? gridViewSettings.find((g) => g.fieldname === f.fieldname)
+         : f
+-      return `minmax(0, ${gs?.columns || 2}fr)`
++      const min = wrapFields && fields.value.length <= 3 && f.fieldtype === 'Select'
++        ? '150px'
++        : '0'
++      return `minmax(${min}, ${gs?.columns || 2}fr)`
+     })
+     .join(' ')
+@@ -851,3 +885,63 @@
+   border: 1px solid var(--outline-gray-2);
+ }
++.wrap-grid {
++  container-type: inline-size;
++}
++
++.grid-cell-label {
++  display: none;
++}
++
++.wrap-grid :deep(.grid-row textarea),
++.wrap-grid :deep(.grid-row button:not(.button-control):not(.rating-star)),
++.wrap-grid :deep(.grid-row .combobox > div > div) {
++  height: auto;
++  min-height: 38px;
++}
++
++.wrap-grid :deep(.grid-row button > div.absolute.truncate) {
++  padding-right: 0;
++  position: static;
++}
++
++.wrap-grid :deep(.grid-row .grid-cell > div) {
++  min-width: 0;
++}
++
++.wrap-grid :deep(.grid-row .grid-cell > div[class*='-mx-']) {
++  margin-inline: 0;
++  padding-inline: 0;
++}
++
++@container (max-width: 550px) {
++  .wrap-grid .grid-header .grid {
++    display: none;
++  }
++
++  .wrap-grid .grid-header,
++  .wrap-grid .grid-row {
++    justify-content: space-between;
++  }
++
++  .wrap-grid .grid-row {
++    flex-wrap: wrap;
++  }
++
++  .wrap-grid .grid-row .grid {
++    order: 1;
++    grid-template-columns: minmax(0, 1fr) !important;
++  }
++
++  .wrap-grid .grid-cell {
++    border-top: 1px solid var(--outline-elevation-2);
++    border-right: 0;
++    padding: 8px;
++  }
++
++  .wrap-grid .grid-cell-label {
++    display: block;
++    padding-inline: 8px;
++    color: var(--ink-gray-5);
++  }
++}
+ </style>
