@@ -47,7 +47,7 @@ def check():
     with patch.dict(frappe.conf, {"saures_catalog_test_mode": 1}):
         denied(api.site_gate)
     for user in ("Guest", "other@example.invalid"):
-        with patch.object(frappe.session, "user", user):
+        with patch.dict(frappe.session, {"user": user}):
             denied(api.site_gate)
             denied(mail_accounts.list_accounts)
             if user != "Guest":
