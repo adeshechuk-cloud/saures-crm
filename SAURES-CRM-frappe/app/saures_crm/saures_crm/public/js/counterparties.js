@@ -198,6 +198,17 @@
     left.append(relationPanel('Контактные лица',d.contacts,'contacts',contactName,r=>[
       r.name===(cp.primary_contact||cp.native_contact)?'Основной контакт':'',r.designation,r.mobile_no,r.phone,r.email_id
     ].filter(Boolean).join(' · ')));
+    if(d.calls?.length){
+      const calls=append(el('section',undefined,'sc-panel'),el('h2','Телефония'));
+      for(const row of d.calls){
+        const item=el('a',[row.start_time,({in:'Входящий',out:'Исходящий',missed:'Пропущенный'})[row.saures_result],
+          row.saures_client,userName(d.users,row.saures_employee),row.saures_duration&&row.saures_duration+' с',
+          row.saures_record&&'Запись',row.saures_speech_status==='completed'&&'Расшифровка'].filter(Boolean).join(' · '));
+        item.href='/crm/call-logs?open='+encodeURIComponent(row.name);
+        calls.append(append(el('p'),item));
+      }
+      right.append(calls);
+    }
     right.append(
       relationPanel('Лиды',d.leads,'leads',r=>r.lead_name,r=>relationStatus(r,r.custom_saures_contact)),
       relationPanel('Сделки',d.deals,'deals',r=>r.custom_saures_project||r.name,r=>[

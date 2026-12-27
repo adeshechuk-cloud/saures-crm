@@ -347,6 +347,7 @@ def tasks(cp):
 @frappe.whitelist(methods=["GET", "POST"])
 def get_counterparty(name: str):
     from ..fields import card_values
+    from ..telephony import history as calls
     site_gate(); cp = get_cp(name)
     writable = bool(cp.has_permission("write") and set(frappe.get_roles()).intersection(STAFF))
     return {
@@ -355,6 +356,7 @@ def get_counterparty(name: str):
         "leads": related("CRM Lead", cp, ["name", "lead_name", "status", "custom_saures_contact"]),
         "deals": related("CRM Deal", cp, ["name", "status", "net_total", "contact", "custom_saures_project", "currency"]),
         "tasks": tasks(cp), "comments": comments(cp), "history": history(cp),
+        "calls": calls(CP, cp.name),
         "can_open_organization": _can_open("CRM Organization", cp.native_organization, cp),
         "can_open_contact": _can_open("Contact", cp.native_contact, cp),
         "can_write": writable, "can_comment": writable,

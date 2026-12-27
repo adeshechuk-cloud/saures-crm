@@ -1,0 +1,287 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Telephony Settings",
+  "module": "SAURES CRM",
+  "autoname": "prompt",
+  "engine": "InnoDB",
+  "field_order": [
+    "host",
+    "token",
+    "west_confirmed",
+    "west_enabled",
+    "west_verified",
+    "accounts",
+    "mapping",
+    "interval",
+    "auto_task",
+    "auto_audio",
+    "history",
+    "history_floor",
+    "cursor",
+    "until_date",
+    "last_sync",
+    "last_poll",
+    "error",
+    "speech_key",
+    "speech_enabled",
+    "speech_verified",
+    "consent",
+    "retention",
+    "auto",
+    "min_seconds",
+    "max_seconds",
+    "daily_count",
+    "daily_seconds",
+    "daily_limit",
+    "monthly_limit",
+    "auto_users",
+    "auto_types",
+    "auto_since",
+    "tariff_until",
+    "tariff_rate",
+    "west_checked",
+    "speech_checked",
+    "audio_since",
+    "task_since"
+  ],
+  "fields": [
+    {
+      "fieldname": "host",
+      "fieldtype": "Data",
+      "label": "host",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "token",
+      "fieldtype": "Password",
+      "label": "token",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "west_confirmed",
+      "fieldtype": "Check",
+      "label": "west confirmed",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "west_enabled",
+      "fieldtype": "Check",
+      "label": "west enabled",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "west_verified",
+      "fieldtype": "Check",
+      "label": "west verified",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "accounts",
+      "fieldtype": "Long Text",
+      "label": "accounts",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "mapping",
+      "fieldtype": "Long Text",
+      "label": "mapping",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "interval",
+      "fieldtype": "Int",
+      "label": "interval",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto_task",
+      "fieldtype": "Check",
+      "label": "auto task",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto_audio",
+      "fieldtype": "Check",
+      "label": "auto audio",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "history_floor",
+      "fieldtype": "Datetime",
+      "label": "History floor",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "history",
+      "fieldtype": "Data",
+      "label": "history",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "cursor",
+      "fieldtype": "Datetime",
+      "label": "cursor",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "until_date",
+      "fieldtype": "Datetime",
+      "label": "until date",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "last_sync",
+      "fieldtype": "Datetime",
+      "label": "last sync",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "last_poll",
+      "fieldtype": "Datetime",
+      "label": "last poll",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "error",
+      "fieldtype": "Data",
+      "label": "error",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "speech_key",
+      "fieldtype": "Password",
+      "label": "speech key",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "speech_enabled",
+      "fieldtype": "Check",
+      "label": "speech enabled",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "speech_verified",
+      "fieldtype": "Check",
+      "label": "speech verified",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "consent",
+      "fieldtype": "Check",
+      "label": "consent",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "retention",
+      "fieldtype": "Data",
+      "label": "retention",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto",
+      "fieldtype": "Check",
+      "label": "auto",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "min_seconds",
+      "fieldtype": "Int",
+      "label": "min seconds",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "max_seconds",
+      "fieldtype": "Int",
+      "label": "max seconds",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "daily_count",
+      "fieldtype": "Int",
+      "label": "daily count",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "daily_seconds",
+      "fieldtype": "Int",
+      "label": "daily seconds",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "daily_limit",
+      "fieldtype": "Int",
+      "label": "daily limit",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "monthly_limit",
+      "fieldtype": "Int",
+      "label": "monthly limit",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto_users",
+      "fieldtype": "Long Text",
+      "label": "auto users",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto_types",
+      "fieldtype": "Long Text",
+      "label": "auto types",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "auto_since",
+      "fieldtype": "Datetime",
+      "label": "auto since",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "tariff_until",
+      "fieldtype": "Date",
+      "label": "tariff until",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "tariff_rate",
+      "fieldtype": "Int",
+      "label": "tariff rate",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "west_checked",
+      "fieldtype": "Datetime",
+      "label": "west checked",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "speech_checked",
+      "fieldtype": "Datetime",
+      "label": "speech checked",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "audio_since",
+      "fieldtype": "Datetime",
+      "label": "audio since",
+      "no_copy": 1
+    },
+    {
+      "fieldname": "task_since",
+      "fieldtype": "Datetime",
+      "label": "task since",
+      "no_copy": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1
+    }
+  ],
+  "allow_rename": 0,
+  "allow_import": 0
+}

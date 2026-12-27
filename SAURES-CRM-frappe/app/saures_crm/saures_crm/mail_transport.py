@@ -12,7 +12,7 @@ import ssl
 import frappe
 
 TIMEOUT = 8
-PORTS = {"IMAP": (993, 143), "SMTP": (465, 587)}
+PORTS = {"IMAP": (993, 143), "SMTP": (465, 587), "HTTPS": (443,)}
 _dns = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mail-dns")
 
 
@@ -33,7 +33,7 @@ def validate_host(host, port, protocol):
 
 
 def public_endpoint(host, port):
-    protocol = "IMAP" if port in PORTS["IMAP"] else "SMTP"
+    protocol = "HTTPS" if port == 443 else "IMAP" if port in PORTS["IMAP"] else "SMTP"
     validate_host(host, port, protocol)
     lookup = _dns.submit(socket.getaddrinfo, host + ".", port, type=socket.SOCK_STREAM)
     try:
@@ -69,7 +69,7 @@ def _connect(host, port, timeout):
         sock.connect((str(address), target_port))
         if ipaddress.ip_address(sock.getpeername()[0]) != address:
             raise MailError("Адрес подключения изменился")
-        if port in (993, 465):
+        if port in (993, 465, 443):
             return ssl.create_default_context().wrap_socket(sock, server_hostname=host)
         return sock
     except BaseException:

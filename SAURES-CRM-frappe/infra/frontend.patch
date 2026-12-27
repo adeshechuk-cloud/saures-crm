@@ -2909,3 +2909,758 @@ index 1461dce..a849fa9 100644
    {
      path: '/notifications',
      name: 'Notifications',
+diff --git a/src/components/Activities/CallArea.vue b/src/components/Activities/CallArea.vue
+index 1ab3412..6de3da0 100644
+--- a/src/components/Activities/CallArea.vue
++++ b/src/components/Activities/CallArea.vue
+@@ -1,5 +1,13 @@
+ <template>
+-  <div>
++  <router-link v-if="call.saures_uid" class="block rounded-5 border border-outline-elevation-2 p-3 text-ink-gray-8"
++    :to="{ name: 'Call Logs', query: { open: call.name } }">
++    <p class="font-medium">{{ resultLabels[call.saures_result] }} · {{ call.start_time }}</p>
++    <p>{{ call.type === 'Incoming' ? call.from : call.to }} · {{ call.saures_employee || 'Не сопоставлен' }}</p>
++    <p>{{ call.saures_duration ? call.saures_duration + ' с' : 'Длительность неизвестна' }}
++      · {{ call.saures_record ? 'Есть запись' : 'Без записи' }}
++      · {{ states[call.saures_speech_status] || states.none }}</p>
++  </router-link>
++  <div v-else>
+     <div class="mb-1 flex items-center justify-stretch gap-2 py-1 text-base">
+       <div class="inline-flex items-center flex-wrap gap-1 text-ink-gray-5">
+         <Avatar
+@@ -102,7 +110,7 @@ import MultipleAvatar from '@/components/MultipleAvatar.vue'
+ import AudioPlayer from '@/components/Activities/AudioPlayer.vue'
+ import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
+ import TimelineTimestamp from '@/components/Activities/TimelineTimestamp.vue'
+-import { getCallStatusLabel, statusColorMap } from '@/utils/callLog.js'
++import { getCallStatusLabel, statusColorMap, resultLabels, states } from '@/utils/callLog.js'
+ import { formatDate } from '@/utils'
+ import { Avatar, Badge, createResource } from 'frappe-ui'
+ import { reactive, ref } from 'vue'
+@@ -117,7 +125,7 @@ const callLog = createResource({
+   url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
+   params: { name: call.name },
+   cache: ['call_log', call.name],
+-  auto: true,
++  auto: !call.saures_uid,
+ })
+ const showCallLogDetailModal = ref(false)
+ </script>
+diff --git a/src/components/Modals/CallLogDetailModal.vue b/src/components/Modals/CallLogDetailModal.vue
+index a6c3c63..840fe14 100644
+--- a/src/components/Modals/CallLogDetailModal.vue
++++ b/src/components/Modals/CallLogDetailModal.vue
+@@ -1,6 +1,8 @@
+ <!-- eslint-disable vue/no-v-html -->
+ <template>
+-  <Dialog v-model:open="show" bare>
++  <ManagedCall v-if="show && callLog?.data?.saures_uid" v-model="show" :key="callLog.data.name"
++    :name="callLog.data.name" @afterUpdate="emit('afterUpdate')" />
++  <Dialog v-else-if="callLog?.data && !callLog.data.saures_uid" v-model:open="show" bare>
+     <template #default>
+       <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
+         <div class="mb-5 flex items-center justify-between">
+@@ -195,6 +197,7 @@
+ </template>
+
+ <script setup>
++import ManagedCall from '@/components/Modals/ManagedCall.vue'
+ import EditIcon from '@/components/Icons/EditIcon.vue'
+ import ArrowUpRightIcon from '@/components/Icons/ArrowUpRightIcon.vue'
+ import DurationIcon from '@/components/Icons/DurationIcon.vue'
+@@ -454,7 +457,7 @@ watch(
+ watch(
+   () => callLog.value?.data?.name,
+   (value) => {
+-    if (!value) return
++    if (!value || callLog.value?.data?.saures_uid) return
+     recordingError.value = false
+     d.value = useDocument('CRM Call Log', value)
+   },
+diff --git a/src/components/Modals/ManagedCall.vue b/src/components/Modals/ManagedCall.vue
+new file mode 100644
+index 0000000..9859c61
+--- /dev/null
++++ b/src/components/Modals/ManagedCall.vue
+@@ -0,0 +1,237 @@
++<template>
++  <Dialog v-model:open="show" title="Телефония" size="2xl">
++    <template #default>
++      <div class="max-h-[75dvh] space-y-4 overflow-y-auto p-4 text-base text-ink-gray-8">
++        <p role="alert" v-if="error" class="text-ink-red-5">{{ error }}</p>
++        <p v-if="busy" role="status">Выполняется операция…</p>
++        <fieldset v-if="item" :disabled="busy" class="space-y-4">
++          <div class="space-y-1">
++            <h3 class="text-lg-semibold">{{ resultLabels[item.saures_result] }} · {{ item.start_time }}</h3>
++            <p>{{ item.from }} → {{ item.to }} · {{ duration }}</p>
++            <p>Сотрудник · {{ item.saures_employee || 'Не сопоставлен' }}
++              <span v-if="item.saures_account"> · {{ item.saures_account }}</span>
++              <span v-if="item.saures_extension"> · доб. {{ item.saures_extension }}</span>
++            </p>
++            <p v-if="item.saures_match === 'ambiguous'">Найдено несколько контрагентов. Выберите связь вручную.</p>
++            <p v-if="item.saures_audio_error" class="text-ink-red-5">{{ item.saures_audio_error }}</p>
++            <p class="break-all">WestCall · {{ item.saures_uid }}</p>
++          </div>
++          <div class="flex flex-wrap gap-2">
++            <Button v-for="(label, type) in types" v-show="linked(type)" :key="type"
++              :label="label + ' · ' + linked(type)" @click="open(type, linked(type))" />
++            <Button v-if="detail.can_edit" label="Изменить связи" @click="linking = !linking" />
++            <Button v-if="detail.can_edit && item.saures_counterparty && !linked('CRM Lead')" label="Создать лид" @click="createLead" />
++            <Button v-if="item.saures_task" :label="'Задача · ' + item.saures_task" @click="openTask" />
++            <Button v-else-if="detail.can_edit" :label="missed ? 'Задача на обратный звонок' : 'Создать задачу'" @click="action('callback')" />
++            <Button v-if="detail.can_edit && missed && !item.saures_handled" label="Отметить обработанным" @click="action('handled')" />
++            <span v-if="missed && item.saures_handled">Обработан</span>
++          </div>
++          <form v-if="linking" class="space-y-2" @submit.prevent="search">
++            <FormControl v-model="kind" label="Тип записи" type="select" :options="typeOptions"
++              @update:model-value="matches = []" />
++            <div class="flex gap-2">
++              <FormControl v-if="kind !== 'Contact'" v-model="term" placeholder="Название или номер" />
++              <Button type="submit" label="Найти" />
++              <Button v-if="linked(kind)" label="Убрать связь" @click="link('')" />
++            </div>
++            <Button v-for="match in matches" :key="match.name" :label="match.title + ' · ' + match.name"
++              @click="link(match.name)" />
++          </form>
++          <div v-if="item.saures_audio" class="space-y-1">
++            <audio ref="player" class="w-full" controls preload="metadata" :src="audioUrl"
++              @error="error = 'Запись недоступна'" />
++            <a class="text-ink-blue-5" :href="audioUrl" download="conversation.wav">Скачать WAV</a>
++          </div>
++          <div v-else>
++            <Button v-if="detail.can_download" label="Получить запись" @click="action('download')" />
++            <p v-else>{{ item.saures_record ? 'Запись доступна у провайдера' : 'Записи нет' }}</p>
++          </div>
++          <section class="space-y-2 border-t border-outline-gray-2 pt-3">
++            <h3 class="text-lg-semibold">Расшифровка · {{ states[speech.status] }}</h3>
++            <p>{{ speech.model }} · {{ speech.language }} · {{ speech.mode === 'async' ? 'Асинхронно' : speech.mode }}</p>
++            <p v-if="speech.estimate != null">Оценка · {{ rubles(speech.estimate) }}</p>
++            <p v-if="speech.usage">
++              За сутки · {{ rubles(speech.usage.daily) }} · {{ speech.usage.count }} оп. · {{ speech.usage.seconds }} с
++              <br />За месяц · {{ rubles(speech.usage.monthly) }}
++              <br />Подтверждено · {{ speech.usage.confirmed == null ? 'Нет данных' : rubles(speech.usage.confirmed) }}
++            </p>
++            <div class="flex gap-2">
++              <Button v-if="speech.can_request && speech.estimate != null" variant="solid" label="Расшифровать разговор"
++                @click="recognize" />
++              <Button label="Обновить" @click="load" />
++            </div>
++            <div v-if="item.saures_transcript" class="space-y-2">
++              <div class="flex gap-2">
++                <FormControl v-model="query" placeholder="Найти в тексте" />
++                <Button label="Копировать" @click="copy" />
++              </div>
++              <p class="whitespace-pre-wrap break-words"><template v-for="(part, index) in highlights" :key="index"><mark v-if="index % 2">{{ part }}</mark><template v-else>{{ part }}</template></template></p>
++            </div>
++            <details v-for="(operation, index) in speech.history" :key="index">
++              <summary class="cursor-pointer">{{ operation.finished || operation.created }} · {{ states[operation.status] }} <span v-if="operation.estimate != null"> · {{ rubles(operation.estimate) }}</span></summary>
++              <p class="break-all">{{ operation.operation_id }} {{ operation.error }}</p>
++              <p v-if="operation.text !== item.saures_transcript" class="whitespace-pre-wrap break-words">{{ operation.text }}</p>
++              <div v-for="(segment, i) in operation.segments" :key="i" class="py-1 break-words">
++                <button v-if="segment.start_ms != null && item.saures_audio" type="button" class="text-ink-blue-5"
++                  @click="player.currentTime = segment.start_ms / 1000">{{ segment.start_ms / 1000 }} с</button>
++                <span v-if="segment.channel != null"> · Канал {{ segment.channel }}</span>
++                <span v-if="segment.confidence != null"> · {{ segment.confidence }}</span>
++                {{ segment.text }}
++              </div>
++            </details>
++          </section>
++          <section class="space-y-2 border-t border-outline-gray-2 pt-3">
++            <h3 class="text-lg-semibold">Комментарии</h3>
++            <p v-for="(comment, i) in detail.comments" :key="i" class="whitespace-pre-wrap break-words">
++              {{ comment.creation }} · {{ comment.owner }} · {{ comment.content }}
++            </p>
++            <form v-if="detail.can_edit" class="flex items-end gap-2" @submit.prevent="action('comment', { content: comment })">
++              <FormControl v-model="comment" placeholder="Комментарий" required />
++              <Button type="submit" label="Добавить" :disabled="!comment.trim()" />
++            </form>
++            <details v-if="detail.changes?.length">
++              <summary>История изменений</summary>
++              <p v-for="(event, index) in detail.changes" :key="index" class="break-words">
++                {{ event.creation }} · {{ event.owner }} · {{ event.content }}
++              </p>
++            </details>
++          </section>
++        </fieldset>
++      </div>
++    </template>
++  </Dialog>
++</template>
++
++<script setup>
++import { Button, Dialog, FormControl, call } from 'frappe-ui'
++import { computed, onMounted, ref } from 'vue'
++import { useRouter } from 'vue-router'
++import { useDoctypeModal } from '@/composables/doctypeModal'
++import { resultLabels, states } from '@/utils/callLog'
++
++const props = defineProps({ name: { type: String, required: true } })
++const show = defineModel({ type: Boolean })
++const emit = defineEmits(['afterUpdate'])
++const { showModal } = useDoctypeModal()
++const router = useRouter()
++const detail = ref(null)
++const item = computed(() => detail.value?.call)
++const speech = computed(() => detail.value?.speech)
++const missed = computed(() => item.value?.saures_result === 'missed')
++const duration = computed(() => item.value?.saures_duration != null && item.value.saures_duration !== ''
++  ? item.value.saures_duration + ' с' : 'Нет данных о длительности')
++const audioUrl = '/api/method/saures_crm.telephony.audio?name=' + encodeURIComponent(props.name)
++const player = ref(null)
++const query = ref('')
++const error = ref('')
++const busy = ref(false)
++const linking = ref(false)
++const comment = ref('')
++const types = { 'Saures Counterparty': 'Контрагент', Contact: 'Контакт', 'CRM Lead': 'Лид', 'CRM Deal': 'Сделка' }
++const typeOptions = Object.entries(types).map(([value, label]) => ({ value, label }))
++const kind = ref('Saures Counterparty')
++const matches = ref([])
++const term = ref('')
++const highlights = computed(() => {
++  const text = item.value?.saures_transcript || ''
++  if (!query.value.trim()) return [text]
++  const escaped = query.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
++  return text.split(new RegExp('(' + escaped + ')', 'iu'))
++})
++
++function rubles(value) {
++  return (value / 10000).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' ₽'
++}
++
++function linked(type) {
++  if (type === 'Saures Counterparty') return item.value.saures_counterparty
++  return item.value.links?.find(row => row.link_doctype === type)?.link_name
++}
++
++function open(type, name) {
++  show.value = false
++  if (type === 'Saures Counterparty') {
++    window.location.assign('/saures?counterparty=' + encodeURIComponent(name))
++    return
++  }
++  const route = type.replace('CRM ', '')
++  router.push({ name: route, params: { [route.toLowerCase() + 'Id']: name } })
++}
++
++function openTask() {
++  showModal({ name: item.value.saures_task, doctype: 'CRM Task', title: 'Task' })
++}
++
++function createLead() {
++  showModal({
++    doctype: 'CRM Lead',
++    title: 'Lead',
++    defaults: {
++      custom_saures_counterparty: item.value.saures_counterparty,
++      mobile_no: item.value.type === 'Incoming' ? item.value.from : item.value.to,
++    },
++    callbacks: { afterInsert: doc => action('link', { doctype: 'CRM Lead', target: doc.name }) },
++  })
++}
++
++async function run(fn) {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  try {
++    await fn()
++  } catch (err) {
++    error.value = err.messages?.[0] || 'Не удалось выполнить операцию.'
++  } finally {
++    busy.value = false
++  }
++}
++
++async function reload() {
++  detail.value = await call('saures_crm.telephony.detail', { name: props.name })
++}
++
++function load() {
++  return run(reload)
++}
++
++function action(method, args = {}) {
++  run(async () => {
++    const url = method === 'request' ? 'saures_crm.speech.request' : 'saures_crm.telephony.' + method
++    await call(url, { name: props.name, ...args })
++    if (method === 'comment') comment.value = ''
++    if (method === 'link') {
++      linking.value = false
++      matches.value = []
++    }
++    await reload()
++    emit('afterUpdate')
++  })
++}
++
++function search() {
++  run(async () => {
++    matches.value = []
++    matches.value = kind.value === 'Contact'
++      ? await call('saures_crm.telephony.contacts', { name: props.name })
++      : await call('saures_crm.mail.lookup', { doctype: kind.value, search: term.value })
++    if (!matches.value.length) error.value = 'Совпадений нет.'
++  })
++}
++
++function link(target) {
++  action('link', { doctype: kind.value, target })
++}
++
++function recognize() {
++  if (window.confirm('Передать запись в Yandex SpeechKit? Оценка расходов · ' + rubles(speech.value.estimate))) {
++    action('request', { confirm: 1 })
++  }
++}
++
++function copy() {
++  run(() => navigator.clipboard.writeText(item.value.saures_transcript))
++}
++
++onMounted(load)
++</script>
+diff --git a/src/components/Settings/Integrations.vue b/src/components/Settings/Integrations.vue
+index 49dac12..3356d37 100644
+--- a/src/components/Settings/Integrations.vue
++++ b/src/components/Settings/Integrations.vue
+@@ -128,7 +128,7 @@ import { Button, FormControl, call } from 'frappe-ui'
+ import { computed, onMounted, reactive, ref } from 'vue'
+ import { usersStore } from '@/stores/users'
+
+-const services = ['WestCall · Телефония', 'Yandex SpeechKit · Расшифровка звонков', 'Telegram', 'MAX']
++const services = ['Telegram', 'MAX']
+ const states = {
+   unconfigured: 'Не настроено',
+   unchecked: 'Настроено, не проверено',
+diff --git a/src/components/Settings/Settings.vue b/src/components/Settings/Settings.vue
+index 2ac8714..260b392 100644
+--- a/src/components/Settings/Settings.vue
++++ b/src/components/Settings/Settings.vue
+@@ -82,7 +82,7 @@ import EnrichmentSettings from '@/components/Settings/Enrichment/EnrichmentSetti
+ import DashboardSettings from '@/components/Settings/DashboardSettings.vue'
+ import WorkflowAutomationPage from '@/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue'
+ import EmailTemplatePage from '@/components/Settings/EmailTemplate/EmailTemplatePage.vue'
+-import TelephonyPage from '@/components/Settings/Telephony/TelephonyPage.vue'
++import TelephoneSettings from '@/components/Settings/TelephoneSettings.vue'
+ import Integrations from '@/components/Settings/Integrations.vue'
+ import Icon from '@/components/Icon.vue'
+ import { usersStore } from '@/stores/users'
+@@ -238,9 +238,16 @@ const allTabs = computed(() => {
+           condition: () => user.value.name === 'Administrator',
+         },
+         {
+-          label: __('Telephony'),
++          label: 'WestCall',
+           icon: PhoneIcon,
+-          component: markRaw(TelephonyPage),
++          component: markRaw(() => h(TelephoneSettings, { west: true })),
++          condition: () => user.value.name === 'Administrator',
++        },
++        {
++          label: 'Yandex SpeechKit',
++          icon: PhoneIcon,
++          component: markRaw(TelephoneSettings),
++          condition: () => user.value.name === 'Administrator',
+         },
+         {
+           label: __('WhatsApp'),
+diff --git a/src/components/Settings/TelephoneSettings.vue b/src/components/Settings/TelephoneSettings.vue
+new file mode 100644
+index 0000000..8765737
+--- /dev/null
++++ b/src/components/Settings/TelephoneSettings.vue
+@@ -0,0 +1,196 @@
++<template>
++  <div class="space-y-4 p-5 text-base text-ink-gray-8">
++    <h2 class="text-2xl-semibold">{{ west ? 'WestCall · Облачная АТС' : 'Yandex SpeechKit' }}</h2>
++    <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++    <p v-if="busy" role="status">Выполняется операция…</p>
++    <template v-if="config">
++      <p>{{ states[west ? config.west_status : config.speech_status] }}</p>
++      <p v-if="west && config.west_checked">Проверка подключения · {{ config.west_checked }}</p>
++      <p v-if="!west && config.speech_checked">Проверка конфигурации · {{ config.speech_checked }}</p>
++      <p v-if="!config.network">Локальный контур · внешние запросы отключены.</p>
++      <fieldset :disabled="busy" class="space-y-4">
++        <form @submit.prevent="save" class="space-y-4">
++          <template v-if="west">
++            <FormControl v-model="form.host" label="Домен кабинета АТС" required />
++            <FormControl v-model="secret" type="password" autocomplete="new-password"
++              :label="config.has_token ? 'Новый токен (оставьте пустым для сохранения)' : 'Токен АТС'" :required="!config.has_token" />
++            <label class="flex gap-2 items-start">
++              <input type="checkbox" v-model="form.west_confirmed" />
++              Тариф поддерживает интеграцию с CRM через /sys/crm_api.wcgp
++            </label>
++            <FormControl v-model="form.interval" type="number" min="5" max="1440" label="Интервал опроса, мин" />
++            <div v-for="agent in config.accounts" :key="agent.name" class="space-y-1">
++              <FormControl v-model="form.mapping[agent.name]" type="select" :options="staff"
++                :label="[agent.realName, agent.name, agent.ext].filter(Boolean).join(' · ')" />
++            </div>
++            <label class="flex gap-2">
++              <input type="checkbox" v-model="form.auto_task" />
++              Создавать задачи по новым пропущенным звонкам
++            </label>
++            <label class="flex gap-2">
++              <input type="checkbox" v-model="form.auto_audio" />
++              Получать записи новых разговоров автоматически
++            </label>
++          </template>
++          <template v-else>
++            <p>REST v3 · Асинхронно · general · ru-RU · WAV</p>
++            <FormControl v-model="secret" type="password" autocomplete="new-password"
++              :label="config.has_key ? 'Новый API-ключ (оставьте пустым для сохранения)' : 'API-ключ сервисного аккаунта'" :required="!config.has_key" />
++            <div class="grid gap-3 sm:grid-cols-2">
++              <FormControl v-model="form.max_seconds" type="number" min="1" label="Максимум на запись, с" />
++              <FormControl v-model="form.daily_count" type="number" min="0" label="Операций в сутки" />
++              <FormControl v-model="form.daily_seconds" type="number" min="0" label="Аудио в сутки, с" />
++              <FormControl v-model="form.daily_limit" type="number" min="0" step="0.0001" label="Лимит в сутки, ₽" />
++              <FormControl v-model="form.monthly_limit" type="number" min="0" step="0.0001" label="Лимит в месяц, ₽" />
++              <FormControl v-model="form.tariff_until" type="date" label="Тариф подтверждён до" />
++            </div>
++            <p>Тариф · 0,1515 ₽ за первые 15 с, далее 0,0101 ₽ за секунду на пару каналов.</p>
++            <p>Проверка конфигурации выполняется без распознавания. Авторизация подтверждается при обращении к сервису.</p>
++            <label class="flex gap-2">
++              <input type="checkbox" v-model="form.auto" :disabled="!enabled" />
++              Расшифровывать новые разговоры автоматически в пределах лимитов
++            </label>
++            <div v-if="form.auto" class="space-y-2">
++              <FormControl v-model="form.min_seconds" type="number" min="1" label="Минимум на запись, с" />
++              <p>Направления</p>
++              <label v-for="(label, type) in directions" :key="type" class="flex gap-2">
++                <input type="checkbox" v-model="form.auto_types" :value="type" />{{ label }}
++              </label>
++              <p>Сотрудники</p>
++              <label v-for="user in staff.slice(1)" :key="user.value" class="flex gap-2">
++                <input type="checkbox" v-model="form.auto_users" :value="user.value" />{{ user.label }}
++              </label>
++            </div>
++          </template>
++          <FormControl v-model="form.retention" maxlength="140" label="Срок и порядок хранения и удаления записей" />
++          <label class="flex items-start gap-2">
++            <input type="checkbox" v-model="form.consent" />
++            Подтверждаю право на запись, обработку, хранение и передачу аудио в Yandex Cloud
++          </label>
++          <Button variant="solid" type="submit" label="Сохранить настройки" />
++        </form>
++        <div class="flex flex-wrap gap-2">
++          <Button :disabled="!configured" :label="west ? 'Проверить подключение' : 'Проверить конфигурацию'"
++            @click="run('check', { provider: west ? 'west' : 'speech' })" />
++          <Button :disabled="!enabled && !verified" :label="enabled ? 'Отключить' : 'Включить'"
++            @click="run('save', { data: { [west ? 'west_enabled' : 'speech_enabled']: !enabled } })" />
++        </div>
++        <section v-if="west" class="space-y-3 border-t border-outline-gray-2 pt-3">
++          <p>Последняя синхронизация · {{ config.last_sync || 'Ещё не выполнялась' }}</p>
++          <p v-if="config.cursor">Контрольная точка · {{ config.cursor }}</p>
++          <p v-if="config.error" class="text-ink-red-5">{{ config.error }}</p>
++          <p v-if="config.history">Период · {{ config.history }}</p>
++          <div v-if="enabled && config.until_date" class="space-y-2">
++            <p>Загрузка до {{ config.until_date }}</p>
++            <Button label="Продолжить синхронизацию" :disabled="!config.network" @click="run('sync')" />
++          </div>
++          <form v-else-if="enabled" class="space-y-3" @submit.prevent="sync">
++            <FormControl v-model="period" type="select" label="Загрузка истории" :options="periods" required />
++            <div v-if="period === 'date'" class="grid grid-cols-2 gap-2">
++              <FormControl v-model="start" type="date" label="С" required />
++              <FormControl v-model="end" type="date" label="По" required />
++            </div>
++            <Button label="Синхронизировать" type="submit" :disabled="!period || !config.network" />
++          </form>
++        </section>
++        <p v-else-if="config.auto_since">Автоматический режим с {{ config.auto_since }}</p>
++      </fieldset>
++    </template>
++  </div>
++</template>
++
++<script setup>
++import { Button, FormControl, call } from 'frappe-ui'
++import { computed, onMounted, ref } from 'vue'
++import { usersStore } from '@/stores/users'
++
++const props = defineProps({ west: Boolean })
++const states = {
++  unconfigured: 'Не настроено',
++  unchecked: 'Настроено, не проверено',
++  connected: 'Подключено',
++  disabled: 'Отключено',
++  error: 'Ошибка подключения',
++  unavailable: 'Недоступно в текущей версии',
++}
++const periods = [
++  { value: '', label: 'Выберите период' },
++  { value: 'new', label: 'Только новые звонки' },
++  { value: '7', label: 'Последние 7 дней' },
++  { value: '30', label: 'Последние 30 дней' },
++  { value: '90', label: 'Последние 90 дней' },
++  { value: 'date', label: 'Произвольный период' },
++  { value: 'all', label: 'Вся доступная история' },
++]
++const directions = { Incoming: 'Входящие', Outgoing: 'Исходящие' }
++const { users } = usersStore()
++const staff = computed(() => [
++  { label: 'Без сопоставления', value: '' },
++  ...(users.data?.crmUsers || []).filter(user => user.enabled).map(user => ({
++    label: user.full_name || user.name, value: user.name,
++  })),
++])
++const config = ref(null)
++const form = ref({})
++const error = ref('')
++const busy = ref(false)
++const secret = ref('')
++const period = ref('')
++const start = ref('')
++const end = ref('')
++const configured = computed(() => props.west ? config.value.has_token : config.value.has_key)
++const enabled = computed(() => props.west ? config.value.west_enabled : config.value.speech_enabled)
++const verified = computed(() => props.west ? config.value.west_verified : config.value.speech_verified)
++const money = ['daily_limit', 'monthly_limit']
++const fields = props.west
++  ? ['host', 'west_confirmed', 'mapping', 'interval', 'auto_task', 'auto_audio']
++  : ['max_seconds', 'daily_count', 'daily_seconds', ...money, 'tariff_until', 'auto', 'min_seconds', 'auto_users', 'auto_types']
++
++async function run(method, args = {}) {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  try {
++    if (method !== 'config') await call('saures_crm.telephony.' + method, args)
++    const current = await call('saures_crm.telephony.config')
++    config.value = current
++    form.value = Object.fromEntries([...fields, 'retention', 'consent'].map(key => [
++      key, money.includes(key) ? current[key] / 10000 : current[key],
++    ]))
++    form.value.retention ||= ''
++    if (props.west) form.value.mapping = { ...current.mapping }
++    else {
++      form.value.auto_users ||= []
++      form.value.auto_types ||= []
++    }
++    for (const key of ['auto_task', 'auto_audio', 'auto', 'consent', 'west_confirmed']) {
++      if (key in form.value) form.value[key] = Boolean(form.value[key])
++    }
++  } catch (err) {
++    error.value = err.messages?.[0] || 'Не удалось выполнить операцию.'
++  } finally {
++    busy.value = false
++  }
++}
++
++function save() {
++  const data = { ...form.value }
++  if (props.west) {
++    data.mapping = Object.fromEntries(Object.entries(data.mapping).filter(([, user]) => user))
++  } else {
++    for (const key of money) data[key] = Math.round(Number(data[key]) * 10000)
++  }
++  const args = { data, [props.west ? 'token' : 'speech_key']: secret.value }
++  secret.value = ''
++  run('save', args)
++}
++
++function sync() {
++  const all = period.value === 'all'
++  if (all && !window.confirm('Загрузить всю доступную историю без скачивания записей?')) return
++  const range = period.value === 'date' ? { start: start.value, end: end.value } : {}
++  run('sync', { period: period.value, confirm_all: Number(all), ...range })
++}
++
++onMounted(() => run('config'))
++</script>
+diff --git a/src/components/ViewBreadcrumbs.vue b/src/components/ViewBreadcrumbs.vue
+index 42147d6..518ae40 100644
+--- a/src/components/ViewBreadcrumbs.vue
++++ b/src/components/ViewBreadcrumbs.vue
+@@ -9,7 +9,7 @@
+           : 'text-ink-gray-7',
+       ]"
+     >
+-      {{ __(routeName) }}
++      {{ routeName === 'Call Logs' ? 'Телефония' : __(routeName) }}
+     </router-link>
+     <span
+       v-if="viewControls && viewControls.viewsDropdownOptions"
+diff --git a/src/components/ViewControls.vue b/src/components/ViewControls.vue
+index 20e2bd8..3d0d7af 100644
+--- a/src/components/ViewControls.vue
++++ b/src/components/ViewControls.vue
+@@ -586,7 +586,7 @@ function getParams() {
+   const view_name = _view?.name || ''
+   const view_type = viewTypeOf(_view)
+   const filters = (_view?.filters && JSON.parse(_view.filters)) || {}
+-  const order_by = _view?.order_by || 'modified desc'
++  const order_by = _view?.order_by || (props.doctype === 'CRM Call Log' ? 'start_time desc' : 'modified desc')
+   const group_by_field = _view?.group_by_field || 'owner'
+   const columns = _view?.columns || ''
+   const rows = _view?.rows || ''
+diff --git a/src/pages/CallLogs.vue b/src/pages/CallLogs.vue
+index 2f24ed5..7b06b5a 100644
+--- a/src/pages/CallLogs.vue
++++ b/src/pages/CallLogs.vue
+@@ -16,7 +16,15 @@
+       />
+     </template>
+   </LayoutHeader>
++  <div class="flex flex-wrap gap-2 px-4 py-2">
++    <FormControl v-model="category" type="select" :options="categories" aria-label="Категория" />
++    <FormControl v-model="search" placeholder="Номер клиента" aria-label="Номер клиента" />
++    <Button label="Найти" @click="applySearch" />
++    <Button label="Сбросить" @click="reset" />
++  </div>
+   <ViewControls
++    :key="JSON.stringify(filters)"
++    :filters="filters"
+     ref="viewControls"
+     v-model="callLogs"
+     v-model:loadMore="loadMore"
+@@ -52,14 +60,9 @@
+     v-else-if="callLogs.data && !rows.length"
+     name="Call Logs"
+     :icon="PhoneIcon"
+-    :title="__('No call logs yet')"
+-    :description="
+-      __(
+-        'Calls made through Twilio or Exotel are logged here, along with calls you log by hand on a lead or deal.',
+-      )
+-    "
+-    :filtered="!!Object.keys(callLogs.params?.filters || {}).length"
+-    docsLink="https://docs.frappe.io/crm/call-log"
++    title="Нет звонков"
++    description="Сведения о звонках появятся после синхронизации с WestCall или ручного добавления."
++    :filtered="!!Object.keys(callLogs.params?.filters || {}).length || !!Object.keys(filters).length"
+     @create="createCallLog()"
+   />
+   <CallLogDetailModal
+@@ -81,10 +84,36 @@ import CallLogDetailModal from '@/components/Modals/CallLogDetailModal.vue'
+ import { useDoctypeModal } from '@/composables/doctypeModal'
+ import { getCallLogDetail } from '@/utils/callLog'
+ import { useTelemetry } from '@framework/ui/telemetry'
+-import { createResource } from 'frappe-ui'
++import { FormControl, createResource } from 'frappe-ui'
+ import { computed, ref, onMounted } from 'vue'
+
+ const callLogsListView = ref(null)
++const category = ref('')
++const search = ref('')
++const phone = ref('')
++const groups = {
++  '': ['Все звонки', {}],
++  incoming: ['Входящие', { type: 'Incoming' }],
++  outgoing: ['Исходящие', { type: 'Outgoing' }],
++  missed: ['Пропущенные', { saures_result: 'missed' }],
++  recorded: ['С записью', { saures_record: 1 }],
++  text: ['С расшифровкой', { saures_speech_status: 'completed' }],
++  errors: ['С ошибками', { saures_speech_status: ['in', ['failed', 'unknown', 'blocked']] }],
++  unlinked: ['Без контрагента', { saures_counterparty: ['is', 'not set'] }],
++}
++const categories = Object.entries(groups).map(([value, [label]]) => ({ value, label }))
++const filters = computed(() => ({
++  ...groups[category.value][1],
++  ...(phone.value ? { saures_client: ['like', '%' + phone.value + '%'] } : {}),
++}))
++function applySearch() {
++  phone.value = search.value.trim()
++}
++function reset() {
++  category.value = ''
++  search.value = ''
++  phone.value = ''
++}
+
+ // callLogs data is loaded in the ViewControls component
+ const callLogs = ref({})
+@@ -132,7 +161,6 @@ function showCallLog(name) {
+   callLog.value = createResource({
+     url: 'crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log',
+     params: { name },
+-    cache: ['call_log', name],
+     auto: true,
+   })
+ }
+diff --git a/src/pages/Dashboard.vue b/src/pages/Dashboard.vue
+index 18f1b10..b7b152e 100644
+--- a/src/pages/Dashboard.vue
++++ b/src/pages/Dashboard.vue
+@@ -121,6 +121,14 @@
+         <Button v-if="report.permissions['CRM Task'].read" label="Просроченные задачи" @click="openList(false)" />
+       </div>
+       <div class="grid gap-4 px-5 pt-2 sm:grid-cols-2 text-sm text-ink-gray-8">
++        <section v-if="report.telephony">
++          <router-link :to="{ name: 'Call Logs' }" class="font-medium text-ink-blue-5">Телефония</router-link>
++          <p>Входящие · {{ report.telephony.incoming }} · Исходящие · {{ report.telephony.outgoing }}</p>
++          <p>Пропущенные · {{ report.telephony.missed }} · Не обработано · {{ report.telephony.unhandled }}</p>
++          <p>Расшифровки · {{ report.telephony.completed }} · Ошибки · {{ report.telephony.errors }}</p>
++          <p>Оценка SpeechKit · {{ report.telephony.estimated / 10000 }} ₽</p>
++          <p v-for="(count, name) in report.telephony.employees" :key="name">{{ name }} · {{ count }}</p>
++        </section>
+         <section v-if="report.upcoming_tasks?.length">
+           <h3 class="font-medium mb-2">Ближайшие задачи</h3>
+           <button v-for="item in report.upcoming_tasks" :key="item.name"
+diff --git a/src/utils/callLog.js b/src/utils/callLog.js
+index c6b4fa6..e31e2ab 100644
+--- a/src/utils/callLog.js
++++ b/src/utils/callLog.js
+@@ -5,7 +5,25 @@ import { getMeta } from '@/stores/meta'
+ const { getFormattedPercent, getFormattedFloat, getFormattedCurrency } =
+   getMeta('CRM Call Log')
+
++export const resultLabels = { in: 'Входящий', out: 'Исходящий', missed: 'Пропущенный' }
++export const states = {
++  none: 'Не запрошена',
++  queued: 'Ожидает обработки',
++  sending: 'Передаётся',
++  processing: 'Распознаётся',
++  completed: 'Завершена',
++  failed: 'Ошибка',
++  cancelled: 'Отменена',
++  unknown: 'Результат операции неизвестен',
++  blocked: 'Заблокирована ограничением расходов',
++}
++
+ export function getCallLogDetail(row, log, columns = []) {
++  if (row === 'saures_result') return resultLabels[log[row]] || getCallStatusLabel(log.status, log.type)
++  if (row === 'saures_speech_status') return states[log[row]] || states.none
++  if (row === 'saures_duration') return log[row] ? log[row] + ' с' : log._duration || '—'
++  if (row === 'saures_employee') return log[row] || log.receiver || log.caller || '—'
++  if (row === 'start_time' && !log[row]) return '—'
+   let incoming = log.type === 'Incoming'
+
+   if (row === 'duration') {
+@@ -61,6 +79,7 @@ export function getCallLogDetail(row, log, columns = []) {
+ }
+
+ export const statusLabelMap = {
++  Unspecified: 'Результат не указан',
+   Completed: __('Completed'),
+   Initiated: __('Initiated'),
+   Busy: __('Declined'),
+@@ -82,6 +101,7 @@ export function getCallStatusLabel(status, type) {
+ }
+
+ export const statusColorMap = {
++  Unspecified: 'gray',
+   Completed: 'green',
+   Busy: 'amber',
+   Failed: 'red',
+diff --git a/src/utils/navigation.js b/src/utils/navigation.js
+index 394dec1..f307c46 100644
+--- a/src/utils/navigation.js
++++ b/src/utils/navigation.js
+@@ -1,9 +1,7 @@
+
+ import DealsIcon from '@/components/Icons/DealsIcon.vue'
+ import LeadsIcon from '@/components/Icons/LeadsIcon.vue'
+-
+-
+-
++import PhoneIcon from '@/components/Icons/PhoneIcon.vue'
+ import TaskIcon from '@/components/Icons/TaskIcon.vue'
+
+ import LucideLayoutDashboard from '~icons/lucide/layout-dashboard'
+@@ -14,5 +12,6 @@ export const navigationItems = [
+   { label: 'Leads', icon: LeadsIcon, route: 'Leads' },
+   { label: 'Deals', icon: DealsIcon, route: 'Deals' },
+   { label: 'Tasks', icon: TaskIcon, route: 'Tasks' },
++  { label: 'Телефония', icon: PhoneIcon, route: 'Call Logs' },
+
+ ]

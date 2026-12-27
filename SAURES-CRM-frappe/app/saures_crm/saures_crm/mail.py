@@ -92,7 +92,7 @@ class FileGuard:
 
     def validate_private_file_access(self):
         if self.file_url and frappe.db.exists("File", {"file_url": self.file_url,
-                                                        "attached_to_doctype": COMM}):
+                                                        "attached_to_doctype": ["in", [COMM, "CRM Call Log"]]}):
             raise frappe.PermissionError
         return super().validate_private_file_access()
 
@@ -108,6 +108,8 @@ def managed(doc):
     if doc.doctype == QUEUE:
         return doc.communication and frappe.db.get_value(COMM, doc.communication, "saures_key")
     if doc.doctype == "File":
+        if doc.attached_to_doctype == "CRM Call Log":
+            return str(doc.attached_to_name or "").startswith("WC-")
         return doc.attached_to_doctype == COMM and frappe.db.get_value(
             COMM, doc.attached_to_name, "saures_key")
     return True
@@ -125,7 +127,9 @@ def native_query(user=None, doctype=None):
     if doctype == COMM:
         return "COALESCE(`tabCommunication`.saures_key, '') = ''"
     if doctype == "File":
-        return """NOT EXISTS (SELECT 1 FROM `tabCommunication` m
+        return """NOT (COALESCE(`tabFile`.attached_to_doctype, '') = 'CRM Call Log' AND
+                  LEFT(COALESCE(`tabFile`.attached_to_name, ''), 3) = 'WC-')
+                  AND NOT EXISTS (SELECT 1 FROM `tabCommunication` m
                   WHERE `tabFile`.attached_to_doctype = 'Communication'
                     AND m.name = `tabFile`.attached_to_name AND m.saures_key != '')"""
     raise frappe.PermissionError
@@ -138,6 +142,10 @@ def protect_share(doc, method=None):
 
 
 def protect(doc, method=None, *args, **kwargs):
+    if doc.doctype == "File" and doc.is_new() and doc.attached_to_doctype == "CRM Call Log":
+        from .telephony import _writing
+        if _writing.get() is doc:
+            return
     if frappe.flags.get("saures_mail_write"):
         return
     previous = doc.get_doc_before_save()

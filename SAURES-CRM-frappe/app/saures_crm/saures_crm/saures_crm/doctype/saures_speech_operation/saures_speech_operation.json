@@ -1,0 +1,165 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Speech Operation",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "field:request_key",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "field_order": [
+    "request_key",
+    "call_log",
+    "audio",
+    "audio_sha",
+    "profile",
+    "status",
+    "seconds",
+    "channels",
+    "estimate",
+    "settings_revision",
+    "automatic",
+    "attempts",
+    "polls",
+    "operation_id",
+    "started",
+    "finished",
+    "error",
+    "transcript",
+    "segments"
+  ],
+  "fields": [
+    {
+      "fieldname": "request_key",
+      "fieldtype": "Data",
+      "label": "request key",
+      "read_only": 1,
+      "unique": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "call_log",
+      "fieldtype": "Link",
+      "label": "call log",
+      "options": "CRM Call Log",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "audio",
+      "fieldtype": "Link",
+      "label": "audio",
+      "options": "File",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "audio_sha",
+      "fieldtype": "Data",
+      "label": "audio sha",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "profile",
+      "fieldtype": "Data",
+      "label": "profile",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "status",
+      "read_only": 1,
+      "reqd": 1,
+      "search_index": 1
+    },
+    {
+      "fieldname": "seconds",
+      "fieldtype": "Int",
+      "label": "seconds",
+      "read_only": 1
+    },
+    {
+      "fieldname": "channels",
+      "fieldtype": "Int",
+      "label": "channels",
+      "read_only": 1
+    },
+    {
+      "fieldname": "estimate",
+      "fieldtype": "Int",
+      "label": "estimate",
+      "read_only": 1
+    },
+    {
+      "fieldname": "settings_revision",
+      "fieldtype": "Data",
+      "label": "settings revision",
+      "read_only": 1
+    },
+    {
+      "fieldname": "automatic",
+      "fieldtype": "Check",
+      "label": "automatic",
+      "read_only": 1
+    },
+    {
+      "fieldname": "attempts",
+      "fieldtype": "Int",
+      "label": "attempts",
+      "read_only": 1
+    },
+    {
+      "fieldname": "polls",
+      "fieldtype": "Int",
+      "label": "polls",
+      "read_only": 1
+    },
+    {
+      "fieldname": "operation_id",
+      "fieldtype": "Data",
+      "label": "operation id",
+      "read_only": 1
+    },
+    {
+      "fieldname": "started",
+      "fieldtype": "Datetime",
+      "label": "started",
+      "read_only": 1
+    },
+    {
+      "fieldname": "finished",
+      "fieldtype": "Datetime",
+      "label": "finished",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error",
+      "fieldtype": "Data",
+      "label": "error",
+      "read_only": 1
+    },
+    {
+      "fieldname": "transcript",
+      "fieldtype": "Long Text",
+      "label": "transcript",
+      "read_only": 1
+    },
+    {
+      "fieldname": "segments",
+      "fieldtype": "Long Text",
+      "label": "segments",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "create": 1,
+      "write": 1,
+      "read": 1,
+      "if_owner": 1
+    }
+  ]
+}

@@ -14,6 +14,7 @@ after_install = "saures_crm.install.after_install"
 after_migrate = "saures_crm.install.after_migrate"
 
 extend_doctype_class = {
+    "CRM Call Log": ["saures_crm.telephony.CallViews"],
     "CRM Lead": ["saures_crm.sales_views.LeadViews"],
     "CRM Deal": ["saures_crm.sales_views.DealViews"],
     "Email Account": ["saures_crm.mail.AccountGuard"],
@@ -23,6 +24,8 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "crm.api.activities.get_activities": "saures_crm.telephony.activities",
+    "crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log": "saures_crm.telephony.get_call_log",
     "frappe.client.insert": "saures_crm.tasks.insert",
     "frappe.client.get_password": "saures_crm.mail.block_native",
     "crm.api.settings.create_email_account": "saures_crm.mail.block_native",
@@ -135,3 +138,14 @@ for dt in ("Email Account", "Email Domain", "Communication", "Email Queue", "Fil
     permission_query_conditions[dt] = "saures_crm.mail.native_query"
 
 doc_events["DocShare"]["before_validate"].append("saures_crm.mail.protect_share")
+doc_events["DocShare"]["before_validate"].append("saures_crm.telephony.guard")
+
+for dt, module in (("CRM Call Log", "telephony"), ("Saures Telephony Settings", "telephony"),
+                   ("Saures Speech Operation", "speech")):
+    events = doc_events.setdefault(dt, {})
+    for event in ("before_insert", "before_validate", "on_trash", "before_rename"):
+        events.setdefault(event, []).append(f"saures_crm.{module}.guard")
+    has_permission[dt] = f"saures_crm.{module}.permission"
+    permission_query_conditions[dt] = f"saures_crm.{module}.query"
+
+scheduler_events["cron"]["*/5 * * * *"].extend(["saures_crm.telephony.tick", "saures_crm.speech.tick"])

@@ -223,6 +223,28 @@ def _interactions(leads, deals, start, end):
     return sorted(items, key=lambda row: row["communication_date"], reverse=True)[:5]
 
 
+def _telephony(start, end, user, allowed, pipeline):
+    dt = "CRM Call Log"
+    if pipeline or not frappe.has_permission(dt, "read"):
+        return None
+    filters = {**_scope("saures_employee", user, allowed), "saures_uid": ["is", "set"],
+               "start_time": ["between", [start, end + timedelta(days=1)]]}
+    calls = _rows(dt, ["start_time", "type", "saures_employee", "saures_result", "saures_handled",
+                       "saures_speech_status", "saures_audio_error", "saures_cost"], filters)
+    calls = [row for row in calls if row.start_time and row.start_time.date() <= end]
+    if not calls:
+        return None
+    missed = [r for r in calls if r.saures_result == "missed"]
+    return dict(incoming=sum(r.type == "Incoming" for r in calls),
+                outgoing=sum(r.type == "Outgoing" for r in calls), missed=len(missed),
+                unhandled=sum(not r.saures_handled for r in missed),
+                completed=sum(r.saures_speech_status == "completed" for r in calls),
+                errors=sum(bool(r.saures_audio_error or r.saures_speech_status in
+                                ("failed", "unknown", "blocked")) for r in calls),
+                estimated=sum(r.saures_cost or 0 for r in calls),
+                employees=dict(Counter(r.saures_employee for r in calls if r.saures_employee)))
+
+
 def _snapshot(from_date, to_date, user, details, pipeline=None):
     today = now_datetime().date()
     start, end = _period(from_date, to_date, today)
@@ -263,6 +285,7 @@ def _snapshot(from_date, to_date, user, details, pipeline=None):
         "overdue_names": [row.name for row in overdue] if len(overdue) <= 100 else None,
         "upcoming_tasks": upcoming,
         "interactions": _interactions(leads, deals, start, end),
+        "telephony": _telephony(start, end, user, allowed, pipeline),
         "permissions": {dt: {action: bool(frappe.has_permission(dt, action)) for action in ("read", "create")}
                         for dt in MODULES},
     }
