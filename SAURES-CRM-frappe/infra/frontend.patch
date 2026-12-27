@@ -306,7 +306,7 @@
        </Link>
 +      <select
 +        v-if="report?.pipelines?.length"
-+        class="h-7 max-w-full rounded border border-outline-gray-2 bg-surface-base px-2 text-sm text-ink-gray-8"
++        class="h-7 max-w-full rounded border border-outline-gray-2 bg-surface-base px-2 py-0 text-sm text-ink-gray-8"
 +        aria-label="Воронка"
 +        :value="filters.pipeline"
 +        @change="updateFilter('pipeline', $event.target.value)"
