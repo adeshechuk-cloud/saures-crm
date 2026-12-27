@@ -1,0 +1,145 @@
+@font-face {
+  font-family: Montserrat;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/montserrat-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../fonts/montserrat-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/montserrat-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: Montserrat;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../fonts/montserrat-700.woff2") format("woff2");
+}
+
+:root {
+  --saures-blue: #0066bf;
+  --saures-hover: #00559f;
+  --saures-font: Montserrat, Arial, sans-serif;
+  --ink-blue-link: var(--saures-blue);
+  --primary: var(--saures-blue);
+  --primary-color: var(--saures-blue);
+  --font-stack: var(--saures-font);
+  --font-family: var(--saures-font);
+}
+
+html:root, body, #app, .sc, .page-card, .page-card-head,
+h1, h2, h3, h4, h5, h6, button, input, textarea, select {
+  font-family: var(--saures-font);
+}
+
+html[data-theme="light"] {
+  --surface-sidebar: #fff;
+  --outline-gray-1: #e4e9ef;
+  --outline-gray-2: #d7dfe8;
+  --ink-gray-9: #172f46;
+  --ink-gray-8: #263d52;
+  --ink-gray-5: #53687d;
+}
+
+[data-slot="sidebar"] button:has(img[src$="saures.svg"]) {
+  background: white;
+  padding-inline: 8px;
+}
+
+[data-slot="sidebar"] [aria-current="page"],
+[data-slot="sidebar"] [data-active="true"] {
+  color: var(--saures-blue);
+  background: #eaf4ff;
+  font-weight: 600;
+}
+
+[data-slot="sidebar"] [aria-current="page"] svg,
+[data-slot="sidebar"] [data-active="true"] svg {
+  color: inherit;
+}
+
+.saures-actions button, .saures-dashboard select {
+  border-radius: 6px;
+  min-height: 34px;
+  padding-inline: 12px;
+  font-weight: 500;
+}
+
+.saures-actions button.saures-primary,
+.page-card .btn-primary, .sc .sc-primary {
+  background: var(--saures-blue);
+  border-color: var(--saures-blue);
+  color: white;
+  font-weight: 600;
+}
+
+.saures-actions button.saures-primary:hover,
+.page-card .btn-primary:hover, .sc .sc-primary:hover {
+  background: var(--saures-hover);
+}
+
+.saures-actions button:not(.saures-primary) {
+  border: 1px solid var(--outline-gray-2);
+  background: var(--surface-base);
+  color: var(--ink-gray-8);
+}
+
+.saures-actions button:not(.saures-primary):hover {
+  color: var(--saures-blue);
+  border-color: var(--saures-blue);
+}
+
+.saures-dashboard .vgl-item .tabular-nums {
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+.saures-dashboard .vgl-item span.min-w-0.truncate {
+  white-space: normal;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.saures-dashboard h3, #app-header header {
+  font-weight: 600;
+}
+
+.saures-dashboard select:focus-visible, .saures-actions button:focus-visible {
+  outline: 2px solid var(--saures-blue);
+  outline-offset: 2px;
+}
+
+.page-card-head img.app-logo[src$="saures.svg"] {
+  width: 177px;
+  max-width: 90%;
+  height: auto;
+  background: white;
+}
+
+#saures-counterparties.sc {
+  --sc-accent: var(--saures-blue);
+  font-family: var(--saures-font);
+}
+
+#saures-counterparties.sc :is(input, select, textarea, button) {
+  font-family: var(--saures-font);
+}
+
+@media (max-width: 639px) {
+  button img[alt="SAURES CRM"][src$="saures.svg"] {
+    content: url("../images/saures-mark.webp");
+    width: 24px;
+  }
+
+  .saures-actions button {
+    max-width: 100%;
+    padding-inline: 9px;
+  }
+}

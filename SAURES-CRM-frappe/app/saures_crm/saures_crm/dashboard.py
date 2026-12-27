@@ -137,7 +137,8 @@ def _chart(key, counts, trend=False):
         "title": CHARTS[key],
         "data": rows,
         "xAxis": {"key": "label", "type": "category"},
-        "series": [{"name": "Количество", "type": "line" if trend else "bar", "showDataPoints": True}],
+        "series": [{"name": "Количество", "type": "line" if trend else "bar",
+                    "showDataPoints": True, "color": "#0066BF"}],
     }
 
 

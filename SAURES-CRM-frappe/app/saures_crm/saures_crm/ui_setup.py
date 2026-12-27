@@ -10,6 +10,9 @@ from copy import deepcopy
 from .counterparty.install import allowed_site
 
 FIELD = "custom_saures_counterparty"
+LOGO = "/assets/saures_crm/images/saures.svg"
+MARK = "/assets/saures_crm/images/saures-mark.webp"
+OLD_LOGO = "/assets/saures_crm/images/saures-square.webp"
 MENU = (("/saures", "Контрагенты", "users"), ("/desk/crm-product", "Каталог товаров", "package"))
 MARKER = "saures_crm_ui_v1"
 
@@ -59,7 +62,7 @@ def configure_ui():
         settings.brand_name = "SAURES CRM"
         changed = True
     if not settings.brand_logo:
-        settings.brand_logo = "/assets/saures_crm/images/saures-square.webp"
+        settings.brand_logo = LOGO
         changed = True
     for route, label, icon in MENU:
         if not any(row.route == route for row in settings.dropdown_items):
@@ -150,7 +153,6 @@ def configure_stage2():
     if not frappe.db.exists("Language", "ru"):
         raise RuntimeError("Russian language pack is missing")
 
-    logo = "/assets/saures_crm/images/saures-square.webp"
     system = frappe.get_single("System Settings")
     if not system.time_zone:
         system.time_zone = "Europe/Moscow"
@@ -158,10 +160,10 @@ def configure_stage2():
                        number_format="# ###,##", app_name="SAURES CRM"))
     system.save()
     website = frappe.get_single("Website Settings")
-    website.update(dict(app_name="SAURES CRM", app_logo=logo, favicon=logo))
+    website.update(dict(app_name="SAURES CRM", app_logo=LOGO, favicon=MARK))
     website.save()
     crm = frappe.get_single("FCRM Settings")
-    crm.update(dict(brand_name="SAURES CRM", brand_logo=logo, favicon=logo))
+    crm.update(dict(brand_name="SAURES CRM", brand_logo=LOGO, favicon=MARK))
     crm.save()
     for user in frappe.get_all("User", filters={"language": "en"}, pluck="name"):
         if user.startswith("qa-") and user.endswith("@example.org"):
@@ -169,3 +171,25 @@ def configure_stage2():
             frappe.clear_document_cache("User", user)
     frappe.db.set_default(marker, "1")
     frappe.clear_cache()
+
+
+def configure_brand():
+    """Upgrade SAURES defaults once, preserving site-specific artwork."""
+    import frappe
+
+    if not allowed_site():
+        raise RuntimeError("SAURES branding requires the designated site")
+    marker = "saures_crm_brand_v1"
+    if str(frappe.db.get_default(marker)) == "1":
+        return
+    for doctype, field in (("Website Settings", "app_logo"), ("FCRM Settings", "brand_logo")):
+        settings = frappe.get_single(doctype)
+        changes = {}
+        if settings.get(field) == OLD_LOGO:
+            changes[field] = LOGO
+        if settings.favicon == OLD_LOGO:
+            changes["favicon"] = MARK
+        if changes:
+            settings.update(changes)
+            settings.save()
+    frappe.db.set_default(marker, "1")

@@ -133,7 +133,7 @@
      >
        <div class="flex h-full flex-col p-2">
 -        <UserDropdown :isCollapsed="isCollapsed" />
-+        <UserDropdown :isCollapsed="isCollapsed" class="text-sky-700" />
++        <UserDropdown :isCollapsed="isCollapsed" class="saures-brand" />
  
          <!-- overflow-y-auto forces overflow-x to clip too, which would slice the
 @@ -123,4 +123,8 @@
@@ -196,11 +196,12 @@
 +<html class="h-full" lang="ru">
    <head>
      <meta charset="UTF-8" />
-@@ -7,7 +7,7 @@
+@@ -7,7 +7,8 @@
        content="width=device-width, initial-scale=1.0, viewport-fit=cover maximum-scale=1.0, user-scalable=no"
      />
 -    <title>Frappe CRM</title>
 +    <title>SAURES CRM</title>
++    <link rel="stylesheet" href="/assets/saures_crm/css/brand.css" />
      <meta name="mobile-web-app-capable" content="yes" />
 -    <meta name="apple-mobile-web-app-title" content="Frappe CRM" />
 +    <meta name="apple-mobile-web-app-title" content="SAURES CRM" />
@@ -213,7 +214,7 @@
 -      sizes="196x196"
 -      href="/assets/crm/manifest/apple-icon-180.png"
 +      type="image/webp"
-+      href="/assets/saures_crm/images/saures-square.webp"
++      href="/assets/saures_crm/images/saures-mark.webp"
      />
      <link
 --- a/src/components/ViewControls.vue
@@ -288,7 +289,7 @@
      </LayoutHeader>
  
 -    <div class="p-5 pb-2 flex items-center gap-4">
-+    <div class="min-h-0 overflow-y-auto">
++    <div class="saures-dashboard min-h-0 overflow-y-auto">
 +    <div class="p-4 pb-2 flex flex-wrap items-center gap-2">
        <Dropdown
          v-if="!showDatePicker"
@@ -325,9 +326,9 @@
 +    </div>
 +    <div v-else-if="dashboardItems.loading" role="status" class="p-4">Загрузка показателей…</div>
 +    <div v-else-if="report">
-+      <div class="flex flex-wrap items-center gap-2 px-4 py-2">
++      <div class="saures-actions flex flex-wrap items-center gap-2 px-4 py-2">
 +        <Button v-if="report.permissions['Saures Counterparty'].create" label="Создать контрагента" @click="openCounterparty" />
-+        <Button v-if="report.permissions['CRM Lead'].create" label="Создать лид" @click="lead = true" />
++        <Button v-if="report.permissions['CRM Lead'].create" label="Создать лид" class="saures-primary" variant="solid" @click="lead = true" />
 +        <Button v-if="report.permissions['CRM Deal'].create" label="Создать сделку" @click="deal = true" />
 +        <Button v-if="report.permissions['CRM Task'].create" label="Создать задачу" @click="task()" />
 +        <Button v-if="report.permissions['CRM Product'].read" label="Каталог" @click="openCatalog" />
@@ -4353,3 +4354,33 @@ new file mode 100644
 +const { users, isAdmin } = usersStore()
  const { $dialog } = globalStore()
  const assignmentRuleData = inject('assignmentRuleData')
+--- a/src/components/UserDropdown.vue
++++ b/src/components/UserDropdown.vue
+@@ -12,5 +12,7 @@
+         "
+       >
+-        <BrandLogo v-model="brand" class="h-6 max-w-12 flex-shrink-0" />
++        <img v-if="saures" :src="isCollapsed ? brand.favicon : brand.logo"
++          alt="SAURES CRM" class="h-6 w-auto shrink-0" />
++        <BrandLogo v-else v-model="brand" class="h-6 max-w-12 flex-shrink-0" />
+         <div
+           class="flex flex-1 flex-col text-left duration-300 ease-in-out truncate"
+@@ -21,5 +23,5 @@
+           "
+         >
+-          <div class="text-base-medium leading-none text-ink-gray-9 truncate">
++          <div v-if="!saures" class="text-base-medium leading-none text-ink-gray-9 truncate">
+             {{ __(brand.name || 'CRM') }}
+           </div>
+@@ -44,4 +46,5 @@
+ 
+ <script setup>
++import { computed } from 'vue'
+ import BrandLogo from '@/components/BrandLogo.vue'
+ import { getSettings } from '@/stores/settings'
+@@ -54,4 +57,5 @@
+ 
+ const { settings, brand } = getSettings()
++const saures = computed(() => brand.logo === '/assets/saures_crm/images/saures.svg')
+ const { groups: dropdownItems } = useAppMenu(
+   () => settings.value?.dropdown_items,
