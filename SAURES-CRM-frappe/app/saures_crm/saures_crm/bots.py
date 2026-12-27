@@ -173,7 +173,8 @@ class TelegramRequest(BaseRequest):
 
     async def do_request(self, url, method, request_data=None, **kwargs):
         endpoint = url.rsplit("/", 1)[-1]
-        if method != "POST" or endpoint not in ("getMe", "getUpdates", "sendMessage", "getFile", "sendDocument"):
+        if method != "POST" or endpoint not in ("getMe", "getUpdates", "getBusinessConnection",
+                                                "sendMessage", "getFile", "sendDocument"):
             raise Failure("Запрещён метод Telegram")
         try:
             params = request_data.parameters if request_data else {}
@@ -224,6 +225,8 @@ async def _call(channel, token, method, params):
                 return (await bot.get_me()).to_dict()
             if method == "getUpdates":
                 return [item.to_dict() for item in await bot.get_updates(**params)]
+            if method == "getBusinessConnection":
+                return (await bot.get_business_connection(**params)).to_dict()
             if method == "getFile":
                 item = await bot.get_file(params["file_id"])
                 if (item.file_id != params["file_id"] or not item.file_path
@@ -293,9 +296,21 @@ def identity(channel, token):
     return str(data[key])
 
 
-def batch(channel, token, cursor):
+def business_connection(token, connection_id, owner=None):
+    data = request("Telegram", token, "getBusinessConnection", {"business_connection_id": connection_id})
+    user = (data.get("user") or {}).get("id")
+    if (data.get("id") != connection_id or data.get("is_enabled") is not True
+            or type(user) is not int or user <= 0 or (owner and str(user) != owner)):
+        raise Failure("Подключение Telegram Business недоступно", revoked=True, rejected=True)
+    return str(user), (data.get("rights") or {}).get("can_reply") is True
+
+
+def batch(channel, token, cursor, business_id=None):
     if channel == "Telegram":
         params = dict(limit=50, timeout=0, allowed_updates=["message", "edited_message"])
+        if business_id:
+            params["allowed_updates"] = ["business_connection", "business_message",
+                                         "edited_business_message", "deleted_business_messages"]
         if cursor:
             params["offset"] = int(cursor)
         events = request(channel, token, "getUpdates", params)
@@ -314,16 +329,23 @@ def batch(channel, token, cursor):
     return data["updates"], str(data["marker"])
 
 
-def event(channel, update):
+def event(channel, update, business_id=None, business_user=None):
     source = filename = mime = ""
     size = 0
     if channel == "Telegram":
-        msg = update.get("edited_message") or update.get("message")
+        if business_id:
+            msg = update.get("edited_business_message") or update.get("business_message")
+            if not msg or msg.get("business_connection_id") != business_id or msg.get("sender_business_bot"):
+                return
+        else:
+            msg = update.get("edited_message") or update.get("message")
+            if msg and (msg.get("business_connection_id") or msg.get("sender_business_bot")):
+                return
         if not msg or msg["chat"]["type"] != "private":
             return
         peer = msg["chat"]["id"]
         sender = msg["from"]["id"]
-        if sender != peer:
+        if sender != peer and (not business_user or str(sender) != business_user):
             return
         title = msg["chat"].get("first_name") or str(peer)
         mid, stamp = str(msg["message_id"]), msg["date"]
@@ -379,9 +401,11 @@ def check_receipt(item, file, size_key, name_key):
         raise Failure("Не подтверждено вложение")
 
 
-def transmit(channel, token, peer, body, reply, file=None):
+def transmit(channel, token, peer, body, reply, file=None, business_id=None):
     params = dict(chat_id=int(peer), text=body)
     if channel == "Telegram":
+        if business_id:
+            params["business_connection_id"] = business_id
         if reply:
             params["reply_parameters"] = telegram.ReplyParameters(message_id=int(reply))
         if file:
@@ -393,7 +417,8 @@ def transmit(channel, token, peer, body, reply, file=None):
             data = request(channel, token, "sendDocument", params)
         else:
             data = request(channel, token, "sendMessage", params)
-        if (data["chat"]["id"] != int(peer) or data["chat"].get("type") != "private"
+        if (data.get("business_connection_id") != business_id
+                or data["chat"]["id"] != int(peer) or data["chat"].get("type") != "private"
                 or type(data["message_id"]) is not int or data["message_id"] <= 0):
             raise Failure("Не подтверждён адресат")
         if file:

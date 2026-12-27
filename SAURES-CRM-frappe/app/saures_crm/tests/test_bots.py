@@ -11,6 +11,45 @@ from saures_crm import bots, messenger
 
 
 class BotTests(TestCase):
+    def test_business_connection_and_rights(self):
+        response = dict(id="connection", user=dict(id=42, first_name="Owner", is_bot=False),
+                        user_chat_id=42, date=1700000000, is_enabled=True, rights={"can_reply": True})
+        with patch.object(bots, "exchange", return_value={"ok": True, "result": response}) as transport:
+            self.assertEqual(bots.business_connection("synthetic", "connection"), ("42", True))
+            self.assertEqual(transport.call_args.args[2:], ("getBusinessConnection",
+                             {"business_connection_id": "connection"}))
+            with self.assertRaises(bots.Failure):
+                bots.business_connection("synthetic", "connection", "43")
+            with self.assertRaises(bots.Failure):
+                bots.business_connection("synthetic", "other")
+            response["rights"] = {}
+            self.assertEqual(bots.business_connection("synthetic", "connection"), ("42", False))
+            response["is_enabled"] = False
+            with self.assertRaises(bots.Failure) as failure:
+                bots.business_connection("synthetic", "connection")
+            self.assertTrue(failure.exception.revoked)
+
+    def test_business_scope(self):
+        msg = dict(business_connection_id="connection", message_id=3, date=1700000000, text="Hello",
+                   chat={"id": 7, "type": "private"}, **{"from": {"id": 7}})
+        self.assertIsNone(bots.event("Telegram", {"business_message": msg}))
+        self.assertIsNone(bots.event("Telegram", {"message": msg}))
+        self.assertIsNone(bots.event("Telegram", {"message": msg}, "connection", "42"))
+        self.assertIsNone(bots.event("Telegram", {"business_message": msg}, "other", "42"))
+        self.assertEqual(bots.event("Telegram", {"business_message": msg}, "connection", "42")["peer"], "7")
+        msg["sender_business_bot"] = {"id": 77}
+        self.assertIsNone(bots.event("Telegram", {"business_message": msg}, "connection", "42"))
+
+    def test_business_receipt(self):
+        result = dict(message_id=7, chat={"id": 42, "type": "private"}, date=1700000000,
+                      business_connection_id="connection")
+        with patch.object(bots, "exchange", return_value={"ok": True, "result": result}) as transport:
+            self.assertEqual(bots.transmit("Telegram", "synthetic", "42", "hello", "", business_id="connection"), "7")
+            self.assertEqual(transport.call_args.args[-1]["business_connection_id"], "connection")
+            with self.assertRaises(bots.Failure) as error:
+                bots.transmit("Telegram", "synthetic", "42", "hello", "", business_id="other")
+            self.assertFalse(error.exception.rejected)
+
     def test_limits(self):
         with patch.object(bots, "exchange", return_value={
                 "ok": False, "error_code": 429, "parameters": {"retry_after": 42}}):
@@ -149,6 +188,28 @@ class ScheduledBotTests(TestCase):
         self.assertEqual(self.account.cursor, "11")
         self.assertEqual(self.framework.db.rollback.call_count, 2)
         self.batch.assert_called_once()
+
+    def test_rotated_account_ignores_old_poll_failure(self):
+        rotated = frappe._dict(self.account, modified=self.now)
+        with patch.object(messenger, "_account", side_effect=[self.account, rotated]), \
+                patch.object(messenger, "_sync", side_effect=RuntimeError):
+            messenger._poll("a")
+        self.framework.db.rollback.assert_called_once()
+        messenger._store.assert_not_called()
+
+    def test_lost_dialog_access_cancels_only_own_reservation(self):
+        doc = frappe._dict(name="op")
+        self.framework.new_doc.return_value = doc
+        self.framework.get_doc.return_value = doc
+        self.framework.db.get_value.return_value = None
+        self.framework.session.user = "employee"
+        with patch.object(messenger, "_dialog", return_value=(self.account, frappe._dict(cp=None))), \
+                patch.object(messenger, "_message", side_effect=frappe.PermissionError), \
+                patch.object(messenger.api, "parse", return_value="operation"), \
+                patch.object(bots, "transmit") as transmit:
+            result = messenger.send("dialog", "synthetic", "operation")
+            self.assertEqual(result["status"], "Отменено")
+            transmit.assert_not_called()
 
     def test_excessive_delay_fails_closed(self):
         self.batch.side_effect = bots.Failure("Ограничение", retry=10**30)

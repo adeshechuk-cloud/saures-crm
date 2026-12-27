@@ -10,7 +10,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
   };
   const attachmentLabels={document:'Документ',photo:'Фото',image:'Изображение',audio:'Аудио',
     video:'Видео',voice:'Голосовое сообщение',file:'Файл'};
-  const channels=[['','Все каналы'],['Telegram','Telegram'],['MAX','MAX']];
+  const channels=[['','Все каналы'],['Telegram','Telegram'],['Telegram Business','Telegram Business'],['MAX','MAX']];
   const panel=title=>append(el('section',undefined,'sc-panel sc-stack'),el('h2',title));
 
   function attachmentInfo(row){
@@ -190,7 +190,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     if(row.attachment){
       const metadata=el('small',attachmentInfo(row));
       item.append(metadata);
-      if(row.available===1)item.append(attachmentControls(row,metadata));
+      if(row.available===1&&row.status!=='Удалено в Telegram')item.append(attachmentControls(row,metadata));
     }
     return item;
   }
@@ -434,7 +434,8 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         });
         actions.append(review);
       }
-      if(accountOf(dialog)?.enabled&&accountOf(dialog)?.verified&&row.external_id)actions.append(button('Ответить',()=>{
+      const active=accountOf(dialog);
+      if(active?.enabled&&active.verified&&active.business_reply!==false&&row.external_id&&row.status!=='Удалено в Telegram')actions.append(button('Ответить',()=>{
         if(body.readOnly)return;
         replyTo=row.name;
         operation='';
@@ -509,7 +510,10 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       offset=0;
       messages.replaceChildren();
       await load();
-      composer.hidden=!(active?.enabled&&active.verified);
+      composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false);
+      unavailable.textContent=active?.business_reply===false&&active.enabled
+        ?'Telegram Business не разрешает этому боту отвечать.'
+        :'Отправка недоступна. Проверьте состояние аккаунта.';
       unavailable.hidden=!composer.hidden;
       if(!offset)messages.append(el('p','История пока пуста.'));
       else messages.scrollTop=messages.scrollHeight;

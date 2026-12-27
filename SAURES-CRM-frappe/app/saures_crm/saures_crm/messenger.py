@@ -26,6 +26,8 @@ FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply"
           "task", "edited", "attachment", "filename", "size", "mime", "sha", "available")
 UNKNOWN = "Результат неизвестен"
 PENDING = "Отправляется"
+BUSINESS = "Telegram Business"
+DELETED = "Удалено в Telegram"
 REVIEWED = {"found": "Сверено вручную: найдено в переписке",
             "absent": "Сверено вручную: не найдено в переписке"}
 SYNC_QUEUE = "saures_messenger"
@@ -90,6 +92,10 @@ def _message(name):
 def _public(doc):
     data = {key: doc.get(key) for key in PUBLIC}
     data.update(configured=bool(doc.token), admin=frappe.session.user == "Administrator")
+    if doc.business_id:
+        data.update(channel=BUSINESS, business_reply=bool(doc.business_reply and doc.verified))
+        if data["admin"]:
+            data["business_id"] = doc.business_id
     return data
 
 
@@ -102,18 +108,22 @@ def accounts():
 
 
 @post
-def save(title, channel, employee, token="", name=""):
+def save(title, channel, employee, token="", name="", business_id=""):
     _admin()
     _staff(employee)
-    if channel not in bots.HOSTS:
+    if channel == BUSINESS:
+        if not isinstance(business_id, str) or not re.fullmatch(r"[a-zA-Z0-9_:.\-]{1,140}", business_id):
+            raise frappe.ValidationError("Укажите идентификатор подключения Telegram Business")
+        channel = "Telegram"
+    elif business_id or channel not in bots.HOSTS:
         raise frappe.ValidationError("Выберите канал")
     doc = _account(name, True) if name else frappe.new_doc(ACCOUNT)
-    if name and (doc.channel != channel or doc.employee != employee):
+    if name and (doc.channel != channel or doc.employee != employee or (doc.business_id or "") != business_id):
         raise frappe.ValidationError("Канал и сотрудник закреплены за подключением")
-    doc.update(dict(title=_text(title, 100), channel=channel, employee=employee))
+    doc.update(dict(title=_text(title, 100), channel=channel, employee=employee, business_id=business_id))
     if token:
         bots.validate_token(channel, token)
-        doc.update(dict(token="********", verified=0, enabled=0, checked=None, error=None))
+        doc.update(dict(token="********", verified=0, enabled=0, checked=None, error=None, business_reply=0))
     _store(doc)
     if token:
         set_encrypted_password(ACCOUNT, doc.name, token, "token")
@@ -124,6 +134,7 @@ def _failure(doc, exc):
     doc.error = str(exc)
     if exc.revoked:
         doc.verified = doc.enabled = 0
+        doc.business_reply = 0
     if exc.retry:
         try:
             doc.retry_at = now_datetime() + timedelta(seconds=max(1, exc.retry))
@@ -154,6 +165,8 @@ def check(name):
             raise bots.Failure("Токен другого бота", revoked=True)
         if frappe.db.exists(ACCOUNT, {"channel": doc.channel, "external_id": identity, "name": ["!=", name]}):
             raise bots.Failure("Бот уже зарегистрирован", revoked=True)
+        if doc.business_id:
+            doc.business_user, doc.business_reply = bots.business_connection(token, doc.business_id, doc.business_user)
     except bots.Failure as exc:
         doc.verified = doc.enabled = 0
         return _failure(doc, exc)
@@ -181,7 +194,7 @@ def toggle(name, enabled):
 def forget(name):
     _admin()
     doc = _account(name, True)
-    doc.update(dict(enabled=0, verified=0, token=None, checked=None))
+    doc.update(dict(enabled=0, verified=0, token=None, checked=None, business_reply=0))
     _store(doc)
     remove_encrypted_password(ACCOUNT, name, "token")
 
@@ -194,6 +207,7 @@ def _apply(account, event):
     if not event or event["sender"] == account.external_id:
         return
     peer = event.pop("peer")
+    outgoing = account.business_id and event["sender"] == account.business_user
     title = event.pop("title")
     filters = dict(account=account.name, peer=peer)
     # The account lock can follow an earlier consistent read under REPEATABLE READ.
@@ -210,13 +224,16 @@ def _apply(account, event):
     existing = frappe.db.get_value(MESSAGE, {"event_key": key}, "name", for_update=True)
     if existing:
         doc = frappe.get_doc(MESSAGE, existing, for_update=True)
-        if doc.direction != "in" or not event["edited"] or event["edited"] <= (doc.edited or doc.stamp):
+        if (doc.status == DELETED or doc.direction != ("out" if outgoing else "in")
+                or not event["edited"] or event["edited"] <= (doc.edited or doc.stamp)):
             return
     else:
         doc = frappe.new_doc(MESSAGE)
         doc.update(dict(account=account.name, dialog=dialog.name, event_key=key,
-                        direction="in", status="Получено"))
-        dialog.unread = (dialog.unread or 0) + 1
+                        direction="out" if outgoing else "in",
+                        status="Из переписки Telegram Business" if outgoing else "Получено"))
+        if not outgoing:
+            dialog.unread = (dialog.unread or 0) + 1
     event["body"] = escape(event["body"], quote=False)
     if doc.blob:
         # An edit must never silently replace the verified copy.
@@ -237,17 +254,66 @@ def sync(name):
     return _sync(_account(name, True))
 
 
+def _business_access(account, token):
+    if bots.identity("Telegram", token) != account.external_id or not account.business_user:
+        raise bots.Failure("Бот Telegram Business изменился", revoked=True, rejected=True)
+    _, allowed = bots.business_connection(token, account.business_id, account.business_user)
+    account.business_reply = allowed
+    return allowed
+
+
+def _business_event(account, update):
+    connection = update.get("business_connection")
+    if connection and connection.get("id") == account.business_id:
+        if (connection.get("is_enabled") is not True
+                or str(connection["user"]["id"]) != account.business_user):
+            account.cursor = str(update["update_id"] + 1)
+            return _failure(account, bots.Failure("Подключение Telegram Business отозвано", revoked=True))
+        account.business_reply = account.business_reply and (connection.get("rights") or {}).get("can_reply") is True
+        return
+    deleted = update.get("deleted_business_messages")
+    if deleted and deleted.get("business_connection_id") == account.business_id:
+        chat = deleted["chat"]
+        if chat.get("type") == "private":
+            dialog = frappe.db.get_value(DIALOG, {"account": account.name, "peer": str(chat["id"])}, "name")
+            if not dialog:
+                return
+            for mid in deleted["message_ids"]:
+                name = frappe.db.get_value(MESSAGE, {"event_key": _key(dialog, str(mid))}, "name")
+                if name:
+                    doc = frappe.get_doc(MESSAGE, name, for_update=True)
+                    doc.status = DELETED
+                    _store(doc)
+        return
+    event = bots.event("Telegram", update, account.business_id, account.business_user)
+    if event:
+        _apply(account, event)
+
+
 def _sync(account):
     token = _ready(account)
+    version = account.modified
     try:
-        updates, cursor = bots.batch(account.channel, token, account.cursor)
-        events = [bots.event(account.channel, event) for event in updates]
-    except bots.Failure as exc:
-        return _failure(account, exc)
-    except (KeyError, TypeError, ValueError, OverflowError, OSError):
-        return _failure(account, bots.Failure("Неверный формат обновления"))
-    for event in events:
-        _apply(account, event)
+        if account.business_id:
+            _business_access(account, token)
+            updates, cursor = bots.batch(account.channel, token, account.cursor, account.business_id)
+            for update in updates:
+                revoked = _business_event(account, update)
+                if revoked:
+                    return revoked
+        else:
+            updates, cursor = bots.batch(account.channel, token, account.cursor)
+            events = [bots.event(account.channel, event) for event in updates]
+    except (bots.Failure, KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
+        if account.business_id:
+            frappe.db.rollback()
+            account = _account(account.name, True)
+            if account.modified != version:
+                return _public(account)
+        return _failure(account, exc if isinstance(exc, bots.Failure) else bots.Failure("Неверный формат обновления"))
+    if not account.business_id:
+        for event in events:
+            _apply(account, event)
     account.cursor, account.synced, account.error = cursor, now_datetime(), None
     account.sync_failures = 0
     account.retry_at = None
@@ -267,13 +333,14 @@ def _poll(name):
     account = _account(name, True)
     if not account.enabled or not account.verified or (account.retry_at and account.retry_at > now_datetime()):
         return
+    version = account.modified
     try:
         result = _sync(account)
     except Exception:
         # Roll back the entire batch, including any partial message writes, before recording the error.
         frappe.db.rollback()
         account = _account(name, True)
-        if not account.enabled or not account.verified:
+        if account.modified != version or not account.enabled or not account.verified:
             return
         result = _failure(account, bots.Failure("Ошибка синхронизации"))
     if result["error"] and account.enabled:
@@ -470,7 +537,7 @@ def reconcile(name, decision):
 
 def _attachment(name, preview_page=None):
     account, _, doc = _message(name)
-    if not _visible(doc):
+    if not _visible(doc) or doc.status == DELETED:
         raise frappe.PermissionError
     if preview_page is not None and (doc.mime not in ("application/pdf", "video/mp4", "video/webm")
                                      or (doc.mime != "application/pdf" and preview_page != 1)):
@@ -478,7 +545,10 @@ def _attachment(name, preview_page=None):
     if not doc.blob:
         if not doc.available or not doc.source:
             raise frappe.ValidationError("Вложение недоступно")
-        file = messenger_files.fetch(doc, account.channel, _ready(account))
+        token = _ready(account)
+        if account.business_id:
+            _business_access(account, token)
+        file = messenger_files.fetch(doc, account.channel, token)
         messenger_files.save(doc, file)
         _store(doc)
     return doc
@@ -516,7 +586,7 @@ def send(name, body, operation, reply="", filename="", content=""):
     token = _ready(account)
     if reply:
         parent = frappe.get_doc(MESSAGE, reply)
-        if parent.dialog != name or not parent.external_id or not _visible(parent):
+        if parent.dialog != name or not parent.external_id or parent.status == DELETED or not _visible(parent):
             raise frappe.PermissionError
     if account.last_send and now_datetime() < account.last_send + timedelta(seconds=1):
         raise frappe.ValidationError("Подождите секунду")
@@ -537,7 +607,18 @@ def send(name, body, operation, reply="", filename="", content=""):
     # Durable reservation precedes the only provider call. A crash leaves a blocked operation.
     old_cp = dialog.cp
     frappe.db.commit()
-    account, dialog, doc = _message(doc.name)
+    try:
+        account, dialog, doc = _message(doc.name)
+    except frappe.PermissionError:
+        # Only the caller's own durable reservation may be cancelled after access is lost.
+        doc = frappe.get_doc(MESSAGE, doc.name, for_update=True)
+        if (doc.actor != frappe.session.user or doc.operation != operation or doc.dialog != name
+                or doc.direction != "out"):
+            raise
+        if doc.status == PENDING:
+            doc.status = "Отменено"
+            _store(doc)
+        return _result(doc)
     if doc.status != PENDING:
         return _result(doc)
     if (dialog.cp != old_cp or not account.enabled or not account.verified
@@ -547,12 +628,32 @@ def send(name, body, operation, reply="", filename="", content=""):
         return _result(doc)
     if reply:
         parent = frappe.get_doc(MESSAGE, reply, for_update=True)
-        if parent.dialog != name or not parent.external_id or not _visible(parent):
-            raise frappe.PermissionError
+        if parent.dialog != name or not parent.external_id or parent.status == DELETED or not _visible(parent):
+            doc.status = "Отменено"
+            _store(doc)
+            return _result(doc)
+    if account.business_id:
+        try:
+            if not _business_access(account, token):
+                raise bots.Failure("Нет права отвечать от имени Telegram Business", rejected=True)
+            if not frappe.db.get_value(ACCOUNT, account.name, "business_reply", for_update=True):
+                _store(account)
+            recent = frappe.db.get_value(MESSAGE, {
+                "dialog": name, "direction": "in", "status": "Получено",
+                "stamp": ["between", [now_datetime() - timedelta(hours=24), now_datetime()]]
+            }, "name", for_update=True)
+            if not recent:
+                raise bots.Failure("Нет входящего сообщения за последние 24 часа", rejected=True)
+        except bots.Failure as exc:
+            doc.status = "Ошибка отправки"
+            _failure(account, exc)
+            _store(doc)
+            return _result(doc)
     try:
         if file:
             file = (doc.filename, messenger_files.read(doc), doc.mime)
-        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file)
+        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file,
+                            business_id=account.business_id or None)
         doc.external_id = mid
         doc.event_key = _key(name, mid)
         doc.status = "Принято провайдером"

@@ -3254,7 +3254,7 @@ index 2ac8714..260b392 100644
 +          component: markRaw(TelephoneSettings),
 +          condition: () => user.value.name === 'Administrator',
          },
-+        ...['Telegram', 'MAX'].map(channel => ({
++        ...['Telegram', 'Telegram Business', 'MAX'].map(channel => ({
 +          label: channel,
 +          icon: Email2Icon,
 +          component: markRaw(() => h(MessengerSettings, { channel })),
@@ -3705,13 +3705,16 @@ diff --git a/src/components/Settings/MessengerSettings.vue b/src/components/Sett
 new file mode 100644
 --- /dev/null
 +++ b/src/components/Settings/MessengerSettings.vue
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,126 @@
 +<template>
 +  <div class="space-y-4 p-5 text-base text-ink-gray-8">
 +    <h2 class="text-2xl-semibold">{{ channel }} · Боты</h2>
 +    <p>Тестовый режим. Личные аккаунты не подключены. Используйте только синтетический токен.</p>
 +    <details>
 +      <summary>Инструкция владельцу</summary>
++      <p v-if="channel === 'Telegram Business'">Разрешите боту доступ к выбранным чатам в Telegram Business.
++        Укажите ID из события business_connection. Для ответа требуется право can_reply и входящее за последние 24 часа.
++        Используйте отдельного бота для этого подключения.</p>
 +      <p>Добавьте бота, выберите сотрудника и сохраните тестовый токен. Проверьте подключение,
 +        включите аккаунт и запустите синхронизацию локальных обновлений. При отключении история сохраняется.</p>
 +    </details>
@@ -3721,6 +3724,8 @@ new file mode 100644
 +      <form v-if="config" class="space-y-3" @submit.prevent="save">
 +        <FormControl v-model="config.title" required label="Название" maxlength="100" />
 +        <FormControl v-model="config.employee" required label="Сотрудник" :disabled="!!config.name" type="select" :options="staff" />
++        <FormControl v-if="channel === 'Telegram Business'" v-model="config.business_id" required
++          label="ID подключения Telegram Business" maxlength="140" :disabled="!!config.name" />
 +        <label class="grid gap-1">
 +          Токен бота
 +          <input name="token" class="rounded border border-outline-gray-2 bg-surface-base p-2"
@@ -3740,6 +3745,7 @@ new file mode 100644
 +          <p>Сотрудник · {{ staff.find(user => user.value === row.employee)?.label || row.employee }}</p>
 +          <p>Токен · {{ row.configured ? 'Сохранён' : 'Не задан' }} · {{ row.enabled ? 'Включён' : 'Отключён' }}</p>
 +          <p>Авторизация · {{ row.verified ? 'Проверена' : 'Не подтверждена' }}</p>
++          <p v-if="row.business_id && row.verified">Право ответа · {{ row.business_reply ? 'Есть' : 'Нет' }}</p>
 +          <p>Последняя попытка проверки · {{ row.checked || '—' }}</p>
 +          <p>Синхронизация · {{ row.enabled && row.verified ? 'Разрешена' : 'Остановлена' }}</p>
 +          <p v-if="row.retry_at">Срок ограничения запросов · до {{ row.retry_at }}</p>
@@ -3819,6 +3825,7 @@ new file mode 100644
 +  data.set('token', token.value)
 +  token.value = ''
 +  for (const field of ['name', 'employee', 'title']) data.set(field, config.value[field])
++  if (props.channel === 'Telegram Business') data.set('business_id', config.value.business_id)
 +  data.set('channel', props.channel)
 +  run('save', null, data)
 +}
