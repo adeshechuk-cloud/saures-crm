@@ -53,7 +53,7 @@ def get_sidepanel_sections(doctype: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_counterparty_choice(name: str, modified: str, fieldname: str, values: list):
+def save_counterparty_choice(name: str, modified: str, fieldname: str, values: list | str):
     # Desk cannot save a canonical counterparty through the generic document API.
     site_gate(True)
     doc = get_cp(name, write=True, lock=True)
