@@ -7,6 +7,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from datetime import datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
 import json
@@ -14,6 +15,7 @@ from pathlib import Path
 import runpy
 import subprocess
 from threading import Barrier
+from time import monotonic, sleep
 from uuid import uuid4
 
 from playwright.sync_api import sync_playwright
@@ -445,13 +447,161 @@ def atomicity():
     report((48,), "Ошибка второго контакта после начала применения. Счётчики и отсутствие записей первого клиента подтверждены")
 
 
+def rollback_snapshot(package):
+    return db("""
+from hashlib import sha256
+rows, receipts, history = {}, {}, {}
+for dt, name, _ in args["records"]:
+    row = frappe.get_doc(dt, name)
+    key = dt + "/" + str(name)
+    rows[key] = sha256(json.dumps(row.as_dict(), default=str, sort_keys=True).encode()).hexdigest()
+    if dt == "CRM Task":
+        assert not row.due_date
+    history[key] = [r.name for r in sql(
+        "SELECT name FROM tabVersion WHERE ref_doctype=%s AND docname=%s ORDER BY name", (dt, name))]
+    receipts[key] = [r.name for r in sql(
+        "SELECT name FROM `tabSaures Creation Receipt` WHERE target_doctype=%s AND target_name=%s ORDER BY name",
+        (dt, name))]
+print(json.dumps(dict(rows=rows, history=history, receipts=receipts)))
+""", package)
+
+
+def rollback_dashboard():
+    data = admin.call(API + "dashboard.get_dashboard", include_users=True,
+                      pipeline=pipeline(DEAL)["pipeline"], user="Administrator")
+    return {card["name"]: card["data"]["value"] for card in data["layout"] if card["type"] == "number_chart"}
+
+
+def rollback_fixture(suffix):
+    entry = client("-" + suffix + uuid4().hex[:8])
+    payload, preview = client_preview(entry)
+    assert preview["rows"][0]["action"] == "create"
+    result = admin.call(CLI + "apply_import", **payload)
+    assert len(result["created"]) == 1
+    package = result["created"][0]
+    assert len(package["records"]) == 7
+    return entry, payload, package
+
+
 def rollback_client():
-    before = snapshot()
-    result = admin.call(CLI + "rollback_import", source_id=tag)
-    assert not result["rolled_back"] and len(result["conflicts"]) == len(state["created"]["records"])
-    assert all(row["reason"] in ("retention", "modified") for row in result["conflicts"])
-    assert snapshot() == before
-    report((49,), "Безопасный отказ retention, все 7 записей сохранены. Компенсация не реализована", "PARTIAL")
+    method = CLI + "rollback_import"
+    if "version" not in state["created"]:
+        before = rollback_snapshot(state["created"])
+        result = admin.call(method, source_id=tag)
+        assert not result["rolled_back"] and any(r["reason"] == "legacy" for r in result["conflicts"])
+        assert rollback_snapshot(state["created"]) == before
+
+    for reason in ("changed", "linked"):
+        entry, _, package = rollback_fixture(reason)
+        rows = package["records"]
+        if reason == "changed":
+            task = next(name for dt, name, _ in rows if dt == TASK)
+            admin.put(TASK, task, title=entry["id"] + " изменена")
+        else:
+            cp = next(name for dt, name, _ in rows if dt == CP)
+            admin.call(C + "add_comment", counterparty=cp, content="DEMO-QA новая связь", request_id=str(uuid4()))
+        before = rollback_snapshot(package)
+        result = admin.call(method, source_id=entry["id"])
+        assert not result["rolled_back"] and any(r["reason"] == reason for r in result["conflicts"]), reason
+        assert rollback_snapshot(package) == before, reason
+        for dt, name, _ in rows:
+            assert admin.rows(dt, {"name": name}), reason
+
+    dashboard_before = rollback_dashboard()
+    entry, payload, package = rollback_fixture("undo")
+    rows = package["records"]
+    cp = next(name for dt, name, _ in rows if dt == CP)
+    before = rollback_snapshot(package)
+    for subject in (Client(), viewer, seller):
+        denied(subject, method, {"source_id": entry["id"]})
+    assert rollback_snapshot(package) == before
+    assert rollback_dashboard()["active_deals"] == dashboard_before["active_deals"] + 2
+    assert len(admin.call(C + "get_counterparty", name=cp)["deals"]) == 2
+    barrier = Barrier(2)
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda _: admin.req(method, {"source_id": entry["id"]}, sync=barrier)[1], range(2)))
+    assert all(r["rolled_back"] and not r["conflicts"] for r in results)
+    assert {r["replayed"] for r in results} == {True, False}
+    operation = results[0]["operation_id"]
+    assert operation and results[1]["operation_id"] == operation
+    after = rollback_snapshot(package)
+    assert before["rows"].keys() == after["rows"].keys()
+    for dt, name, _ in rows:
+        key = dt + "/" + str(name)
+        assert set(before["history"][key]) <= set(after["history"][key])
+        assert set(before["receipts"][key]) < set(after["receipts"][key])
+        if dt != TASK:
+            assert before["rows"][key] == after["rows"][key], dt
+        assert not admin.rows(dt, {"name": name}), dt
+        if dt == TASK:
+            assert admin.get(dt, name)["status"] == "Canceled"
+            admin.req(resource(dt, name), {"title": "DEMO-QA изменена"}, "PUT", DENIED)
+        elif dt == DEAL:
+            admin.req(resource(dt, name), {PROJECT: "DEMO-QA изменена"}, "PUT", DENIED)
+    assert admin.get(RECEIPT, operation)["target_name"] == cp
+    denied(admin, C + "get_counterparty", {"name": cp})
+    denied(admin, C + "create_task", {"counterparty": cp, "title": "DEMO-QA", "request_id": str(uuid4())})
+    dashboard_after = rollback_dashboard()
+    for card in ("active_deals", "active_amount", "today_tasks", "overdue_tasks"):
+        assert dashboard_before[card] == dashboard_after[card], card
+    count = diagnostics()
+    repeat = admin.call(method, source_id=entry["id"])
+    assert repeat["replayed"] and repeat["operation_id"] == operation
+    new_payload, preview = client_preview(entry)
+    assert preview["rows"][0]["action"] == "rolled_back"
+    assert not admin.call(CLI + "apply_import", **new_payload)["created"]
+    denied(admin, CLI + "apply_import", payload)
+    assert diagnostics() == count and rollback_snapshot(package) == after
+    save("rollback49", {"source": entry["id"], "operation": operation, "records": rows})
+    report((49,), "7 записей сохранены, 2 задачи Canceled. Списки и Dashboard очищены. Гонка, повтор, запрет записи, права, изменения и внешние связи проверены")
+
+
+def automatic_reminders():
+    """Wait for the local service. Never invoke the worker or enqueue a job here."""
+    now = datetime.fromisoformat(db("""
+from frappe.utils import now_datetime
+assert frappe.conf.mute_emails == frappe.conf.pause_scheduler == frappe.conf.disable_scheduler == 1
+assert not frappe.db.get_single_value("System Settings", "enable_scheduler")
+assert frappe.db.count("Email Account") == frappe.db.count("Email Queue") == 0
+print(json.dumps(str(now_datetime())))
+"""))
+    staff = next(user["email"] for user in accounts if user["role"] == "Sales User")
+    names = {}
+    for label, offset in (("soon", 15), ("late", -5)):
+        task = dict(doctype=TASK, title="DEMO-QA " + uuid4().hex[:8], status="Todo", priority="Medium",
+                    assigned_to=staff, due_date=str(now + timedelta(minutes=offset)), all_day=0,
+                    custom_saures_request_id=str(uuid4()), custom_saures_reminder_minutes=30)
+        names[label] = seller.call("/api/method/frappe.client.insert", doc=task)["name"]
+
+    def notifications():
+        return db("""
+assert frappe.db.count("Email Queue") == frappe.db.count("Email Account") == 0
+rows = sql("SELECT notification_type_doc, to_user, message FROM `tabCRM Notification` "
+           "WHERE type='Reminder' AND notification_type_doctype='CRM Task' "
+           "AND notification_type_doc IN (%s,%s) ORDER BY name", (args["soon"], args["late"]))
+tasks = {}
+for key, name in args.items():
+    task = frappe.get_doc("CRM Task", name)
+    tasks[key] = [str(task.due_date), str(task.reminded_for), str(task.custom_saures_overdue_for)]
+print(json.dumps([rows,tasks]))
+""", names)
+
+    deadline = monotonic() + 105
+    while True:
+        notices, tasks = notifications()
+        if len(notices) >= 2:
+            break
+        assert monotonic() < deadline, "Сервис не доставил два уведомления"
+        sleep(4)
+    assert len(notices) == 2
+    for kind, label, marker in (("soon", "Предстоит", 1), ("late", "Просрочена", 2)):
+        assert tasks[kind][marker] == tasks[kind][0]
+        assert any(str(row["notification_type_doc"]) == str(names[kind]) and row["to_user"] == staff
+                   and label in row["message"] for row in notices)
+    sleep(40)
+    assert notifications() == [notices, tasks]
+    save("automatic_reminders", names)
+    report((12,), "Автоматически получены 2 внутренних напоминания. Повторный цикл без дублей, Email Account и Email Queue пусты")
 
 
 def restore_fixture():
@@ -725,12 +875,12 @@ def main():
                 (isolation, (51, 59)), (manual_product, (14, 15)), (initial_import, (16, 17, 18, 19, 27, 30, 31, 34, 36, 38)),
                 (other_formats, (28, 29)), (conflicts, (33, 35)), (verify_conflicts, (33, 35)), (rollback_product, (37,)), (fresh_rollback, (37,)), (check_rollback_replay, (37,)),
                 (restore_fixture, (32,)), (client_import, (39, 40, 41, 42, 43, 45, 47)),
-                (validation, (44, 46, 50)), (atomicity, (48,)), (rollback_client, (49,)), (product_lines, (21, 22, 23, 24, 25)),
+                (validation, (44, 46, 50)), (atomicity, (48,)), (product_lines, (21, 22, 23, 24, 25)),
                 (update_prices, (20, 26, 32, 37)), (convert_price, (26, 37)), (permissions, (55,)), (race, (56,)), (card, (57,)), (dashboard, (58,)),
-                (integration, (60,)), (confidentiality, (59,))):
+                (integration, (60,)), (confidentiality, (59,)), (rollback_client, (49,)), (automatic_reminders, (12,))):
             if args.only and fn.__name__ not in args.only:
                 continue
-            if not args.only and fn in (convert_price, restore_fixture, fresh_rollback, check_rollback_replay, verify_conflicts):
+            if not args.only and fn in (convert_price, restore_fixture, fresh_rollback, check_rollback_replay, verify_conflicts, automatic_reminders):
                 continue
             run(numbers, fn)
     if state.get("records") and (not args.only or "integration" in args.only):
