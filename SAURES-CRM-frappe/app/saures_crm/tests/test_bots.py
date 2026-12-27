@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from importlib.util import find_spec
 from unittest import SkipTest, TestCase
 from unittest.mock import patch
@@ -5,7 +6,8 @@ from unittest.mock import patch
 if not find_spec("frappe"):
     raise SkipTest("Run in the Frappe image")
 
-from saures_crm import bots
+import frappe
+from saures_crm import bots, messenger
 
 
 class BotTests(TestCase):
@@ -48,3 +50,109 @@ class BotTests(TestCase):
         with patch.object(bots, "exchange", return_value={"success": False, "code": "error"}):
             with self.assertRaises(bots.Failure):
                 bots.identity("MAX", "synthetic")
+
+
+class ScheduledBotTests(TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 27, 10)
+        self.account = frappe._dict(channel="Telegram", name="a", enabled=1, verified=1, token="masked",
+                                    cursor="10", retry_at=None, sync_failures=0)
+        self.framework = self.enterContext(patch.object(messenger, "frappe"))
+        self.framework.conf = {"saures_messenger_scheduler": 1}
+        self.enterContext(patch.object(messenger, "now_datetime", return_value=self.now))
+        self.enterContext(patch.object(messenger, "_store"))
+        self.enterContext(patch.object(messenger, "_ready", return_value="synthetic"))
+        self.enterContext(patch.object(messenger, "_account", return_value=self.account))
+        self.batch = self.enterContext(patch.object(bots, "batch", return_value=([], "11")))
+
+    def test_gate(self):
+        with patch.object(messenger, "_admin", side_effect=frappe.PermissionError):
+            with self.assertRaises(frappe.PermissionError):
+                messenger.tick()
+        with patch.object(messenger, "_admin"):
+            for key, value in (("disable_scheduler", 1), ("pause_scheduler", 1),
+                               ("saures_messenger_scheduler", 0)):
+                self.framework.conf[key] = value
+                messenger.tick()
+                self.framework.conf[key] = 1 - value
+        self.framework.get_all.assert_not_called()
+        self.batch.assert_not_called()
+
+    def test_retry_limit_and_provider_delay(self):
+        self.batch.side_effect = bots.Failure("Ограничение", retry=3600)
+        for attempt in range(1, 4):
+            messenger._poll("a")
+            self.assertEqual(self.account.sync_failures, attempt)
+            self.assertEqual(self.account.retry_at, self.now + timedelta(hours=1))
+            messenger._poll("a")
+            self.assertEqual(self.batch.call_count, attempt)
+            self.account.retry_at = self.now
+        self.assertFalse(self.account.enabled)
+        self.assertFalse(self.account.verified)
+        self.assertEqual(self.account.cursor, "10")
+
+    def test_batch_failure_rolls_back_and_next_account_runs(self):
+        other = frappe._dict(self.account, name="b", channel="MAX")
+        self.framework.get_all.side_effect = [[], ["a", "b"]]
+        self.batch.side_effect = [([{}], "11"), ([], "22")]
+        with patch.object(messenger, "_admin"), patch.object(messenger, "_account",
+                side_effect=[self.account, self.account, other]), \
+                patch.object(bots, "event"), patch.object(messenger, "_apply", side_effect=RuntimeError("secret")):
+            messenger.tick()
+        self.framework.db.rollback.assert_called_once()
+        self.assertEqual(self.account.cursor, "10")
+        self.assertNotIn("secret", self.account.error)
+        self.assertEqual(other.cursor, "22")
+
+    def test_inaccessible_rows_rotate_without_changing_state(self):
+        self.framework.get_all.side_effect = [["pending"], ["disabled", "a"]]
+        with patch.object(messenger, "_admin"), \
+                patch.object(messenger, "_message", side_effect=frappe.PermissionError), \
+                patch.object(messenger, "_account", side_effect=[frappe.PermissionError, self.account]):
+            messenger.tick()
+        self.assertEqual([call.args for call in self.framework.db.set_value.call_args_list], [
+            (messenger.MESSAGE, "pending", "modified", self.now),
+            (messenger.ACCOUNT, "disabled", "modified", self.now)])
+        self.assertEqual(self.account.cursor, "11")
+        self.assertEqual(self.framework.db.rollback.call_count, 2)
+        self.batch.assert_called_once()
+
+    def test_excessive_delay_fails_closed(self):
+        self.batch.side_effect = bots.Failure("Ограничение", retry=10**30)
+        messenger._poll("a")
+        self.assertFalse(self.account.enabled)
+        self.assertGreater(self.account.retry_at, self.now)
+
+    def test_recovery_between_reservation_and_network(self):
+        dialog = frappe._dict(cp=None)
+        doc = frappe._dict(name="op")
+        self.framework.new_doc.return_value = doc
+        self.framework.db.get_value.return_value = None
+        self.framework.session.user = "Administrator"
+        self.framework.db.commit.side_effect = lambda: doc.update(status=messenger.UNKNOWN)
+        with patch.object(messenger, "_dialog", return_value=(self.account, dialog)), \
+                patch.object(messenger, "_message", return_value=(self.account, dialog, doc)), \
+                patch.object(messenger.api, "parse", return_value="operation"), \
+                patch.object(bots, "transmit") as transmit:
+            result = messenger.send("dialog", "synthetic", "operation")
+            self.assertEqual(result["status"], messenger.UNKNOWN)
+            transmit.assert_not_called()
+
+    def test_recovery_never_transmits(self):
+        doc = frappe._dict(direction="out", status=messenger.PENDING)
+        with patch.object(messenger, "_message", return_value=(self.account, None, doc)), \
+                patch.object(bots, "transmit") as transmit:
+            messenger._recover("op")
+            self.assertEqual(doc.status, messenger.UNKNOWN)
+            doc.status = "Принято провайдером"
+            messenger._recover("op")
+            self.assertEqual(doc.status, "Принято провайдером")
+            transmit.assert_not_called()
+
+    def test_synthetic_site_blocks_https(self):
+        with patch.object(bots, "frappe") as framework, patch.object(bots, "_https") as https:
+            framework.local.site = "saures-test.localhost"
+            framework.conf = {"saures_messenger_network": 1}
+            with self.assertRaises(bots.Failure):
+                bots.exchange("MAX", "synthetic", "/updates", {})
+            https.assert_not_called()

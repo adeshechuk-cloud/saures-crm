@@ -148,7 +148,9 @@ for dt, module in (("CRM Call Log", "telephony"), ("Saures Telephony Settings", 
     has_permission[dt] = f"saures_crm.{module}.permission"
     permission_query_conditions[dt] = f"saures_crm.{module}.query"
 
-scheduler_events["cron"]["*/5 * * * *"].extend(["saures_crm.telephony.tick", "saures_crm.speech.tick"])
+scheduler_events["cron"]["*/5 * * * *"].extend([
+    "saures_crm.telephony.tick", "saures_crm.speech.tick", "saures_crm.messenger.tick"
+])
 
 doc_events["DocShare"]["before_validate"].append("saures_crm.messenger.guard")
 for dt in ("Saures Messenger Account", "Saures Messenger Dialog", "Saures Messenger Message"):

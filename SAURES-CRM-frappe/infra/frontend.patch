@@ -3274,9 +3274,9 @@ index 0000000..8765737
 +    <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
 +    <p v-if="busy" role="status">Выполняется операция…</p>
 +    <template v-if="config">
-+      <p>{{ states[west ? config.west_status : config.speech_status] }}</p>
-+      <p v-if="west && config.west_checked">Проверка подключения · {{ config.west_checked }}</p>
-+      <p v-if="!west && config.speech_checked">Проверка конфигурации · {{ config.speech_checked }}</p>
++      <p>{{ !west && verified && enabled ? 'Конфигурация проверена · включено' : states[west ? config.west_status : config.speech_status] }}</p>
++      <p v-if="west && config.west_checked">Последняя попытка проверки · {{ config.west_checked }}</p>
++      <p v-if="!west && config.speech_checked">Последняя проверка конфигурации · {{ config.speech_checked }}</p>
 +      <p v-if="!config.network">Локальный контур · внешние запросы отключены.</p>
 +      <fieldset :disabled="busy" class="space-y-4">
 +        <form @submit.prevent="save" class="space-y-4">
@@ -3346,7 +3346,7 @@ index 0000000..8765737
 +            @click="run('save', { data: { [west ? 'west_enabled' : 'speech_enabled']: !enabled } })" />
 +        </div>
 +        <section v-if="west" class="space-y-3 border-t border-outline-gray-2 pt-3">
-+          <p>Последняя синхронизация · {{ config.last_sync || 'Ещё не выполнялась' }}</p>
++          <p>Последняя успешная синхронизация · {{ config.last_sync || 'Ещё не выполнялась' }}</p>
 +          <p v-if="config.cursor">Контрольная точка · {{ config.cursor }}</p>
 +          <p v-if="config.error" class="text-ink-red-5">{{ config.error }}</p>
 +          <p v-if="config.history">Период · {{ config.history }}</p>
@@ -3705,7 +3705,7 @@ diff --git a/src/components/Settings/MessengerSettings.vue b/src/components/Sett
 new file mode 100644
 --- /dev/null
 +++ b/src/components/Settings/MessengerSettings.vue
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,119 @@
 +<template>
 +  <div class="space-y-4 p-5 text-base text-ink-gray-8">
 +    <h2 class="text-2xl-semibold">{{ channel }} · Боты</h2>
@@ -3740,12 +3740,14 @@ new file mode 100644
 +          <p>Сотрудник · {{ staff.find(user => user.value === row.employee)?.label || row.employee }}</p>
 +          <p>Токен · {{ row.configured ? 'Сохранён' : 'Не задан' }} · {{ row.enabled ? 'Включён' : 'Отключён' }}</p>
 +          <p>Авторизация · {{ row.verified ? 'Проверена' : 'Не подтверждена' }}</p>
-+          <p>Проверка · {{ row.checked || '—' }}</p>
-+          <p>Синхронизация · {{ row.enabled && row.verified ? 'Доступна' : 'Остановлена' }}</p>
++          <p>Последняя попытка проверки · {{ row.checked || '—' }}</p>
++          <p>Синхронизация · {{ row.enabled && row.verified ? 'Разрешена' : 'Остановлена' }}</p>
++          <p v-if="row.retry_at">Срок ограничения запросов · до {{ row.retry_at }}</p>
++          <p v-if="row.sync_failures">Ошибки текущего цикла синхронизации · {{ row.sync_failures }}</p>
 +          <p>Последняя успешная синхронизация · {{ row.synced || '—' }}</p>
 +          <details>
-+            <summary>Журнал ошибок</summary>
-+            <p>{{ row.error || 'Ошибок нет' }}</p>
++            <summary>Последняя ошибка аккаунта</summary>
++            <p>{{ row.error || 'Нет текущей ошибки' }}</p>
 +          </details>
 +          <div class="flex flex-wrap gap-2">
 +            <Button label="Изменить" @click="edit(row)" />

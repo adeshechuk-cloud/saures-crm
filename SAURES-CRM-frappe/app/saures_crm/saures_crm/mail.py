@@ -14,6 +14,7 @@ import frappe
 from frappe.utils import now_datetime, validate_email_address
 
 from . import mail_accounts, mail_transport
+from .fields import _lock_name
 from .counterparty.api import CP, internal_write, site_gate
 from .counterparty.archive import ensure_active
 from .counterparty.install import LINK
@@ -495,6 +496,17 @@ def transmit(queue, box):
 
 def process_queue():
     mail_accounts._admin()
+    # Keep the recovery scan and SMTP claims exclusive across commits.
+    lock = _lock_name(QUEUE)
+    if frappe.db.sql("SELECT GET_LOCK(%s, 0)", (lock,))[0][0] != 1:
+        return 0
+    try:
+        return _process_queue()
+    finally:
+        frappe.db.sql("SELECT RELEASE_LOCK(%s)", (lock,))
+
+
+def _process_queue():
     for id in frappe.get_all(COMM, filters={"saures_phase": "Sending"}, pluck="name", limit=BATCH):
         name = frappe.db.get_value(QUEUE, {"communication": id}, "name")
         if name:
@@ -558,10 +570,15 @@ def sync(account):
 def background_tick():
     """One bounded pass. Keep native scheduler and mail delivery muted on the local site."""
     mail_accounts._admin()
-    if frappe.conf.get("mute_emails") or frappe.conf.get("disable_scheduler"):
+    if (frappe.conf.get("mute_emails") or frappe.conf.get("disable_scheduler")
+            or frappe.conf.get("pause_scheduler")):
         return
     process_queue()
     for box in mail_accounts.list_accounts():
         if box["sync"] and box["enabled"] and box["verified"]:
-            sync(box["name"])
-            frappe.db.commit()
+            try:
+                sync(box["name"])
+                frappe.db.commit()
+            except Exception:
+                frappe.db.rollback()
+                frappe.logger("saures_mail").warning("Scheduled mailbox sync failed")
