@@ -2,7 +2,7 @@ ARG CRM_BASE
 FROM ${CRM_BASE} AS ui
 USER frappe
 WORKDIR /home/frappe/frappe-bench/apps/crm/frontend
-COPY frontend.patch /tmp/frontend.patch
+COPY --chown=frappe:0 frontend.patch /tmp/frontend.patch
 RUN git apply --check /tmp/frontend.patch && git apply /tmp/frontend.patch && yarn --offline build
 
 FROM ${CRM_BASE}

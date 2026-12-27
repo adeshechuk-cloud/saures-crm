@@ -1,5 +1,5 @@
 """Private bot conversations. The account lock serializes cursor and delivery changes."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 from hashlib import sha256
 from html import escape, unescape
 import json
@@ -20,7 +20,7 @@ DIALOG = "Saures Messenger Dialog"
 MESSAGE = "Saures Messenger Message"
 post = frappe.whitelist(methods=["POST"])
 PUBLIC = ("name", "title", "channel", "employee", "verified", "enabled", "checked", "synced",
-          "error", "external_id")
+          "error", "external_id", "retry_at", "sync_failures")
 FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply", "lead", "deal",
           "task", "edited", "attachment", "filename", "size", "mime", "sha", "available")
 UNKNOWN = "Результат неизвестен"
@@ -121,7 +121,11 @@ def _failure(doc, exc):
     if exc.revoked:
         doc.verified = doc.enabled = 0
     if exc.retry:
-        doc.retry_at = now_datetime() + timedelta(seconds=min(86400, max(1, exc.retry)))
+        try:
+            doc.retry_at = now_datetime() + timedelta(seconds=max(1, exc.retry))
+        except OverflowError:
+            doc.retry_at = datetime.max
+            doc.verified = doc.enabled = 0
     _store(doc)
     return _public(doc)
 
@@ -152,6 +156,7 @@ def check(name):
     doc.provider_key = _key(doc.channel, identity)
     doc.external_id = identity
     doc.verified = 1
+    doc.sync_failures = 0
     doc.error = None
     _store(doc)
     return _public(doc)
@@ -225,7 +230,10 @@ def _apply(account, event):
 
 @post
 def sync(name):
-    account = _account(name, True)
+    return _sync(_account(name, True))
+
+
+def _sync(account):
     token = _ready(account)
     try:
         updates, cursor = bots.batch(account.channel, token, account.cursor)
@@ -237,8 +245,66 @@ def sync(name):
     for event in events:
         _apply(account, event)
     account.cursor, account.synced, account.error = cursor, now_datetime(), None
+    account.sync_failures = 0
+    account.retry_at = None
     _store(account)
     return _public(account)
+
+
+def _recover(name):
+    # Same lock order as send(). A running sender either finishes first or observes UNKNOWN.
+    _, _, doc = _message(name)
+    if doc.direction == "out" and doc.status == PENDING:
+        doc.status = UNKNOWN
+        _store(doc)
+
+
+def _poll(name):
+    account = _account(name, True)
+    if not account.enabled or not account.verified or (account.retry_at and account.retry_at > now_datetime()):
+        return
+    try:
+        result = _sync(account)
+    except Exception:
+        # Roll back the entire batch, including any partial message writes, before recording the error.
+        frappe.db.rollback()
+        account = _account(name, True)
+        if not account.enabled or not account.verified:
+            return
+        result = _failure(account, bots.Failure("Ошибка синхронизации"))
+    if result["error"] and account.enabled:
+        account.sync_failures = (account.sync_failures or 0) + 1
+        if account.sync_failures >= 3:
+            account.enabled = account.verified = 0
+        else:
+            delay = now_datetime() + timedelta(minutes=5 * account.sync_failures)
+            account.retry_at = max(account.retry_at or delay, delay)
+        _store(account)
+
+
+def tick():
+    """One isolated pass. The transport still enforces the synthetic site's network ban."""
+    _admin()
+    if (frappe.conf.get("saures_messenger_scheduler") != 1 or frappe.conf.get("disable_scheduler")
+            or frappe.conf.get("pause_scheduler")):
+        return
+    stale = frappe.get_all(MESSAGE, filters={"direction": "out", "status": PENDING,
+                           "stamp": ["<", now_datetime() - timedelta(minutes=5)]},
+                           order_by="modified asc", limit=20, pluck="name")
+    active = frappe.get_all(ACCOUNT, filters={"enabled": 1, "verified": 1},
+                            or_filters=[["retry_at", "is", "not set"], ["retry_at", "<=", now_datetime()]],
+                            order_by="modified asc", limit=10, pluck="name")
+    for operation, doctype, names in ((_recover, MESSAGE, stale), (_poll, ACCOUNT, active)):
+        for name in names:
+            try:
+                operation(name)
+                frappe.db.commit()
+            except Exception:
+                frappe.db.rollback()
+                frappe.logger("saures_messenger").warning("Messenger scheduled operation failed")
+                # Rotate inaccessible rows without changing credentials, delivery or cursor.
+                frappe.db.set_value(doctype, name, "modified", now_datetime())
+                frappe.db.commit()
 
 
 @post
@@ -416,6 +482,8 @@ def send(name, body, operation, reply="", filename="", content=""):
     old_cp = dialog.cp
     frappe.db.commit()
     account, dialog, doc = _message(doc.name)
+    if doc.status != PENDING:
+        return _result(doc)
     if (dialog.cp != old_cp or not account.enabled or not account.verified
             or account.get_password("token") != token):
         doc.status = "Отменено"

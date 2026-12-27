@@ -20,6 +20,7 @@
     "error",
     "cursor",
     "retry_at",
+    "sync_failures",
     "last_send",
     "provider_key"
   ],
@@ -106,6 +107,13 @@
       "fieldname": "retry_at",
       "fieldtype": "Datetime",
       "label": "Retry At",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "sync_failures",
+      "fieldtype": "Int",
+      "label": "Consecutive sync failures",
       "read_only": 1,
       "no_copy": 1
     },

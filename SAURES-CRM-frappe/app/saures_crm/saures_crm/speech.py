@@ -383,5 +383,12 @@ def tick():
     jobs = frappe.get_all(OP, filters={"status": ["in", ["queued", "sending", "processing"]]},
                           order_by="modified asc", limit=5, pluck="name")
     for name in jobs:
-        _step(name)
-        frappe.db.commit()
+        try:
+            _step(name)
+            frappe.db.commit()
+        except Exception:
+            frappe.db.rollback()
+            frappe.logger("saures_speech").warning("Scheduled recognition step failed")
+            # Keep the paid-operation state intact and move the failing row behind other jobs.
+            frappe.db.set_value(OP, name, "modified", now_datetime())
+            frappe.db.commit()

@@ -102,6 +102,20 @@ class SpeechTests(TestCase):
             self.assertEqual(op.attempts, 1)
             framework.db.commit.assert_called_once()
 
+    def test_failed_job_does_not_block_next(self):
+        with patch.object(speech, "_admin"), patch.object(speech, "_network", return_value=True), \
+                patch.object(speech, "frappe") as framework, \
+                patch.object(speech, "now_datetime", return_value=self.now), \
+                patch.object(speech, "_step", side_effect=[RuntimeError, None]) as step:
+            framework.conf = {}
+            framework.get_all.return_value = ["bad", "next"]
+            speech.tick()
+            self.assertEqual([call.args[0] for call in step.call_args_list], ["bad", "next"])
+            framework.db.rollback.assert_called_once()
+            framework.db.set_value.assert_called_once()
+            self.assertEqual(framework.db.set_value.call_args.args[:3], (speech.OP, "bad", "modified"))
+            self.assertEqual(framework.db.commit.call_count, 2)
+
     def test_poll_only_known_id(self):
         headers = {"Authorization": "Api-Key synthetic"}
         with patch.object(speech.telephony, "https") as https:

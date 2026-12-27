@@ -194,6 +194,20 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       operation='';
     });
     let replyTo='',operation='',offset=0;
+    const warning=el('div',undefined,'sc-stack');
+    warning.append(el('p','Результат отправки неизвестен. Проверьте историю перед новой отправкой.'),
+      button('Отменить повтор',()=>{
+        if(busy||!confirm('Отменить повтор запроса? Если сообщение уже принято, новая отправка создаст дубликат.'))return;
+        finishAttempt();
+      }));
+    warning.setAttribute('role','alert');
+    warning.hidden=true;
+    function finishAttempt(){
+      warning.hidden=true;
+      send.textContent='Отправить';
+      operation='';
+      body.readOnly=file.disabled=remove.disabled=false;
+    }
     function resetReply(){
       replyTo='';
       reply.replaceChildren();
@@ -203,9 +217,9 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       const selectedFile=file.files[0];
       if(!body.value.trim()&&!selectedFile)return 'Введите сообщение или выберите файл.';
       if(selectedFile&&(!selectedFile.size||selectedFile.size>maxSize))return 'Выберите файл размером от 1 Б до 5 МиБ.';
+      operation ||= requestId();
       body.readOnly=true;
       file.disabled=remove.disabled=true;
-      operation ||= requestId();
       try{
         const args={name,body:body.value,operation,reply:replyTo};
         if(selectedFile){
@@ -217,29 +231,40 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
             reader.readAsDataURL(selectedFile);
           });
         }
-        const result=await call('send',args);
-        if(result.status==='Ошибка отправки'||result.status==='Отменено'){
-          await refresh();
-          return result.status;
+        let result;
+        try{
+          result=await call('send',args);
+          if(!['Ошибка отправки','Отменено','Принято провайдером','Результат неизвестен','Отправляется']
+            .includes(result?.status))throw new Error();
+        }catch{
+          warning.hidden=false;
+          send.textContent='Повторить запрос с тем же идентификатором';
+          return 'Сервер не подтвердил результат отправки.';
         }
-        body.value='';
-        file.value='';
-        remove.hidden=true;
-        resetReply();
-        await refresh();
+        finishAttempt();
+        if(!['Ошибка отправки','Отменено'].includes(result.status)){
+          body.value='';
+          file.value='';
+          remove.hidden=true;
+          resetReply();
+        }
+        try{
+          await refresh();
+        }catch{
+          return result.status+' · Не удалось обновить историю.';
+        }
         return result.status;
       }finally{
-        body.readOnly=false;
-        file.disabled=remove.disabled=false;
+        body.readOnly=file.disabled=remove.disabled=!warning.hidden;
       }
     }),'sc-primary');
-    body.addEventListener('input',()=>{operation='';});
+    body.addEventListener('input',()=>{if(!body.readOnly)operation='';});
     const more=button('Загрузить предыдущие',()=>run(more,load));
     const refreshButton=button('Обновить',()=>run(refreshButton,refresh));
     center.append(append(el('div',undefined,'sc-actions'),more,refreshButton),messages);
     const composer=append(el('div',undefined,'sc-stack'),reply,body,attach,remove,send);
     const unavailable=el('p','Отправка недоступна. Проверьте состояние аккаунта.');
-    center.append(composer,unavailable);
+    center.append(warning,composer,unavailable);
     const connections=el('div',undefined,'sc-stack');
     const editor=el('div',undefined,'sc-stack');
     side.append(connections,editor);
@@ -288,7 +313,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     function render(row){
       const item=message(row);
       const actions=el('div',undefined,'sc-actions');
-      if(!composer.hidden&&row.external_id)actions.append(button('Ответить',()=>{
+      if(accountOf(dialog)?.enabled&&accountOf(dialog)?.verified&&row.external_id)actions.append(button('Ответить',()=>{
         if(body.readOnly)return;
         replyTo=row.name;
         operation='';
@@ -329,14 +354,13 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     }
 
     async function refresh(initial=false){
+      composer.hidden=true;
+      unavailable.hidden=false;
       if(!initial)[dialogs,accounts]=await Promise.all([call('dialogs'),call('accounts')]);
       const current=dialogs.find(d=>d.name===name);
-      composer.hidden=true;
       if(!current)throw new Error('Диалог недоступен.');
       Object.assign(dialog,current);
       const active=accountOf(dialog);
-      composer.hidden=!(active?.enabled&&active.verified);
-      unavailable.hidden=!composer.hidden;
       filter();
       detail=null;
       connections.replaceChildren(el('h2','Контрагент'));
@@ -364,6 +388,8 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       offset=0;
       messages.replaceChildren();
       await load();
+      composer.hidden=!(active?.enabled&&active.verified);
+      unavailable.hidden=!composer.hidden;
       if(!offset)messages.append(el('p','История пока пуста.'));
       else messages.scrollTop=messages.scrollHeight;
     }
