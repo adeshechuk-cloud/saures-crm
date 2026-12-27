@@ -8,7 +8,22 @@
 python3 -m pip download --platform manylinux_2_28_x86_64 --python-version 3.14 --implementation cp --abi cp314 --only-binary=:all: --no-deps --require-hashes --dest .runtime/sdk -r messenger.lock
 ```
 
-В `messenger.lock` зафиксированы семь wheel-файлов. PyAV 19.1.0 использует Linux x86_64 и ABI CPython 3.12+, остальные пакеты универсальны. Для проверки PDF используется pypdf из базового образа. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ. Лицензионные тексты сохраняются в пакетах dist-info. Список версий, ограничения и результаты испытаний приведены в [отчёте этапа 8](../../work/frappe-adaptation-evidence/stage8-max-telegram-2026-12-27.md).
+В `messenger.lock` зафиксированы шесть универсальных пакетов. Для PDF используется pypdf из базового образа. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ.
+
+## Проверка аудио и видео
+
+Для новой сборки подготовьте кеш `.runtime/media/runtime` из исходников PyAV 19.1.0 и FFmpeg 9.1 под Linux x86_64, CPython 3.14. Если кеш уже есть, `local.py` сверит его с `media.lock`. Для новой машины из каталога `infra` выполните команды ниже. На Windows используйте `py -3` и передайте Dockerfile через файл.
+
+```sh
+docker build --platform linux/amd64 --pull=false -t saures-media-tools:trixie - <<'EOF'
+FROM python@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends \
+    gcc=4:14.2.0-1 libc6-dev=2.41-12+deb13u6 make=4.4.1-2 pkg-config=1.8.1-4 xz-utils=5.8.1-1+deb13u2
+EOF
+python3 prepare_media.py
+```
+
+Сборка инструментов использует Debian и требует сети. `prepare_media.py` загружает исходные архивы и инструменты сборки, если их ещё нет в `.runtime/media`. `media.Dockerfile` сверяет четыре SHA-256 и выполняет сборку без сети. В образ включаются только локальный wheel, семь динамических библиотек и тексты лицензий. Хеши выходных файлов входят в `media.lock` и идентификатор исходников контура. При расхождении сборку нужно проверить заново, включая состав библиотек и матрицу форматов. Подробности в [отчёте этапа 8](../../work/frappe-adaptation-evidence/stage8-media-2026-12-27.md).
 
 Из папки `SAURES-CRM-frappe/infra` в обычной Windows-консоли:
 

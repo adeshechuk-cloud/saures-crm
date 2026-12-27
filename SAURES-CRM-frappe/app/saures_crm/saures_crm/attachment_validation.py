@@ -12,6 +12,46 @@ FORMATS = {
 }
 
 
+def check_jpeg_end(raw, offset):
+    # Start after the first SOS header. Skip escaped bytes, restart markers
+    # and length-delimited segments between scans in progressive JPEGs.
+    while True:
+        offset = raw.index(b"\xff", offset) + 1
+        while raw[offset] == 0xff:
+            offset += 1
+        marker = raw[offset]
+        offset += 1
+        if marker == 0xd9:
+            if offset != len(raw):
+                raise ValueError
+            return
+        if marker in (0, 1) or 0xd0 <= marker <= 0xd7:
+            continue
+        size = int.from_bytes(raw[offset:offset + 2], "big")
+        if marker == 0xd8 or size < 2:
+            raise ValueError
+        offset += size
+
+
+def image(raw, mime):
+    from PIL import Image
+
+    stream = BytesIO(raw)
+    with Image.open(stream, formats=["JPEG", "PNG"]) as picture:
+        if Image.MIME[picture.format] != mime or picture.width * picture.height > 16000000:
+            raise ValueError
+        if mime == "image/jpeg":
+            check_jpeg_end(raw, stream.tell())
+            picture.load()
+            return
+        picture.verify()
+        if stream.tell() != len(raw) - 4 or not raw.endswith(b"\x00\x00\x00\x00IEND\xaeB\x60\x82"):
+            raise ValueError
+    # PNG verify() checks chunk CRCs, but does not decompress the pixel data.
+    with Image.open(BytesIO(raw), formats=["PNG"]) as picture:
+        picture.load()
+
+
 def pdf(raw):
     from pypdf import PdfReader
 
@@ -152,7 +192,9 @@ def main():
     raw = sys.stdin.buffer.read(5 * 1024 * 1024 + 1)
     if not raw or len(raw) > 5 * 1024 * 1024:
         raise ValueError
-    if mime == "application/pdf":
+    if mime in ("image/jpeg", "image/png"):
+        image(raw, mime)
+    elif mime == "application/pdf":
         pdf(raw)
     else:
         media(raw, mime)

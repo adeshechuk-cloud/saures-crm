@@ -1,9 +1,11 @@
 """In-memory attachment QA. No site, external connections, or persistent files."""
-from base64 import b64encode
+from base64 import b64decode, b64encode
+import json
 from io import BytesIO
 from itertools import combinations
 import sys
 import wave
+from zlib import crc32
 
 import frappe
 from PIL import Image
@@ -25,7 +27,7 @@ SAMPLES = (
 )
 MIME = {"pdf": "application/pdf", "mp3": "audio/mpeg", "ogg": "audio/ogg",
         "mp4": "video/mp4", "webm": "video/webm", "wav": "audio/wav",
-        "png": "image/png", "jpg": "image/jpeg", "txt": "text/plain"}
+        "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "txt": "text/plain"}
 FAILURES = []
 SKIPPED = []
 
@@ -54,6 +56,7 @@ def basic():
         output = BytesIO()
         Image.new("RGB", (16, 16), "blue").save(output, format=fmt)
         result[ext] = output.getvalue()
+    result["jpeg"] = result["jpg"]
     output = BytesIO()
     with wave.open(output, "wb") as audio:
         audio.setparams((1, 2, 8000, 0, "NONE", ""))
@@ -100,7 +103,7 @@ def media(av, ext, codec):
     return raw
 
 
-def fixtures():
+def fixtures(encoded=None):
     samples = basic()
     try:
         samples["pdf"] = pdf()
@@ -114,20 +117,25 @@ def fixtures():
     for ext, codec in (("mp3", "libmp3lame"), ("ogg", "libopus"),
                        ("mp4", "mpeg4"), ("webm", "libvpx-vp9")):
         try:
-            samples[ext] = media(av, ext, codec)
+            if encoded is None:
+                samples[ext] = media(av, ext, codec)
+            else:
+                samples[ext] = b64decode(encoded[ext], validate=True)
+                with av.open(BytesIO(samples[ext]), format=ext) as reader:
+                    assert next(reader.decode(), None) is not None
         except Exception as exc:
             SKIPPED.append(f"{ext}: {codec} {type(exc).__name__}")
     return samples
 
 
-def main():
+def main(encoded=None):
     selected = set(sys.argv[1:])
     assert selected <= MIME.keys()
     cases = [(index, ext, raw) for index, (ext, raw) in enumerate(SAMPLES, 1)
              if not selected or ext in selected]
     for index, ext, raw in cases:
         check(f"security-{index:02d}-{ext}", ext, raw)
-    samples = fixtures()
+    samples = fixtures(encoded)
     if selected:
         samples = {ext: raw for ext, raw in samples.items() if ext in selected}
         if "png" not in samples:
@@ -139,11 +147,24 @@ def main():
         check("truncated-" + ext, ext, raw[:len(raw) // 2])
         check("tail-" + ext, ext, raw.rstrip()[:-1] if ext == "pdf" else raw[:-1])
     for left, right in combinations(samples, 2):
+        if MIME[left] == MIME[right]:
+            continue
         check(f"renamed-{left}-as-{right}", right, samples[left])
         check(f"renamed-{right}-as-{left}", left, samples[right])
     for ext, raw in samples.items():
         if ext != "txt":
             check("mixed-" + ext, ext, raw + samples["png"])
+    for ext in ("jpg", "jpeg"):
+        if ext in samples:
+            check("concatenated-" + ext, ext, samples[ext] * 2)
+    if "png" in samples:
+        raw = samples["png"]
+        start = raw.index(b"IDAT")
+        end = start + 4 + int.from_bytes(raw[start - 4:start], "big")
+        chunk = b"IDAT" + bytes(8)
+        broken = raw[:start - 4] + (8).to_bytes(4, "big") + chunk
+        broken += crc32(chunk).to_bytes(4, "big") + raw[end + 4:]
+        check("png-invalid-pixels-valid-crc", "png", broken)
     print("Generated", ", ".join(f"{ext}={len(raw)}" for ext, raw in samples.items()))
     for reason in SKIPPED:
         print("SKIP", reason)
@@ -154,4 +175,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if "--media-stdin" in sys.argv:
+        sys.argv.remove("--media-stdin")
+        main(json.load(sys.stdin))
+    else:
+        main()

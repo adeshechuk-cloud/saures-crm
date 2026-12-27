@@ -6,12 +6,18 @@ COPY --chown=frappe:0 frontend.patch /tmp/frontend.patch
 RUN git apply --check /tmp/frontend.patch && git apply /tmp/frontend.patch && yarn --offline build
 
 FROM ${CRM_BASE}
+USER root
+COPY media/lib/ /opt/saures/ffmpeg/lib/
+COPY media/licenses/ /opt/saures/ffmpeg/licenses/
+RUN echo /opt/saures/ffmpeg/lib > /etc/ld.so.conf.d/saures-ffmpeg.conf && /sbin/ldconfig
 USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 crm-release-tree.json verify_upstream.py ops.py /opt/saures/
 RUN env/bin/python /opt/saures/verify_upstream.py
 COPY --chown=frappe:0 messenger.lock /opt/saures/
 COPY --chown=frappe:0 vendor/*.whl /opt/saures/vendor/
+COPY media/av-*.whl /opt/saures/media/
+RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/saures/media/av-*.whl
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
     --find-links=/opt/saures/vendor -r /opt/saures/messenger.lock \
     && env/bin/python -c "import telegram, maxapi, av, pypdf"

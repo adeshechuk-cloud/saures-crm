@@ -7,7 +7,7 @@ from pathlib import Path
 INFRA=Path(__file__).resolve().parent; APP=INFRA.parent/'app'/'saures_crm'; STATE=INFRA/'.runtime'; LOCK=STATE/'images.json'
 OWNER=STATE/'owner.json'; BACKUPS=INFRA/'backups'; PORT=18800
 TAGS={'crm':'ghcr.io/frappe/crm:v16.10.0','db':'mariadb:11.8','redis':'redis:7.2-alpine'}
-FILES=('messenger.lock','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
+FILES=('messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
 LABEL='com.saures.frappetest.owner'; MAX_PAYLOAD=129*1024*1024; MAGIC=b'SAURES-FRAPPE-BACKUP\x01'
 class Blocked(RuntimeError):pass
 def refuse(message):raise Blocked(message)
@@ -122,12 +122,17 @@ def input_files():
     for line in (INFRA/'messenger.lock').read_text().splitlines():
         package,checksum=line.split()
         name,version=package.split('==')
-        platform_tag = 'cp312-abi3-manylinux_2_28_x86_64' if name == 'av' else 'py3-none-any'
-        wheel=name.replace('-','_')+'-'+version+'-'+platform_tag+'.whl'
+        wheel=name.replace('-','_')+'-'+version+'-py3-none-any.whl'
         path=checked(INFRA/'.runtime'/'sdk'/wheel)
         if not path.is_file() or checksum!='--hash=sha256:'+digest(path):
             refuse('Missing or invalid messenger wheel: '+wheel)
         paths['infra/vendor/'+wheel]=path
+    for line in (INFRA/'media.lock').read_text().splitlines():
+        checksum, name = line.split()
+        path = checked(INFRA/'.runtime'/'media'/'runtime'/name)
+        if not path.is_file() or digest(path) != checksum:
+            refuse('Missing or invalid media artifact: '+name)
+        paths['infra/media/'+name] = path
     for p in APP.rglob('*'):
         if any(x in ('.git','__pycache__') for x in p.parts) or p.suffix=='.pyc':continue
         if p.is_symlink() or getattr(p.lstat(),'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0x400):refuse('redirected extension source')

@@ -9,7 +9,6 @@ import sys
 import wave
 
 from cryptography.fernet import Fernet
-from PIL import Image
 import frappe
 from frappe.utils.password import decrypt, encrypt, get_encryption_key
 
@@ -44,17 +43,6 @@ def validate(filename, raw):
         if mime == "text/plain":
             if "\x00" in raw.decode("utf-8"):
                 raise ValueError
-        elif mime in ("image/jpeg", "image/png"):
-            trailer = b"\xff\xd9" if mime == "image/jpeg" else b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
-            if not raw.endswith(trailer):
-                raise ValueError
-            stream = BytesIO(raw)
-            with Image.open(stream, formats=["JPEG", "PNG"]) as image:
-                if Image.MIME[image.format] != mime or image.width * image.height > 16000000:
-                    raise ValueError
-                image.verify()
-                if mime == "image/png" and stream.tell() != len(raw) - 4:
-                    raise ValueError
         elif mime == "audio/wav":
             if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
                 raise ValueError
