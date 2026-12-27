@@ -150,6 +150,8 @@ def configure_stage2():
 
     logo = "/assets/saures_crm/images/saures-square.webp"
     system = frappe.get_single("System Settings")
+    if not system.time_zone:
+        system.time_zone = "Europe/Moscow"
     system.update(dict(language="ru", date_format="dd.mm.yyyy", time_format="HH:mm",
                        number_format="# ###,##", app_name="SAURES CRM"))
     system.save()
