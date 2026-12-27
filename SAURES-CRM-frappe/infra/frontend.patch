@@ -4887,3 +4887,487 @@ new file mode 100644
 +    title: __('Call Log'),
      defaults: {
        reference_doctype: props.doctype,
+--- a/src/components/Controls/FormattedInput.vue
++++ b/src/components/Controls/FormattedInput.vue
+@@ -1,7 +1,10 @@
+ <template>
+-  <TextInput
++  <component
++    :is="wrap ? Textarea : TextInput"
+     ref="inputRef"
+-    :value="displayValue"
+-    v-bind="$attrs"
++    v-bind="{
++      ...$attrs,
++      ...(wrap ? { modelValue: displayValue, rows: 1 } : { value: displayValue }),
++    }"
+     @focus="handleFocus"
+     @blur="isFocused = false"
+@@ -9,5 +12,5 @@
+ </template>
+ <script setup>
+-import { TextInput } from 'frappe-ui'
++import { Textarea, TextInput } from 'frappe-ui'
+ import { ref, computed, nextTick } from 'vue'
+ 
+@@ -15,4 +18,5 @@
+ 
+ const props = defineProps({
++  wrap: Boolean,
+   value: { type: [String, Number], default: '' },
+   formattedValue: { type: [String, Number], default: '' },
+--- a/src/components/SidePanelLayout.vue
++++ b/src/components/SidePanelLayout.vue
+@@ -28,7 +28,7 @@
+             </template>
+             <slot v-bind="{ section }">
+-              <FadedScrollableDiv
++              <div
+                 v-if="section.columns?.[0].fields.length"
+-                class="column flex flex-col gap-1.5 overflow-y-auto"
++                class="column flex flex-col gap-1.5"
+               >
+                 <template
+@@ -76,5 +76,5 @@
+                     >
+                       <div
+-                        class="grid min-h-[28px] flex-1 items-center overflow-hidden text-base"
++                        class="grid min-h-[28px] min-w-0 flex-1 items-center text-base"
+                       >
+                         <div
+@@ -98,5 +98,5 @@
+                             ].includes(field.fieldtype)
+                           "
+-                          class="flex h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5"
++                          class="flex min-h-7 cursor-pointer items-center px-2 py-1 text-ink-gray-5"
+                         >
+                           <Tooltip :text="__(field.tooltip)">
+@@ -138,5 +138,5 @@
+                         <Select
+                           v-else-if="field.fieldtype === 'Select'"
+-                          class="form-control select-control cursor-pointer truncate"
++                          class="form-control select-control cursor-pointer"
+                           variant="ghost"
+                           :modelValue="doc[field.fieldname]"
+@@ -198,10 +198,10 @@
+                         <div
+                           v-else-if="field.fieldtype === 'Time'"
+-                          class="form-control"
++                          class="form-control picker"
+                         >
+                           <TimePicker
+                             :model-value="doc[field.fieldname]"
+                             :format="getFormat('', '', false, true, false)"
+-                            :placeholder="field.placeholder"
++                            :placeholder="pickerPlaceholder(field)"
+                             @change="(v) => fieldChange(v, field)"
+                           />
+@@ -209,10 +209,10 @@
+                         <div
+                           v-else-if="field.fieldtype === 'Datetime'"
+-                          class="form-control"
++                          class="form-control picker"
+                         >
+                           <DateTimePicker
+                             :model-value="doc[field.fieldname]"
+                             :format="getFormat('', '', true, true, false)"
+-                            :placeholder="field.placeholder"
++                            :placeholder="pickerPlaceholder(field)"
+                             side="left"
+                             align="start"
+@@ -222,10 +222,10 @@
+                         <div
+                           v-else-if="field.fieldtype === 'Date'"
+-                          class="form-control"
++                          class="form-control picker"
+                         >
+                           <DatePicker
+                             :model-value="doc[field.fieldname]"
+                             :format="getFormat('', '', true, false, false)"
+-                            :placeholder="field.placeholder"
++                            :placeholder="pickerPlaceholder(field)"
+                             side="left"
+                             align="start"
+@@ -234,7 +234,8 @@
+                         </div>
+                         <FormattedInput
++                          wrap
++                          @keydown.enter.prevent="(e) => e.target.blur()"
+                           v-else-if="field.fieldtype === 'Percent'"
+                           class="form-control"
+-                          type="text"
+                           variant="ghost"
+                           :value="getFormattedPercent(field.fieldname, doc)"
+@@ -243,5 +244,5 @@
+                           :disabled="Boolean(field.read_only)"
+                           @change.stop="
+-                            fieldChange(flt($event.target.value), field)
++                            fieldChange(flt(singleLine($event)), field)
+                           "
+                         />
+@@ -256,7 +257,8 @@
+                         />
+                         <FormattedInput
++                          wrap
++                          @keydown.enter.prevent="(e) => e.target.blur()"
+                           v-else-if="field.fieldtype === 'Int'"
+                           class="form-control"
+-                          type="text"
+                           variant="ghost"
+                           :value="doc[field.fieldname] || '0'"
+@@ -264,10 +266,11 @@
+                           :debounce="500"
+                           :disabled="Boolean(field.read_only)"
+-                          @change.stop="fieldChange($event.target.value, field)"
++                          @change.stop="fieldChange(singleLine($event), field)"
+                         />
+                         <FormattedInput
++                          wrap
++                          @keydown.enter.prevent="(e) => e.target.blur()"
+                           v-else-if="field.fieldtype === 'Float'"
+                           class="form-control"
+-                          type="text"
+                           variant="ghost"
+                           :value="getFormattedFloat(field.fieldname, doc)"
+@@ -276,11 +279,12 @@
+                           :disabled="Boolean(field.read_only)"
+                           @change.stop="
+-                            fieldChange(flt($event.target.value), field)
++                            fieldChange(flt(singleLine($event)), field)
+                           "
+                         />
+                         <FormattedInput
++                          wrap
++                          @keydown.enter.prevent="(e) => e.target.blur()"
+                           v-else-if="field.fieldtype === 'Currency'"
+                           class="form-control"
+-                          type="text"
+                           variant="ghost"
+                           :value="getFormattedCurrency(field.fieldname, doc)"
+@@ -289,5 +293,5 @@
+                           :disabled="Boolean(field.read_only)"
+                           @change.stop="
+-                            fieldChange(flt($event.target.value), field)
++                            fieldChange(flt(singleLine($event)), field)
+                           "
+                         />
+@@ -359,5 +363,5 @@
+                           :fixed-menu="false"
+                           :bubble-menu="true"
+-                          editorClass="w-full !min-h-[38px] !h-[38px] ml-1"
++                          editorClass="w-full !min-h-[38px] !max-h-none ml-1"
+                           :value="doc[field.fieldname]"
+                           :placeholder="field.placeholder"
+@@ -365,12 +369,13 @@
+                           @change="(v) => fieldChange(v, field)"
+                         />
+-                        <TextInput
++                        <Textarea
+                           v-else
++                          :rows="1"
++                          @keydown.enter.prevent="(e) => e.target.blur()"
+                           class="form-control"
+-                          type="text"
+                           variant="ghost"
+                           :modelValue="doc[field.fieldname]"
+                           :placeholder="field.placeholder"
+-                          @change.stop="fieldChange($event.target.value, field)"
++                          @change.stop="fieldChange(singleLine($event), field)"
+                         />
+                       </div>
+@@ -403,5 +408,5 @@
+                   </div>
+                 </template>
+-              </FadedScrollableDiv>
++              </div>
+             </slot>
+           </Section>
+@@ -430,5 +435,4 @@
+ import Section from '@/components/CollapsibleSection.vue'
+ import PrimaryDropdown from '@/components/PrimaryDropdown.vue'
+-import FadedScrollableDiv from '@/components/FadedScrollableDiv.vue'
+ import ArrowUpRightIcon from '@/components/Icons/ArrowUpRightIcon.vue'
+ import EditIcon from '@/components/Icons/EditIcon.vue'
+@@ -457,5 +461,4 @@
+   Select,
+   Textarea,
+-  TextInput,
+   TimePicker,
+   Tooltip,
+@@ -591,4 +594,8 @@
+ }
+ 
++function singleLine(event) {
++  return event.target.value.replace(/[\r\n]/g, '')
++}
++
+ async function fieldChange(value, df) {
+   if (props.preview) return
+@@ -674,4 +681,8 @@
+ 
+ const textareaFieldtypes = ['Small Text', 'Text', 'Long Text', 'Code']
++function pickerPlaceholder(field) {
++  return field.placeholder === __('Enter a value') ? __('Select') : field.placeholder
++}
++
+ function isTextareaField(field) {
+   return textareaFieldtypes.includes(field.fieldtype)
+@@ -715,4 +726,8 @@
+ :deep(.form-control button) {
+   gap: 0;
++  height: auto;
++  min-height: 28px;
++  white-space: normal;
++  text-align: left;
+ }
+ 
+@@ -727,8 +742,64 @@
+ }
+ 
+-:deep(.form-control button > div) {
+-  overflow: hidden;
+-  text-overflow: ellipsis;
+-  white-space: nowrap;
++:deep(.form-control button > div),
++:deep(.form-control button .truncate),
++:deep(.attach-control .truncate),
++:deep(.geolocation-control .truncate) {
++  white-space: normal;
++  overflow-wrap: anywhere;
++  text-overflow: clip;
++  min-width: 0;
++}
++
++:deep(.form-control button > div.absolute) {
++  position: static;
++  padding-right: 0;
++}
++
++:deep(.attach-control),
++:deep(.geolocation-control) {
++  height: auto;
++  min-height: 28px;
++  text-align: left;
++}
++
++:deep(textarea.form-control) {
++  field-sizing: content;
++  min-height: 28px;
++  padding-block: 4px;
++  line-height: 20px;
++  overflow-wrap: anywhere;
++  resize: none;
++}
++
++.sections {
++  container-type: inline-size;
++  overflow-wrap: anywhere;
++}
++
++:deep(.attach-control .whitespace-nowrap),
++:deep(.geolocation-control .whitespace-nowrap) {
++  white-space: normal;
++}
++
++.field:has(.picker) {
++  flex-direction: column;
++  align-items: stretch;
++  gap: 0;
++}
++.field:has(.picker) > :first-child {
++  width: 100%;
++}
++
++@container (max-width: 310px) {
++  .field {
++    flex-direction: column;
++    align-items: stretch;
++    gap: 0;
++  }
++  .field > :first-child {
++    width: 100%;
++    padding-top: 0;
++  }
+ }
+ 
+@@ -757,9 +828,3 @@
+ }
+ 
+-.sections .section .column {
+-  max-height: 300px;
+-}
+-.sections .section:last-of-type .column {
+-  max-height: none;
+-}
+ </style>
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -126,11 +126,11 @@
+               </component>
+             </div>
+-            <div class="flex flex-col gap-2.5 truncate">
++            <div class="flex min-w-0 flex-col gap-2.5">
+               <Tooltip :text="doc.lead_name || __('Set First Name')">
+-                <div class="truncate text-3xl-medium text-ink-gray-9">
++                <div class="break-words text-3xl-medium text-ink-gray-9">
+                   {{ title }}
+                 </div>
+               </Tooltip>
+-              <div class="flex gap-1.5">
++              <div class="flex flex-wrap gap-1.5">
+                 <Button
+                   v-if="callEnabled"
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -78,11 +78,11 @@
+           </div>
+         </Tooltip>
+-        <div class="flex flex-col gap-2.5 truncate text-ink-gray-9">
++        <div class="flex min-w-0 flex-col gap-2.5 text-ink-gray-9">
+           <Tooltip :text="organization?.name || __('Set an Organization')">
+-            <div class="truncate text-3xl-medium">
++            <div class="break-words text-3xl-medium">
+               {{ title }}
+             </div>
+           </Tooltip>
+-          <div class="flex gap-1.5">
++          <div class="flex flex-wrap gap-1.5">
+             <Button
+               v-if="callEnabled"
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -210,8 +210,8 @@
+                     <template #header="{ opened, toggle }">
+                       <div
+-                        class="flex cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
++                        class="flex flex-wrap cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
+                       >
+                         <div
+-                          class="flex h-7 items-center gap-2 truncate"
++                          class="flex min-h-7 min-w-[180px] flex-1 items-center gap-2"
+                           @click="toggle()"
+                         >
+@@ -221,10 +221,10 @@
+                             size="md"
+                           />
+-                          <div class="truncate">
++                          <div class="min-w-0 break-words">
+                             {{ contact.full_name }}
+                           </div>
+                           <Badge
+                             v-if="contact.is_primary"
+-                            class="ml-2"
++                            class="shrink-0"
+                             variant="outline"
+                             :label="__('Primary')"
+--- a/src/pages/MobileDeal.vue
++++ b/src/pages/MobileDeal.vue
+@@ -133,8 +133,8 @@
+                         <template #header="{ opened, toggle }">
+                           <div
+-                            class="flex cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
++                            class="flex flex-wrap cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
+                           >
+                             <div
+-                              class="flex h-7 items-center gap-2 truncate"
++                              class="flex min-h-7 min-w-[180px] flex-1 items-center gap-2"
+                               @click="toggle()"
+                             >
+@@ -144,10 +144,10 @@
+                                 size="md"
+                               />
+-                              <div class="truncate">
++                              <div class="min-w-0 break-words">
+                                 {{ contact.full_name }}
+                               </div>
+                               <Badge
+                                 v-if="contact.is_primary"
+-                                class="ml-2"
++                                class="shrink-0"
+                                 variant="outline"
+                                 :label="__('Primary')"
+--- a/src/components/DealContactDetails.vue
++++ b/src/components/DealContactDetails.vue
+@@ -18,5 +18,5 @@
+           :label="field.label"
+         />
+-        <div v-else class="truncate px-2.5 py-1.5">
++        <div v-else class="break-words px-2.5 py-1.5">
+           {{ contactDoc.doc[field.fieldname] }}
+         </div>
+--- a/src/components/PrimaryDropdown.vue
++++ b/src/components/PrimaryDropdown.vue
+@@ -4,8 +4,8 @@
+       <Button
+         :label="value"
+-        class="dropdown-button flex w-full min-w-0 items-center !justify-between bg-surface-base !px-2.5 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 transition-colors hover:bg-surface-base focus:bg-surface-base focus:outline-none focus:ring-0"
++        class="dropdown-button flex h-auto min-h-7 w-full min-w-0 items-center !justify-between bg-surface-base !px-2.5 py-1.5 text-base text-ink-gray-8 placeholder-ink-gray-4 transition-colors hover:bg-surface-base focus:bg-surface-base focus:outline-none focus:ring-0"
+       >
+-        <div v-if="value" class="truncate">{{ value }}</div>
+-        <div v-else class="text-base leading-5 text-ink-gray-4 truncate">
++        <div v-if="value" class="min-w-0 whitespace-normal break-words text-left">{{ value }}</div>
++        <div v-else class="min-w-0 whitespace-normal break-words text-left text-base leading-5 text-ink-gray-4">
+           {{ placeholder }}
+         </div>
+--- a/src/components/PrimaryDropdownItem.vue
++++ b/src/components/PrimaryDropdownItem.vue
+@@ -24,5 +24,5 @@
+ 
+       <!-- v-if, not v-show: Vue drops directives on TextInput's fragment root -->
+-      <div v-if="!editMode" class="truncate">
++      <div v-if="!editMode" class="min-w-0 whitespace-normal break-words">
+         {{ localOption.value }}
+       </div>
+@@ -30,5 +30,6 @@
+            text does, inside the row's padding; the forms base layer gives the
+            input a white background until it is cleared -->
+-      <TextInput
++      <Textarea
++        :rows="1"
+         v-else
+         ref="inputRef"
+@@ -36,8 +37,8 @@
+         size="sm"
+         variant="ghost"
+-        class="-mx-2 -my-1 [&_input]:bg-transparent"
++        class="-mx-2 -my-1 resize-none [field-sizing:content] bg-transparent"
+         :placeholder="placeholder"
+         @blur.stop="saveOption"
+-        @keydown.enter.stop="(e) => e.target.blur()"
++        @keydown.enter.stop.prevent="(e) => e.target.blur()"
+       />
+ 
+@@ -93,5 +94,5 @@
+ 
+ <script setup>
+-import { ErrorMessage, ItemListRow, TextInput, Tooltip } from 'frappe-ui'
++import { ErrorMessage, ItemListRow, Textarea, Tooltip } from 'frappe-ui'
+ import { nextTick, ref, onMounted, reactive, watch } from 'vue'
+ 
+@@ -161,5 +162,5 @@
+   if (saving.value || !editMode.value) return
+ 
+-  const value = localOption.value?.trim()
++  const value = localOption.value?.replace(/[\r\n]/g, '').trim()
+   if (!value) return
+ 
+--- a/src/components/Controls/Link.vue
++++ b/src/components/Controls/Link.vue
+@@ -39,13 +39,13 @@
+       <template #item-label="{ active, selected, option }">
+         <slot name="item-label" v-bind="{ active, selected, option }">
+-          <div v-if="option.description" class="flex flex-col gap-1">
+-            <div class="flex-1 font-semibold truncate text-ink-gray-7">
++          <div v-if="option.description" class="min-w-0 flex flex-col gap-1">
++            <div class="min-w-0 flex-1 break-words font-semibold text-ink-gray-7">
+               {{ option.label }}
+             </div>
+-            <div class="flex-1 text-sm truncate text-ink-gray-5">
++            <div class="min-w-0 flex-1 break-words text-sm text-ink-gray-5">
+               {{ option.description }}
+             </div>
+           </div>
+-          <div v-else class="flex-1 truncate text-ink-gray-7">
++          <div v-else class="min-w-0 flex-1 break-words text-ink-gray-7">
+             {{ option.label }}
+           </div>
