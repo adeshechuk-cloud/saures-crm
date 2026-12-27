@@ -387,6 +387,8 @@ def transmit(channel, token, peer, body, reply, file=None):
         if file:
             filename, raw, mime = file
             params["document"] = telegram.InputFile(raw, filename=filename)
+            # Use the validated type instead of platform-dependent filename guessing.
+            params["document"].mimetype = mime
             params["caption"] = params.pop("text")
             data = request(channel, token, "sendDocument", params)
         else:

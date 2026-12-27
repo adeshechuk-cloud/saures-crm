@@ -1,8 +1,17 @@
 """Exercise the actual SDK, multipart encoding and HTTP parser with local socket pairs only."""
 from pathlib import Path
+import sys
 
 if __name__ == "__main__":
-    print(Path(__file__).with_name("stage8-bot-probe.py").read_text().split('if __name__ == "__main__":', 1)[0])
+    root = Path(__file__).parent
+    print((root / "stage8-bot-probe.py").read_text().split('if __name__ == "__main__":', 1)[0])
+    if sys.argv[1:] == ["--formats"]:
+        print((root / "stage8-formats-qa.py").read_text().split("def main(", 1)[0])
+        print("FORMAT_SAMPLES = fixtures(json.loads(" + repr((root / "stage8-media-samples.json").read_text()) + "))")
+    elif not sys.argv[1:]:
+        print("FORMAT_SAMPLES = None")
+    else:
+        raise SystemExit("Expected --formats or no arguments")
     print(Path(__file__).read_text().split("# Container fixture\n", 1)[1])
     raise SystemExit(0)
 
@@ -20,6 +29,7 @@ PEER = "4294967301"
 NONCE = "fixture"
 RAW = b"SAURES fixture\n"
 REPLY = b"SAURES reply fixture\n"
+REPLY_NAME = "reply-fixture.txt"
 TG = "890:" + "a" * 24
 MAX = "synthetic-token-for-test"
 UPLOAD = "https://fu.oneme.ru/api/upload.do?sig=fixture"
@@ -67,12 +77,13 @@ def response(method, host, path, headers, raw):
             assert name == "sendDocument"
             fields = parts(headers, raw)
             doc = fields["document"]
-            assert doc.get_filename() == "reply-fixture.txt" and doc.get_payload(decode=True) == REPLY
+            assert doc.get_filename() == REPLY_NAME and doc.get_payload(decode=True) == REPLY
+            assert doc.get_content_type() == files.MIME[Path(REPLY_NAME).suffix]
             assert fields["chat_id"].get_content() == PEER
             assert json.loads(fields["reply_parameters"].get_content())["message_id"] == 7
             assert fields["caption"].get_content() == "SAURES attachment check"
             data = dict(TG_MSG, message_id=8, document=dict(TG_DOC, file_id="outgoing",
-                        file_unique_id="outgoing_unique", file_name="reply-fixture.txt",
+                        file_unique_id="outgoing_unique", file_name=REPLY_NAME,
                         file_size=len(REPLY)), **{"from": TG_BOT})
             if mode == "missing_document":
                 del data["document"]
@@ -110,7 +121,7 @@ def response(method, host, path, headers, raw):
             return None
         body = dict(mid="mid.8", seq=8, text=data["text"])
         if mode != "missing_document":
-            body["attachments"] = [dict(type="file", filename="reply-fixture.txt", size=len(REPLY),
+            body["attachments"] = [dict(type="file", filename=REPLY_NAME, size=len(REPLY),
                                         payload=dict(url=CDN, token="upload-token"))]
         return dict(message=dict(MAX_MSG, sender=MAX_BOT, body=body))
     assert not headers.get("Authorization")
@@ -121,7 +132,8 @@ def response(method, host, path, headers, raw):
     if mode == "expired_upload":
         return 403, dict(code="expired")
     doc = parts(headers, raw)["data"]
-    assert doc.get_filename() == "reply-fixture.txt" and doc.get_payload(decode=True) == REPLY
+    assert doc.get_filename() == REPLY_NAME and doc.get_payload(decode=True) == REPLY
+    assert doc.get_content_type() == "application/octet-stream"
     return dict(token="upload-token")
 
 
@@ -184,10 +196,77 @@ def run_case(channel, scenario, expected, success, peer=PEER):
     print("PASS", channel, scenario, flush=True)
 
 
+def run_format(channel, ext, raw, declared, *, reject=None, case="standard"):
+    global mode, calls, RAW, REPLY, REPLY_NAME
+    mode, calls = "formats", []
+    RAW = REPLY = raw
+    filename = "sample." + ext
+    REPLY_NAME = "reply." + ext
+    TG_DOC.update(file_name=filename, file_size=len(raw), mime_type=declared)
+    MAX_MSG["body"]["attachments"][0].update(filename=filename, size=len(raw), mime_type=declared)
+    if channel == "Telegram":
+        token, sender, bot_id, hosts = TG, PEER, "890", []
+        expected = telegram + ["sendDocument"]
+    else:
+        token, sender, bot_id, hosts = MAX, "456", "891", ["media.example.test"]
+        expected = maximum
+    if reject:
+        try:
+            receive(channel, token, PEER, sender, filename, hosts, expected_bot=bot_id)
+        except reject:
+            downloads = telegram if channel == "Telegram" else maximum[:3]
+            assert not errors and calls == (expected[:2] if reject is ValueError else downloads)
+            print("REJECT", channel, ext, declared, case, reject.__name__, flush=True)
+            return
+        raise AssertionError("Invalid attachment accepted")
+    mid, received = receive(channel, token, PEER, sender, filename, hosts, expected_bot=bot_id)
+    assert received == (filename, raw, MIME[ext])
+    outgoing = files.outgoing(REPLY_NAME, b64encode(received[1]).decode())
+    assert outgoing == (REPLY_NAME, raw, MIME[ext])
+    sent = bots.transmit(channel, token, PEER, "SAURES attachment check", mid, outgoing)
+    assert sent == ("8" if channel == "Telegram" else "mid.8")
+    for worker in workers:
+        worker.join(timeout=3)
+    assert not errors and calls == expected, (errors, calls, expected)
+    print("PASS", channel, ext, declared, len(raw), sha256(raw).hexdigest(), case, flush=True)
+
+
+def wav_cases(channel, raw):
+    def resize(payload):
+        return b"RIFF" + (len(payload) - 8).to_bytes(4, "little") + payload[8:]
+
+    # This fixture is mono PCM with a 16-byte fmt chunk followed by data.
+    assert raw[36:40] == b"data"
+    partial = raw[:40] + (len(raw) - 45).to_bytes(4, "little") + raw[44:-1]
+    invalid = {
+        "partial-frame": resize(partial),
+        "trailing-bytes": resize(raw + b"junk"),
+        "second-riff": resize(raw + raw),
+        "wrong-rate": raw[:28] + (2).to_bytes(4, "little") + raw[32:],
+        "zero-rate": raw[:24] + bytes(8) + raw[32:],
+        "invalid-chunk": resize(raw + bytes(8)),
+    }
+    for case, payload in invalid.items():
+        run_format(channel, "wav", payload, "audio/wav", reject=frappe.ValidationError, case=case)
+    info = b"LIST\x10\0\0\0INFOINAM\x03\0\0\0QA\0\0"
+    run_format(channel, "wav", resize(raw + info), "audio/wav", case="metadata")
+
+
 errors, workers = [], []
 telegram = ["getMe", "getUpdates", "getFile", "fixture.txt"]
 maximum = ["me", "updates", "file.txt", "uploads", "upload.do", "messages"]
 with patch.object(bots.mail_transport, "_connect", connect):
+    if FORMAT_SAMPLES is not None:
+        assert not SKIPPED and set(FORMAT_SAMPLES) == set(MIME)
+        assert files.MIME == {"." + ext: mime for ext, mime in MIME.items()}
+        for channel in ("Telegram", "MAX"):
+            for ext, raw in sorted(FORMAT_SAMPLES.items()):
+                run_format(channel, ext, raw, MIME[ext])
+            run_format(channel, "wav", FORMAT_SAMPLES["wav"], "audio/x-wav")
+            run_format(channel, "jpg", FORMAT_SAMPLES["jpg"], "audio/x-wav", reject=ValueError)
+            run_format(channel, "wav", b"RIFF0000WAVE", "audio/x-wav", reject=frappe.ValidationError)
+            wav_cases(channel, FORMAT_SAMPLES["wav"])
+        raise SystemExit(0)
     run_case("Telegram", "ok", telegram + ["sendDocument"], True)
     run_case("Telegram", "wrong_file", telegram[:3], False)
     run_case("Telegram", "wrong_chat", telegram + ["sendDocument"], False)

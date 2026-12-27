@@ -2,7 +2,9 @@
 from io import BytesIO
 import re
 import resource
+from struct import unpack_from
 import sys
+import wave
 
 FORMATS = {
     "audio/mpeg": ("mp3", "audio"),
@@ -10,6 +12,41 @@ FORMATS = {
     "video/mp4": ("mov", "video"),
     "video/webm": ("matroska", "video"),
 }
+
+
+def wav(raw):
+    # wave.open reads PCM but rounds down incomplete frames and ignores trailing chunks.
+    if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
+        raise ValueError
+    with wave.open(BytesIO(raw), "rb") as audio:
+        frame_size = audio.getnchannels() * audio.getsampwidth()
+        frames = audio.getnframes()
+        if not frames or len(audio.readframes(frames)) != frames * frame_size:
+            raise ValueError
+        rate = audio.getframerate()
+        if rate <= 0:
+            raise ValueError
+    offset = 12
+    seen = set()
+    while offset < len(raw):
+        kind, size = unpack_from("<4sI", raw, offset)
+        start = offset + 8
+        end = start + size
+        if end > len(raw) or kind == b"RIFF" or not all(32 <= byte <= 126 for byte in kind):
+            raise ValueError
+        if kind in (b"fmt ", b"data"):
+            if kind in seen:
+                raise ValueError
+            seen.add(kind)
+        if kind == b"fmt ":
+            if size < 16 or unpack_from("<IH", raw, start + 8) != (rate * frame_size, frame_size):
+                raise ValueError
+        if kind == b"data" and size != frames * frame_size:
+            raise ValueError
+        # A final odd-sized data chunk written by Python's wave can omit its padding.
+        offset = end + (size % 2 if end < len(raw) else 0)
+    if seen != {b"fmt ", b"data"}:
+        raise ValueError
 
 
 def check_jpeg_end(raw, offset):
@@ -194,6 +231,8 @@ def main():
         raise ValueError
     if mime in ("image/jpeg", "image/png"):
         image(raw, mime)
+    elif mime == "audio/wav":
+        wav(raw)
     elif mime == "application/pdf":
         pdf(raw)
     else:

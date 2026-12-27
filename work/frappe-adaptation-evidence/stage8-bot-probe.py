@@ -23,7 +23,7 @@ import frappe
 from saures_crm import bots, messenger_files as files
 
 
-def probe(channel, token, peer, sender, nonce, hosts=(), *, expected_bot):
+def receive(channel, token, peer, sender, expected, hosts, *, expected_bot):
     if not all(value.isdecimal() and int(value) > 0 for value in (peer, sender, expected_bot)):
         raise ValueError("Invalid private chat ID")
     bots.validate_token(channel, token)
@@ -38,7 +38,6 @@ def probe(channel, token, peer, sender, nonce, hosts=(), *, expected_bot):
     print(channel, "bot identity checked", flush=True)
     # No cursor advance or acknowledgement. Inspect only this one batch.
     updates, _ = bots.batch(channel, token, "")
-    expected = f"SAURES-{nonce}.txt"
     matches = []
     for update in updates:
         event = bots.event(channel, update)
@@ -60,14 +59,20 @@ def probe(channel, token, peer, sender, nonce, hosts=(), *, expected_bot):
     files.incoming(event, channel)
     if not event.get("available"):
         raise ValueError("Unavailable or unapproved attachment")
-    _, raw, _ = files.fetch(SimpleNamespace(**event), channel, token)
+    attachment = files.fetch(SimpleNamespace(**event), channel, token)
+    return event["external_id"], attachment
+
+
+def probe(channel, token, peer, sender, nonce, hosts=(), *, expected_bot):
+    mid, (_, raw, _) = receive(channel, token, peer, sender, f"SAURES-{nonce}.txt", hosts,
+                             expected_bot=expected_bot)
     if raw != f"SAURES {nonce}\n".encode():
         raise ValueError("Unexpected content")
     print(channel, "received SHA256", sha256(raw).hexdigest(), flush=True)
     result = f"SAURES reply {nonce}\n".encode()
     file = files.outgoing(f"reply-{nonce}.txt", b64encode(result).decode())
     print(channel, "sending one reply", flush=True)
-    bots.transmit(channel, token, peer, "SAURES attachment check", event["external_id"], file)
+    bots.transmit(channel, token, peer, "SAURES attachment check", mid, file)
     print(channel, "provider accepted, compare received SHA256", sha256(result).hexdigest(), flush=True)
 
 

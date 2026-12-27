@@ -1,12 +1,10 @@
 """One private attachment per message, downloaded only on explicit request."""
 from base64 import b64decode, b64encode
 from hashlib import sha256
-from io import BytesIO
 from pathlib import Path
 import re
 import subprocess
 import sys
-import wave
 
 from cryptography.fernet import Fernet
 import frappe
@@ -43,14 +41,6 @@ def validate(filename, raw):
         if mime == "text/plain":
             if "\x00" in raw.decode("utf-8"):
                 raise ValueError
-        elif mime == "audio/wav":
-            if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
-                raise ValueError
-            with wave.open(BytesIO(raw), "rb") as audio:
-                frames = audio.getnframes()
-                expected = frames * audio.getnchannels() * audio.getsampwidth()
-                if not 0 < expected <= len(raw) or len(audio.readframes(frames)) != expected:
-                    raise ValueError
         else:
             # The decoder receives only the file bytes and MIME, never the site environment.
             subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("attachment_validation.py")), mime],
@@ -84,6 +74,8 @@ def incoming(event, channel):
         return
     try:
         mime = _mime(filename)
+        if declared == "audio/x-wav":
+            declared = "audio/wav"
         if declared and declared not in (mime, "application/octet-stream"):
             return
         if channel == "MAX":
