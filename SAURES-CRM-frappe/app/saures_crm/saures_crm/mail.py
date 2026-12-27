@@ -574,11 +574,15 @@ def background_tick():
             or frappe.conf.get("pause_scheduler")):
         return
     process_queue()
-    for box in mail_accounts.list_accounts():
-        if box["sync"] and box["enabled"] and box["verified"]:
-            try:
-                sync(box["name"])
-                frappe.db.commit()
-            except Exception:
-                frappe.db.rollback()
-                frappe.logger("saures_mail").warning("Scheduled mailbox sync failed")
+    # Resolve each mailbox inside its own transaction. A broken account or
+    # diagnostic history must not prevent the next mailbox from syncing.
+    names = frappe.get_all(mail_accounts.ACCOUNT, filters={
+        "saures_responsible": ("is", "set"), "saures_enabled": 1, "saures_sync": 1,
+    }, pluck="name", order_by="creation")
+    for name in names:
+        try:
+            sync(name)
+            frappe.db.commit()
+        except Exception:
+            frappe.db.rollback()
+            frappe.logger("saures_mail").warning("Scheduled mailbox sync failed")
