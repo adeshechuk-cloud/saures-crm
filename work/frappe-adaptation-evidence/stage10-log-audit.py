@@ -57,6 +57,13 @@ def rpc(method, **args):
         assert not (set(frappe.form_dict) & set(args))
         assert not any(v in str(frappe.form_dict) for v in SAMPLES.values())
         return result
+    except Exception:
+        from frappe.utils.error import get_error_metadata
+        assert not any(v in get_error_metadata() for v in SAMPLES.values())
+        if method == "messenger.send":
+            log = frappe.log_error(title="Integration test failure")
+            assert not any(v in str(log.as_dict()) for v in SAMPLES.values())
+        raise
     finally:
         frappe.local.request = None
         frappe.local.form_dict = frappe._dict()
@@ -128,6 +135,10 @@ def messenger_test():
         assert rpc("messenger.send", name=name, body=BODY, operation=key)["status"] == messenger.UNKNOWN
         assert rpc("messenger.send_status", name=name, operation=key)["status"] == messenger.UNKNOWN
         assert SENT == ["sendDocument", "sendMessage"]
+        assert rpc("messenger.reconcile", name=rpc("messenger.send_status", name=name, operation=key)["name"],
+                   decision="found")["status"] == messenger.REVIEWED["found"]
+        assert rpc("messenger.send_status", name=name, operation=key)["status"] == messenger.REVIEWED["found"]
+        assert SENT == ["sendDocument", "sendMessage"]
         frappe.db.commit()
         print("PASS Telegram reload, attachment, status, unknown, MAX failure", flush=True)
 
@@ -138,7 +149,12 @@ def other_channels():
     box = rpc("mail_accounts.save", title=MARK, email=MAIL, sender=MARK, login=MAIL,
               imap_host="imap.example.invalid", smtp_host="smtp.example.invalid",
               imap_port=993, smtp_port=465, responsible="Administrator", password=password)["name"]
+    assert MARK not in box
+    rpc("mail_accounts.save", name=box, title=MARK, email=MAIL, sender=MARK, login=MAIL,
+        imap_host="imap.example.invalid", smtp_host="smtp.example.invalid",
+        imap_port=993, smtp_port=465, responsible="Administrator", signature=BODY)
     assert rpc("mail_accounts.check", name=box)["errors"]
+    mail_accounts.log_error(frappe.get_doc("Email Account", box), "SMTP", mail_transport.MailError(password))
     mail_accounts.log_error(frappe.get_doc("Email Account", box), "SMTP", RuntimeError(password + MAIL))
     mail_accounts.log_error(frappe.get_doc("Email Account", box), "IMAP", TimeoutError(password))
     west, key = secrets.token_hex(24), secrets.token_hex(24)
@@ -146,7 +162,7 @@ def other_channels():
     rpc("telephony.save", data={"host": "pbx.example.invalid", "west_confirmed": 1},
         token=west, speech_key=key)
     assert rpc("telephony.check", provider="west")["error"]
-    with patch.object(telephony, "https", side_effect=RuntimeError(west + key + MAIL)):
+    with patch.object(telephony, "https", side_effect=telephony.ProviderError(west + key + MAIL)):
         assert rpc("telephony.check", provider="west")["error"]
     with patch.object(telephony, "https", side_effect=RuntimeError(key + BODY)):
         try:
@@ -160,6 +176,17 @@ def other_channels():
             assert MARK not in str(exc) and TOKEN not in str(exc)
         else:
             raise AssertionError("Expected a safe failure")
+    assert frappe.db.count("Version", {"ref_doctype": "Email Account", "docname": box})
+    assert frappe.db.count("Error Log", {"method": "Integration test failure"})
+    # Exercise Frappe's child-row data layout without changing any business document.
+    from saures_crm.integration_log import redact_version
+    doc = frappe._dict(ref_doctype="CRM Call Log", docname="WC-synthetic",
+                       data=json.dumps(dict(changed=[["saures_transcript", BODY, FILE]],
+                       added=[["links", dict(value=MAIL)]], removed=[["links", dict(value=MARK)]],
+                       row_changed=[["links", MAIL, 1, [["value", TOKEN, PAYLOAD]]]])))
+    redact_version(doc)
+    assert not any(value in doc.data for value in SAMPLES.values())
+    assert len(json.loads(doc.data)["row_changed"][0]) == 4
     frappe.db.commit()
     print("PASS mail, WestCall, SpeechKit and unexpected failure", flush=True)
 
@@ -197,6 +224,7 @@ def scan():
     files = [p for root in paths for p in root.rglob("*") if p.is_file() and not p.is_symlink()]
     for path in files:
         check(path.name, path.read_bytes())
+    print("Tables", ", ".join(logs), flush=True)
     print("Scanned", len(logs), "log tables,", len(files), "files, 6 integration error surfaces",
           "hits", {k: sorted(v) for k, v in hits.items()}, flush=True)
     assert not hits
@@ -208,11 +236,14 @@ def scan():
 if __name__ == "__main__":
     connect()
     try:
-        assert not frappe.db.count(messenger.ACCOUNT)
-        assert not frappe.db.count("Email Account")
+        if os.environ.get("SAURES_SITE") not in (None, SITE):
+            raise RuntimeError("Not a test site")
         assert "saures_crm.integration_log.redact_version" in frappe.get_hooks("doc_events")["Version"]["before_insert"]
         with patch.object(mail_transport, "public_endpoint", side_effect=AssertionError("network")) as dns:
-            messenger_test()
+            if not frappe.db.count(messenger.ACCOUNT):
+                messenger_test()
+            else:
+                print("Existing synthetic accounts, checking additional log sources", flush=True)
             other_channels()
             dns.assert_not_called()
         logging.shutdown()

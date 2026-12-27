@@ -6,6 +6,7 @@ from email.headerregistry import Address
 from html import escape, unescape
 import json
 import re
+from uuid import uuid4
 
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
@@ -171,7 +172,8 @@ def save(title, email, sender, imap_host, imap_port, smtp_host, smtp_port, login
         if frappe.db.get_value(ACCOUNT, {"email_id": email}, "name", for_update=True):
             frappe.throw("Этот почтовый ящик уже добавлен")
         doc = frappe.new_doc(ACCOUNT)
-        doc.email_account_name = title
+        # Frappe records the document name in Version and other diagnostic logs.
+        doc.email_account_name = "mail-" + uuid4().hex
 
     settings = dict(email_id=email, login_id_is_different=1, login_id=login,
                     email_server=imap_host, incoming_port=str(imap_port),

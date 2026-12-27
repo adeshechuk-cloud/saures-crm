@@ -44,6 +44,15 @@ LINKS = {"employee": "User", "counterparty": CP, "task": "CRM Task", "audio": "F
 class ProviderError(Exception):
     """Fixed messages only. Never include request data, links or response bodies."""
 
+    def public_message(self):
+        message = str(self)
+        if message in ("Внешняя сеть отключена", "Ошибка авторизации", "Превышен лимит запросов",
+                       "Сервис недоступен", "Превышен размер ответа", "Неполный или слишком большой ответ",
+                       "Превышено время ожидания", "Ошибка TLS", "Недействительный сертификат",
+                       "Имя сервера не найдено в DNS"):
+            return message
+        return "Ошибка соединения с провайдером"
+
 
 def network():
     return bool(frappe.conf.get("saures_telephony_network") == 1
@@ -303,7 +312,7 @@ def check(provider):
             doc.error = None
         except Exception as exc:
             doc.west_enabled = doc.west_verified = 0
-            doc.error = str(exc) if isinstance(exc, ProviderError) else "Не подтверждён формат ответа АТС"
+            doc.error = exc.public_message() if isinstance(exc, ProviderError) else "Не подтверждён формат ответа АТС"
     else:
         raise frappe.ValidationError("Неизвестный сервис")
     save_settings(doc)
@@ -473,7 +482,7 @@ def sync(period="", start="", end="", confirm_all=0):
     try:
         rows, stop = westcall.page(https, cfg, first, last)
     except Exception as exc:
-        cfg.error = str(exc) if isinstance(exc, ProviderError) else "Ошибка формата или переполнение периода"
+        cfg.error = exc.public_message() if isinstance(exc, ProviderError) else "Ошибка формата или переполнение периода"
         save_settings(cfg)
         return config()
     mapping = json.loads(cfg.mapping or "{}")

@@ -139,7 +139,12 @@ def smtp(doc):
 
 def error_message(exc):
     if isinstance(exc, MailError):
-        return str(exc)
+        if str(exc) in ("Недопустимый порт", "Неверный адрес сервера", "Недопустимый сетевой адрес",
+                        "Сетевые подключения отключены в тестовой среде", "Адрес подключения изменился",
+                        "Пароль отсутствует", "Ошибка авторизации IMAP", "Ошибка IMAP", "Неполное письмо",
+                        "Отсутствует UIDVALIDITY", "Неверный UIDVALIDITY", "Неверный UID"):
+            return str(exc)
+        return "Ошибка почтового протокола"
     if isinstance(exc, socket.gaierror):
         return "Имя сервера не найдено в DNS"
     if isinstance(exc, ssl.SSLCertVerificationError):
