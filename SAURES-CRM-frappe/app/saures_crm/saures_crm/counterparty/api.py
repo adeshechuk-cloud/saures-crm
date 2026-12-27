@@ -17,7 +17,7 @@ from frappe.desk.form.load import get_versions
 from frappe.query_builder.functions import Replace
 from frappe.utils import strip_html
 
-from .install import LINK
+from .install import LINK, QUALIFICATION_SITE, allowed_site, is_qualification
 from .archive import ensure_active
 from .validation import FIELDS, KINDS, clean, counterparty_data, multiline, request_key
 
@@ -34,11 +34,18 @@ class SauresConflict(frappe.ValidationError):
     http_status_code = 409
 
 
+def guard_qualification_request():
+    # Keep native Frappe routes under the same restriction as SAURES RPCs.
+    if frappe.local.site == QUALIFICATION_SITE and (
+            not is_qualification() or frappe.session.user not in ("Administrator", "Guest")):
+        raise frappe.PermissionError
+
+
 def site_gate(write=False):
-    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
-        frappe.throw("SAURES operations require designated synthetic site", frappe.PermissionError)
+    if not allowed_site():
+        frappe.throw("SAURES operations require a designated site", frappe.PermissionError)
     user = frappe.session.user
-    if user == "Guest":
+    if user == "Guest" or (is_qualification() and user != "Administrator"):
         frappe.throw("Authentication required", frappe.PermissionError)
     roles = set(frappe.get_roles(user))
     if write and not roles.intersection(STAFF):

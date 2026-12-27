@@ -11,6 +11,8 @@ import ssl
 
 import frappe
 
+from .counterparty.install import QUALIFICATION_SITE
+
 TIMEOUT = 8
 PORTS = {"IMAP": (993, 143), "SMTP": (465, 587), "HTTPS": (443,)}
 _dns = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mail-dns")
@@ -54,8 +56,14 @@ def public_endpoint(host, port):
     return str(addresses[0]), port
 
 
+def offline_site(site, conf):
+    # A qualification profile alone never grants network access.
+    return (site in ("saures-test.localhost", QUALIFICATION_SITE)
+            or conf.get("saures_catalog_test_mode") or conf.get("saures_qualification"))
+
+
 def endpoint(host, port):
-    if frappe.conf.get("saures_catalog_test_mode") or frappe.local.site == "saures-test.localhost":
+    if offline_site(frappe.local.site, frappe.conf):
         raise MailError("Сетевые подключения отключены в тестовой среде")
     return public_endpoint(host, port)
 

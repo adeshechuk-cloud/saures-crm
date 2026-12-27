@@ -46,9 +46,7 @@ def _save(op):
 
 
 def _network():
-    return (frappe.conf.get("saures_telephony_network") == 1
-            and not frappe.conf.get("saures_catalog_test_mode")
-            and frappe.local.site != "saures-test.localhost")
+    return telephony.network()
 
 
 def _cost(seconds, channels):

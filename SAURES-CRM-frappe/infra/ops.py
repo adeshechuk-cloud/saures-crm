@@ -3,12 +3,18 @@ from __future__ import annotations
 import contextlib, io, json, os, re, secrets, subprocess, sys, tarfile, tempfile
 from pathlib import Path, PurePosixPath
 
-BENCH=Path('/home/frappe/frappe-bench'); SITES=BENCH/'sites'; SITE='saures-test.localhost'
+BENCH=Path('/home/frappe/frappe-bench'); SITES=BENCH/'sites'; SITE=os.environ.get('SAURES_SITE', 'saures-test.localhost')
+if SITE not in ('saures-test.localhost','saures-qualification.localhost'):
+    raise RuntimeError('invalid site profile')
 SECRET=Path('/run/saures-secret'); SITE_DIR=SITES/SITE
 LIMIT=128*1024*1024
 NAMES=('site_config.json','database.sql.gz','public.tgz','private.tgz')
 SAFETY={'mute_emails':1,'disable_telemetry':1,'pause_scheduler':1,'disable_scheduler':1,
         'server_script_enabled':0,'developer_mode':0,'saures_catalog_test_mode':1}
+
+if SITE == 'saures-qualification.localhost':
+    SAFETY.update(saures_catalog_test_mode=0, saures_qualification=1, saures_messenger_network=0,
+                  saures_telephony_network=0, saures_messenger_scheduler=0)
 
 def fail(message):raise RuntimeError(message)
 def owner():
@@ -36,6 +42,9 @@ def verify_marker():
 
 def verify_site():
     conf=site_config()
+    if SITE == 'saures-qualification.localhost':
+        common = json.loads((SITES/'common_site_config.json').read_text())
+        if any(common.get(k) != v for k,v in SAFETY.items()):fail('invalid qualification defaults')
     if conf.get('saures_local_owner')!=owner() or conf.get('db_host')!='db' or str(conf.get('db_port'))!='3306' or any(conf.get(k)!=v for k,v in SAFETY.items()):fail('existing site is not the initialized isolated site')
     return conf
 def common_config():
@@ -71,10 +80,15 @@ def verify():
     verify_marker();frappe=connect()
     try:
         import crm
+        if SITE == 'saures-qualification.localhost':
+            from saures_crm.counterparty.install import is_qualification
+            if not is_qualification() or frappe.db.get_single_value('System Settings','enable_scheduler'):
+                fail('unsafe qualification profile')
         if crm.__version__!='16.10.0' or not frappe.__version__.startswith('16.') or not {'frappe','crm','saures_crm'}.issubset(set(frappe.get_installed_apps())):fail('wrong app versions/site installation')
     finally:frappe.destroy()
 def reminders():
     """Only the local task handler runs. Never start a generic scheduler or queue worker."""
+    if SITE != 'saures-test.localhost':fail('reminders disabled for qualification')
     import signal
     from threading import Event
     stopped = Event()
@@ -104,6 +118,7 @@ def reminders():
         stopped.wait(30)
 
 def backup():
+    if SITE != 'saures-test.localhost':fail('qualification backup is not enabled')
     with contextlib.redirect_stdout(io.StringIO()):verify()
     with tempfile.TemporaryDirectory(prefix='saures-backup-') as name:
         p=Path(name)
@@ -123,6 +138,7 @@ def check_inner_archive(path):
             total+=entry.size
             if total>LIMIT:fail('file archive uncompressed limit exceeded')
 def restore():
+    if SITE != 'saures-test.localhost':fail('qualification restore is not enabled')
     # The host admits this operation only on a brand-new, separate project
     # with no frontend ever started; no source/site can be adopted.
     if SITE_DIR.exists() or SITE_DIR.is_symlink():fail('restore site must be absent')
