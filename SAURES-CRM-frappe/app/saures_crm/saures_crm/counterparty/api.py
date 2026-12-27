@@ -284,7 +284,15 @@ def duplicates(data, confirm, cp=None):
 def related(dt, cp, fields):
     if not permission(dt,"read"):
         return []
-    return frappe.get_list(dt, filters={LINK:cp.name}, fields=fields, order_by="modified desc, name asc", limit=50)
+    rows = frappe.get_list(dt, filters={LINK:cp.name}, fields=fields, order_by="modified desc, name asc", limit=50)
+    if dt in ("CRM Lead", "CRM Deal") and rows:
+        from ..pipelines import LABEL
+        names = {row.status for row in rows}
+        labels = {row.name: row.get(LABEL) for row in frappe.get_list(
+            dt + " Status", filters={"name": ["in", list(names)]}, fields=["name", LABEL], limit_page_length=0)}
+        for row in rows:
+            row.stage_label = labels.get(row.status)
+    return rows
 
 
 def _can_open(dt, name, cp):

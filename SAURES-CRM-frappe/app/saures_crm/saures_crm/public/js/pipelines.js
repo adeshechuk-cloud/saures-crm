@@ -57,7 +57,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   function stageEditor(dt, item) {
     const block = el('fieldset',undefined,'sc-stage');
     const types = {...semantic, Won: dt === lead ? 'Конвертирован' : 'Выиграна'};
-    const name = control('Название','title',label(item));
+    const name = control('Название','stage_title',label(item));
     const type = control('Семантика','type',item.type,Object.entries(types));
     type.querySelector('select').disabled = Boolean(item.name);
     const color = control('Цвет','color',item.color,catalog.colors.map(c => [c,c]));
@@ -74,7 +74,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     if (!item.name) block.append(button('Убрать',()=>block.remove()));
     block.read = () => {
       const value = key => block.querySelector('[name="'+key+'"]').value;
-      const result = {name:item.name,custom_saures_label:value('title'),type:value('type'),
+      const result = {name:item.name,custom_saures_label:value('stage_title'),type:value('type'),
                       color:value('color'),position:Number(value('position')),
                       custom_saures_archived:Number(value('archived'))};
       if (dt === deal) result.probability = Number(value('probability'));

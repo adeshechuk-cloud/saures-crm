@@ -159,7 +159,7 @@ def check_stage(doc, method):
     if dt == "CRM Lead" and stage.type == "Won" and not frappe.flags.get("saures_conversion"):
         reject("Для завершения лида используйте конвертацию")
     if dt == "CRM Deal" and method == "before_validate":
-        doc.probability = frappe.db.get_value(dt + " Status", doc.status, "probability")
+        doc.probability = frappe.db.get_value(dt + " Status", doc.status, "probability", for_update=True)
     if not before and stage.type not in OPEN:
         reject("Начальный этап должен быть открытым")
 
@@ -248,7 +248,7 @@ def save_stages(pipe, items):
             if type(chance) not in (int, float) or not 0 <= chance <= 100:
                 reject("Вероятность должна быть от 0 до 100")
             doc.probability = chance
-        if doc.is_new() or any(doc.get(k) != current[key].get(k)
+        if not key or any(doc.get(k) != current[key].get(k)
                                for k in (LABEL, ARCHIVE, "position", "color", "probability")):
             doc.save()
     if seen != current.keys():
@@ -419,3 +419,38 @@ def board(doctype: str, pipeline: str, status: str = "", q: str = "", owner: str
             if spec["fieldtype"] == "MultiSelect":
                 row[name] = json.loads(row.get(name) or "[]")
     return {"rows": records, "totals": totals(doctype, filters, search), "fields": list(extra.values())}
+
+
+@frappe.whitelist()
+def native_view(doctype: str, filters: dict, order_by: str, page_length: int = 20, page_length_count: int = 20,
+                column_field: str | None = None, title_field: str | None = None, columns=None, rows=None,
+                kanban_columns=None, kanban_fields=None, view=None, default_filters=None):
+    """Keep native saved views and kanban ordering inside one pipeline."""
+    from crm.api.doc import get_data
+
+    if doctype in SALES:
+        site_gate()
+        require_permission(doctype, "read")
+        defaults = frappe.parse_json(default_filters or {})
+        effective = {**filters, **defaults}
+        pipeline = effective.get(KEY)
+        if not pipeline and isinstance(effective.get("status"), str):
+            pipeline = frappe.db.get_value(doctype + " Status", effective["status"], KEY)
+        if not pipeline:
+            pipeline = default_pipeline(doctype)
+        if isinstance(pipeline, list) and len(pipeline) == 2 and pipeline[0] == "=":
+            pipeline = pipeline[1]
+        if not isinstance(pipeline, str) or not frappe.db.exists(PIPE, {"kind": doctype, "name": pipeline}):
+            reject("Выберите одну воронку")
+        defaults[KEY] = pipeline
+        default_filters = defaults
+        if view and view.get("view_type") == "kanban" and column_field == "status":
+            saved = {c["name"]: c for c in frappe.parse_json(kanban_columns or [])}
+            kanban_columns = []
+            for row in stages(doctype, pipeline):
+                if not row.get(ARCHIVE):
+                    column = saved.get(row.name, {"name": row.name})
+                    column["label"] = row.get(LABEL)
+                    kanban_columns.append(column)
+    return get_data(doctype, filters, order_by, page_length, page_length_count, column_field,
+                    title_field, columns, rows, kanban_columns, kanban_fields, view, default_filters)

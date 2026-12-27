@@ -171,7 +171,7 @@
     const organization=cp.kind==='Организация';
     const relationStatus=(row,id)=>{
       const contact=d.contacts.find(c=>c.name===id);
-      return [row.status,contact&&contactName(contact)].filter(Boolean).join(' · ');
+      return [row.stage_label||row.status,contact&&contactName(contact)].filter(Boolean).join(' · ');
     };
     const details=organization?['legal_name','display_name','inn','kpp','ogrn','legal_address','actual_address']:
       cp.kind==='ИП'?['legal_name','inn','ogrn','actual_address']:['display_name','inn','actual_address'];

@@ -15,6 +15,7 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "crm.api.doc.get_data": "saures_crm.pipelines.native_view",
     "crm.fcrm.doctype.crm_deal.crm_deal.create_deal": "saures_crm.counterparty.api.create_native_deal",
     "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal": "saures_crm.counterparty.conversion.convert_to_deal",
 }
