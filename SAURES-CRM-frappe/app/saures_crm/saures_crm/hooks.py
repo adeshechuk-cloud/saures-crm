@@ -149,3 +149,10 @@ for dt, module in (("CRM Call Log", "telephony"), ("Saures Telephony Settings", 
     permission_query_conditions[dt] = f"saures_crm.{module}.query"
 
 scheduler_events["cron"]["*/5 * * * *"].extend(["saures_crm.telephony.tick", "saures_crm.speech.tick"])
+
+doc_events["DocShare"]["before_validate"].append("saures_crm.messenger.guard")
+for dt in ("Saures Messenger Account", "Saures Messenger Dialog", "Saures Messenger Message"):
+    doc_events[dt] = {event: "saures_crm.messenger.guard" for event in
+                      ("before_insert", "before_validate", "on_trash", "before_rename")}
+    has_permission[dt] = "saures_crm.messenger.deny"
+    permission_query_conditions[dt] = "saures_crm.messenger.hidden"

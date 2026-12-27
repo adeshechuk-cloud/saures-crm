@@ -218,6 +218,7 @@
         ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
         userName(d.users,r.assigned_to),r.due_date
       ].filter(Boolean).join(' · ')),
+      messengers.historyPanel(cp.name),
       historyPanel(d)
     );
     append(card,head,append(el('div',undefined,'sc-columns'),left,right));
@@ -671,6 +672,11 @@
   }
 
   const params = new URLSearchParams(location.search);
+  const messengers = messengerUI({request,el,append,button,link,nativeLink,errorNode,requestId,input,list,api,canCreate});
+  if(params.get('tab')==='messengers'){
+    void messengers.open(params.get('dialog'));
+    return;
+  }
   if(['pipelines','leads','deals','dashboard'].includes(params.get('tab'))){
     void pipelines.refresh();
     return;

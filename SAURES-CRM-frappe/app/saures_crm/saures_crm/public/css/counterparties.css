@@ -29,3 +29,19 @@
 .sc summary{cursor:pointer;color:var(--sc-accent)}
 .sc nav details[open]{position:relative}
 .sc nav details[open] a{display:block;padding:6px 0}
+
+.sc .sc-messengers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:16px;align-items:start}
+.sc .sc-messengers .sc-panel{min-width:0;max-height:80vh;overflow:auto}
+.sc .sc-messengers .sc-unread{display:flex;gap:8px;align-items:center}
+.sc .sc-unread input{width:auto;min-height:0}
+.sc .sc-messengers a[aria-current]{background:var(--sc-soft);border-left:3px solid var(--sc-accent);padding:8px}
+.sc .sc-messengers small{display:block}
+.sc .sc-thread{overflow:auto;max-height:50vh;overscroll-behavior:contain}
+.sc .sc-thread .sc-event{padding:12px}
+.sc .sc-thread .sc-out{background:var(--sc-soft)}
+.sc .sc-messengers button{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:900px){
+  .sc .sc-messengers{grid-template-columns:1fr}
+  .sc .sc-messengers .sc-panel{max-height:none}
+  .sc .sc-messengers .sc-panel:first-child{max-height:42vh}
+}

@@ -1,0 +1,410 @@
+"""Private bot conversations. The account lock serializes cursor and delivery changes."""
+from datetime import timedelta
+from hashlib import sha256
+from html import escape, unescape
+import json
+from uuid import uuid5, NAMESPACE_URL
+
+import frappe
+from frappe.utils import now_datetime
+from frappe.utils.password import set_encrypted_password, remove_encrypted_password
+
+from . import bots, tasks
+from .counterparty import api
+from .counterparty.archive import ensure_active
+from .mail_accounts import _admin, _staff, _text, _flag
+from .telephony import writing, _writing, site_time
+
+ACCOUNT = "Saures Messenger Account"
+DIALOG = "Saures Messenger Dialog"
+MESSAGE = "Saures Messenger Message"
+post = frappe.whitelist(methods=["POST"])
+PUBLIC = ("name", "title", "channel", "employee", "verified", "enabled", "checked", "synced",
+          "error", "external_id")
+FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply", "lead", "deal",
+          "task", "edited", "attachment")
+UNKNOWN = "Результат неизвестен"
+PENDING = "Отправляется"
+
+
+def guard(doc, method=None):
+    if doc.doctype == "DocShare":
+        if doc.share_doctype in (ACCOUNT, DIALOG, MESSAGE):
+            raise frappe.PermissionError
+        return
+    if _writing.get() is not doc or method not in ("before_insert", "before_validate"):
+        raise frappe.PermissionError
+
+
+def deny(*args, **kwargs):
+    return False
+
+
+def hidden(*args, **kwargs):
+    return "1=0"
+
+
+def _store(doc):
+    with writing(doc):
+        doc.save(ignore_permissions=True)
+
+
+def _user():
+    user = api.site_gate(True)
+    _staff(user)
+    return user
+
+
+def _account(name, lock=False):
+    user = _user()
+    doc = frappe.get_doc(ACCOUNT, name, for_update=lock)
+    if user != "Administrator" and user != doc.employee:
+        raise frappe.PermissionError
+    _staff(doc.employee)
+    return doc
+
+
+def _dialog(name, lock=False):
+    doc = frappe.get_doc(DIALOG, name)
+    account = _account(doc.account, lock)
+    if lock:
+        doc = frappe.get_doc(DIALOG, name, for_update=True)
+    if doc.cp:
+        api.get_cp(doc.cp)
+    return account, doc
+
+
+def _message(name):
+    doc = frappe.get_doc(MESSAGE, name)
+    account, dialog = _dialog(doc.dialog, True)
+    doc = frappe.get_doc(MESSAGE, name, for_update=True)
+    if doc.account != account.name:
+        raise frappe.PermissionError
+    return account, dialog, doc
+
+
+def _public(doc):
+    data = {key: doc.get(key) for key in PUBLIC}
+    data.update(configured=bool(doc.token), admin=frappe.session.user == "Administrator")
+    return data
+
+
+@post
+def accounts():
+    user = _user()
+    filters = {} if user == "Administrator" else {"employee": user}
+    return [_public(frappe.get_doc(ACCOUNT, name)) for name in
+            frappe.get_all(ACCOUNT, filters=filters, pluck="name", order_by="title")]
+
+
+@post
+def save(title, channel, employee, token="", name=""):
+    _admin()
+    _staff(employee)
+    if channel not in bots.HOSTS:
+        raise frappe.ValidationError("Выберите канал")
+    doc = _account(name, True) if name else frappe.new_doc(ACCOUNT)
+    if name and (doc.channel != channel or doc.employee != employee):
+        raise frappe.ValidationError("Канал и сотрудник закреплены за подключением")
+    doc.update(dict(title=_text(title, 100), channel=channel, employee=employee))
+    if token:
+        bots.validate_token(channel, token)
+        doc.update(dict(token="********", verified=0, enabled=0, checked=None, error=None))
+    _store(doc)
+    if token:
+        set_encrypted_password(ACCOUNT, doc.name, token, "token")
+    return doc.name
+
+
+def _failure(doc, exc):
+    doc.error = str(exc)
+    if exc.revoked:
+        doc.verified = doc.enabled = 0
+    if exc.retry:
+        doc.retry_at = now_datetime() + timedelta(seconds=min(86400, max(1, exc.retry)))
+    _store(doc)
+    return _public(doc)
+
+
+def _ready(doc, active=True):
+    if not doc.token or (active and not (doc.verified and doc.enabled)):
+        raise frappe.ValidationError("Подключение выключено")
+    if doc.retry_at and doc.retry_at > now_datetime():
+        raise frappe.ValidationError("Дождитесь окончания ограничения частоты")
+    return doc.get_password("token")
+
+
+@post
+def check(name):
+    _admin()
+    doc = _account(name, True)
+    token = _ready(doc, False)
+    doc.checked = now_datetime()
+    try:
+        identity = bots.identity(doc.channel, token)
+        if doc.external_id and identity != doc.external_id:
+            raise bots.Failure("Токен другого бота", revoked=True)
+        if frappe.db.exists(ACCOUNT, {"channel": doc.channel, "external_id": identity, "name": ["!=", name]}):
+            raise bots.Failure("Бот уже зарегистрирован", revoked=True)
+    except bots.Failure as exc:
+        doc.verified = doc.enabled = 0
+        return _failure(doc, exc)
+    doc.provider_key = _key(doc.channel, identity)
+    doc.external_id = identity
+    doc.verified = 1
+    doc.error = None
+    _store(doc)
+    return _public(doc)
+
+
+@post
+def toggle(name, enabled):
+    _admin()
+    doc = _account(name, True)
+    doc.enabled = _flag(enabled)
+    if doc.enabled and not doc.verified:
+        raise frappe.ValidationError("Сначала проверьте подключение")
+    _store(doc)
+    return _public(doc)
+
+
+@post
+def forget(name):
+    _admin()
+    doc = _account(name, True)
+    doc.update(dict(enabled=0, verified=0, token=None, checked=None))
+    _store(doc)
+    remove_encrypted_password(ACCOUNT, name, "token")
+
+
+def _key(dialog, mid):
+    return sha256(json.dumps([dialog, mid]).encode()).hexdigest()
+
+
+def _apply(account, event):
+    if not event or event["sender"] == account.external_id:
+        return
+    peer = event.pop("peer")
+    title = event.pop("title")
+    filters = dict(account=account.name, peer=peer)
+    # The account lock can follow an earlier consistent read under REPEATABLE READ.
+    name = frappe.db.get_value(DIALOG, filters, "name", for_update=True)
+    dialog = frappe.get_doc(DIALOG, name, for_update=True) if name else frappe.new_doc(DIALOG)
+    if not name:
+        dialog.update(filters)
+        dialog.title = title
+        _store(dialog)
+    for field in ("stamp", "edited"):
+        if event[field]:
+            event[field] = site_time(event[field])
+    key = _key(dialog.name, event["external_id"])
+    existing = frappe.db.get_value(MESSAGE, {"event_key": key}, "name", for_update=True)
+    if existing:
+        doc = frappe.get_doc(MESSAGE, existing, for_update=True)
+        if doc.direction != "in" or not event["edited"] or event["edited"] <= (doc.edited or doc.stamp):
+            return
+    else:
+        doc = frappe.new_doc(MESSAGE)
+        doc.update(dict(account=account.name, dialog=dialog.name, event_key=key,
+                        direction="in", status="Получено"))
+        dialog.unread = (dialog.unread or 0) + 1
+    event["body"] = escape(event["body"], quote=False)
+    doc.update(event)
+    _store(doc)
+    if not dialog.last or event["stamp"] >= dialog.last:
+        dialog.title, dialog.last = title, event["stamp"]
+    _store(dialog)
+
+
+@post
+def sync(name):
+    account = _account(name, True)
+    token = _ready(account)
+    try:
+        updates, cursor = bots.batch(account.channel, token, account.cursor)
+        events = [bots.event(account.channel, event) for event in updates]
+    except bots.Failure as exc:
+        return _failure(account, exc)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return _failure(account, bots.Failure("Неверный формат обновления"))
+    for event in events:
+        _apply(account, event)
+    account.cursor, account.synced, account.error = cursor, now_datetime(), None
+    _store(account)
+    return _public(account)
+
+
+@post
+def dialogs():
+    result = []
+    for account in accounts():
+        rows = frappe.get_all(DIALOG, filters={"account": account["name"]},
+                              fields=["name", "account", "title", "peer", "unread", "last", "cp"])
+        for row in rows:
+            if row.cp and not frappe.has_permission(api.CP, "read", row.cp):
+                continue
+            row.channel = account["channel"]
+            result.append(row)
+    return sorted(result, key=lambda row: row.last, reverse=True)
+
+
+def _visible(row):
+    for dt, field in (("CRM Lead", "lead"), ("CRM Deal", "deal"), ("CRM Task", "task")):
+        if row.get(field) and not frappe.has_permission(dt, "read", row.get(field)):
+            return False
+    return True
+
+
+@post
+def thread(name, offset=0):
+    _, dialog = _dialog(name, True)
+    if not str(offset).isdigit() or int(offset) > 100000:
+        raise frappe.ValidationError("Неверная страница")
+    rows = []
+    start = 0
+    while len(rows) < int(offset) + 50:
+        page = frappe.get_all(MESSAGE, filters={"dialog": name}, fields=FIELDS, start=start,
+                              limit=50, order_by="stamp desc, creation desc, name desc")
+        rows.extend(row for row in page if _visible(row))
+        if len(page) < 50:
+            break
+        start += 50
+    if not int(offset) and dialog.unread:
+        dialog.unread = 0
+        _store(dialog)
+    page = rows[int(offset):int(offset) + 50]
+    for row in page:
+        row.body = unescape(row.body or "")
+    return list(reversed(page))
+
+
+@post
+def bind(name, cp):
+    _, dialog = _dialog(name, True)
+    if dialog.cp:
+        api.get_cp(dialog.cp, write=True)
+    if cp:
+        api.get_cp(cp, write=True)
+    if cp != dialog.cp and any(frappe.db.exists(MESSAGE, {"dialog": name, field: ["is", "set"]})
+                               for field in ("lead", "deal", "task")):
+        raise frappe.ValidationError("Сначала проверьте связи сообщений")
+    dialog.cp = cp or None
+    _store(dialog)
+    return dialog.name
+
+
+@post
+def link(name, doctype, target):
+    _, dialog, doc = _message(name)
+    if not _visible(doc):
+        raise frappe.PermissionError
+    if doctype not in tasks.SALES or not dialog.cp or doc.task:
+        raise frappe.ValidationError("Проверьте контрагента и задачу")
+    cp = api.get_cp(dialog.cp, write=True)
+    field = "lead" if doctype == "CRM Lead" else "deal"
+    if doc.get(field):
+        api.native_match(doctype, doc.get(field), cp, write=True)
+    if target:
+        api.native_match(doctype, target, cp, write=True)
+        ensure_active(doctype, target)
+    doc.set(field, target or None)
+    _store(doc)
+    return doc.name
+
+
+@post
+def task(name, title, due_date=""):
+    account, dialog, doc = _message(name)
+    if not dialog.cp or not _visible(doc):
+        raise frappe.PermissionError
+    if not doc.task:
+        key = str(uuid5(NAMESPACE_URL, "saures:message:" + name))
+        doc.task = api.create_task(dialog.cp, title, assigned_to=account.employee,
+                                   due_date=due_date, request_id=key)["name"]
+        _store(doc)
+    frappe.get_doc("CRM Task", doc.task).check_permission("read")
+    return str(doc.task)
+
+
+@post
+def history(doctype, name):
+    _user()
+    if doctype not in (api.CP, *tasks.SALES):
+        raise frappe.PermissionError
+    frappe.get_doc(doctype, name).check_permission("read")
+    result = []
+    titles = {a["name"]: a["title"] for a in accounts()}
+    for dialog in dialogs():
+        if doctype == api.CP and dialog.cp != name:
+            continue
+        filters = {"dialog": dialog.name}
+        if doctype != api.CP:
+            filters["lead" if doctype == "CRM Lead" else "deal"] = name
+        for row in frappe.get_all(MESSAGE, filters=filters, fields=FIELDS, limit=50, order_by="stamp desc"):
+            if _visible(row):
+                row.body = unescape(row.body or "")
+                row.update(channel=dialog.channel, account=titles[dialog.account],
+                           title=dialog.title, dialog=dialog.name)
+                result.append(row)
+    return sorted(result, key=lambda row: row.stamp, reverse=True)[:50]
+
+
+def _result(doc):
+    return {"name": doc.name, "status": doc.status}
+
+
+@post
+def send(name, body, operation, reply=""):
+    account, dialog = _dialog(name, True)
+    operation = api.parse(api.request_key, operation)
+    if not isinstance(body, str) or not body.strip() or len(body) > 4000 or "\x00" in body:
+        raise frappe.ValidationError("Введите текст до 4000 символов")
+    stored = escape(body, quote=False)
+    old = frappe.db.get_value(MESSAGE, {"operation": operation}, "name", for_update=True)
+    if old:
+        doc = frappe.get_doc(MESSAGE, old, for_update=True)
+        if (doc.dialog, doc.body, doc.reply or "", doc.actor) != (name, stored, reply, frappe.session.user):
+            raise api.SauresConflict("Конфликт операции")
+        return _result(doc)
+    token = _ready(account)
+    if reply:
+        parent = frappe.get_doc(MESSAGE, reply)
+        if parent.dialog != name or not parent.external_id or not _visible(parent):
+            raise frappe.PermissionError
+    if account.last_send and now_datetime() < account.last_send + timedelta(seconds=1):
+        raise frappe.ValidationError("Подождите секунду")
+    if frappe.db.get_value(MESSAGE, {"dialog": name, "status": ["in", [PENDING, UNKNOWN]]},
+                           "name", for_update=True):
+        raise frappe.ValidationError("Проверьте результат предыдущей отправки")
+    doc = frappe.new_doc(MESSAGE)
+    doc.update(dict(dialog=name, account=account.name, operation=operation, body=stored, reply=reply,
+                    actor=frappe.session.user, direction="out", stamp=now_datetime(), status=PENDING))
+    _store(doc)
+    account.last_send = dialog.last = doc.stamp
+    _store(account)
+    _store(dialog)
+    # Durable reservation precedes the only provider call. A crash leaves a blocked operation.
+    old_cp = dialog.cp
+    frappe.db.commit()
+    account, dialog, doc = _message(doc.name)
+    if (dialog.cp != old_cp or not account.enabled or not account.verified
+            or account.get_password("token") != token):
+        doc.status = "Отменено"
+        _store(doc)
+        return _result(doc)
+    if reply:
+        parent = frappe.get_doc(MESSAGE, reply, for_update=True)
+        if parent.dialog != name or not parent.external_id or not _visible(parent):
+            raise frappe.PermissionError
+    try:
+        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "")
+        doc.external_id = mid
+        doc.event_key = _key(name, mid)
+        doc.status = "Принято провайдером"
+    except bots.Failure as exc:
+        doc.status = "Ошибка отправки" if exc.rejected else UNKNOWN
+        _failure(account, exc)
+    except Exception:
+        doc.status = UNKNOWN
+    _store(doc)
+    return _result(doc)

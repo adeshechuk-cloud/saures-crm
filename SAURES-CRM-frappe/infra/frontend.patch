@@ -1119,7 +1119,7 @@ diff --git a/src/components/Activities/Activities.vue b/src/components/Activitie
 index eeecd9a..36d4171 100644
 --- a/src/components/Activities/Activities.vue
 +++ b/src/components/Activities/Activities.vue
-@@ -4,11 +4,13 @@
+@@ -4,11 +4,15 @@
      v-model:showFilesUploader="showFilesUploader"
      v-model:emailBox="emailBox"
      :title="title"
@@ -1129,12 +1129,14 @@ index eeecd9a..36d4171 100644
    />
    <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
 -    <QuotationsList v-if="title == 'Quotations'" :deal="docname" />
++    <MessengerHistory v-if="title === 'Activity' && ['CRM Lead', 'CRM Deal'].includes(doctype)"
++      :key="doctype + docname" :doctype="doctype" :name="docname" />
 +    <Mail v-if="title == 'Emails'" :doctype="doctype" :name="docname" />
 +    <QuotationsList v-else-if="title == 'Quotations'" :deal="docname" />
      <div
        v-else-if="all_activities?.loading"
        class="flex flex-1 flex-col items-center justify-center gap-3 text-2xl-medium text-ink-gray-4"
-@@ -218,13 +220,12 @@
+@@ -218,13 +222,12 @@
              :id="activity.name"
              class="pb-5 mt-px"
            >
@@ -1154,7 +1156,7 @@ index eeecd9a..36d4171 100644
            </div>
            <div
              v-else-if="activity.activity_type == 'comment'"
-@@ -577,7 +578,7 @@
+@@ -577,7 +580,7 @@
    </FadedScrollableDiv>
    <div>
      <CommunicationArea
@@ -1163,12 +1165,13 @@ index eeecd9a..36d4171 100644
        ref="emailBox"
        v-model="doc"
        v-model:reload="reload_email"
-@@ -704,7 +705,7 @@
+@@ -704,7 +706,8 @@
  </template>
  <script setup>
  import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
 -import EmailArea from '@/components/Activities/EmailArea.vue'
 +import Mail from '@/pages/Mail.vue'
++import MessengerHistory from '@/components/Activities/MessengerHistory.vue'
  import CommentArea from '@/components/Activities/CommentArea.vue'
  import CallArea from '@/components/Activities/CallArea.vue'
  import NoteArea from '@/components/Activities/NoteArea.vue'
@@ -1618,10 +1621,14 @@ diff --git a/src/components/Layouts/AppSidebar.vue b/src/components/Layouts/AppS
 index 3f4b514..43a3001 100644
 --- a/src/components/Layouts/AppSidebar.vue
 +++ b/src/components/Layouts/AppSidebar.vue
-@@ -126,6 +126,16 @@
+@@ -126,6 +126,20 @@
                  <template #prefix><Icon icon="lucide-users" class="size-4" /></template>
                  <span v-if="!isCollapsed">Контрагенты</span>
                </SidebarItem>
++              <SidebarItem v-if="section.hideLabel" label="Мессенджеры" @click="openPage('/saures?tab=messengers')">
++                <template #prefix><Icon icon="lucide-messages-square" class="size-4" /></template>
++                <span v-if="!isCollapsed">Мессенджеры</span>
++              </SidebarItem>
 +              <SidebarItem
 +                v-if="section.hideLabel"
 +                label="Почта"
@@ -1640,7 +1647,7 @@ new file mode 100644
 index 0000000..5d36af9
 --- /dev/null
 +++ b/src/components/Settings/Integrations.vue
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,255 @@
 +<template>
 +  <div class="space-y-5 p-5 text-base text-ink-gray-8">
 +    <h2 class="text-2xl-semibold">Электронная почта · IMAP / SMTP</h2>
@@ -1760,9 +1767,6 @@ index 0000000..5d36af9
 +        </section>
 +      </template>
 +    </fieldset>
-+    <section class="space-y-2 border-t border-outline-gray-2 pt-4">
-+      <p v-for="service in services" :key="service">{{ service }} · Недоступно в текущей версии</p>
-+    </section>
 +  </div>
 +</template>
 +
@@ -1771,7 +1775,6 @@ index 0000000..5d36af9
 +import { computed, onMounted, reactive, ref } from 'vue'
 +import { usersStore } from '@/stores/users'
 +
-+const services = ['WestCall · Телефония', 'Yandex SpeechKit · Расшифровка звонков', 'Telegram', 'MAX']
 +const states = {
 +  unconfigured: 'Не настроено',
 +  unchecked: 'Настроено, не проверено',
@@ -3220,33 +3223,21 @@ index 0000000..9859c61
 +
 +onMounted(load)
 +</script>
-diff --git a/src/components/Settings/Integrations.vue b/src/components/Settings/Integrations.vue
-index 49dac12..3356d37 100644
---- a/src/components/Settings/Integrations.vue
-+++ b/src/components/Settings/Integrations.vue
-@@ -128,7 +128,7 @@ import { Button, FormControl, call } from 'frappe-ui'
- import { computed, onMounted, reactive, ref } from 'vue'
- import { usersStore } from '@/stores/users'
-
--const services = ['WestCall · Телефония', 'Yandex SpeechKit · Расшифровка звонков', 'Telegram', 'MAX']
-+const services = ['Telegram', 'MAX']
- const states = {
-   unconfigured: 'Не настроено',
-   unchecked: 'Настроено, не проверено',
 diff --git a/src/components/Settings/Settings.vue b/src/components/Settings/Settings.vue
 index 2ac8714..260b392 100644
 --- a/src/components/Settings/Settings.vue
 +++ b/src/components/Settings/Settings.vue
-@@ -82,7 +82,7 @@ import EnrichmentSettings from '@/components/Settings/Enrichment/EnrichmentSetti
+@@ -82,7 +82,8 @@ import EnrichmentSettings from '@/components/Settings/Enrichment/EnrichmentSetti
  import DashboardSettings from '@/components/Settings/DashboardSettings.vue'
  import WorkflowAutomationPage from '@/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue'
  import EmailTemplatePage from '@/components/Settings/EmailTemplate/EmailTemplatePage.vue'
 -import TelephonyPage from '@/components/Settings/Telephony/TelephonyPage.vue'
 +import TelephoneSettings from '@/components/Settings/TelephoneSettings.vue'
  import Integrations from '@/components/Settings/Integrations.vue'
++import MessengerSettings from '@/components/Settings/MessengerSettings.vue'
  import Icon from '@/components/Icon.vue'
  import { usersStore } from '@/stores/users'
-@@ -238,9 +238,16 @@ const allTabs = computed(() => {
+@@ -238,9 +239,22 @@ const allTabs = computed(() => {
            condition: () => user.value.name === 'Administrator',
          },
          {
@@ -3263,6 +3254,12 @@ index 2ac8714..260b392 100644
 +          component: markRaw(TelephoneSettings),
 +          condition: () => user.value.name === 'Administrator',
          },
++        ...['Telegram', 'MAX'].map(channel => ({
++          label: channel,
++          icon: Email2Icon,
++          component: markRaw(() => h(MessengerSettings, { channel })),
++          condition: () => user.value.name === 'Administrator',
++        })),
          {
            label: __('WhatsApp'),
 diff --git a/src/components/Settings/TelephoneSettings.vue b/src/components/Settings/TelephoneSettings.vue
@@ -3664,3 +3661,165 @@ index 394dec1..f307c46 100644
 +  { label: 'Телефония', icon: PhoneIcon, route: 'Call Logs' },
 
  ]
+diff --git a/src/components/Activities/MessengerHistory.vue b/src/components/Activities/MessengerHistory.vue
+new file mode 100644
+--- /dev/null
++++ b/src/components/Activities/MessengerHistory.vue
+@@ -0,0 +1,35 @@
++<template>
++  <details class="p-4 text-base text-ink-gray-8" @toggle="load">
++    <summary class="cursor-pointer font-medium">Мессенджеры</summary>
++    <p v-if="error" role="alert">{{ error }}</p>
++    <p v-else-if="!rows">Загрузка…</p>
++    <p v-else-if="!rows.length">Связанных сообщений пока нет.</p>
++    <article v-for="row in rows" :key="row.name" class="space-y-2 break-words border-t py-3">
++      <a class="text-ink-blue-5" :href="'/saures?tab=messengers&dialog=' + encodeURIComponent(row.dialog)">
++        {{ row.channel }} · {{ row.account }} · {{ row.title }}
++      </a>
++      <p>{{ row.stamp }} · {{ row.direction === 'in' ? 'Входящее' : 'Исходящее' }} · {{ row.status }}</p>
++      <p class="whitespace-pre-wrap">{{ row.body }}</p>
++      <p v-if="row.attachment">Вложение · {{ row.attachment }}</p>
++    </article>
++  </details>
++</template>
++
++<script setup>
++import { call } from 'frappe-ui'
++import { ref } from 'vue'
++
++const props = defineProps({ doctype: String, name: String })
++const rows = ref(null)
++const error = ref('')
++async function load(event) {
++  if (!event.target.open) return
++  error.value = ''
++  rows.value = null
++  try {
++    rows.value = await call('saures_crm.messenger.history', { doctype: props.doctype, name: props.name })
++  } catch {
++    error.value = 'Переписка недоступна. Проверьте права доступа.'
++  }
++}
++</script>
+diff --git a/src/components/Settings/MessengerSettings.vue b/src/components/Settings/MessengerSettings.vue
+new file mode 100644
+--- /dev/null
++++ b/src/components/Settings/MessengerSettings.vue
+@@ -0,0 +1,117 @@
++<template>
++  <div class="space-y-4 p-5 text-base text-ink-gray-8">
++    <h2 class="text-2xl-semibold">{{ channel }} · Боты</h2>
++    <p>Тестовый режим. Личные аккаунты не подключены. Используйте только синтетический токен.</p>
++    <details>
++      <summary>Инструкция владельцу</summary>
++      <p>Добавьте бота, выберите сотрудника и сохраните тестовый токен. Проверьте подключение,
++        включите аккаунт и запустите синхронизацию локальных обновлений. При отключении история сохраняется.</p>
++    </details>
++    <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++    <p v-if="busy" role="status">Выполняется операция…</p>
++    <fieldset :disabled="busy" class="space-y-4">
++      <form v-if="config" class="space-y-3" @submit.prevent="save">
++        <FormControl v-model="config.title" required label="Название" maxlength="100" />
++        <FormControl v-model="config.employee" required label="Сотрудник" :disabled="!!config.name" type="select" :options="staff" />
++        <label class="grid gap-1">
++          Токен бота
++          <input name="token" class="rounded border border-outline-gray-2 bg-surface-base p-2"
++            type="password" autocomplete="new-password" maxlength="256" :required="!config.configured" />
++        </label>
++        <p v-if="config.configured">Оставьте поле пустым, чтобы сохранить текущий токен.</p>
++        <div class="flex gap-2">
++          <Button type="submit" variant="solid" label="Сохранить" />
++          <Button type="button" label="Отмена" @click="config = null" />
++        </div>
++      </form>
++      <template v-else>
++        <Button label="Добавить бота" @click="edit()" />
++        <p v-if="!accounts.length && !busy">Не настроено</p>
++        <section v-for="row in accounts" :key="row.name" class="space-y-2 rounded-lg border p-4 break-words">
++          <h3 class="text-lg-semibold">{{ row.title }} · {{ row.external_id || row.name }}</h3>
++          <p>Сотрудник · {{ staff.find(user => user.value === row.employee)?.label || row.employee }}</p>
++          <p>Токен · {{ row.configured ? 'Сохранён' : 'Не задан' }} · {{ row.enabled ? 'Включён' : 'Отключён' }}</p>
++          <p>Авторизация · {{ row.verified ? 'Проверена' : 'Не подтверждена' }}</p>
++          <p>Проверка · {{ row.checked || '—' }}</p>
++          <p>Синхронизация · {{ row.enabled && row.verified ? 'Доступна' : 'Остановлена' }}</p>
++          <p>Последняя успешная синхронизация · {{ row.synced || '—' }}</p>
++          <details>
++            <summary>Журнал ошибок</summary>
++            <p>{{ row.error || 'Ошибок нет' }}</p>
++          </details>
++          <div class="flex flex-wrap gap-2">
++            <Button label="Изменить" @click="edit(row)" />
++            <Button v-if="row.configured" label="Удалить токен" @click="forget(row)" />
++            <Button v-if="row.configured" label="Проверить подключение" @click="run('check', row)" />
++            <Button v-if="row.enabled || row.verified" :label="row.enabled ? 'Отключить' : 'Включить'"
++              @click="run('toggle', row)" />
++            <Button v-if="row.enabled && row.verified" label="Синхронизировать" @click="run('sync', row)" />
++          </div>
++        </section>
++      </template>
++    </fieldset>
++    <a class="text-ink-blue-5" href="/saures?tab=messengers">Открыть мессенджеры</a>
++  </div>
++</template>
++
++<script setup>
++import { Button, FormControl, call } from 'frappe-ui'
++import { computed, onMounted, ref } from 'vue'
++import { usersStore } from '@/stores/users'
++
++const props = defineProps({ channel: String })
++const { users } = usersStore()
++const staff = computed(() => (users.data?.crmUsers || []).filter(user => user.enabled)
++  .map(user => ({ label: user.full_name || user.name, value: user.name })))
++const accounts = ref([])
++const config = ref(null)
++const busy = ref(false)
++const error = ref('')
++const api = 'saures_crm.messenger.'
++
++function edit(row) {
++  config.value = row ? { ...row } : { title: '', employee: '', name: '' }
++}
++
++function forget(row) {
++  if (window.confirm('Удалить локальный токен и отключить аккаунт? История сохранится.')) run('forget', row)
++}
++
++async function run(method, row, data) {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  try {
++    if (data) {
++      const response = await fetch('/api/method/' + api + 'save', {
++        method: 'POST', headers: { 'X-Frappe-CSRF-Token': window.csrf_token },
++        body: data, redirect: 'error', cache: 'no-store',
++      })
++      if (!response.ok || !(await response.json()).message) throw new Error()
++      config.value = null
++    } else if (method) {
++      const args = { name: row.name }
++      if (method === 'toggle') args.enabled = row.enabled ? 0 : 1
++      const result = await call(api + method, args)
++      error.value = result?.error || ''
++    }
++    accounts.value = (await call(api + 'accounts')).filter(row => row.channel === props.channel)
++  } catch {
++    error.value = 'Операция не подтверждена. Проверьте права и параметры подключения.'
++  } finally {
++    busy.value = false
++  }
++}
++
++function save(event) {
++  const data = new FormData()
++  const token = event.target.elements.token
++  data.set('token', token.value)
++  token.value = ''
++  for (const field of ['name', 'employee', 'title']) data.set(field, config.value[field])
++  data.set('channel', props.channel)
++  run('save', null, data)
++}
++
++onMounted(() => run())
++</script>

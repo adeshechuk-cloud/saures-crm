@@ -10,6 +10,7 @@
       <a href="/saures">Контрагенты</a>
       <a href="/saures?tab=leads">Лиды</a>
       <a href="/saures?tab=deals">Сделки</a>
+      <a href="/saures?tab=messengers">Мессенджеры</a>
       <a href="/saures?tab=dashboard">Статистика</a>
       {% if can_manage %}<details><summary>Настройки</summary><a href="/saures?tab=pipelines">Воронки CRM</a> · <a href="/saures?tab=fields">Поля CRM</a></details>{% endif %}{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
   </header>
@@ -42,5 +43,6 @@
 {% endblock %}
 {% block script %}
 <script src="/assets/saures_crm/js/pipelines.js" defer></script>
+<script src="/assets/saures_crm/js/messengers.js" defer></script>
 <script src="/assets/saures_crm/js/counterparties.js" defer></script>
 {% endblock %}

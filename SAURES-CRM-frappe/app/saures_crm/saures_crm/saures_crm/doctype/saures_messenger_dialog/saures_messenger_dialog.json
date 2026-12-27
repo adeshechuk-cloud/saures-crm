@@ -1,0 +1,67 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Messenger Dialog",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "track_changes": 1,
+  "field_order": [
+    "account",
+    "peer",
+    "title",
+    "unread",
+    "last",
+    "cp"
+  ],
+  "fields": [
+    {
+      "fieldname": "account",
+      "fieldtype": "Link",
+      "label": "Account",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "Saures Messenger Account",
+      "search_index": 1
+    },
+    {
+      "fieldname": "peer",
+      "fieldtype": "Data",
+      "label": "Peer",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "title",
+      "fieldtype": "Data",
+      "label": "Title",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "unread",
+      "fieldtype": "Int",
+      "label": "Unread",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "last",
+      "fieldtype": "Datetime",
+      "label": "Last",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "cp",
+      "fieldtype": "Link",
+      "label": "Cp",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "Saures Counterparty",
+      "search_index": 1
+    }
+  ],
+  "permissions": []
+}

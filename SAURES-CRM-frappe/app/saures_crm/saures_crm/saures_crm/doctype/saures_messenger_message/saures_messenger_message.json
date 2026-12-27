@@ -1,0 +1,163 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Messenger Message",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "track_changes": 1,
+  "field_order": [
+    "dialog",
+    "account",
+    "external_id",
+    "event_key",
+    "direction",
+    "sender",
+    "body",
+    "stamp",
+    "edited",
+    "status",
+    "reply",
+    "attachment",
+    "lead",
+    "deal",
+    "task",
+    "operation",
+    "actor"
+  ],
+  "fields": [
+    {
+      "fieldname": "dialog",
+      "fieldtype": "Link",
+      "label": "Dialog",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "Saures Messenger Dialog",
+      "search_index": 1
+    },
+    {
+      "fieldname": "account",
+      "fieldtype": "Link",
+      "label": "Account",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "Saures Messenger Account",
+      "search_index": 1
+    },
+    {
+      "fieldname": "external_id",
+      "fieldtype": "Data",
+      "label": "External Id",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "event_key",
+      "fieldtype": "Data",
+      "label": "Event Key",
+      "read_only": 1,
+      "no_copy": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "direction",
+      "fieldtype": "Data",
+      "label": "Direction",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "sender",
+      "fieldtype": "Data",
+      "label": "Sender",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "body",
+      "fieldtype": "Long Text",
+      "label": "Body",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "stamp",
+      "fieldtype": "Datetime",
+      "label": "Stamp",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "edited",
+      "fieldtype": "Datetime",
+      "label": "Edited",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "Status",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "reply",
+      "fieldtype": "Data",
+      "label": "Reply",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "attachment",
+      "fieldtype": "Data",
+      "label": "Attachment",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "lead",
+      "fieldtype": "Link",
+      "label": "Lead",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "CRM Lead",
+      "search_index": 1
+    },
+    {
+      "fieldname": "deal",
+      "fieldtype": "Link",
+      "label": "Deal",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "CRM Deal",
+      "search_index": 1
+    },
+    {
+      "fieldname": "task",
+      "fieldtype": "Link",
+      "label": "Task",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "CRM Task"
+    },
+    {
+      "fieldname": "operation",
+      "fieldtype": "Data",
+      "label": "Operation",
+      "read_only": 1,
+      "no_copy": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "actor",
+      "fieldtype": "Link",
+      "label": "Actor",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "User"
+    }
+  ],
+  "permissions": []
+}

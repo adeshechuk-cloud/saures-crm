@@ -1,0 +1,129 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Messenger Account",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "hash",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "track_changes": 0,
+  "field_order": [
+    "title",
+    "channel",
+    "employee",
+    "token",
+    "external_id",
+    "verified",
+    "enabled",
+    "checked",
+    "synced",
+    "error",
+    "cursor",
+    "retry_at",
+    "last_send",
+    "provider_key"
+  ],
+  "fields": [
+    {
+      "fieldname": "title",
+      "fieldtype": "Data",
+      "label": "Title",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "channel",
+      "fieldtype": "Data",
+      "label": "Channel",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "employee",
+      "fieldtype": "Link",
+      "label": "Employee",
+      "read_only": 1,
+      "no_copy": 1,
+      "options": "User"
+    },
+    {
+      "fieldname": "token",
+      "fieldtype": "Password",
+      "label": "Token",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "external_id",
+      "fieldtype": "Data",
+      "label": "External Id",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "verified",
+      "fieldtype": "Check",
+      "label": "Verified",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "enabled",
+      "fieldtype": "Check",
+      "label": "Enabled",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "checked",
+      "fieldtype": "Datetime",
+      "label": "Checked",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "synced",
+      "fieldtype": "Datetime",
+      "label": "Synced",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "error",
+      "fieldtype": "Data",
+      "label": "Error",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "cursor",
+      "fieldtype": "Data",
+      "label": "Cursor",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "retry_at",
+      "fieldtype": "Datetime",
+      "label": "Retry At",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "last_send",
+      "fieldtype": "Datetime",
+      "label": "Last Send",
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "provider_key",
+      "fieldtype": "Data",
+      "label": "Provider key",
+      "read_only": 1,
+      "no_copy": 1,
+      "unique": 1
+    }
+  ],
+  "permissions": []
+}
