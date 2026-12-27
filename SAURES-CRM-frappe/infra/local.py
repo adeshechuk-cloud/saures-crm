@@ -10,6 +10,7 @@ TAGS={'crm':'ghcr.io/frappe/crm:v16.10.0','db':'mariadb:11.8','redis':'redis:7.2
 FILES=('messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
 LABEL='com.saures.frappetest.owner'; MAX_PAYLOAD=129*1024*1024; MAGIC=b'SAURES-FRAPPE-BACKUP\x01'
 class Blocked(RuntimeError):pass
+QUALIFICATION = 'saures-qualification.localhost'
 def refuse(message):raise Blocked(message)
 def checked(path):
     path=Path(path).absolute()
@@ -48,12 +49,12 @@ def run(args,*,env=None,payload=None,timeout=120,raw=False):
     except (OSError,subprocess.SubprocessError):refuse('command failed or timed out: '+args[0])
     if p.returncode:refuse('command blocked (exit '+str(p.returncode)+'): '+args[0]+'; inspect local engine/runtime prerequisites')
     return p.stdout if raw else p.stdout.decode('utf-8','strict').strip()
-def port_free():
+def port_free(port=PORT):
     try:
         with socket.socket() as s:
             if hasattr(socket,'SO_EXCLUSIVEADDRUSE'):s.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
-            s.bind(('127.0.0.1',PORT))
-    except OSError:refuse('loopback port 18800 occupied; no existing process touched')
+            s.bind(('127.0.0.1',port))
+    except OSError:refuse(f'loopback port {port} occupied; no existing process touched')
 class Docker:
     def __init__(self):
         if os.name!='nt' and sys.platform!='darwin':refuse('Windows or macOS Docker Desktop required')
@@ -114,6 +115,8 @@ class Docker:
     def compose(self,record,lock,*args,**kw):
         self.ownership(record)
         env=safe_env();env.update(SAURES_OWNER=record['token'],SAURES_SUBNET=record['subnet'],SAURES_INGRESS_SUBNET=record['ingress_subnet'],SAURES_APP_IMAGE=lock['app_tag'],SAURES_DB_IMAGE=lock['images']['db'],SAURES_REDIS_IMAGE=lock['images']['redis'])
+        if record['kind']=='qualification':
+            env.update(SAURES_SITE=QUALIFICATION, SAURES_PORT='18810')
         return self.call('compose','--project-directory',str(INFRA),'--env-file',str(INFRA/'empty.env'),'-f',str(INFRA/'compose.yaml'),'-p',record['project'],*args,env=env,**kw)
 def input_files():
     if not (APP/'pyproject.toml').is_file():refuse('app/saures_crm/pyproject.toml missing; await extension source')
@@ -185,7 +188,7 @@ def mark_ready(path,record):
     path=checked(path);tmp=path.with_name(path.name+'.'+secrets.token_hex(8)+'.tmp');record['stage']='ready';save_new(tmp,record);os.replace(tmp,path)
 def get_owner(d,lock):
     record=read_json(OWNER)
-    if record.get('kind')!='owner' or record.get('image_id')!=lock['app_id']:refuse('different ownership/image; no adoption')
+    if record.get('kind') not in ('owner','qualification') or record.get('image_id')!=lock['app_id']:refuse('different ownership/image; no adoption')
     d.ownership(record);return record
 def ops(d,r,l,action,payload=None,raw=False):
     return d.compose(r,l,'run','--rm','-T','--no-deps','ops',action,payload=payload,raw=raw,timeout=600)
@@ -206,21 +209,29 @@ def stopped(d,r):
     if any(x.get('State',{}).get('Running') for x in d.ownership(r)['container']):refuse('stop this isolated contour first')
 def bootstrap_db(d,r,l):
     d.compose(r,l,'run','--rm','-T','--no-deps','secret-init',payload=secrets.token_hex(32).encode());db_start(d,r,l)
-def install(d,l):
+def install(d,l,qualification=False):
     if OWNER.exists():refuse('existing or partial contour; no automatic reset')
-    port_free();confirm('New synthetic site, no real data. Type INSTALL: ','INSTALL');admin=secret('Choose new Administrator password (16-128 characters): ')
-    r=new_record(d,l,OWNER,'owner')
+    port_free(18810 if qualification else PORT)
+    confirm('New isolated site, no real data. Type INSTALL: ','INSTALL')
+    admin=secret('Choose new Administrator password (16-128 characters): ')
+    r=new_record(d,l,OWNER,'qualification' if qualification else 'owner')
     try:bootstrap_db(d,r,l);ops(d,r,l,'init',admin.encode());mark_ready(OWNER,r)
     finally:admin=None;stop(d,r,l)
     print('Initialized owned site; use start to open it.')
 def start(d,r,l):
     if r['stage']!='ready':refuse('incomplete contour; no automatic reset')
-    stopped(d,r);port_free()
+    qualification = r['kind']=='qualification'
+    port = 18810 if qualification else PORT
+    stopped(d,r);port_free(port)
     try:
-        db_start(d,r,l);ops(d,r,l,'verify');d.compose(r,l,'up','-d','--pull','never','--no-build','--no-recreate','backend','websocket','frontend','reminders')
+        db_start(d,r,l);ops(d,r,l,'verify')
+        services = ['backend','websocket','frontend']
+        if not qualification:services.append('reminders')
+        d.compose(r,l,'up','-d','--pull','never','--no-build','--no-recreate',*services)
         result=d.ownership(r);front=[x for x in result['container'] if x.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')=='frontend']
-        if len(front)!=1 or front[0].get('HostConfig',{}).get('PortBindings',{}).get('8080/tcp')!=[{'HostIp':'127.0.0.1','HostPort':str(PORT)}]:refuse('unexpected port binding; stop owned services')
+        if len(front)!=1 or front[0].get('HostConfig',{}).get('PortBindings',{}).get('8080/tcp')!=[{'HostIp':'127.0.0.1','HostPort':str(port)}]:refuse('unexpected port binding; stop owned services')
         expected={'backend','websocket','frontend','reminders','db','redis-cache','redis-queue'}
+        if qualification:expected.remove('reminders')
         services={item['Config']['Labels']['com.docker.compose.service'] for item in result['container']}
         if services!=expected or len(result['container'])!=len(expected):refuse('unexpected service inventory')
         ingress_name=r['project']+'_ingress'
@@ -237,7 +248,7 @@ def start(d,r,l):
                 refuse('unexpected reminder service configuration')
             if (ingress_name in networks)!=(service=='frontend'):refuse('unexpected ingress network membership')
     except BaseException:stop(d,r,l);raise
-    print('Local containers started, application readiness still requires browser check: http://127.0.0.1:18800/')
+    print(f'Local containers started, application readiness still requires browser check: http://127.0.0.1:{port}/')
 def archive_path(name):
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,70}\.sfrappe',name):refuse('archive basename must end .sfrappe')
     return checked(BACKUPS/name)
@@ -263,6 +274,7 @@ def unseal(blob,phrase,l):
     try:return AESGCM(key(phrase,head[i+32:i+48])).decrypt(head[-12:],blob[len(head):],head)
     except InvalidTag:refuse('wrong passphrase or tampered archive')
 def backup(d,r,l,name):
+    if r['kind']=='qualification':refuse('qualification backup is not enabled')
     if r['stage']!='ready':refuse('site not initialized')
     path=archive_path(name)
     if path.exists():refuse('archive exists; no overwrite')
@@ -305,7 +317,7 @@ def operation_lock():
             if os.name=='nt':f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
             else:fcntl.flock(f.fileno(),fcntl.LOCK_UN)
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['preflight','prepare-images','install','start','stop','status','backup','verify-backup','restore-rehearsal']);p.add_argument('archive',nargs='?');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['preflight','prepare-images','install','install-qualification','start','stop','status','backup','verify-backup','restore-rehearsal']);p.add_argument('archive',nargs='?');a=p.parse_args()
     try:
         d=Docker()
         if a.action=='preflight':port_free();print('Local Linux Engine/Compose and port reachable; images/site not yet qualified.');return 0
@@ -313,14 +325,15 @@ def main():
             if a.action=='prepare-images':prepare(d);return 0
             if a.action in ('stop','status'):
                 r=read_json(OWNER)
-                if r.get('kind')!='owner':refuse('no initialized local owner marker')
+                if r.get('kind') not in ('owner','qualification'):refuse('no initialized local owner marker')
                 d.ownership(r)
                 if a.action=='stop':stop(d,r);print('Owned services stopped; volumes retained.')
                 else:print(json.dumps({'stage':r['stage'],'running':sum(bool(x.get('State',{}).get('Running')) for x in d.ownership(r)['container'])}))
                 return 0
             l=load_lock(d)
-            if a.action=='install':install(d,l);return 0
+            if a.action in ('install','install-qualification'):install(d,l,a.action=='install-qualification');return 0
             if a.action in ('verify-backup','restore-rehearsal'):
+                if OWNER.exists() and read_json(OWNER)['kind']=='qualification':refuse('qualification restore is not enabled')
                 if not a.archive:refuse('archive basename required')
                 if a.action=='verify-backup':read_archive(l,a.archive);print('Authenticated archive matches image lock; no restore performed.')
                 else:restore(d,l,a.archive)

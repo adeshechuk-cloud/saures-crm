@@ -1,4 +1,4 @@
-"""One-time native CRM UI settings on the authorized synthetic site.
+"""One-time native CRM UI settings on the designated site.
 
 No upstream source replacement. Existing standard Help/About items, sections,
 fields and customized settings remain intact. Role permissions stay server-side.
@@ -6,6 +6,8 @@ fields and customized settings remain intact. Role permissions stay server-side.
 
 import json
 from copy import deepcopy
+
+from .counterparty.install import allowed_site
 
 FIELD = "custom_saures_counterparty"
 MENU = (("/saures", "Контрагенты", "users"), ("/desk/crm-product", "Каталог товаров", "package"))
@@ -47,8 +49,8 @@ def configure_ui():
     """Installer hook (not whitelisted); do not change preferences on migrations."""
     import frappe
 
-    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
-        raise RuntimeError("SAURES UI setup is restricted to the explicit synthetic site")
+    if not allowed_site():
+        raise RuntimeError("SAURES UI setup is restricted to the designated site")
     if str(frappe.db.get_default(MARKER)) == "1":
         return
     settings = frappe.get_single("FCRM Settings")
@@ -124,8 +126,8 @@ def configure_sales_layouts():
     marker = "saures_crm_sales_v2"
     if str(frappe.db.get_default(marker)) == "1":
         return
-    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
-        raise RuntimeError("SAURES UI setup is restricted to the explicit synthetic site")
+    if not allowed_site():
+        raise RuntimeError("SAURES UI setup is restricted to the designated site")
     for dt in SALES_FIELDS:
         for kind in ("Side Panel", "Quick Entry", "Data Fields"):
             doc = frappe.get_doc("CRM Fields Layout", {"dt": dt, "type": kind})
@@ -137,11 +139,11 @@ def configure_sales_layouts():
 
 
 def configure_stage2():
-    """Apply Russian defaults once on the synthetic site, including restored sites."""
+    """Apply Russian defaults once on the designated site, including restored sites."""
     import frappe
 
-    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
-        raise RuntimeError("SAURES UI setup requires the synthetic site")
+    if not allowed_site():
+        raise RuntimeError("SAURES UI setup requires the designated site")
     marker = "saures_crm_ui_v2"
     if str(frappe.db.get_default(marker)) == "1":
         return

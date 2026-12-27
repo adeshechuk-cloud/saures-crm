@@ -40,7 +40,7 @@ def validate_token(channel, token):
 
 
 def _network():
-    if (frappe.local.site == "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode")
+    if (mail_transport.offline_site(frappe.local.site, frappe.conf)
             or frappe.conf.get("saures_messenger_network") != 1):
         raise Failure("Внешняя сеть отключена", rejected=True)
 

@@ -5,6 +5,7 @@ app_description = "SAURES CRM extension for pinned Frappe CRM"
 app_email = ""
 app_license = "AGPL-3.0-or-later"
 required_apps = ["crm"]
+auth_hooks = ["saures_crm.counterparty.api.guard_qualification_request"]
 after_request = ["saures_crm.native_ui.crm_assets"]
 app_include_js = ["/assets/saures_crm/js/native.js"]
 app_include_css = ["/assets/saures_crm/css/native.css"]

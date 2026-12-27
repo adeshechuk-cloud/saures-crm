@@ -16,6 +16,7 @@ x-app: &app
     REDIS_QUEUE: redis-queue:6379
     SOCKETIO_PORT: '9000'
     SAURES_OWNER: ${SAURES_OWNER:?owner token required}
+    SAURES_SITE: ${SAURES_SITE:-saures-test.localhost}
 
 services:
   secret-init:
@@ -87,7 +88,7 @@ services:
       BACKEND: backend:8000
       SOCKETIO: websocket:9000
       NGINX_LISTEN_PORT: '8080'
-      FRAPPE_SITE_NAME_HEADER: saures-test.localhost
+      FRAPPE_SITE_NAME_HEADER: ${SAURES_SITE:-saures-test.localhost}
       TRUST_UPSTREAM_FORWARDED_PROTO: 'off'
       UPSTREAM_REAL_IP_ADDRESS: '127.0.0.1'
       UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
@@ -95,7 +96,7 @@ services:
       PROXY_READ_TIMEOUT: '120'
       CLIENT_MAX_BODY_SIZE: 50m
     depends_on: [backend, websocket]
-    ports: ['127.0.0.1:18800:8080']
+    ports: ['127.0.0.1:${SAURES_PORT:-18800}:8080']
   # Only the dedicated internal reminder loop. No generic scheduler or worker.
   reminders:
     <<: *app

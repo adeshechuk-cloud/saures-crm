@@ -1,11 +1,33 @@
-"""App-owned links. Install only on designated synthetic site."""
+"""App-owned links and isolated site checks."""
+import os
+
+QUALIFICATION_SITE = "saures-qualification.localhost"
+
+
+def is_qualification():
+    import frappe
+    owner = os.environ.get("SAURES_OWNER")
+    return (frappe.local.site == QUALIFICATION_SITE and bool(owner)
+            and os.environ.get("SAURES_SITE") == QUALIFICATION_SITE
+            and frappe.conf.get("saures_local_owner") == owner
+            and frappe.conf.get("saures_qualification") == 1
+            and frappe.conf.get("saures_catalog_test_mode") == 0
+            and all(frappe.conf.get(flag) == 1 for flag in ("mute_emails", "pause_scheduler", "disable_scheduler")))
+
+
+def allowed_site():
+    import frappe
+    return (frappe.local.site == "saures-test.localhost" and frappe.conf.get("saures_catalog_test_mode") == 1
+            and not frappe.conf.get("saures_qualification")) or is_qualification()
+
+
 LINK = "custom_saures_counterparty"
 
 
 def before_install():
     import frappe
-    if frappe.local.site != "saures-test.localhost" or frappe.conf.get("saures_catalog_test_mode") != 1:
-        raise RuntimeError("SAURES app installation is restricted to the explicit synthetic site")
+    if not allowed_site():
+        raise RuntimeError("SAURES app installation requires a designated site")
     if not frappe.db.exists("Role", "SAURES Viewer"):
         # Installer only, not a whitelisted operation. No user assignment.
         frappe.get_doc({"doctype": "Role", "role_name": "SAURES Viewer", "desk_access": 1}).insert()

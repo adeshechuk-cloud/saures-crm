@@ -47,8 +47,7 @@ class ProviderError(Exception):
 
 def network():
     return bool(frappe.conf.get("saures_telephony_network") == 1
-                and not frappe.conf.get("saures_catalog_test_mode")
-                and frappe.local.site != "saures-test.localhost")
+                and not mail_transport.offline_site(frappe.local.site, frappe.conf))
 
 
 def https(host, path, method, headers, body, limit):
