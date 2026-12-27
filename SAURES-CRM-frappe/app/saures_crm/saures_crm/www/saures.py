@@ -18,6 +18,7 @@ def get_context(context):
     context.no_cache = 1
     context.title = "Контрагенты — SAURES CRM"
     context.csrf = get_csrf_token()
+    context.can_manage = "System Manager" in frappe.get_roles()
     context.can_crm = bool(check_app_permission())
     context.can_create = frappe.has_permission("Saures Counterparty", "create")
     context.can_catalog = frappe.has_permission("CRM Product", "read")

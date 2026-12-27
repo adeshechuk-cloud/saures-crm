@@ -1,6 +1,10 @@
 """Guarded native conversion override and exact receipt, without implicit dedup/merge."""
 from __future__ import annotations
 import hmac
+import json
+from hashlib import sha256
+from ..pipelines import KEY, first_stage, default_pipeline
+from ..fields import accepted_values
 import frappe
 from .api import CP, RECEIPT, SauresConflict, deal_fields, get_cp, internal_write, native_match, require_permission, site_gate, valid_status
 from .install import LINK
@@ -15,7 +19,7 @@ def _status(doctype, types):
 
 
 @frappe.whitelist(methods=["POST"])
-def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None = None, existing_contact: str | None = None, existing_organization: str | None = None, if_converted: str = "Fail"):
+def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None = None, existing_contact: str | None = None, existing_organization: str | None = None, if_converted: str = "Fail", pipeline: str | None = None, extra_values: dict | None = None):
     actor=site_gate(True); require_permission("CRM Deal","create")
     if doc is not None or if_converted not in ("Fail","Return Existing"):
         frappe.throw("Unsupported conversion option",frappe.ValidationError)
@@ -39,10 +43,22 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
         requested_status, probability_echo=native_deal_patch(deal,counterparty=cp.name,owner=source.lead_owner,organization=cp.native_organization or None,contact=contact)
     except ValueError as exc:
         frappe.throw(str(exc),frappe.ValidationError)
-    status=valid_status("CRM Deal Status",requested_status) if requested_status is not None else _status("CRM Deal Status",("Open",))
+    rule = frappe.get_doc("Saures Pipeline", source.get(KEY)) if source.get("custom_saures_pipeline") else None
+    if requested_status:
+        status = valid_status("CRM Deal Status", requested_status)
+    elif rule:
+        destination = pipeline or rule.target_pipeline or default_pipeline("CRM Deal")
+        status = (rule.target_status if destination == rule.target_pipeline else None) or first_stage(
+            "CRM Deal", destination)
+    else:
+        status = _status("CRM Deal Status", ("Open",))
+    if pipeline and frappe.db.get_value("CRM Deal Status", status, KEY) != pipeline:
+        frappe.throw("Этап принадлежит другой воронке", SauresConflict)
     if probability_echo is not None and probability_echo != (frappe.db.get_value("CRM Deal Status",status,"probability") or 0):
         frappe.throw("Conversion status probability differs from configured stage",SauresConflict)
     signature=intent_hash(source.name,cp.name,source.lead_owner,status,contact,cp.native_organization or None)
+    if extra_values:
+        signature = sha256(json.dumps([signature, extra_values], sort_keys=True).encode()).hexdigest()
     if frappe.db.exists(RECEIPT,source.name):
         receipt=frappe.get_doc(RECEIPT,source.name,for_update=True); receipt.check_permission("read")
         if if_converted == "Fail":
@@ -60,8 +76,9 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
         frappe.throw("Lead already converted or inconsistent",SauresConflict)
     if frappe.db.get_value("CRM Lead Status",source.status,"type") not in ("Open","Ongoing","On Hold"):
         frappe.throw("Only an open lead can be converted",SauresConflict)
-    end_status=_status("CRM Lead Status",("Won",))
+    end_status = first_stage("CRM Lead", source.get(KEY), ("Won",))
     fields=deal_fields(cp,status,source.lead_owner,contact)
+    fields.update(accepted_values("CRM Deal", extra_values))
     fields["lead"]=source.name
     fields["custom_saures_project"] = source.lead_name
     fields["custom_saures_description"] = source.get("custom_saures_need")
@@ -73,6 +90,9 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
     fields["products"]=[{"product_code":r.product_code,"product_name":r.product_name,"qty":r.qty,"rate":r.rate,"discount_percentage":r.discount_percentage} for r in source.get("products") or []]
     with internal_write("saures_conversion"):
         target=frappe.get_doc(fields).insert()
+        with internal_write("saures_history"):
+            target.add_comment("Info", f"Конвертация лида {source.name} · {rule.title} [{rule.name}] / "
+                               f"{source.status} → {target.get(KEY)} / {status}")
         source.converted=1; source.status=end_status; source.save()
         frappe.get_doc({"doctype":RECEIPT,"lead":source.name,"deal":target.name,"counterparty":cp.name,"signature":signature,"lead_owner":source.lead_owner}).insert()
     # Single Frappe transaction; any insert, save, receipt or native validation

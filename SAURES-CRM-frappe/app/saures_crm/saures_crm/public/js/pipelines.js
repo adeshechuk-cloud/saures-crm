@@ -1,0 +1,360 @@
+/* Loaded inside the authenticated SAURES shell. */
+function pipelineUI({request, el, append, button, input, formContainer, nativeLink, errorNode,
+                     appendExtraFields, list, linkedForm, canLeave, canCreate}) {
+  const api = 'saures_crm.pipelines.';
+  const lead = 'CRM Lead', deal = 'CRM Deal';
+  const titles = {[lead]: 'Лиды', [deal]: 'Сделки'};
+  const semantic = {Open:'Открыт', Ongoing:'В работе', 'On Hold':'Приостановлен', Won:'Успех', Lost:'Отказ'};
+  const label = s => s.custom_saures_label;
+  const available = p => p.stages.filter(s => !s.custom_saures_archived);
+  const opening = p => available(p).filter(s => !['Won','Lost'].includes(s.type));
+  const byType = dt => catalog.pipelines.filter(p => p.kind === dt);
+  const choices = items => items.map(p => [p.name,p.title]);
+  const active = dt => byType(dt).filter(p => p.active);
+  const tab = new URLSearchParams(location.search).get('tab');
+  const key = dt => 'saures-pipeline-'+dt;
+  const selected = dt => active(dt).find(p => p.name === sessionStorage.getItem(key(dt))) ||
+                           active(dt).find(p => p.is_default);
+  const control = (title,name,value,items,required=true) => input(title,name,value,items,required);
+  const val = (form,name) => form.elements.namedItem(name).value;
+  const money = amount => Number(amount).toLocaleString('ru-RU',{maximumFractionDigits:2});
+  const options = (select, items) => select.replaceChildren(...items.map(([k,v]) => new Option(v,k)));
+  let catalog;
+
+  function pick(grid, dt, pipeline, status, allowed, onChange) {
+    const pipe = control('Воронка','pipeline',pipeline,choices(active(dt)));
+    const stage = control('Этап','status','',[]);
+    const select = pipe.querySelector('select'), target = stage.querySelector('select');
+    function update() {
+      const p = active(dt).find(item => item.name === select.value);
+      options(target, [['','Выберите этап'], ...allowed(p).map(s => [s.name,label(s)])]);
+      if (onChange) onChange(p);
+    }
+    select.onchange = update;
+    grid.append(pipe,stage);
+    update();
+    if (status) target.value = status;
+    return target;
+  }
+
+  async function loadStages(form,select,submit,type) {
+    try {
+      catalog = await request(api+'catalog');
+      if (!form.isConnected) return;
+      const dt = type === 'lead' ? lead : deal;
+      const p = selected(dt);
+      const grid = select.closest('.sc-form-grid');
+      select.closest('label').remove();
+      const target = pick(grid,dt,p.name,opening(p)[0]?.name,opening,
+                          item => sessionStorage.setItem(key(dt),item.name));
+      target.disabled = false;
+      submit.disabled = Boolean(submit.dataset.loadingFields);
+    } catch (error) {
+      form.prepend(errorNode(error.message));
+    }
+  }
+
+  function stageEditor(dt, item) {
+    const block = el('fieldset',undefined,'sc-stage');
+    const types = {...semantic, Won: dt === lead ? 'Конвертирован' : 'Выиграна'};
+    const name = control('Название','title',label(item));
+    const type = control('Семантика','type',item.type,Object.entries(types));
+    type.querySelector('select').disabled = Boolean(item.name);
+    const color = control('Цвет','color',item.color,catalog.colors.map(c => [c,c]));
+    const state = control('Состояние','archived',item.custom_saures_archived,[[0,'Активен'],[1,'Архив']]);
+    const order = control('Порядок','position',item.position);
+    const number = order.querySelector('input');
+    Object.assign(number,{type:'number',min:0,step:1});
+    block.append(name,type,color,order,state);
+    if (dt === deal) {
+      const probability = control('Вероятность, %','probability',item.probability);
+      Object.assign(probability.querySelector('input'),{type:'number',min:0,max:100,step:'any'});
+      block.append(probability);
+    }
+    if (!item.name) block.append(button('Убрать',()=>block.remove()));
+    block.read = () => {
+      const value = key => block.querySelector('[name="'+key+'"]').value;
+      const result = {name:item.name,custom_saures_label:value('title'),type:value('type'),
+                      color:value('color'),position:Number(value('position')),
+                      custom_saures_archived:Number(value('archived'))};
+      if (dt === deal) result.probability = Number(value('probability'));
+      return result;
+    };
+    return block;
+  }
+
+  function editPipe(dt, p) {
+    const initial = ['Open','Won','Lost'].map((type,i) => ({
+      type, color:['blue','green','red'][i], position:i+1, custom_saures_archived:0,
+      custom_saures_label:['Первичный контакт',dt === lead ? 'Конвертирован' : 'Успех','Отказ'][i],
+      probability:i === 1 ? 100 : 0
+    }));
+    const stages = el('div',undefined,'sc-stack sc-wide');
+    const save = async v => {
+      const data = {kind:dt,name:p?.name,modified:p?.modified,title:v.title,description:v.description,
+                    position:Number(v.order),active:Number(v.active),is_default:Number(v.is_default),
+                    target_pipeline:v.target_pipeline,target_status:v.target_status,
+                    stages:Array.from(stages.children,s => s.read())};
+      await request(api+'save_pipeline',{data},true);
+      await refresh();
+    };
+    const form = formContainer(p ? p.title : 'Новая воронка',settings,save,grid => {
+      const order = control('Порядок','order',p?.position ?? byType(dt).length+1);
+      Object.assign(order.querySelector('input'),{type:'number',min:0,step:1});
+      grid.append(control('Название','title',p?.title),order,
+        control('Доступность','active',p?.active ?? 1,[[1,'Активна'],[0,'Архив']]),
+        control('По умолчанию','is_default',p?.is_default ?? 0,[[0,'Нет'],[1,'Да']]),
+        control('Описание','description',p?.description,null,false));
+      if (dt === lead) {
+        const target = control('Конвертация в','target_pipeline',p?.target_pipeline,
+          [['','Воронка по умолчанию'],...choices(active(deal))],false);
+        const start = control('Начальный этап сделки','target_status','',[],false);
+        const select = target.querySelector('select'), status = start.querySelector('select');
+        select.onchange = () => {
+          const dest = active(deal).find(x => x.name === select.value);
+          options(status,[['','Первый открытый'],...(dest ? opening(dest).map(s=>[s.name,label(s)]) : [])]);
+        };
+        select.onchange();
+        status.value = p?.target_status || '';
+        grid.append(target,start);
+      }
+      for (const s of p?.stages || initial) stages.append(stageEditor(dt,s));
+      grid.append(el('h2','Этапы','sc-wide'),stages,button('Добавить этап',()=>{
+        stages.append(stageEditor(dt,{...initial[0],custom_saures_label:'',position:stages.children.length+1}));
+      }));
+      grid.append(el('p','Перед архивированием перенесите записи и измените правила конвертации.','sc-wide'));
+    });
+    list.replaceChildren(form);
+  }
+
+  async function settings() {
+    if (!catalog.manage) return list.replaceChildren(errorNode('Доступно системному администратору.'));
+    const panel = el('div',undefined,'sc-stack');
+    for (const dt of [lead,deal]) {
+      const section = el('section',undefined,'sc-panel');
+      section.append(append(el('div',undefined,'sc-title'),el('h2',titles[dt]),
+        button('Создать воронку',()=>editPipe(dt), 'sc-primary')));
+      for (const p of byType(dt)) {
+        const info = [p.is_default?'По умолчанию':'',p.active?'':'Архив',p.position+' · '+available(p).length+' этапов'].filter(Boolean);
+        section.append(append(el('div',undefined,'sc-event'),button(p.title,()=>editPipe(dt,p)),
+          el('p',info.join(' · ')),el('small','Создана '+p.creation+' · Изменена '+p.modified)));
+      }
+      panel.append(section);
+    }
+    list.replaceChildren(el('h1','Воронки CRM'),panel);
+    const dicts = await request(api+'options');
+    const names = {'CRM Lead Source':'Источники','CRM Lost Reason':'Причины проигрыша',
+                   'Saures Counterparty Category':'Категории контрагентов'};
+    for (const [doctype,values] of Object.entries(dicts)) {
+      const form = el('form',undefined,'sc-toolbar');
+      const add = el('button','Добавить');
+      form.append(control(names[doctype],'value',''),add);
+      form.onsubmit = async event => {
+        event.preventDefault();
+        add.disabled = true;
+        try {
+          await request(api+'add_option',{doctype,value:val(form,'value')},true);
+          await settings();
+        } catch (e) {form.append(errorNode(e.message));add.disabled=false;}
+      };
+      panel.append(append(el('section',undefined,'sc-panel'),form,el('p',values.join(' · '))));
+    }
+  }
+
+  function transfer(dt,p,row,convert,done) {
+    const dest = convert ? active(deal).find(x=>x.name===p.target_pipeline) || selected(deal) : p;
+    const save = async v => {
+      if (convert) {
+        const name = await request('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
+          {lead:row.name,deal:{status:v.status},pipeline:v.pipeline,extra_values:v.extra_values,
+           if_converted:'Return Existing'},true);
+        sessionStorage.setItem(key(deal),v.pipeline);
+        location.assign('/crm/deals/'+encodeURIComponent(name));
+      } else {
+        await request(api+'move',{doctype:dt,name:row.name,modified:row.modified,
+          pipeline:v.pipeline,status:v.status},true);
+        done();
+      }
+    };
+    const form = formContainer(convert?'Конвертировать лид':'Переместить запись',done,save,(grid,submit)=>{
+      grid.append(el('p',row.name+' · '+p.title,'sc-wide'));
+      const allowed = item => convert || item !== p ? opening(item) :
+        available(item).filter(s=>dt === deal || s.type !== 'Won');
+      const status = convert ? p.target_status || opening(dest)[0].name : row.status;
+      pick(grid,convert?deal:dt,dest.name,status,allowed);
+      if (convert) appendExtraFields(grid,submit,deal);
+      if (!convert && dt === deal) grid.append(el('p','При проигрыше укажите причину в карточке сделки.','sc-wide'));
+    });
+    list.replaceChildren(form);
+  }
+
+  function summarize(dt,p,totals) {
+    const byStage = new Map();
+    const amounts = new Map();
+    let count=0, converted=0, lost=0;
+    for (const row of totals) {
+      const stage = p.stages.find(s=>s.name===row.status);
+      if (!stage) continue;
+      const n = Number(row.count);
+      count += n;
+      if (row.converted) converted+=n;
+      if (stage.type==='Lost') lost+=n;
+      byStage.set(row.status,(byStage.get(row.status)||0)+n);
+      if (dt===deal && stage.type!=='Lost') {
+        const group = (stage.type==='Won'?'Успешные':'Активные')+' · '+(row.currency||'—');
+        amounts.set(group,(amounts.get(group)||0)+Number(row.amount||0));
+      }
+    }
+    const text = [count+' записей'];
+    if (dt===lead) text.push('Конверсия '+(count?money(converted/count*100):'0')+' %');
+    else text.push('Проиграно '+lost,...Array.from(amounts,([k,v])=>k+' '+money(v)));
+    return {text:text.join(' · '),byStage,count};
+  }
+
+  async function dashboard() {
+    const form = el('form',undefined,'sc-toolbar');
+    const fields = [control('Воронка','pipeline','',[['','Все'],...catalog.pipelines.map(p=>[p.name,titles[p.kind]+' · '+p.title])],false),
+                    control('Ответственный','owner','',null,false)];
+    for (const [name,title] of [['start','С'],['end','По']]) {
+      const field = control(title,name,'',null,false);
+      field.querySelector('input').type='date';
+      fields.push(field);
+    }
+    form.append(...fields,el('button','Показать'));
+    const body = el('div',undefined,'sc-stack');
+    list.replaceChildren(el('h1','Статистика воронок'),form,el('p','Период создания записей. Конверсия — доля конвертированных лидов. Суммы после скидок по валютам.'),body);
+    async function load(event) {
+      event?.preventDefault();
+      const args = Object.fromEntries(new FormData(form));
+      try {
+        const data = await request(api+'dashboard',args);
+        body.replaceChildren();
+        for (const p of catalog.pipelines.filter(p=>!args.pipeline||p.name===args.pipeline)) {
+          const summary = summarize(p.kind,p,(data[p.kind]||[]).filter(r=>r.custom_saures_pipeline===p.name));
+          const section = append(el('section',undefined,'sc-panel'),el('h2',titles[p.kind]+' · '+p.title),el('p',summary.text));
+          for (const s of available(p)) section.append(el('div',label(s)+' · '+(summary.byStage.get(s.name)||0)));
+          body.append(section);
+        }
+      } catch (e) {body.replaceChildren(errorNode(e.message));}
+    }
+    form.onsubmit = load;
+    await load();
+  }
+
+  async function board(dt) {
+    const p = selected(dt);
+    if (!p) return list.replaceChildren(errorNode('Нет доступных воронок.'));
+    const toolbar = el('form',undefined,'sc-toolbar');
+    const stage = control('Этап','status','',[['','Все'],...available(p).map(s=>[s.name,label(s)])],false);
+    const pipeline = control('Воронка','pipeline',p.name,choices(active(dt)));
+    pipeline.querySelector('select').onchange = e => {
+      sessionStorage.setItem(key(dt),e.target.value);
+      board(dt);
+    };
+    const sort = control('Сортировка','sort','modified',[['modified','Изменено'],['creation','Создано'],
+      ['name','ID'],[dt===lead?'lead_name':'custom_saures_project','Название']]);
+    const filter = control('Поле','field','',[['','Все поля']],false);
+    const extra = el('div',undefined,'sc-actions');
+    const body = el('div');
+    const stats = el('p');
+    let page = 1, kanban = sessionStorage.getItem(key(dt)+'-view') === 'kanban';
+    let current, pending, definitions;
+    const view = button(kanban?'Список':'Канбан',()=>{
+      kanban=!kanban;
+      view.textContent=kanban?'Список':'Канбан';
+      sessionStorage.setItem(key(dt)+'-view',kanban?'kanban':'list');
+      render();
+    });
+    const heading = append(el('div',undefined,'sc-title'),el('h1',titles[dt]),view);
+    if (canCreate && catalog.can_create.includes(dt)) heading.append(button(dt===lead?'Создать лид':'Создать сделку',()=>{
+      location.assign('/saures?new='+ (dt===lead?'lead':'deal'));
+    },'sc-primary'));
+    toolbar.append(pipeline,control('Поиск','q','',null,false),stage,control('Ответственный','owner','',null,false),
+      sort,control('Порядок','direction','desc',[['desc','↓'],['asc','↑']]),filter,extra,el('button','Найти'));
+    list.replaceChildren(heading,toolbar,stats,body);
+    const done = () => board(dt);
+    function render() {
+      if (!current) return;
+      const summary = summarize(dt,p,current.totals);
+      stats.textContent = summary.text;
+      const columns = new Map();
+      const layout = el('div',undefined,kanban?'sc-board':'sc-stack');
+      if (kanban) {
+        for (const s of available(p)) {
+          if (val(toolbar,'status') && val(toolbar,'status')!==s.name) continue;
+          const col = append(el('section',undefined,'sc-panel'),el('h2',label(s)+' · '+(summary.byStage.get(s.name)||0)));
+          col.style.borderTop='4px solid '+s.color;
+          columns.set(s.name,col);
+          layout.append(col);
+        }
+      }
+      for (const row of current.rows) {
+        const s = p.stages.find(x=>x.name===row.status);
+        const name = row.lead_name || row.custom_saures_project || row.name;
+        const item = append(el('article',undefined,'sc-event'),nativeLink(tab,row.name,name),
+          el('p',[row.name,label(s),row.lead_owner||row.deal_owner,
+            dt===deal?money(row.net_total)+' '+row.currency:''].filter(Boolean).join(' · ')));
+        for (const f of current.fields) {
+          if (row[f.fieldname] != null && row[f.fieldname] !== '')
+            item.append(el('div',f.label+' · '+row[f.fieldname]));
+        }
+        if (!['Won','Lost'].includes(s.type) && !row.converted) {
+          const actions=append(el('div',undefined,'sc-actions'),button('Переместить',()=>transfer(dt,p,row,false,done)));
+          if (dt===lead && catalog.can_create.includes(deal)) actions.append(button('Конвертировать',()=>transfer(dt,p,row,true,done)));
+          item.append(actions);
+        }
+        (columns.get(row.status)||layout).append(item);
+      }
+      const pages = el('div',undefined,'sc-pagination');
+      if (page>1) pages.append(button('Назад',()=>{page--;load();}));
+      if (page*50<summary.count) pages.append(button('Далее',()=>{page++;load();}));
+      body.replaceChildren(layout,pages);
+    }
+    filter.querySelector('select').onchange = event => {
+      extra.replaceChildren();
+      const f = definitions.find(x=>x.fieldname===event.target.value);
+      if (!f) return;
+      const range = ['Int','Date','Float'].includes(f.fieldtype);
+      const options = f.fieldtype==='Check' ? [[1,'Да'],[0,'Нет']] :
+        f.options.length ? f.options.map(v=>[v,v]) : null;
+      const value = control(range?'От':'Значение','value','',options,false);
+      extra.append(value);
+      if (range) {
+        extra.append(control('До','upper','',null,false));
+        for (const x of extra.querySelectorAll('input')) {
+          x.type = f.fieldtype==='Date'?'date':'number';
+          x.step='any';
+        }
+      }
+    };
+    async function load() {
+      const token = pending = {};
+      try {
+        const result = await request(api+'board',{doctype:dt,...Object.fromEntries(new FormData(toolbar)),page});
+        if (pending !== token) return;
+        current = result;
+        if (!definitions) {
+          definitions = result.fields;
+          for (const f of definitions) {
+            filter.querySelector('select').append(new Option(f.label,f.fieldname));
+            if (!['MultiSelect','Small Text'].includes(f.fieldtype))
+              sort.querySelector('select').append(new Option(f.label,f.fieldname));
+          }
+        }
+        render();
+      } catch (e) {body.replaceChildren(errorNode(e.message));}
+    }
+    toolbar.onsubmit = event => {event.preventDefault();page=1;load();};
+    await load();
+  }
+
+  async function refresh() {
+    try {
+      catalog = await request(api+'catalog');
+      if (tab==='pipelines') await settings();
+      else if (tab==='dashboard') await dashboard();
+      else await board(tab==='leads'?lead:deal);
+    } catch (e) {list.replaceChildren(errorNode(e.message));}
+  }
+  return {refresh,loadStages};
+}

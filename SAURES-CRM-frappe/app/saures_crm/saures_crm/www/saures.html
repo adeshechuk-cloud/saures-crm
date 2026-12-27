@@ -5,8 +5,13 @@
 {% block page_content %}
 <section id="saures-counterparties" class="sc" lang="ru" data-csrf="{{ csrf | e }}" data-create="{{ '1' if can_create else '0' }}" data-crm="{{ '1' if can_crm else '0' }}">
   <header class="sc-header">
-    <div class="sc-brand"><img src="/assets/saures_crm/images/saures-square.webp" alt="SAURES" width="40" height="40"><div><strong>SAURES CRM</strong><small>Контрагенты</small></div></div>
-    <nav aria-label="Разделы CRM">{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
+    <div class="sc-brand"><img src="/assets/saures_crm/images/saures-square.webp" alt="SAURES" width="40" height="40"><div><strong>SAURES CRM</strong><small>Отдел продаж</small></div></div>
+    <nav aria-label="Разделы CRM">
+      <a href="/saures">Контрагенты</a>
+      <a href="/saures?tab=leads">Лиды</a>
+      <a href="/saures?tab=deals">Сделки</a>
+      <a href="/saures?tab=dashboard">Статистика</a>
+      {% if can_manage %}<details><summary>Настройки</summary><a href="/saures?tab=pipelines">Воронки CRM</a> · <a href="/saures?tab=fields">Поля CRM</a></details>{% endif %}{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
   </header>
   <div id="sc-list" class="sc-region">
     <div class="sc-title"><div><h1>Контрагенты</h1><p>Единый реестр физических лиц, ИП и организаций</p></div><button id="sc-new" class="sc-primary" type="button" hidden>Создать контрагента</button></div>
@@ -36,5 +41,6 @@
 </section>
 {% endblock %}
 {% block script %}
+<script src="/assets/saures_crm/js/pipelines.js" defer></script>
 <script src="/assets/saures_crm/js/counterparties.js" defer></script>
 {% endblock %}

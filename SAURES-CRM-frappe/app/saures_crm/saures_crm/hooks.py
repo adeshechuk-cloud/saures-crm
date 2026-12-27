@@ -21,7 +21,8 @@ override_whitelisted_methods = {
 
 doc_events = {
     "CRM Task": {"before_validate": "saures_crm.counterparty.guards.guard_task"},
-    "Comment": {"validate": "saures_crm.counterparty.guards.guard_comment"},
+    "Comment": {"validate": "saures_crm.counterparty.guards.guard_comment",
+                "on_trash": "saures_crm.counterparty.guards.guard_comment"},
     "ToDo": {"validate": "saures_crm.counterparty.guards.guard_assignment"},
     "CRM Product": {"validate": "saures_crm.catalog_import.guards.guard_product", "before_rename": "saures_crm.counterparty.guards.guard_identity_rename", "on_trash": "saures_crm.catalog_import.guards.guard_product_delete"},
     "Saures Counterparty": {"validate": "saures_crm.counterparty.guards.guard_counterparty", "before_rename": "saures_crm.counterparty.guards.guard_identity_rename", "on_trash": "saures_crm.counterparty.guards.block_delete"},
@@ -35,3 +36,37 @@ doc_events = {
 
 permission_query_conditions = {"Saures Lead Conversion": "saures_crm.counterparty.guards.receipt_query"}
 has_permission = {"Saures Lead Conversion": "saures_crm.counterparty.guards.receipt_permission"}
+
+for dt in ("CRM Lead", "CRM Deal"):
+    doc_events[dt]["before_validate"] = [
+        doc_events[dt]["before_validate"], "saures_crm.pipelines.check_stage"
+    ]
+    doc_events[dt]["validate"] = [
+        doc_events[dt]["validate"], "saures_crm.pipelines.check_stage"
+    ]
+    doc_events[dt]["on_update"] = "saures_crm.pipelines.log_move"
+
+for dt in ("Saures Pipeline", "CRM Lead Status", "CRM Deal Status"):
+    doc_events[dt] = {
+        event: "saures_crm.pipelines.protect"
+        for event in ("validate", "on_trash", "before_rename")
+    }
+
+for dt in ("Saures Counterparty Category", "CRM Lead Source", "CRM Lost Reason"):
+    doc_events[dt] = {
+        event: "saures_crm.pipelines.protect_dictionary"
+        for event in ("validate", "on_trash", "before_rename")
+    }
+
+for dt in ("CRM Lead", "CRM Deal", "Saures Counterparty", "Contact"):
+    handlers = doc_events[dt]["validate"]
+    if isinstance(handlers, str):
+        handlers = [handlers]
+    doc_events[dt]["validate"] = [*handlers, "saures_crm.fields.validate"]
+
+doc_events["Custom Field"] = {
+    event: "saures_crm.fields.protect" for event in ("validate", "on_trash", "before_rename")
+}
+doc_events["CRM Fields Layout"] = {
+    event: "saures_crm.fields.protect_layout" for event in ("validate", "on_trash", "before_rename")
+}

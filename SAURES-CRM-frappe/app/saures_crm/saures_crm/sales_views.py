@@ -5,6 +5,15 @@ from .counterparty.install import LINK
 
 
 class SalesViews:
+    def validate_lost_reason(self):
+        import frappe
+        previous = frappe.flags.get("saures_sales_validation")
+        frappe.flags.saures_sales_validation = self.doctype
+        try:
+            return super().validate_lost_reason()
+        finally:
+            frappe.flags.saures_sales_validation = previous
+
     @classmethod
     def default_list_data(cls):
         data = super().default_list_data()

@@ -106,6 +106,10 @@ def create_once(doctype):
             bound.apply_defaults()
             payload = dict(bound.arguments)
             key = payload.pop("request_id")
+            # Preserve existing receipt digests for callers predating custom fields.
+            for field in ("extra_values", "contact_values", "pipeline"):
+                if payload.get(field) is None:
+                    payload.pop(field, None)
             # Older callers of the original creation methods predate request IDs.
             if key is None and doctype not in ("CRM Task", "Comment"):
                 return fn(*args, **kwargs)
@@ -163,7 +167,8 @@ def valid_status(dt, name, create=True):
     return status
 
 
-def native_contact(cp, first_name, last_name="", phone="", email="", designation=""):
+def native_contact(cp, first_name, last_name="", phone="", email="", designation="", extra_values=None):
+    from ..fields import accepted_values
     require_permission("Contact", "create")
     first_name = parse(clean, first_name, "first name", mandatory=True)
     last_name = parse(clean, last_name, "last name")
@@ -173,6 +178,7 @@ def native_contact(cp, first_name, last_name="", phone="", email="", designation
     # Validate optional contact inputs with same format, never invent a phone/email.
     parse(counterparty_data, {"display_name":first_name, "kind":KINDS[0], "legal_name":"", "inn":"", "kpp":"", "ogrn":"", "city":"", "phone":phone, "email":email})
     data = {"doctype":"Contact", "first_name":first_name, "last_name":last_name, "designation":designation, LINK:cp.name}
+    data.update(accepted_values("Contact", extra_values))
     if phone:
         data["phone_nos"] = [{"phone":phone, "is_primary_phone":1}]
     if email:
@@ -195,17 +201,23 @@ def re_fullmatch_page(s):
 @frappe.whitelist(methods=["GET", "POST"])
 def list_counterparties(q: str | None = None, kind: str | None = None, page: int = 1,
                         category: str | None = None, sort: str = "name", direction: str = "asc"):
+    from ..fields import list_fields
+
     site_gate(); require_permission(CP,"read")
+    extra_fields = [f for f in list_fields(CP) if f["state"] == "active"]
+    sortable = {f["fieldname"] for f in extra_fields if f["fieldtype"] not in ("Small Text", "MultiSelect")}
     p = _page(page); q = parse(clean, q or "", "search", maximum=100)
     if kind and kind not in KINDS:
         frappe.throw("Invalid counterparty type", frappe.ValidationError)
-    if sort not in ("name", "modified", "display_name") or direction not in ("asc", "desc"):
+    if sort not in {"name", "modified", "display_name", *sortable} or direction not in ("asc", "desc"):
         frappe.throw("Invalid sort order", frappe.ValidationError)
     filters = {"kind":kind} if kind else {}
     if category:
         filters["category"] = parse(clean, category, "category", mandatory=True)
     literal = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    or_filters = [[field,"like",f"%{literal}%"] for field in ("name","display_name","legal_name","inn","phone","email","city")] if q else []
+    searchable = ["name", "display_name", "legal_name", "inn", "phone", "email", "city"]
+    searchable.extend(f["fieldname"] for f in extra_fields if f["fieldtype"] in ("Data", "URL", "Small Text", "Select"))
+    or_filters = [[field, "like", f"%{literal}%"] for field in searchable] if q else []
     order = f"{sort} {direction}" + (", name asc" if sort != "name" else "")
     records = frappe.get_list(CP, fields=list(ROW_FIELDS), filters=filters, or_filters=or_filters,
                               order_by=order, offset=(p-1)*50, limit=51)
@@ -318,10 +330,11 @@ def tasks(cp):
 
 @frappe.whitelist(methods=["GET", "POST"])
 def get_counterparty(name: str):
+    from ..fields import card_values
     site_gate(); cp = get_cp(name)
     writable = bool(cp.has_permission("write") and set(frappe.get_roles()).intersection(STAFF))
     return {
-        "counterparty": row(cp), **options(), "limit": 50,
+        "counterparty": row(cp), **card_values(cp), **options(), "limit": 50,
         "contacts": related("Contact", cp, ["name", "first_name", "last_name", "designation", "email_id", "mobile_no", "phone"]),
         "leads": related("CRM Lead", cp, ["name", "lead_name", "status", "custom_saures_contact"]),
         "deals": related("CRM Deal", cp, ["name", "status", "net_total", "contact", "custom_saures_project", "currency"]),
@@ -338,16 +351,19 @@ def get_counterparty(name: str):
 
 @frappe.whitelist(methods=["POST"])
 @create_once(CP)
-def create_counterparty(data: dict | str, request_id: str | None = None, confirm_duplicates: int = 0):
+def create_counterparty(data: dict | str, request_id: str | None = None, confirm_duplicates: int = 0,
+                        extra_values: dict | str | None = None, contact_values: dict | str | None = None):
+    from ..fields import accepted_values
     require_permission(CP,"create"); data = parse(counterparty_data,data)
     check_links(data)
     conflict = duplicates(data, confirm_duplicates)
     if conflict:
         return conflict
     with internal_write("saures_cp_write"):
-        cp = frappe.get_doc({"doctype":CP,**data}).insert()
+        cp = frappe.get_doc({"doctype": CP, **data, **accepted_values(CP, extra_values)}).insert()
         if cp.kind == KINDS[0]:
-            cp.native_contact = native_contact(cp,cp.display_name,phone=cp.phone or "",email=cp.email or "").name
+            cp.native_contact = native_contact(cp, cp.display_name, phone=cp.phone or "", email=cp.email or "",
+                                               extra_values=contact_values).name
         else:
             require_permission("CRM Organization","create")
             label = cp.legal_name
@@ -362,7 +378,9 @@ def create_counterparty(data: dict | str, request_id: str | None = None, confirm
 
 
 @frappe.whitelist(methods=["POST"])
-def update_counterparty(name: str, expected_modified: str, data: dict | str, confirm_duplicates: int = 0):
+def update_counterparty(name: str, expected_modified: str, data: dict | str, confirm_duplicates: int = 0,
+                        extra_values: dict | str | None = None):
+    from ..fields import accepted_values
     site_gate(True); clean_data = parse(counterparty_data,data); cp = get_cp(name,write=True,lock=True)
     if expected_modified != str(cp.modified):
         frappe.throw("Counterparty changed; refresh", SauresConflict)
@@ -375,25 +393,30 @@ def update_counterparty(name: str, expected_modified: str, data: dict | str, con
     # Canonical CP data edited; independent native contact/org names are not
     # silently renamed, merged or modified by this operation.
     with internal_write("saures_cp_write"):
-        cp.update(clean_data); cp.save()
+        cp.update(clean_data)
+        cp.update(accepted_values(CP, extra_values))
+        cp.save()
     return row(cp)
 
 
 @frappe.whitelist(methods=["POST"])
 @create_once("Contact")
 def create_contact(counterparty: str, first_name: str, last_name: str, phone: str, email: str,
-                   designation: str = "", request_id: str | None = None):
+                   designation: str = "", request_id: str | None = None, extra_values: dict | str | None = None):
     cp = get_cp(counterparty,write=True,lock=True)
     if cp.kind == KINDS[0]:
         frappe.throw("A person already has a native contact", frappe.ValidationError)
-    doc = native_contact(cp,first_name,last_name,phone,email,designation)
+    doc = native_contact(cp, first_name, last_name, phone, email, designation, extra_values)
     return {"name":doc.name}
 
 
 @frappe.whitelist(methods=["POST"])
 @create_once("CRM Lead")
 def create_lead(counterparty: str, first_name: str, status: str, contact: str | None = None,
-                request_id: str | None = None):
+                request_id: str | None = None, extra_values: dict | str | None = None,
+                pipeline: str | None = None):
+    from ..fields import accepted_values
+
     actor = frappe.session.user; require_permission("CRM Lead","create")
     cp = get_cp(counterparty,write=True,lock=True)
     name = parse(clean,first_name,"lead name",mandatory=True)
@@ -404,6 +427,9 @@ def create_lead(counterparty: str, first_name: str, status: str, contact: str | 
         fields["custom_saures_contact"] = native_match("Contact", chosen, cp).name
     if cp.native_organization:
         fields["organization"] = native_match("CRM Organization",cp.native_organization,cp).organization_name
+    if pipeline is not None:
+        fields["custom_saures_pipeline"] = pipeline
+    fields.update(accepted_values("CRM Lead", extra_values))
     doc=frappe.get_doc(fields).insert()
     return {"name":doc.name}
 
@@ -423,13 +449,18 @@ def deal_fields(cp,status,actor,contact=None):
 @frappe.whitelist(methods=["POST"])
 @create_once("CRM Deal")
 def create_deal(counterparty: str, status: str, contact: str | None = None, request_id: str | None = None,
-                project: str = ""):
+                project: str = "", extra_values: dict | str | None = None,
+                pipeline: str | None = None):
+    from ..fields import accepted_values
     actor = frappe.session.user; require_permission("CRM Deal","create")
     cp=get_cp(counterparty,write=True,lock=True)
     fields = deal_fields(cp, status, actor, contact or cp.primary_contact)
     fields["source"] = cp.source
     fields["custom_saures_project"] = parse(clean, project, "project")
     fields["currency"] = frappe.db.get_single_value("FCRM Settings", "currency")
+    if pipeline is not None:
+        fields["custom_saures_pipeline"] = pipeline
+    fields.update(accepted_values("CRM Deal", extra_values))
     doc = frappe.get_doc(fields).insert()
     return {"name":doc.name}
 
@@ -437,6 +468,7 @@ def create_deal(counterparty: str, status: str, contact: str | None = None, requ
 @frappe.whitelist(methods=["POST"])
 def create_native_deal(doc: dict):
     """Resolve the CRM quick entry from the canonical party, never from names."""
+    from ..fields import PREFIX, accepted_values
     actor = site_gate(True)
     require_permission("CRM Deal", "create")
     cp = get_cp(doc.get(LINK), write=True, lock=True)
@@ -455,6 +487,9 @@ def create_native_deal(doc: dict):
                 "expected_deal_value", "next_step", "territory", "industry", "source"):
         if doc.get(key):
             fields[key] = doc[key]
+    if doc.get("custom_saures_pipeline") is not None:
+        fields["custom_saures_pipeline"] = doc["custom_saures_pipeline"]
+    fields.update(accepted_values("CRM Deal", {key: value for key, value in doc.items() if key.startswith(PREFIX)}))
     return frappe.get_doc(fields).insert().name
 
 

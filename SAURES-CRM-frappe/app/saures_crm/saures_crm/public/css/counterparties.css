@@ -12,3 +12,20 @@
 .sc .sc-card-head .sc-actions{flex-basis:100%}
 .sc .sc-panel,.sc .sc-form{overflow-wrap:anywhere}
 @media(max-width:500px){.sc .sc-toolbar select{max-width:100%}}
+.sc .sc-extra{border:0;border-top:1px solid var(--sc-edge);margin:8px 0 0;padding:12px 0 0;min-width:0}
+.sc .sc-extra legend{padding:0 10px 0 0;font-size:16px;font-weight:650}
+.sc label.sc-check{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:40px}
+.sc label.sc-check input{width:18px;height:18px;accent-color:var(--sc-accent)}
+.sc .sc-extra small{font-size:12px;font-weight:400}
+.sc .sc-extra select[multiple]{min-height:80px}
+.sc .sc-contact-fields{border:0;padding:0;margin:0;min-width:0}
+.sc .sc-contact-fields:empty{display:none}
+.sc .sc-stage{display:flex;flex-wrap:wrap;align-items:end;gap:10px;min-width:0;border:1px solid var(--sc-edge);border-radius:9px;padding:12px}
+.sc .sc-stage label:first-child{flex:1 1 180px}
+.sc .sc-stage input[type=number]{max-width:100px}
+.sc .sc-board{display:flex;gap:12px;overflow:auto;align-items:start;padding-bottom:14px}
+.sc .sc-board section{flex:1 0 250px;background:var(--sc-soft)}
+.sc .sc-board article{background:white;padding:12px;border-radius:8px;margin-top:10px}
+.sc summary{cursor:pointer;color:var(--sc-accent)}
+.sc nav details[open]{position:relative}
+.sc nav details[open] a{display:block;padding:6px 0}

@@ -241,6 +241,13 @@ def guard_task(doc, method=None):
 
 
 def guard_comment(doc, method=None):
+    for item in (doc, doc.get_doc_before_save()):
+        if not item or item.reference_doctype not in ("CRM Lead", "CRM Deal"):
+            continue
+        if item.comment_type == "Info" and (item.content or "").startswith(
+                ("Перенос ·", "Смена этапа ·", "Конвертация ·", "Конвертация лида ")):
+            if method != "validate" or not frappe.flags.get("saures_history"):
+                frappe.throw("История перемещений защищена", frappe.PermissionError)
     if doc.reference_doctype == CP and doc.comment_type == "Comment":
         site_gate(True)
         get_cp(doc.reference_name, write=True)

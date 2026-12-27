@@ -1,0 +1,94 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Pipeline",
+  "module": "SAURES CRM",
+  "autoname": "hash",
+  "engine": "InnoDB",
+  "title_field": "title",
+  "show_title_field_in_link": 1,
+  "track_changes": 1,
+  "allow_rename": 0,
+  "allow_import": 0,
+  "fields": [
+    {
+      "fieldname": "title",
+      "label": "Название",
+      "fieldtype": "Data",
+      "reqd": 1
+    },
+    {
+      "fieldname": "kind",
+      "label": "Тип",
+      "fieldtype": "Select",
+      "options": "CRM Lead\nCRM Deal",
+      "reqd": 1,
+      "set_only_once": 1
+    },
+    {
+      "fieldname": "description",
+      "label": "Описание",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "position",
+      "label": "Порядок",
+      "fieldtype": "Int"
+    },
+    {
+      "fieldname": "active",
+      "label": "Активна",
+      "fieldtype": "Check"
+    },
+    {
+      "fieldname": "is_default",
+      "label": "По умолчанию",
+      "fieldtype": "Check"
+    },
+    {
+      "fieldname": "target_pipeline",
+      "label": "Воронка сделок",
+      "fieldtype": "Link",
+      "options": "Saures Pipeline"
+    },
+    {
+      "fieldname": "target_status",
+      "label": "Первый этап сделки",
+      "fieldtype": "Link",
+      "options": "CRM Deal Status"
+    }
+  ],
+  "field_order": [
+    "title",
+    "kind",
+    "description",
+    "position",
+    "active",
+    "is_default",
+    "target_pipeline",
+    "target_status"
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "select": 1,
+      "create": 1,
+      "write": 1
+    },
+    {
+      "role": "Sales Manager",
+      "read": 1,
+      "select": 1
+    },
+    {
+      "role": "Sales User",
+      "read": 1,
+      "select": 1
+    },
+    {
+      "role": "SAURES Viewer",
+      "read": 1,
+      "select": 1
+    }
+  ]
+}

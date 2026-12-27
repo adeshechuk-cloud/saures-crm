@@ -8,6 +8,8 @@ def after_install():
     from saures_crm.ui_setup import configure_ui, configure_sales_layouts
     configure_ui()
     configure_sales_layouts()
+    from saures_crm.pipelines import migrate
+    migrate()
 
 
 def after_migrate():
@@ -15,3 +17,5 @@ def after_migrate():
 
     from saures_crm.ui_setup import configure_sales_layouts
     configure_sales_layouts()
+    from saures_crm.pipelines import migrate
+    migrate()

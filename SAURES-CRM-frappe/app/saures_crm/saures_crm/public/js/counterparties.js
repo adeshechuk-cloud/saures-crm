@@ -179,6 +179,13 @@
     const requisites=dataPanel('Реквизиты',details.map(k=>[fieldLabel(k,cp.kind),cp[k]]));
     if(d.can_write)requisites.append(button('Изменить реквизиты',()=>editCounterparty(cp,d,'inn')));
     left.append(info,requisites);
+    for(const [section,definitions] of fieldGroups(d.extra_fields||[])){
+      left.append(dataPanel(section,definitions.map(({fieldname,label,fieldtype})=>{
+        const value=d.extra_values?.[fieldname];
+        if(fieldtype==='Check')return [label,Number(value)?'Да':'Нет'];
+        return [label,Array.isArray(value)?value.join(', '):value];
+      })));
+    }
     left.append(relationPanel('Контактные лица',d.contacts,'contacts',contactName,r=>[
       r.name===(cp.primary_contact||cp.native_contact)?'Основной контакт':'',r.designation,r.mobile_no,r.phone,r.email_id
     ].filter(Boolean).join(' · ')));
@@ -217,7 +224,10 @@
          !Array.isArray(d.history)||!Number.isInteger(d.limit)||d.limit<1||d.limit>50){
         throw new Error('Сервер не подтвердил карточку.');
       }
-      if(!a.signal.aborted)renderDetail(d);
+      if(a.signal.aborted)return;
+      const type = new URLSearchParams(location.search).get('new');
+      if(['lead','deal'].includes(type) && d['can_create_'+type])linkedForm(d,type);
+      else renderDetail(d);
     }
     catch(e){if(!a.signal.aborted)card.replaceChildren(errorNode(e.message),button('Повторить загрузку',()=>openDetail(name)));}
   }
@@ -275,7 +285,18 @@
       e.preventDefault();
       if(state.busy||state.uncertain||submitButton.disabled||!form.reportValidity())return;
       state.busy=true;
-      const values=Object.fromEntries(new FormData(form));
+      const data=new FormData(form);
+      const values=Object.fromEntries(data);
+      for(const control of form.querySelectorAll('[data-extra]')){
+        const key=control.name;
+        if(control.matches(':disabled'))continue;
+        const group=control.closest('fieldset').dataset.group;
+        const extra=values[group]??={};
+        if(control.type==='checkbox')extra[key]=Number(control.checked);
+        else if(control.multiple)extra[key]=Array.from(control.selectedOptions,item=>item.value);
+        else extra[key]=control.value;
+        delete values[key];
+      }
       const controls=Array.from(form.elements);
       const disabled=controls.map(c=>c.disabled);
       controls.forEach(c=>c.disabled=true);
@@ -321,6 +342,8 @@
     const save=async(values,confirmDuplicates)=>{
       const data=Object.fromEntries(fields.map(k=>[k,String(values[k]??cp?.[k]??'').trim()]));
       const args={data,confirm_duplicates:Number(confirmDuplicates)};
+      if(values.extra_values)args.extra_values=values.extra_values;
+      if(values.contact_values)args.contact_values=values.contact_values;
       if(cp)Object.assign(args,{name:cp.name,expected_modified:cp.modified});
       else args.request_id=request_id;
       const saved=await request(api+(cp?'update_counterparty':'create_counterparty'),args,true);
@@ -328,7 +351,7 @@
       if(!rowOK(saved)||cp&&saved.name!==cp.name||saved.kind!==data.kind)throw new RequestError('Сервер не подтвердил сохранение.');
       await openDetail(saved.name,true);
     };
-    const build=grid=>{
+    const build=(grid,submitButton)=>{
       const initialKind=cp?.kind||'Организация';
       const selects={
         kind:kinds.map(v=>[v,kindLabel(v)]),
@@ -362,42 +385,41 @@
           control.parentNode.hidden=!visible;
         }
       };
+      if(!cp){
+        const contact=el('fieldset',undefined,'sc-form-grid sc-wide sc-contact-fields');
+        grid.append(contact);
+        const showContact=()=>{
+          contact.hidden=contact.disabled=kind.value!=='Физлицо';
+          if(!contact.hidden&&!contact.hasChildNodes()){
+            appendExtraFields(contact,submitButton,'Contact',{},null,'contact_values');
+          }
+        };
+        kind.addEventListener('change',showContact);
+        showContact();
+      }
       kind.addEventListener('change',applyKind);
       applyKind();
+      appendExtraFields(grid,submitButton,'Saures Counterparty',d.extra_values,d.extra_fields);
     };
     const form=formContainer(cp?'Редактирование контрагента':'Новый контрагент',
       ()=>cp?void openDetail(cp.name,true):showRegistry(),save,build);
     card.replaceChildren(form);
     form.elements.namedItem(focusField).focus();
   }
-  async function loadStages(form,select,submitButton,type){
-    const doctype=type==='lead'?'CRM Lead Status':'CRM Deal Status';
-    try{
-      const rows=await request('frappe.client.get_list',{
-        doctype,fields:['name','type','position'],filters:[['type','in',['Open','Ongoing','On Hold']]],
-        order_by:'position asc, name asc',limit_page_length:100
-      });
-      if(!form.isConnected)return;
-      if(!Array.isArray(rows)||!rows.every(x=>hasName(x)&&['Open','Ongoing','On Hold'].includes(x.type)))throw new Error();
-      if(!rows.length){
-        select.firstChild.textContent='Нет доступных начальных этапов';
-        return;
-      }
-      select.replaceChildren(new Option('Выберите этап',''),...rows.map(row=>new Option(row.name,row.name)));
-      select.disabled=false;
-      submitButton.disabled=false;
-    }catch{
-      if(form.isConnected)select.firstChild.textContent='Этапы недоступны. Отмените и повторите.';
-    }
-  }
+  const pipelines = pipelineUI({request,el,append,button,input,formContainer,nativeLink,errorNode,
+    appendExtraFields,list,linkedForm,canLeave,canCreate});
+  const loadStages = pipelines.loadStages;
   function linkedForm(d,type){
     if(!canLeave())return;
     const cp=d.counterparty;
+    const path=new URL(location.href);
+    path.searchParams.delete('new');
+    history.replaceState(null,'',path.pathname+path.search);
     const titles={lead:'Создать лид',deal:'Создать сделку',contact:'Добавить контакт',task:'Создать задачу',comment:'Добавить комментарий'};
     const request_id=requestId();
     const save=async values=>{
       const args={counterparty:cp.name,request_id};
-      for(const [key,value] of Object.entries(values))args[key]=value.trim();
+      for(const [key,value] of Object.entries(values))args[key]=key==='extra_values'?value:value.trim();
       const saved=await request(api+(type==='comment'?'add_comment':'create_'+type),args,true);
       if(!hasName(saved))throw new RequestError('Сервер не подтвердил создание.');
       if(type==='comment'){
@@ -432,10 +454,214 @@
         grid.append(wrap);
         queueMicrotask(()=>loadStages(form,select,submitButton,type));
       }
+      if(extraTypes[type])appendExtraFields(grid,submitButton,extraTypes[type]);
     };
     const form=formContainer(titles[type],()=>void openDetail(cp.name,true),save,build);
     card.replaceChildren(form);
   }
+  const fieldApi='saures_crm.fields.';
+  const extraTypes={lead:'CRM Lead',deal:'CRM Deal',contact:'Contact'};
+  const fieldTypes={
+    Data:'Строка','Small Text':'Многострочный текст',Int:'Целое число',Float:'Дробное число',
+    Date:'Дата',Select:'Список',MultiSelect:'Множественный выбор',Check:'Флажок',URL:'Ссылка'
+  };
+  const fieldStates={active:'Показывать',hidden:'Скрыть',archived:'В архиве'};
+
+  function fieldGroups(definitions){
+    const groups=new Map();
+    for(const field of definitions){
+      if(field.state!=='active')continue;
+      if(!groups.has(field.section))groups.set(field.section,[]);
+      groups.get(field.section).push(field);
+    }
+    return groups;
+  }
+
+  function extraControl(field,value){
+    const {label,fieldname,fieldtype,required,description}=field;
+    const wrap=el('label',label);
+    const select=fieldtype==='Select'||fieldtype==='MultiSelect';
+    const control=el(select?'select':fieldtype==='Small Text'?'textarea':'input');
+    control.name=fieldname;
+    control.dataset.extra='1';
+    control.required=Boolean(required);
+    if(select){
+      control.multiple=fieldtype==='MultiSelect';
+      if(!control.multiple)control.append(new Option('Не выбрано',''));
+      for(const item of field.options){
+        const selected=control.multiple?Array.isArray(value)&&value.includes(item):item===value;
+        control.append(new Option(item,item,false,selected));
+      }
+      if(control.multiple)control.size=Math.min(6,Math.max(2,field.options.length));
+    }else if(fieldtype==='Check'){
+      control.type='checkbox';
+      control.checked=Number(value)===1;
+      wrap.className='sc-check';
+    }else{
+      if(fieldtype==='Small Text')wrap.className='sc-wide';
+      else control.type=({Date:'date',URL:'url',Int:'number',Float:'number'})[fieldtype]||'text';
+      if(control.type==='number'){
+        control.step=fieldtype==='Int'?'1':'any';
+        if(required){
+          const check=()=>control.setCustomValidity(Number(control.value)===0?'Укажите ненулевое значение.':'');
+          control.addEventListener('input',check);
+          check();
+        }
+      }
+      control.value=value??'';
+    }
+    wrap.append(control);
+    if(description)wrap.append(el('small',description));
+    return wrap;
+  }
+
+  async function appendExtraFields(grid,submitButton,doctype,values={},definitions=null,group='extra_values'){
+    const loading=el('p','Загрузка дополнительных полей…','sc-wide');
+    grid.append(loading);
+    submitButton.disabled=true;
+    submitButton.dataset.loadingFields=Number(submitButton.dataset.loadingFields||0)+1;
+    try{
+      const fields=definitions??await request(fieldApi+'list_fields',{doctype});
+      const sections=[];
+      for(const [section,items] of fieldGroups(fields)){
+        const block=el('fieldset',undefined,'sc-form-grid sc-wide sc-extra');
+        block.dataset.group=group;
+        block.append(el('legend',section));
+        for(const field of items)block.append(extraControl(field,values[field.fieldname]));
+        sections.push(block);
+      }
+      loading.replaceWith(...sections);
+      if(--submitButton.dataset.loadingFields===0)delete submitButton.dataset.loadingFields;
+      submitButton.disabled=Boolean(submitButton.dataset.loadingFields||grid.querySelector('select[name="status"]:disabled'));
+    }catch(error){
+      loading.replaceWith(errorNode(error.message));
+    }
+  }
+
+  function fieldEditor(doctype,field,refresh){
+    const old=field||{};
+    const build=grid=>{
+      const choices=items=>Object.entries(items);
+      const label=input('Название','label',old.label,null,true);
+      const type=input('Тип','fieldtype',old.fieldtype||'Data',choices(fieldTypes),true);
+      const group=input('Раздел','section',old.section||'Дополнительные поля');
+      group.querySelector('input').maxLength=80;
+      const order=input('Порядок','position',old.position??0,null,true);
+      Object.assign(order.querySelector('input'),{type:'number',min:0,max:999999,step:1});
+      const state=input('Отображение','state',old.state||'active',choices(fieldStates),true);
+      const required=el('label','Обязательное поле','sc-check');
+      const check=el('input');
+      Object.assign(check,{name:'required',type:'checkbox',checked:Boolean(old.required)});
+      required.append(check);
+      const optionsBox=el('label','Варианты, по одному на строку','sc-wide');
+      const optionsText=el('textarea');
+      Object.assign(optionsText,{name:'options',rows:5,value:(old.options||[]).join('\n')});
+      optionsBox.append(optionsText);
+      const updateControls=()=>{
+        optionsText.required=['Select','MultiSelect'].includes(type.querySelector('select').value);
+        optionsBox.hidden=optionsText.disabled=!optionsText.required;
+        check.disabled=state.querySelector('select').value!=='active';
+        if(check.disabled)check.checked=false;
+      };
+      type.addEventListener('change',updateControls);
+      state.addEventListener('change',updateControls);
+      updateControls();
+      grid.append(label,type,group,order,state,required,optionsBox,input('Описание','description',old.description));
+    };
+    const save=async values=>{
+      const data={...values,required:Boolean(values.required),position:Number(values.position),
+        options:(values.options||'').split('\n').map(s=>s.trim()).filter(Boolean)};
+      if(field)Object.assign(data,{fieldname:field.fieldname,modified:field.modified});
+      const preview=await request(fieldApi+'preview_field',{doctype,data},true);
+      const changingType=field&&field.fieldtype!==data.fieldtype;
+      if(changingType||data.required&&preview.missing){
+        const warning=changingType?'Изменение типа затронет записей — '+preview.used+'. ':'';
+        const missing=data.required&&preview.missing?'У '+preview.missing+' из '+preview.total+' записей нет значения. При следующем сохранении потребуется заполнить поле. ':'';
+        if(!window.confirm(warning+missing+'Продолжить?'))return;
+        if(data.required&&preview.missing)data.confirm_missing=true;
+      }
+      await request(fieldApi+'save_field',{doctype,data},true);
+      formState=null;
+      await refresh();
+    };
+    const form=formContainer(field?'Изменить поле':'Новое поле',refresh,save,build);
+    if(field){
+      const remove=button('Удалить поле',async()=>{
+        if(formState?.busy||!window.confirm('Удалить поле «'+field.label+'»? Удаление доступно только для неиспользуемых полей.'))return;
+        formState.busy=true;
+        remove.disabled=true;
+        try{
+          await request(fieldApi+'delete_field',{doctype,fieldname:field.fieldname,modified:field.modified},true);
+          formState=null;
+          await refresh();
+        }catch(error){
+          formState.busy=false;
+          remove.disabled=false;
+          form.append(errorNode(error.message));
+        }
+      });
+      form.querySelector('.sc-actions').append(remove);
+    }
+    return form;
+  }
+
+  function showFieldSettings(){
+    const selector=input('Карточка','doctype','Saures Counterparty',[
+      ['Saures Counterparty','Контрагенты'],['Contact','Контактные лица'],
+      ['CRM Lead','Лиды'],['CRM Deal','Сделки']
+    ]);
+    const select=selector.querySelector('select');
+    const body=el('div',undefined,'sc-stack');
+    const add=button('Создать поле',()=>edit(null),'sc-primary');
+    const edit=field=>{
+      select.disabled=add.disabled=true;
+      body.replaceChildren(fieldEditor(select.value,field,refresh));
+    };
+    async function refresh(){
+      select.disabled=add.disabled=true;
+      body.replaceChildren(el('p','Загрузка полей…'));
+      try{
+        const definitions=await request(fieldApi+'list_fields',{doctype:select.value});
+        const table=el('table');
+        const head=el('tr');
+        for(const title of ['Поле','Тип','Раздел','Порядок','Состояние',''])head.append(el('th',title));
+        table.append(append(el('thead'),head));
+        const rows=el('tbody');
+        for(const f of definitions){
+          const row=el('tr');
+          const name=append(el('td',f.label),el('small',f.fieldname,'sc-id'));
+          append(row,name,el('td',fieldTypes[f.fieldtype]),el('td',f.section),el('td',f.position),
+            el('td',fieldStates[f.state]+(f.required?' · Обязательное':'')),
+            append(el('td'),button('Изменить',()=>edit(f))));
+          rows.append(row);
+        }
+        table.append(rows);
+        body.replaceChildren(definitions.length?append(el('div',undefined,'sc-table-wrap'),table):el('p','Пользовательских полей пока нет.'));
+        add.disabled=false;
+      }catch(error){
+        body.replaceChildren(errorNode(error.message));
+      }finally{
+        select.disabled=false;
+      }
+    }
+    select.addEventListener('change',refresh);
+    list.replaceChildren(el('h1','Поля CRM'),append(el('div',undefined,'sc-toolbar'),selector,add),body);
+    detail.hidden=true;
+    void refresh();
+  }
+
+  const params = new URLSearchParams(location.search);
+  if(['pipelines','leads','deals','dashboard'].includes(params.get('tab'))){
+    void pipelines.refresh();
+    return;
+  }
+  if(params.get('tab')==='fields'){
+    showFieldSettings();
+    return;
+  }
   $('sc-new').hidden=!canCreate;if(canCreate)$('sc-new').addEventListener('click',()=>editCounterparty());
+  if(['lead','deal'].includes(params.get('new'))){
+    list.querySelector('h1').textContent = (params.get('new')==='lead'?'Создать лид':'Создать сделку')+' · Выберите контрагента';
+  }
   const focus=new URLSearchParams(location.search).get('counterparty');if(focus&&focus.length<=140)void openDetail(focus,true);else void loadList();
 })();
