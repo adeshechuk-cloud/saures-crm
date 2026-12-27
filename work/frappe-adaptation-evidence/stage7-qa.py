@@ -178,7 +178,8 @@ def sync():
     frappe.db.commit()
     today = TIME.date().isoformat()
     MODE = "broken"
-    cfg = tel.sync(period="date", start=today, end=today)
+    with patch.object(tel, "utc_now", return_value=NOW):
+        cfg = tel.sync(period="date", start=today, end=today)
     assert cfg["error"] and cfg["cursor"] and not cfg["last_sync"]
     frappe.db.commit()
     MODE = "normal"
