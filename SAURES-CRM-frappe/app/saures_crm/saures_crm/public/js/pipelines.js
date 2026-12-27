@@ -1,4 +1,29 @@
-/* Loaded inside the authenticated SAURES shell. */
+/* Shared by the native CRM home page and SAURES pipeline views. */
+function summarizePipeline(dt,p,totals) {
+  const lead = 'CRM Lead', deal = 'CRM Deal';
+  const money = amount => Number(amount).toLocaleString('ru-RU',{maximumFractionDigits:2});
+  const byStage = new Map();
+  const amounts = new Map();
+  let count=0, converted=0, lost=0;
+  for (const row of totals) {
+    const stage = p.stages.find(s=>s.name===row.status);
+    if (!stage) continue;
+    const n = Number(row.count);
+    count += n;
+    if (row.converted) converted+=n;
+    if (stage.type==='Lost') lost+=n;
+    byStage.set(row.status,(byStage.get(row.status)||0)+n);
+    if (dt===deal && stage.type!=='Lost') {
+      const group = (stage.type==='Won'?'Успешные':'Активные')+' · '+(row.currency||'—');
+      amounts.set(group,(amounts.get(group)||0)+Number(row.amount||0));
+    }
+  }
+  const text = [count+' записей'];
+  if (dt===lead) text.push('Конверсия '+(count?money(converted/count*100):'0')+' %');
+  else text.push('Проиграно '+lost,...Array.from(amounts,([k,v])=>k+' '+money(v)));
+  return {text:text.join(' · '),byStage,count};
+}
+
 function pipelineUI({request, el, append, button, input, formContainer, nativeLink, errorNode,
                      appendExtraFields, list, linkedForm, canLeave, canCreate}) {
   const api = 'saures_crm.pipelines.';
@@ -188,29 +213,6 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     list.replaceChildren(form);
   }
 
-  function summarize(dt,p,totals) {
-    const byStage = new Map();
-    const amounts = new Map();
-    let count=0, converted=0, lost=0;
-    for (const row of totals) {
-      const stage = p.stages.find(s=>s.name===row.status);
-      if (!stage) continue;
-      const n = Number(row.count);
-      count += n;
-      if (row.converted) converted+=n;
-      if (stage.type==='Lost') lost+=n;
-      byStage.set(row.status,(byStage.get(row.status)||0)+n);
-      if (dt===deal && stage.type!=='Lost') {
-        const group = (stage.type==='Won'?'Успешные':'Активные')+' · '+(row.currency||'—');
-        amounts.set(group,(amounts.get(group)||0)+Number(row.amount||0));
-      }
-    }
-    const text = [count+' записей'];
-    if (dt===lead) text.push('Конверсия '+(count?money(converted/count*100):'0')+' %');
-    else text.push('Проиграно '+lost,...Array.from(amounts,([k,v])=>k+' '+money(v)));
-    return {text:text.join(' · '),byStage,count};
-  }
-
   async function dashboard() {
     const form = el('form',undefined,'sc-toolbar');
     const fields = [control('Воронка','pipeline','',[['','Все'],...catalog.pipelines.map(p=>[p.name,titles[p.kind]+' · '+p.title])],false),
@@ -230,7 +232,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         const data = await request(api+'dashboard',args);
         body.replaceChildren();
         for (const p of catalog.pipelines.filter(p=>!args.pipeline||p.name===args.pipeline)) {
-          const summary = summarize(p.kind,p,(data[p.kind]||[]).filter(r=>r.custom_saures_pipeline===p.name));
+          const summary = summarizePipeline(p.kind,p,(data[p.kind]||[]).filter(r=>r.custom_saures_pipeline===p.name));
           const section = append(el('section',undefined,'sc-panel'),el('h2',titles[p.kind]+' · '+p.title),el('p',summary.text));
           for (const s of available(p)) section.append(el('div',label(s)+' · '+(summary.byStage.get(s.name)||0)));
           body.append(section);
@@ -275,7 +277,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     const done = () => board(dt);
     function render() {
       if (!current) return;
-      const summary = summarize(dt,p,current.totals);
+      const summary = summarizePipeline(dt,p,current.totals);
       stats.textContent = summary.text;
       const columns = new Map();
       const layout = el('div',undefined,kanban?'sc-board':'sc-stack');

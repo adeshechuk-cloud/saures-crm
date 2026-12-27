@@ -5,6 +5,9 @@ app_description = "SAURES CRM extension for pinned Frappe CRM"
 app_email = ""
 app_license = "AGPL-3.0-or-later"
 required_apps = ["crm"]
+after_request = ["saures_crm.native_ui.crm_assets"]
+app_include_js = ["/assets/saures_crm/js/native.js"]
+app_include_css = ["/assets/saures_crm/css/native.css"]
 before_install = "saures_crm.counterparty.install.before_install"
 after_install = "saures_crm.install.after_install"
 after_migrate = "saures_crm.install.after_migrate"
@@ -15,6 +18,8 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout": "saures_crm.native_ui.get_fields_layout",
+    "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections": "saures_crm.native_ui.get_sidepanel_sections",
     "crm.api.doc.get_data": "saures_crm.pipelines.native_view",
     "crm.fcrm.doctype.crm_deal.crm_deal.create_deal": "saures_crm.counterparty.api.create_native_deal",
     "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal": "saures_crm.counterparty.conversion.convert_to_deal",
