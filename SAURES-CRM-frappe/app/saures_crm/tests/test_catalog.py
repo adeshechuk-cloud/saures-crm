@@ -1,4 +1,8 @@
 import unittest
+import json
+from saures_crm.catalog_import.tables import LABELS, CSV_HEADER
+from saures_crm.catalog_import.planner import MASK, RATES, DISCONTINUED
+from saures_crm.catalog_import.line_policy import check_price, TYPE
 from decimal import Decimal
 from saures_crm.catalog_import.line_policy import index_previous_lines, unchanged_historical_line
 from saures_crm.catalog_import.parser import parse_catalog, CatalogValidationError, XML_SOURCE, CSV_SOURCE, validate_category_hierarchy
@@ -24,6 +28,37 @@ def simulated_existing(plan):
 
 
 class CatalogTest(unittest.TestCase):
+    def test_seven_rates_and_immutable_snapshot(self):
+        data = dict(source_mode="synthetic", source_label="DEMO", effective_date="2026-01-01",
+                    proposed_columns=[dict(source_column=k, column_id=None, column_revision=None,
+                                           currency="RUB", vat_mode="included", vat_rate="22") for k in LABELS],
+                    rows=[dict(sku="AA", name="DEMO-A", category="A", source_status="DISCONTINUED",
+                               prices=[None, "0", "20", "31.50", "42", "50", "60"])])
+        c = parse_catalog(json.dumps(data).encode(), "json")
+        p = build_plan(c, {}, "manager", c.sha256)
+        row = p.changes[0].fields
+        self.assertEqual(row[MASK], "0111111")
+        self.assertEqual(row[DISCONTINUED], 1)
+        self.assertIsNone(row[RATES[0]])
+        self.assertEqual(row[RATES[1]], "0.00")
+        line = {"product_code": row["product_code"], "rate": 0, TYPE: "1", PRICE_HASH: c.sha256}
+        check_price(line, None, row, "RUB")
+        with self.assertRaises(ValueError):
+            check_price(dict(line, **{TYPE: LABELS[0]}), None, row, "RUB")
+        changed = dict(row, **{PRICE_HASH: "a"*64, RATES[1]: "15"})
+        check_price(line, line, changed, "RUB")
+        with self.assertRaises(ValueError):
+            check_price(line, None, changed, "RUB")
+        self.assertFalse(build_plan(c, simulated_existing(p), "manager", c.sha256).changes[0].fields)
+
+    def test_csv_duplicates_and_missing_sku(self):
+        row = "DEMO-A;;;;;;A;;;;;;11.00000000;RUB"
+        data = (CSV_HEADER + "\n" + row + "\n" + row + "\n" + row.replace(";A;", ";B;")).encode()
+        c = parse_catalog(data, CSV_SOURCE)
+        self.assertEqual(len(c.issues), 2)
+        self.assertEqual(c.offers[0].vendor_code, "B")
+        self.assertEqual(c.offers[0].price, Decimal("11"))
+
     def test_observed_xml_contract(self):
         c = parse_catalog(xml(), XML_SOURCE)
         self.assertEqual(len(c.offers), 2)

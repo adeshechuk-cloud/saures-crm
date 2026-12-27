@@ -4,11 +4,14 @@ from __future__ import annotations
 import base64
 import binascii
 import hmac
+import json
+from uuid import uuid4
+from ..counterparty.api import internal_write, require_permission, CREATION_RECEIPT
 import re
 import frappe
 from frappe.utils import now_datetime
 from .parser import CatalogValidationError, MAX_BYTES, parse_catalog
-from .planner import FIELDS, PRICE_AT, build_plan
+from .planner import FIELDS, PRICE_AT, SKU, build_plan, normalize
 
 SITE = "saures-test.localhost"
 
@@ -42,6 +45,13 @@ def _existing(catalog, lock: bool):
     # During apply, resolve and lock actual records in deterministic order.
     codes = [row.product_code for row in catalog.offers]
     result = {}
+    skus = {row.vendor_code for row in catalog.offers if row.vendor_code}
+    if skus:
+        for entry in frappe.get_list("CRM Product", filters={SKU: ["in", sorted(skus)]},
+                                     fields=["product_code"], limit_page_length=0):
+            if entry.product_code not in codes:
+                codes.append(entry.product_code)
+    codes.sort()
     for start in range(0, len(codes), 200):
         group = codes[start:start + 200]
         visible = frappe.get_list("CRM Product", filters={"product_code": ["in", group]}, fields=["name", "product_code"], limit_page_length=len(group), order_by="product_code asc")
@@ -60,13 +70,22 @@ def _existing(catalog, lock: bool):
 def _plan(source, content_base64, price_confirmation_sha256, actor, lock):
     if not isinstance(source, str):
         raise CatalogValidationError("Invalid source")
-    catalog = parse_catalog(_raw(content_base64), source)
+    catalog = parse_catalog(_raw(content_base64), source, partial=True)
+    if not all(o.name.startswith("DEMO-") for o in catalog.offers):
+        from dataclasses import replace
+        catalog = replace(catalog, preview_only=True)
     if price_confirmation_sha256 is not None:
+        if source not in ("xlsx", "json"):
+            raise CatalogValidationError("Only a dealer price list may set prices")
         # Currency is explicit and no FX conversion is attempted. Unknown site
         # currency fails closed rather than putting RUB into a foreign rate field.
         if frappe.defaults.get_global_default("currency") != "RUB":
             raise CatalogValidationError("Site currency must be explicitly configured as RUB before approving prices")
-    return build_plan(catalog, _existing(catalog, lock), actor, price_confirmation_sha256)
+    if lock:
+        # ponytail: serialize catalog imports on the existing DocType row, even for new SKUs.
+        frappe.db.get_value("DocType", "CRM Product", "name", for_update=True)
+    return build_plan(catalog, _existing(catalog, lock), actor,
+                      None if catalog.preview_only else price_confirmation_sha256, partial=True)
 
 
 def _bad(exc):
@@ -89,8 +108,11 @@ def apply_import(source: str, content_base64: str, preview_sha256: str, price_co
         frappe.throw("Invalid preview SHA256", frappe.ValidationError)
     try:
         plan = _plan(source, content_base64, price_confirmation_sha256, actor, True)
+        if plan.catalog.preview_only:
+            frappe.throw("Review-only source", frappe.PermissionError)
         if not hmac.compare_digest(preview_sha256, plan.preview_sha256):
             frappe.throw("Catalog preview changed; preview again", frappe.ValidationError)
+        snapshots = []
         old_context = frappe.flags.get("saures_catalog_import")
         frappe.flags.saures_catalog_import = True
         try:
@@ -107,10 +129,63 @@ def apply_import(source: str, content_base64: str, preview_sha256: str, price_co
                     doc = frappe.get_doc("CRM Product", change.before["name"], for_update=True)
                     doc.update(fields)
                     doc.save()
+                snapshots.append({"before": change.before, "after": snapshot(doc)})
         finally:
             frappe.flags.saures_catalog_import = old_context
         # No manual commits: the Frappe POST transaction owns commit/rollback.
         # A concurrent unique collision or any save failure aborts all writes.
-        return {**plan.public(), "applied": True}
+        operation = None
+        if snapshots:
+            operation = record_batch(plan.preview_sha256, {"source": source, "sha256": plan.catalog.sha256,
+                                                            "rows": snapshots})
+        return {**plan.public(), "applied": True, "operation_id": operation}
     except CatalogValidationError as exc:
         _bad(exc)
+
+def snapshot(doc):
+    return normalize({key: doc.get(key) for key in FIELDS})
+
+
+def record_batch(digest, batch):
+    require_permission(CREATION_RECEIPT, "create")
+    operation = str(uuid4())
+    with internal_write("saures_creation"):
+        frappe.get_doc({"doctype": CREATION_RECEIPT, "request_id": operation, "intent_hash": digest,
+                        "target_doctype": "CRM Product", "target_name": batch["rows"][0]["after"]["name"],
+                        "custom_saures_batch": json.dumps(batch, ensure_ascii=False)}).insert()
+    return operation
+
+
+@frappe.whitelist(methods=["POST"])
+def rollback_import(operation_id: str):
+    actor = _gate(write=True)
+    frappe.db.get_value("DocType", "CRM Product", "name", for_update=True)
+    receipt = frappe.get_doc(CREATION_RECEIPT, operation_id, for_update=True)
+    receipt.check_permission("read")
+    if receipt.owner != actor or receipt.target_doctype != "CRM Product" or not receipt.custom_saures_batch:
+        frappe.throw("Invalid operation", frappe.PermissionError)
+    batch = json.loads(receipt.custom_saures_batch)
+    if "rollback" in batch:
+        frappe.throw("Invalid operation", frappe.ValidationError)
+    conflicts, records = [], []
+    for row in batch["rows"]:
+        after = row["after"]
+        doc = frappe.get_doc("CRM Product", after["name"], for_update=True)
+        doc.check_permission("write")
+        if snapshot(doc) != after or frappe.db.get_value("CRM Products", {"product_code": doc.name}, "name", for_update=True):
+            conflicts.append(doc.name)
+        records.append((doc, row["before"]))
+    if conflicts:
+        return {"rolled_back": False, "conflicts": conflicts}
+    rows = []
+    with internal_write("saures_catalog_import"):
+        for doc, before in records:
+            previous = snapshot(doc)
+            if before:
+                doc.update({key: value for key, value in before.items() if key not in ("name", "modified")})
+            else:
+                doc.disabled = 1
+            doc.save()
+            rows.append({"before": previous, "after": snapshot(doc)})
+    confirmation = record_batch(receipt.intent_hash, {"rollback": operation_id, "rows": rows})
+    return {"rolled_back": True, "operation_id": confirmation}

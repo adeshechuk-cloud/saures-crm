@@ -5,10 +5,17 @@ import json
 from hashlib import sha256
 from ..pipelines import KEY, first_stage, default_pipeline
 from ..fields import accepted_values
+from ..catalog_import.line_policy import TYPE, PRICE_HASH
 import frappe
 from .api import CP, RECEIPT, SauresConflict, deal_fields, get_cp, internal_write, native_match, require_permission, site_gate, valid_status
 from .install import LINK
 from .validation import intent_hash, native_deal_patch
+
+
+def converted_products(lead):
+    """Copy the agreed terms, never child identifiers or derived amounts."""
+    fields = ("product_code", "product_name", "qty", "rate", "discount_percentage", TYPE, PRICE_HASH)
+    return [{key: row.get(key) for key in fields} for row in lead.get("products") or []]
 
 
 def _status(doctype, types):
@@ -87,7 +94,7 @@ def convert_to_deal(lead: str, doc: dict | None = None, deal: dict | str | None 
     fields["custom_saures_estimate"] = source.get("custom_saures_estimate")
     fields["currency"] = frappe.db.get_single_value("FCRM Settings", "currency")
     # Native product totals recalculate on insert; copy only actual linked rows.
-    fields["products"]=[{"product_code":r.product_code,"product_name":r.product_name,"qty":r.qty,"rate":r.rate,"discount_percentage":r.discount_percentage} for r in source.get("products") or []]
+    fields["products"] = converted_products(source)
     with internal_write("saures_conversion"):
         target=frappe.get_doc(fields).insert()
         with internal_write("saures_history"):

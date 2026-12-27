@@ -443,6 +443,17 @@ def native_view(doctype: str, filters: dict, order_by: str, page_length: int = 2
     """Keep native saved views and kanban ordering inside one pipeline."""
     from crm.api.doc import get_data
 
+    if doctype == "CRM Task":
+        defaults = frappe.parse_json(default_filters or {})
+        period = defaults.pop("custom_saures_period", None)
+        if period:
+            from .tasks import period_condition
+            site_gate()
+            require_permission(doctype, "read")
+            names = frappe.get_list(doctype, filters=period_condition(period), pluck="name", limit=0)
+            defaults["name"] = ["in", names]
+            default_filters = defaults
+
     if doctype in SALES:
         site_gate()
         require_permission(doctype, "read")

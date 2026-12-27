@@ -97,12 +97,13 @@ def _products(deals):
 
 def _amount(deal, products):
     # Saved net_total is calculated from line amounts after discounts.
-    # A zero rate is ambiguous. A fully discounted positive rate is valid.
+    # Only a confirmed price snapshot can carry a zero rate.
     if deal.currency != "RUB" or not deal.get("products") or deal.net_total is None:
         return None
     for line in deal.products:
         product = products.get(line.get("product_code"))
-        if not product or not line.get("rate") or line["rate"] <= 0 or not line.get("qty") or line["qty"] <= 0:
+        rate = line.get("rate")
+        if not product or rate is None or rate < 0 or rate == 0 and not line.get(PRICE_HASH) or not line.get("qty") or line["qty"] <= 0:
             return None
         if product.get(SOURCE_ID) and (not product.get(PRICE_HASH) or product.get(PRICE_CURRENCY) != "RUB"):
             return None
@@ -231,7 +232,7 @@ def _snapshot(from_date, to_date, user, details, pipeline=None):
     leads = _rows("CRM Lead", ["name", "creation", "status", "converted"], lead_filter)
     deal_filter = {**_scope("deal_owner", user, allowed), **filters["CRM Deal"]}
     deals = _rows("CRM Deal", ["name", "status", "closed_date", "currency", "net_total",
-                              {"products": ["product_code", "rate", "qty"]},
+                              {"products": ["product_code", "rate", "qty", PRICE_HASH]},
                               {"status_change_log": ["from", "from_date"]}], deal_filter)
     task_filter = {**_scope("assigned_to", user, allowed), "status": ["in", TASK_STATES]}
     tasks = _rows("CRM Task", ["name", "title", "due_date"], task_filter)

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Mapping
-from .parser import Catalog, Offer, CatalogValidationError, digest_json, require
+from .parser import CSV_SOURCE, XML_SOURCE, Catalog, Offer, CatalogValidationError, digest_json, require
 
 SOURCE_ID = "custom_saures_source_offer_id"
 SKU = "custom_saures_vendor_code"
@@ -19,7 +19,18 @@ PRICE_HASH = "custom_saures_price_snapshot"
 PRICE_CURRENCY = "custom_saures_price_currency"
 PRICE_ACTOR = "custom_saures_price_actor"
 PRICE_AT = "custom_saures_price_at"
-FIELDS = ("name", "modified", "product_code", "product_name", "disabled", "standard_rate", SOURCE_ID, SKU, CATEGORY_ID, CATEGORY, SOURCE, REVISION, SNAPSHOT, SOURCE_DATE, PRICE_HASH, PRICE_CURRENCY, PRICE_ACTOR, PRICE_AT)
+MASK = "custom_saures_price_mask"
+RATES = tuple(f"custom_saures_price_{i}" for i in range(7))
+PRICE_DATE = "custom_saures_price_date"
+PRICE_SOURCE = "custom_saures_price_source"
+PRICE_LABELS = "custom_saures_price_labels"
+VAT = "custom_saures_vat"
+MANUFACTURER = "custom_saures_manufacturer"
+PICTURE = "custom_saures_picture"
+PARAMETERS = "custom_saures_parameters"
+DISCONTINUED = "custom_saures_discontinued"
+EXTRA = (DISCONTINUED, MASK, PRICE_DATE, PRICE_SOURCE, PRICE_LABELS, VAT, MANUFACTURER, PICTURE, PARAMETERS, *RATES)
+FIELDS = (*EXTRA, "name", "modified", "product_code", "product_name", "disabled", "standard_rate", SOURCE_ID, SKU, CATEGORY_ID, CATEGORY, SOURCE, REVISION, SNAPSHOT, SOURCE_DATE, PRICE_HASH, PRICE_CURRENCY, PRICE_ACTOR, PRICE_AT)
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -48,11 +59,18 @@ def normalize(row: Mapping | None) -> dict | None:
     result = {field: str(row[field] or "") for field in FIELDS}
     result["disabled"] = int(row["disabled"] or 0)
     result["standard_rate"] = decimal_string(row["standard_rate"])
+    result[DISCONTINUED] = int(row[DISCONTINUED] or 0)
+    for key in RATES:
+        result[key] = decimal_string(row[key])
     return result
 
 
 def product_fields(row: Offer, catalog: Catalog) -> dict:
-    return {"product_name": row.name, SOURCE_ID: row.offer_id, SKU: row.vendor_code, CATEGORY_ID: row.category_id, CATEGORY: row.category, SOURCE: catalog.source, REVISION: row.revision}
+    fields = {"product_name": row.name, SOURCE_ID: row.offer_id, SKU: row.vendor_code,
+              CATEGORY_ID: row.category_id, CATEGORY: row.category, SOURCE: catalog.source, REVISION: row.revision}
+    if catalog.source == XML_SOURCE:
+        fields.update({MANUFACTURER: row.manufacturer, PICTURE: row.picture, PARAMETERS: row.description})
+    return fields
 
 
 @dataclass(frozen=True)
@@ -80,35 +98,95 @@ class Plan:
     changes: tuple[Change, ...]
     prices_confirmed: bool
     preview_sha256: str
+    issues: tuple = ()
 
     def public(self) -> dict:
         counts = {action: sum(change.action == action for change in self.changes) for action in ("create", "update", "unchanged")}
-        return {"source": self.catalog.source, "source_date": self.catalog.source_date, "sha256": self.catalog.sha256,
+        if self.issues or self.catalog.labels or self.catalog.source == CSV_SOURCE:
+            counts.update(rows=len(self.catalog.offers) + len(self.catalog.issues),
+                      duplicates=sum(reason == "duplicate" for _, reason in self.issues),
+                      conflicts=sum(reason == "conflict" for _, reason in self.issues),
+                      invalid=sum(reason not in ("conflict", "duplicate") for _, reason in self.issues),
+                      missing_prices=sum(v is None for o in self.catalog.offers for v in o.prices),
+                      inactive=sum(o.inactive for o in self.catalog.offers))
+        return {"issues": self.issues, "preview_only": self.catalog.preview_only, "labels": self.catalog.labels,
+                "source": self.catalog.source, "source_date": self.catalog.source_date, "sha256": self.catalog.sha256,
                 "preview_sha256": self.preview_sha256, "prices_confirmed": self.prices_confirmed,
                 "source_verified_by_importer": False, "counts": counts, "rows": [change.public() for change in self.changes]}
 
 
-def build_plan(catalog: Catalog, existing: Mapping[str, Mapping], actor: str, price_confirmation: str | None = None) -> Plan:
+def price_fields(offer, catalog, actor):
+    values = {PRICE_HASH: catalog.sha256, PRICE_CURRENCY: offer.currency, PRICE_ACTOR: actor,
+              PRICE_DATE: catalog.source_date, PRICE_SOURCE: catalog.price_source or catalog.source,
+              PRICE_LABELS: " | ".join(catalog.labels), VAT: catalog.vat}
+    if offer.prices:
+        values[DISCONTINUED] = int(offer.inactive)
+        values[MASK] = "".join("1" if v is not None else "0" for v in offer.prices)
+        values.update({key: str(v) if v is not None else None for key, v in zip(RATES, offer.prices)})
+    if offer.prices or offer.price is not None:
+        values["standard_rate"] = str(offer.price) if offer.price is not None else None
+    return values
+
+
+def differs(key, value, before):
+    if key in (*RATES, "standard_rate"):
+        return Decimal(before[key] or "0") != Decimal(value or "0")
+    return (before[key] or "") != (value or "")
+
+
+def build_plan(catalog: Catalog, existing: Mapping[str, Mapping], actor: str, price_confirmation: str | None = None,
+               *, partial=False) -> Plan:
+    from collections import Counter, defaultdict
     prices = approved(catalog, price_confirmation)
-    changes: list[Change] = []
+    require(not prices or not catalog.preview_only and catalog.source != CSV_SOURCE, "Price source is preview only")
+    changes = []
+    issues = list(catalog.issues)
+    by_sku = defaultdict(list)
+    for record in existing.values():
+        if record.get(SKU):
+            by_sku[record[SKU].casefold()].append(record)
+    sku_count = Counter(o.vendor_code.casefold() for o in catalog.offers if o.vendor_code)
     for offer in catalog.offers:
-        before = normalize(existing.get(offer.product_code))
+        sku = offer.vendor_code.casefold()
+        matches = by_sku[sku] if sku else []
+        record = existing.get(offer.product_code)
+        if not record and matches and (offer.prices or catalog.source == CSV_SOURCE):
+            record = matches[0]
+        before = normalize(record)
+        conflict = (sku_count[sku] > 1 or len(matches) > 1 or
+                    matches and matches[0] is not record or
+                    before and (not before[SOURCE_ID] or before[SKU] != offer.vendor_code or
+                                before["product_code"] != offer.product_code and catalog.source == XML_SOURCE or
+                                before[SOURCE_ID] != offer.offer_id and catalog.source == XML_SOURCE or
+                                catalog.source == XML_SOURCE and before[SOURCE] != catalog.source or
+                                catalog.source != XML_SOURCE and before["product_name"] != offer.name))
+        if conflict or catalog.source == CSV_SOURCE and not before or prices and before and before[MASK] and not offer.prices:
+            require(partial, "Product identity or price conflict")
+            issues.append((offer.offer_id, "conflict"))
+            continue
         desired = product_fields(offer, catalog)
         if before is None:
-            # Imported items are candidates until a human confirms price AND
-            # manually enables the native product. Absence of availability != in stock.
             fields = {**desired, "product_code": offer.product_code, "disabled": 1,
                       SNAPSHOT: catalog.sha256, SOURCE_DATE: catalog.source_date}
         else:
-            require(before["product_code"] == offer.product_code and before[SOURCE_ID] == offer.offer_id and before[SOURCE] == catalog.source, "Product code collides with unmanaged or other source record")
-            fields = {key: value for key, value in desired.items() if before[key] != value}
+            if catalog.source == CSV_SOURCE:
+                desired = {}
+            elif offer.prices:
+                desired = {CATEGORY: offer.category} if offer.category and not before[CATEGORY] else {}
+            fields = {key: value for key, value in desired.items() if differs(key, value, before)}
             if fields:
                 fields.update({SNAPSHOT: catalog.sha256, SOURCE_DATE: catalog.source_date})
-        same_rate = before is not None and before["standard_rate"] is not None and Decimal(before["standard_rate"]) == offer.price
-        write_price = prices and (before is None or not same_rate or before[PRICE_HASH] != catalog.sha256 or before[PRICE_CURRENCY] != offer.currency)
-        if write_price:
-            fields.update({"standard_rate": str(offer.price), PRICE_HASH: catalog.sha256, PRICE_CURRENCY: offer.currency, PRICE_ACTOR: actor})
+        write_price = False
+        if prices:
+            rates = price_fields(offer, catalog, actor)
+            write_price = not before or any(differs(k, v, before) for k, v in rates.items() if k != PRICE_ACTOR)
+            if write_price:
+                fields.update(rates)
+            if (offer.inactive or offer.prices and all(v is None for v in offer.prices)) and before and not before["disabled"]:
+                fields["disabled"] = 1
         changes.append(Change(offer, before, fields, write_price))
-    identity = {"version": 1, "actor": actor, "source": catalog.source, "source_sha256": catalog.sha256, "prices": prices,
-                "changes": [{"offer": c.offer.data(), "before": c.before, "fields": c.fields, "write_price": c.write_price} for c in changes]}
-    return Plan(catalog, tuple(changes), prices, digest_json(identity))
+    identity = {"version": 2, "actor": actor, "source": catalog.source, "source_sha256": catalog.sha256,
+                "prices": prices, "issues": issues,
+                "changes": [{"offer": c.offer.data(), "before": c.before, "fields": c.fields,
+                             "write_price": c.write_price} for c in changes]}
+    return Plan(catalog, tuple(changes), prices, digest_json(identity), tuple(issues))

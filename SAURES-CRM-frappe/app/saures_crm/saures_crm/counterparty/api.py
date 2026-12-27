@@ -130,17 +130,22 @@ def create_once(doctype):
                     frappe.throw("Request ID already used", SauresConflict)
                 if doctype == CP:
                     return row(get_cp(receipt.target_name))
+                if doctype == "CRM Task":
+                    task = frappe.get_doc(doctype, receipt.target_name)
+                    task.check_permission("read")
+                    from ..tasks import check_reference
+                    check_reference(task)
+                    if "doc" in payload:
+                        return task.copy_with_fieldlevel_read_permissions().as_dict()
+                    if task.reference_doctype != CP or task.reference_docname != payload["counterparty"]:
+                        frappe.throw("Task relation changed", SauresConflict)
+                    return {"name": receipt.target_name}
                 cp = get_cp(payload["counterparty"], write=True)
                 if doctype == "Comment":
                     comments = get_document_comments(CP, cp.name, ["name"], ["Comment"],
                                                      extra_filters=[["name", "=", receipt.target_name]])
                     if not comments:
                         frappe.throw("Comment unavailable", frappe.PermissionError)
-                elif doctype == "CRM Task":
-                    task = frappe.get_doc(doctype, receipt.target_name)
-                    task.check_permission("read")
-                    if task.reference_doctype != CP or task.reference_docname != cp.name:
-                        frappe.throw("Task relation changed", SauresConflict)
                 else:
                     native_match(doctype, receipt.target_name, cp)
                 return {"name": receipt.target_name}
@@ -328,7 +333,7 @@ def comments(cp):
 def tasks(cp):
     if not permission("CRM Task", "read"):
         return []
-    rows = frappe.get_list("CRM Task", filters={"reference_doctype": CP, "reference_docname": cp.name},
+    rows = frappe.get_list("CRM Task", filters={LINK: cp.name},
                            fields=["name", "title", "assigned_to", "due_date", "status"],
                            order_by="modified desc, name asc", limit=50)
     for item in rows:
@@ -513,7 +518,8 @@ def create_task(counterparty: str, title: str, description: str = "", assigned_t
     check_staff(assigned_to)
     fields = {"doctype": "CRM Task", "title": title, "description": description,
               "assigned_to": assigned_to, "priority": "Medium", "status": "Todo",
-              "reference_doctype": CP, "reference_docname": cp.name}
+              "reference_doctype": CP, "reference_docname": cp.name,
+              "custom_saures_request_id": request_id}
     due_date = parse(clean, due_date, "due date", maximum=19)
     if due_date:
         if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?", due_date):

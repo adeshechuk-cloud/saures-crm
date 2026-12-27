@@ -19,6 +19,7 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "frappe.client.insert": "saures_crm.tasks.insert",
     "crm.api.dashboard.get_dashboard": "saures_crm.dashboard.get_dashboard",
     "crm.api.dashboard.get_chart": "saures_crm.dashboard.get_chart",
     "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout": "saures_crm.native_ui.get_fields_layout",
@@ -29,7 +30,8 @@ override_whitelisted_methods = {
 }
 
 doc_events = {
-    "CRM Task": {"before_validate": "saures_crm.counterparty.guards.guard_task"},
+    "CRM Task": {"before_validate": "saures_crm.counterparty.guards.guard_task",
+                 "on_trash": "saures_crm.tasks.protect_request"},
     "Comment": {"validate": "saures_crm.counterparty.guards.guard_comment",
                 "on_trash": "saures_crm.counterparty.guards.guard_comment"},
     "ToDo": {"validate": "saures_crm.counterparty.guards.guard_assignment"},
@@ -79,3 +81,14 @@ doc_events["Custom Field"] = {
 doc_events["CRM Fields Layout"] = {
     event: "saures_crm.fields.protect_layout" for event in ("validate", "on_trash", "before_rename")
 }
+
+
+scheduler_events = {"cron": {"*/5 * * * *": ["saures_crm.tasks.send_reminders"]}}
+
+doctype_js = {
+    "CRM Product": "public/js/product.js",
+    "CRM Lead": "public/js/product_lines.js",
+    "CRM Deal": "public/js/product_lines.js",
+    "CRM Task": "public/js/task.js",
+}
+doctype_list_js = {"CRM Product": "public/js/product_list.js"}

@@ -87,17 +87,28 @@ class Offer:
     vendor_code: str
     category_id: str
     category: str
-    price: Decimal
+    price: Decimal | None
     currency: str
+    prices: tuple = ()
+    inactive: bool = False
+    manufacturer: str = ""
+    picture: str = ""
+    description: str = ""
+    unit: str = ""
 
     @property
     def product_code(self) -> str:
         return f"SAURES:{self.offer_id}"
 
     def data(self) -> dict[str, str]:
-        return {"offer_id": self.offer_id, "product_code": self.product_code, "name": self.name,
+        data = {"offer_id": self.offer_id, "product_code": self.product_code, "name": self.name,
                 "vendor_code": self.vendor_code, "category_id": self.category_id, "category": self.category,
-                "proposed_price": str(self.price), "currency": self.currency}
+                "proposed_price": str(self.price) if self.price is not None else None, "currency": self.currency}
+        if self.prices:
+            data.update(prices=[str(v) if v is not None else None for v in self.prices], inactive=self.inactive)
+        if self.manufacturer or self.picture or self.description or self.unit:
+            data.update(manufacturer=self.manufacturer, picture=self.picture, description=self.description, unit=self.unit)
+        return data
 
     @property
     def revision(self) -> str:
@@ -111,12 +122,18 @@ class Catalog:
     source_date: str
     sha256: str
     offers: tuple[Offer, ...]
+    issues: tuple = ()
+    price_source: str = ""
+    labels: tuple = ()
+    vat: str = ""
+    preview_only: bool = False
 
 
-def parse_catalog(data: bytes, source: str) -> Catalog:
+def parse_catalog(data: bytes, source: str, *, partial=False) -> Catalog:
     require(isinstance(data, bytes) and 0 < len(data) <= MAX_BYTES, "Invalid feed size")
-    if source == CSV_SOURCE:
-        raise CatalogValidationError("CSV source is not enabled: exact real header/schema is not verified")
+    if source in (CSV_SOURCE, "xlsx", "json"):
+        from .tables import parse_table
+        return parse_table(data, source)
     require(source == XML_SOURCE, "Unapproved catalog source")
     try:
         text = data.decode("utf-8-sig", errors="strict")
@@ -173,9 +190,15 @@ def parse_catalog(data: bytes, source: str) -> Catalog:
     parsed: list[Offer] = []
     seen: set[str] = set()
     allowed = {"url", "price", "currencyId", "categoryId", "picture", "name", "vendor", "model", "vendorCode", "description", "param", "weight"}
-    for offer in offers:
+    issues = []
+    from collections import Counter
+    ids = Counter(o.get("id") for o in offers)
+    for number, offer in enumerate(offers, 1):
         require(offer.tag == "offer" and set(offer.attrib) == {"id"}, "Unexpected offer schema")
         key = ident(offer.get("id"), "offer ID")
+        if partial and ids[key] > 1:
+            issues.append((number, "duplicate"))
+            continue
         require(key not in seen, "Duplicate offer ID")
         seen.add(key)
         require(all(child.tag in allowed for child in offer), "Unrecognized offer field")
@@ -186,5 +209,18 @@ def parse_catalog(data: bytes, source: str) -> Catalog:
         category_id = ident(scalar(offer, "categoryId"), "offer category")
         require(category_id in names, "Unmapped category ID")
         require(scalar(offer, "currencyId") == "RUR", "Unsupported offer currency")
-        parsed.append(Offer(key, scalar(offer, "name"), scalar(offer, "vendorCode", optional=True), category_id, names[category_id], money(scalar(offer, "price")), "RUB"))
-    return Catalog(XML_SOURCE, source_date, sha256(data).hexdigest(), tuple(sorted(parsed, key=lambda offer: int(offer.offer_id))))
+        try:
+            picture = scalar(offer, "picture", optional=True, limit=500)
+            require(not picture or re.fullmatch(r"https://www[.]saures[.]ru/upload/[a-zA-Z0-9_./%-]+", picture), "Invalid image")
+            params = [p.get("name") + ": " + (p.text or "") for p in offer.findall("param")]
+            description = clean_text(" ".join(" ".join(params).split()), "parameters", optional=True, limit=2000)
+            parsed.append(Offer(key, scalar(offer, "name"), scalar(offer, "vendorCode", optional=True),
+                                category_id, names[category_id], money(scalar(offer, "price")), "RUB",
+                                manufacturer=scalar(offer, "vendor", optional=True), picture=picture,
+                                description=description))
+        except CatalogValidationError as exc:
+            if not partial:
+                raise
+            issues.append((number, str(exc)))
+    return Catalog(XML_SOURCE, source_date, sha256(data).hexdigest(),
+                   tuple(sorted(parsed, key=lambda offer: int(offer.offer_id))), tuple(issues))

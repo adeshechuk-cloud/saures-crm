@@ -49,6 +49,21 @@ Todo,К выполнению
 In Progress,В работе
 Done,Выполнено
 Cancelled,Отменено
+Canceled,Отменено
+Task,Задача
+Tasks,Задачи
+CRM Task,Задача
+Calendar,Календарь
+Due Date,Срок выполнения
+Start Date,Дата начала
+All Day,Весь день
+Assigned To,Исполнитель
+Reference Document Type,Тип связанной записи
+Reference Doc,Связанная запись
+Priority,Приоритет
+Low,Низкий
+Medium,Средний
+High,Высокий
 Product,Товар
 Products,Товары
 New Lead,Новый лид

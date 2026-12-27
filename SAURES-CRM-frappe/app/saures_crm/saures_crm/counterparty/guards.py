@@ -7,7 +7,7 @@ from .install import LINK
 from .validation import counterparty_data, FIELDS
 from .identity import linked_org_name_changed, protected_identity
 from saures_crm.catalog_import.planner import SOURCE_ID, PRICE_HASH
-from saures_crm.catalog_import.line_policy import index_previous_lines, unchanged_historical_line
+from saures_crm.catalog_import.line_policy import index_previous_lines, unchanged_historical_line, check_price, TYPE
 
 
 def guard_counterparty(doc, method=None):
@@ -95,6 +95,7 @@ def guard_sales(doc, method=None):
     cp=get_cp(cp_id,write=True)
     lead=doc.doctype=="CRM Lead"
     conversion=frappe.flags.get("saures_conversion") is True
+    origin = None
     if lead:
         contact = doc.get("custom_saures_contact")
         if contact:
@@ -130,6 +131,9 @@ def guard_sales(doc, method=None):
             origin.check_permission("write")
             if origin.get(LINK)!=cp_id or origin.lead_owner!=doc.deal_owner or frappe.db.exists("CRM Deal",{"lead":origin.name}):
                 frappe.throw("Conflicting lead conversion",SauresConflict)
+            from .conversion import converted_products
+            if converted_products(doc) != converted_products(origin):
+                frappe.throw("Converted product terms differ from the locked lead", SauresConflict)
     validate_commercial_fields(doc, before, lead)
     products=doc.get("products") or []
     try:
@@ -137,14 +141,22 @@ def guard_sales(doc, method=None):
         index_previous_lines(products)  # Reject copied/repeated child identities.
     except ValueError as exc:
         frappe.throw(str(exc),frappe.ValidationError)
-    for item in products:
+    currency = frappe.db.get_single_value("FCRM Settings", "currency") if lead and products else doc.get("currency")
+    for index, item in enumerate(products):
         if not item.product_code:
             frappe.throw("Select a catalog product", frappe.ValidationError)
         if item.product_code:
-            product=frappe.get_doc("CRM Product",item.product_code)
+            product=frappe.get_doc("CRM Product",item.product_code, for_update=True)
             product.check_permission("read")
             if int(product.get("disabled") or 0) and not unchanged_historical_line(item,previous_products):
                 frappe.throw("Disabled product cannot be added or commercially changed",frappe.ValidationError)
+            try:
+                # Conversion is a new document, but the sale inherits the exact
+                # agreed price of the locked source row, even after repricing.
+                previous = origin.products[index] if origin else previous_products.get(item.name)
+                check_price(item, previous, product, currency)
+            except ValueError as exc:
+                frappe.throw(str(exc), frappe.ValidationError)
             if product.get(SOURCE_ID) and not product.get(PRICE_HASH):
                 frappe.throw("Imported product has no confirmed price",frappe.ValidationError)
 
@@ -158,7 +170,7 @@ def validate_commercial_fields(doc, before, lead):
                   item.amount, item.discount_amount, item.net_amount)
         if not all(isinstance(value, (int, float)) and math.isfinite(value) for value in values):
             frappe.throw("Invalid product line values", frappe.ValidationError)
-        if item.qty <= 0 or item.rate <= 0 or not 0 <= (item.discount_percentage or 0) <= 100:
+        if item.qty <= 0 or item.rate < 0 or item.rate == 0 and not item.get(PRICE_HASH) or not 0 <= (item.discount_percentage or 0) <= 100:
             frappe.throw("Check quantity, unit price and discount", frappe.ValidationError)
     estimate = doc.get("custom_saures_estimate" if lead else "expected_deal_value") or 0
     if not math.isfinite(estimate) or estimate < 0:
@@ -179,7 +191,7 @@ def validate_commercial_fields(doc, before, lead):
                  "deal_owner", "deal_value", "total", "net_total", "exchange_rate")
         if any(doc.get(field) != before.get(field) for field in fixed):
             frappe.throw("Closed deal terms are immutable", SauresConflict)
-        fields = ("name", "product_code", "product_name", "qty", "rate", "discount_percentage")
+        fields = ("name", "product_code", "product_name", "qty", "rate", "discount_percentage", TYPE, PRICE_HASH)
         def lines(record):
             return [tuple(row.get(field) for field in fields) for row in record.products]
         if lines(before) != lines(doc):
@@ -224,20 +236,8 @@ def guard_assignment(doc, method=None):
 
 
 def guard_task(doc, method=None):
-    before = doc.get_doc_before_save()
-    supported = (CP, "CRM Lead", "CRM Deal")
-    if doc.reference_doctype not in supported and not (before and before.reference_doctype in supported):
-        return
-    site_gate(True)
-    if before and (doc.reference_doctype, doc.reference_docname) != (
-            before.reference_doctype, before.reference_docname):
-        frappe.throw("The linked sales record is immutable", SauresConflict)
-    if doc.reference_doctype == CP:
-        get_cp(doc.reference_docname, write=True)
-    else:
-        frappe.get_doc(doc.reference_doctype, doc.reference_docname).check_permission("write")
-    if not before or before.assigned_to != doc.assigned_to:
-        check_staff(doc.assigned_to)
+    from ..tasks import validate_task
+    validate_task(doc)
 
 
 def guard_comment(doc, method=None):

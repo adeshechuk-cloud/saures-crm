@@ -96,6 +96,20 @@
   }
 
   function desk() {
+    frappe.provide('frappe.views.calendar');
+    frappe.views.calendar['CRM Task'] = {
+      field_map: {
+        id: 'name', title: 'title', start: 'due_date', end: 'due_date',
+        allDay: 'all_day', convertToUserTz: 'convert_to_user_tz'
+      },
+      get_events_method: 'saures_crm.tasks.calendar_events',
+      options: {
+        // A task has a deadline, not a duration. Edit its date in the form.
+        selectable: false, editable: false, eventStartEditable: false,
+        eventDurationEditable: false, displayEventEnd: false,
+        eventDrop: ({revert}) => revert(), eventResize: ({revert}) => revert()
+      }
+    };
     for (const type of types) {
       frappe.ui.form.on(type, {
         refresh(frm) {
