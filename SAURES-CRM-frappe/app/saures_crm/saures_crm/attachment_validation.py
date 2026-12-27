@@ -1,4 +1,5 @@
 """Validate untrusted binary content in a bounded subprocess, without a site or credentials."""
+from contextlib import closing
 from io import BytesIO
 import re
 import resource
@@ -221,6 +222,58 @@ def media(raw, mime):
         raise ValueError
 
 
+def pdf_page(raw, number):
+    import pypdfium2 as pdfium
+
+    # Never initialize a form environment, execute actions or return the PDF to a viewer.
+    with pdfium.PdfDocument(raw) as document:
+        pages = len(document)
+        if not 1 <= number <= pages <= 500:
+            raise ValueError
+        with closing(document[number - 1]) as page:
+            width, height = page.get_size()
+            if not (1 <= width <= 20000 and 1 <= height <= 20000):
+                raise ValueError
+            scale = min(2, 1440 / max(width, height))
+            with closing(page.render(scale=scale, may_draw_forms=False, draw_annots=False)) as bitmap:
+                output = BytesIO()
+                bitmap.to_pil().save(output, format="PNG")
+                return pages, output.getvalue()
+
+
+def video_clip(raw, mime):
+    import av
+
+    # Some browsers cannot decode the codec inside an otherwise valid container.
+    # Sample the first four seconds, without audio, into a small animated image.
+    frames = []
+    with av.open(BytesIO(raw), format=FORMATS[mime][0], options={
+            "protocol_whitelist": "none", "err_detect": "explode", "max_pixels": "16000000"}) as container:
+        stream = container.streams.video[0]
+        stream.codec_context.thread_count = 1
+        first = None
+        for index, frame in enumerate(container.decode(stream)):
+            if index >= 120 or len(frames) >= 12:
+                break
+            if frame.is_corrupt or frame.width * frame.height > 16000000:
+                raise ValueError
+            stamp = frame.time if frame.time is not None else index / 30
+            if first is None:
+                first = stamp
+            if stamp - first >= 4:
+                break
+            if stamp - first < len(frames) / 3:
+                continue
+            scale = min(1, 480 / max(frame.width, frame.height))
+            frames.append(frame.to_image(width=max(1, int(frame.width * scale)),
+                                         height=max(1, int(frame.height * scale))))
+    if not frames:
+        raise ValueError
+    output = BytesIO()
+    frames[0].save(output, format="WEBP", save_all=True, append_images=frames[1:], duration=333, loop=0)
+    return 1, output.getvalue()
+
+
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
@@ -229,7 +282,20 @@ def main():
     raw = sys.stdin.buffer.read(5 * 1024 * 1024 + 1)
     if not raw or len(raw) > 5 * 1024 * 1024:
         raise ValueError
-    if mime in ("image/jpeg", "image/png"):
+    if len(sys.argv) == 3:
+        limit = 5 * 1024 * 1024 + 16
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+        number = int(sys.argv[2])
+        if mime == "application/pdf":
+            pages, data = pdf_page(raw, number)
+        elif mime in ("video/mp4", "video/webm") and number == 1:
+            pages, data = video_clip(raw, mime)
+        else:
+            raise ValueError
+        if not 0 < len(data) <= 5 * 1024 * 1024:
+            raise ValueError
+        sys.stdout.buffer.write(str(pages).encode() + b"\n" + data)
+    elif mime in ("image/jpeg", "image/png"):
         image(raw, mime)
     elif mime == "audio/wav":
         wav(raw)

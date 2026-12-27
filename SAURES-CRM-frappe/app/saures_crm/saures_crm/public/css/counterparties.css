@@ -38,6 +38,10 @@
 .sc .sc-messengers small{display:block}
 .sc .sc-thread{overflow:auto;max-height:50vh;overscroll-behavior:contain}
 .sc .sc-thread .sc-event{padding:12px}
+.sc .sc-preview{min-width:0;padding:8px;background:var(--sc-soft);border-radius:8px}
+.sc .sc-preview img,.sc .sc-preview video{display:block;max-width:100%;max-height:42vh;object-fit:contain;margin:auto}
+.sc .sc-preview audio{width:100%;max-width:100%}
+.sc .sc-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:35vh;overflow:auto;margin:0;font:inherit;color:var(--sc-ink)}
 .sc .sc-thread .sc-out{background:var(--sc-soft)}
 .sc .sc-messengers button{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:900px){

@@ -90,6 +90,51 @@ def send(page, thread, ext, raw):
     sleep(1.05)
 
 
+def preview_file(page, row, ext, raw):
+    row.get_by_role("button", name="Просмотреть", exact=True).click()
+    view = row.locator(".sc-preview")
+    expect(view).to_be_visible()
+    expect(view.locator("iframe, object, embed, script")).to_have_count(0)
+    if ext == "txt":
+        text = view.locator("pre")
+        expect(text).to_be_visible()
+        assert text.text_content() == raw.decode("utf-8")
+        assert not text.locator("*").count()
+    elif ext in IMAGES or ext in ("pdf", "mp4"):
+        image = view.locator("img")
+        expect(image).to_be_visible()
+        assert image.evaluate("async el => { await el.decode(); return el.src.startsWith('blob:') && el.naturalWidth > 0; }")
+        if ext == "pdf":
+            expect(view).to_contain_text("Страница 1 из 2")
+            assert image.evaluate("el => el.naturalWidth < el.naturalHeight")
+            view.get_by_role("button", name="Далее").click()
+            expect(view).to_contain_text("Страница 2 из 2")
+            assert image.evaluate("async el => { await el.decode(); return el.naturalWidth > el.naturalHeight; }")
+            view.get_by_role("button", name="Назад").click()
+            expect(view).to_contain_text("Страница 1 из 2")
+        if ext == "mp4":
+            expect(view).to_contain_text("Фрагмент без звука")
+    else:
+        player = view.locator("video" if ext == "webm" else "audio")
+        expect(player).to_be_visible()
+        outcome = player.evaluate("""async el => {
+            if (!el.controls || el.autoplay || !el.paused || !el.src.startsWith('blob:')) return 'controls'
+            const played = new Promise(resolve => {
+                el.addEventListener('playing', () => resolve(true), {once:true})
+                setTimeout(() => resolve(false), 5000)
+            })
+            await el.play()
+            const started = await played
+            const result = started && el.duration > 0 && !el.error
+            el.pause()
+            return result
+        }""")
+        assert outcome is True, (ext, outcome)
+    row.get_by_role("button", name="Закрыть просмотр", exact=True).click()
+    expect(view).to_be_hidden()
+    expect(view.locator("audio,video,img,pre")).to_have_count(0)
+
+
 def check_file(page, thread, direction, ext, raw, downloads):
     name = direction + "." + ext
     row = row_for(thread, name)
@@ -100,7 +145,9 @@ def check_file(page, thread, direction, ext, raw, downloads):
     preview = row.get_by_role("button", name="Просмотреть", exact=True)
     expect(row.locator("img, audio, video, iframe, object, embed")).to_have_count(0)
     before = len(downloads)
-    if ext in IMAGES:
+    if '--previews' in sys.argv:
+        preview_file(page, row, ext, raw)
+    elif ext in IMAGES:
         preview.click()
         image = row.locator("img")
         expect(image).to_be_visible()
@@ -118,7 +165,7 @@ def check_file(page, thread, direction, ext, raw, downloads):
     expect(row).to_contain_text(sha256(raw).hexdigest())
     if ext not in IMAGES:
         expect(row.locator("img, audio, video, iframe, object, embed")).to_have_count(0)
-    print("CHECK", name, "preview" if ext in IMAGES else "download-only", sha256(raw).hexdigest(), flush=True)
+    print("CHECK", name, "preview" if ext in IMAGES or "--previews" in sys.argv else "download-only", sha256(raw).hexdigest(), flush=True)
 
 
 def exercise(page, samples, downloads):

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 from html import escape, unescape
 import json
+import re
 from uuid import uuid5, NAMESPACE_URL
 
 import frappe
@@ -426,18 +427,32 @@ def _result(doc):
     return {"name": doc.name, "status": doc.status}
 
 
-@post
-def download(name):
+def _attachment(name, preview_page=None):
     account, _, doc = _message(name)
     if not _visible(doc):
         raise frappe.PermissionError
+    if preview_page is not None and (doc.mime not in ("application/pdf", "video/mp4", "video/webm")
+                                     or (doc.mime != "application/pdf" and preview_page != 1)):
+        raise frappe.ValidationError("Предпросмотр недоступен")
     if not doc.blob:
         if not doc.available or not doc.source:
             raise frappe.ValidationError("Вложение недоступно")
         file = messenger_files.fetch(doc, account.channel, _ready(account))
         messenger_files.save(doc, file)
         _store(doc)
-    return messenger_files.response(doc)
+    return doc
+
+
+@post
+def download(name):
+    return messenger_files.response(_attachment(name))
+
+
+@post
+def preview_attachment(name, page=1):
+    if not re.fullmatch(r"[1-9][0-9]{0,2}", str(page)) or int(page) > 500:
+        raise frappe.ValidationError("Недопустимый номер страницы")
+    return messenger_files.preview(_attachment(name, preview_page=int(page)), int(page))
 
 
 @post

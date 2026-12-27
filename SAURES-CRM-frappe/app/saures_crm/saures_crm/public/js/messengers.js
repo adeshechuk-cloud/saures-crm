@@ -4,7 +4,10 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
   const cpUrl=name=>'/saures?counterparty='+encodeURIComponent(name);
   const cpType='Saures Counterparty';
   const maxSize=5*1024*1024;
-  const previewTypes=['image/png','image/jpeg'];
+  const previewTypes={
+    txt:'text/plain',pdf:'application/pdf',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+    wav:'audio/wav',mp3:'audio/mpeg',ogg:'audio/ogg',mp4:'video/mp4',webm:'video/webm'
+  };
   const attachmentLabels={document:'Документ',photo:'Фото',image:'Изображение',audio:'Аудио',
     video:'Видео',voice:'Голосовое сообщение',file:'Файл'};
   const channels=[['','Все каналы'],['Telegram','Telegram'],['MAX','MAX']];
@@ -16,66 +19,166 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       .filter(Boolean).join(' · ');
   }
 
+  async function checkedBytes(content,hash){
+    if(typeof content!=='string'||!content.length||content.length>Math.ceil(maxSize/3)*4||
+       !/^[a-f0-9]{64}$/.test(hash))throw new Error();
+    const bytes=Uint8Array.from(atob(content),char=>char.charCodeAt(0));
+    if(!bytes.length||bytes.length>maxSize)throw new Error();
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    if(Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')!==hash)
+      throw new Error();
+    return bytes;
+  }
+
   function attachmentControls(row,metadata){
     const area=el('div',undefined,'sc-stack');
     const status=el('small');
     status.setAttribute('role','status');
-    let blob,loading=false;
-    async function receive(preview){
+    const view=el('div',undefined,'sc-preview sc-stack');
+    const mime=previewTypes[row.filename?.split('.').pop().toLowerCase()];
+    let blob,loading=false,mediaUrl,observer,releaseImage;
+    const active=()=>view.isConnected&&!view.hidden;
+    function close(){
+      view.hidden=true;
+      previewButton.textContent='Просмотреть';
+      previewButton.setAttribute('aria-expanded','false');
+      observer?.disconnect();
+      releaseImage?.();
+      if(mediaUrl){
+        const player=view.querySelector('audio,video');
+        player?.pause();
+        player?.removeAttribute('src');
+        player?.load();
+        URL.revokeObjectURL(mediaUrl);
+        mediaUrl=null;
+      }
+      view.replaceChildren();
+    }
+    function checkMetadata(file){
+      if(!mime||file.filename!==row.filename||file.mime!==mime||mime!==row.mime||
+         !Number.isInteger(file.size)||file.size<1||file.size>maxSize||
+         (row.size&&row.size!==file.size)||(row.sha&&row.sha!==file.sha)||
+         !/^[a-f0-9]{64}$/.test(file.sha))throw new Error();
+    }
+    function update(file){
+      Object.assign(row,{sha:file.sha,size:file.size});
+      metadata.textContent=attachmentInfo(row);
+    }
+    async function original(){
+      if(blob)return blob;
+      const file=await call('download',{name:row.name});
+      checkMetadata(file);
+      const bytes=await checkedBytes(file.content,file.sha);
+      if(bytes.length!==file.size)throw new Error();
+      update(file);
+      blob=new Blob([bytes],{type:mime});
+      return blob;
+    }
+    function showImage(data,alt){
+      releaseImage?.();
+      const image=el('img');
+      const src=URL.createObjectURL(data);
+      const release=()=>{
+        URL.revokeObjectURL(src);
+        if(releaseImage===release)releaseImage=null;
+      };
+      releaseImage=release;
+      image.alt=alt;
+      image.onload=release;
+      image.onerror=()=>{
+        release();
+        if(image.isConnected)image.replaceWith(el('p','Предпросмотр недоступен.'));
+      };
+      image.src=src;
+      view.replaceChildren(image);
+    }
+    async function raster(page=1){
+      const file=await call('preview_attachment',{name:row.name,page});
+      checkMetadata(file);
+      if(file.page!==page||!Number.isInteger(file.pages)||file.pages<page||file.pages>500)
+        throw new Error();
+      const bytes=await checkedBytes(file.content,file.preview_sha);
+      if(!active())return;
+      update(file);
+      const pdf=mime==='application/pdf';
+      showImage(new Blob([bytes],{type:pdf?'image/png':'image/webp'}),
+        pdf?'Страница '+page+' из '+file.pages:'Фрагмент без звука');
+      if(!pdf){
+        view.prepend(el('small','Фрагмент без звука'));
+        return;
+      }
+      const prev=button('Назад',()=>run(()=>raster(page-1)));
+      const next=button('Далее',()=>run(()=>raster(page+1)));
+      prev.disabled=page===1;
+      next.disabled=page===file.pages;
+      view.prepend(append(el('div',undefined,'sc-actions'),prev,el('span','Страница '+page+' из '+file.pages),next));
+    }
+    async function show(){
+      if(mime==='application/pdf')return raster();
+      const data=await original();
+      if(!active())return;
+      if(mime.startsWith('image/'))return showImage(data,row.filename);
+      if(mime==='text/plain'){
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(await data.arrayBuffer());
+        if(!active())return;
+        view.append(el('pre',text.slice(0,65536)));
+        if(text.length>65536)view.append(el('small','Показаны первые 65 536 символов. Скачайте полный текст.'));
+        return;
+      }
+      const video=mime.startsWith('video/');
+      const player=el(video?'video':'audio');
+      player.controls=true;
+      player.preload='metadata';
+      player.setAttribute('aria-label',row.filename);
+      if(video)player.playsInline=true;
+      player.onerror=()=>{
+        if(!player.isConnected)return;
+        URL.revokeObjectURL(mediaUrl);
+        mediaUrl=null;
+        player.remove();
+        if(video)run(()=>raster());
+        else view.append(el('p','Воспроизведение недоступно. Скачайте файл.'));
+      };
+      mediaUrl=URL.createObjectURL(data);
+      player.src=mediaUrl;
+      view.replaceChildren(player);
+    }
+    async function run(action){
       if(loading)return;
       loading=true;
       status.textContent='Загрузка…';
       try{
-        if(!blob){
-          const file=await call('download',{name:row.name});
-          if(file.size>maxSize||file.size<1||file.content.length>Math.ceil(maxSize/3)*4||
-             !/^[a-f0-9]{64}$/.test(file.sha)||(row.sha&&file.sha!==row.sha))throw new Error();
-          const bytes=Uint8Array.from(atob(file.content),char=>char.charCodeAt(0));
-          if(bytes.length!==file.size)throw new Error();
-          if(crypto.subtle){
-            const digest=await crypto.subtle.digest('SHA-256',bytes);
-            const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-            if(hash!==file.sha)throw new Error();
-          }
-          blob=new Blob([bytes],{type:previewTypes.includes(file.mime)?file.mime:'application/octet-stream'});
-          const {filename,mime,size,sha}=file;
-          Object.assign(row,{filename,mime,size,sha});
-          metadata.textContent=attachmentInfo(row);
-          previewButton.hidden=!previewTypes.includes(mime);
-        }
-        const src=URL.createObjectURL(blob);
-        status.replaceChildren();
-        if(preview){
-          if(!previewTypes.includes(blob.type)){
-            URL.revokeObjectURL(src);
-            throw new Error();
-          }
-          const image=el('img');
-          image.alt=row.filename;
-          image.style.maxWidth='100%';
-          image.onload=()=>URL.revokeObjectURL(src);
-          image.onerror=()=>{
-            URL.revokeObjectURL(src);
-            status.textContent='Изображение недоступно.';
-          };
-          image.src=src;
-          status.append(image);
-        }else{
-          const download=link(src,'Скачать');
-          download.download=row.filename;
-          download.click();
-          setTimeout(()=>URL.revokeObjectURL(src),30000);
-        }
+        await action();
+        status.textContent='';
       }catch{
+        close();
         status.textContent='Не удалось загрузить вложение.';
       }finally{
         loading=false;
       }
     }
-    const previewButton=button('Просмотреть',()=>receive(true));
-    previewButton.hidden=!previewTypes.includes(row.mime);
-    const actions=append(el('div',undefined,'sc-actions'),button('Скачать',()=>receive(false)),previewButton);
-    return append(area,actions,status);
+    const previewButton=button('Просмотреть',()=>run(async()=>{
+      if(!view.hidden)return close();
+      view.hidden=false;
+      previewButton.textContent='Закрыть просмотр';
+      previewButton.setAttribute('aria-expanded','true');
+      observer=new MutationObserver(()=>{if(!view.isConnected)close();});
+      observer.observe(document.body,{childList:true,subtree:true});
+      await show();
+    }));
+    previewButton.hidden=!mime||mime!==row.mime;
+    previewButton.setAttribute('aria-expanded','false');
+    view.hidden=true;
+    const download=button('Скачать',()=>run(async()=>{
+      const data=await original();
+      if(!area.isConnected)return;
+      const url=URL.createObjectURL(data.slice(0,data.size,'application/octet-stream'));
+      const anchor=link(url,'Скачать');
+      anchor.download=row.filename;
+      anchor.click();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }));
+    return append(area,append(el('div',undefined,'sc-actions'),download,previewButton),status,view);
   }
 
   function message(row){

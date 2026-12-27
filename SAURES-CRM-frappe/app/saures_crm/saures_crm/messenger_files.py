@@ -1,10 +1,12 @@
 """One private attachment per message, downloaded only on explicit request."""
 from base64 import b64decode, b64encode
 from hashlib import sha256
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+from threading import BoundedSemaphore
 
 from cryptography.fernet import Fernet
 import frappe
@@ -33,6 +35,24 @@ def _mime(filename):
     return MIME[ext]
 
 
+_preview_slots = BoundedSemaphore(2)
+
+
+def _process(raw, mime, page=None):
+    # Pass only the bytes and format to the resource-limited decoder.
+    command = [sys.executable, "-I", str(Path(__file__).with_name("attachment_validation.py")), mime]
+    options = dict(input=raw, timeout=10, check=True, env={}, cwd="/", stderr=subprocess.DEVNULL)
+    if page is None:
+        subprocess.run(command, stdout=subprocess.DEVNULL, **options)
+        return
+    command.append(str(page))
+    # A bounded, anonymous Linux file keeps the raster off disk and avoids an unbounded pipe.
+    with os.fdopen(os.memfd_create("saures-preview"), "w+b") as output:
+        subprocess.run(command, stdout=output, **options)
+        output.seek(0)
+        return output.read(bots.MAX_FILE + 16)
+
+
 def validate(filename, raw):
     mime = _mime(filename)
     if not isinstance(raw, bytes) or not 0 < len(raw) <= bots.MAX_FILE:
@@ -42,13 +62,27 @@ def validate(filename, raw):
             if "\x00" in raw.decode("utf-8"):
                 raise ValueError
         else:
-            # The decoder receives only the file bytes and MIME, never the site environment.
-            subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("attachment_validation.py")), mime],
-                           input=raw, timeout=10, check=True, env={}, cwd="/",
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            _process(raw, mime)
     except Exception:
         raise frappe.ValidationError("Содержимое не соответствует формату файла") from None
     return filename, raw, mime
+
+
+def preview(doc, page):
+    raw = read(doc)
+    if not _preview_slots.acquire(blocking=False):
+        raise frappe.ValidationError("Предпросмотр занят. Повторите попытку позже.")
+    try:
+        count, data = _process(raw, doc.mime, page).split(b"\n", 1)
+        if not page <= int(count) <= 500 or not 0 < len(data) <= bots.MAX_FILE:
+            raise ValueError
+    except Exception:
+        raise frappe.ValidationError("Предпросмотр недоступен") from None
+    finally:
+        _preview_slots.release()
+    return dict(filename=doc.filename, mime=doc.mime, size=doc.size, sha=doc.sha,
+                page=page, pages=int(count), preview_sha=sha256(data).hexdigest(),
+                content=b64encode(data).decode())
 
 
 def outgoing(filename, content):

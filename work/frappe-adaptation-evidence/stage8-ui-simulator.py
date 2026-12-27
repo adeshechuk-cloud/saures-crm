@@ -6,12 +6,18 @@ import sys
 if __name__ == "__main__":
     wire = Path(__file__).with_name("stage8-bot-wire.py")
     source = subprocess.check_output([sys.executable, str(wire), "--formats"], text=True)
-    if sys.argv[1:] == ["--samples"]:
+    args = set(sys.argv[1:])
+    if not args <= {"--samples", "--previews"}:
+        raise SystemExit("Expected --samples, --previews or no arguments")
+    if "--previews" in args:
+        fixtures = wire.with_name("stage8-preview-samples.json").read_text()
+        source = source.replace("from email import policy",
+            "FORMAT_SAMPLES.update({k: b64decode(v, validate=True) for k,v in json.loads("
+            + repr(fixtures) + ").items()})\nfrom email import policy", 1)
+    if "--samples" in args:
         print(source.split("from email import policy", 1)[0])
         print("print(json.dumps({key: b64encode(raw).decode() for key, raw in FORMAT_SAMPLES.items()}))")
         raise SystemExit(0)
-    if sys.argv[1:]:
-        raise SystemExit("Expected --samples or no arguments")
     print(source.split("def response(", 1)[0])
     handler = source.split("class Handler(", 1)[1].split("def run_case(", 1)[0]
     print("class Handler(" + handler.replace("workers.append", "wire_threads.append"))
