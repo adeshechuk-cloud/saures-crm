@@ -4,6 +4,17 @@ import json
 from .counterparty.install import LINK
 
 
+class TaskViews:
+    @classmethod
+    def default_list_data(cls):
+        data = super().default_list_data()
+        widths = {"status": "10rem", "modified": "14rem"}
+        for column in data["columns"]:
+            if column["key"] in widths:
+                column["width"] = widths[column["key"]]
+        return data
+
+
 class SalesViews:
     def validate_lost_reason(self):
         import frappe

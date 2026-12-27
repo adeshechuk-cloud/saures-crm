@@ -133,10 +133,14 @@ def _closing_day(deal):
 
 def _chart(key, counts, trend=False):
     rows = [{"label": label, "Количество": count} for label, count in sorted(counts.items())]
+    text_style = {"fontFamily": "Montserrat, Arial, sans-serif", "fontSize": 14}
+    axis_style = {"axisLabel": text_style}
     return {
         "title": CHARTS[key],
         "data": rows,
-        "xAxis": {"key": "label", "type": "category"},
+        "xAxis": {"key": "label", "type": "category", "echartOptions": axis_style},
+        "yAxis": {"echartOptions": axis_style},
+        "echartOptions": {"textStyle": text_style},
         "series": [{"name": "Количество", "type": "line" if trend else "bar",
                     "showDataPoints": True, "color": "#0066BF"}],
     }

@@ -19,6 +19,7 @@ extend_doctype_class = {
     "CRM Call Log": ["saures_crm.telephony.CallViews"],
     "CRM Lead": ["saures_crm.sales_views.LeadViews"],
     "CRM Deal": ["saures_crm.sales_views.DealViews"],
+    "CRM Task": ["saures_crm.sales_views.TaskViews"],
     "Email Account": ["saures_crm.mail.AccountGuard"],
     "Communication": ["saures_crm.mail.CommunicationGuard"],
     "Email Queue": ["saures_crm.mail.QueueGuard"],

@@ -27,6 +27,7 @@
   --saures-blue: #0066bf;
   --saures-hover: #00559f;
   --saures-font: Montserrat, Arial, sans-serif;
+  --saures-text-size: 14px;
   --ink-blue-link: var(--saures-blue);
   --primary: var(--saures-blue);
   --primary-color: var(--saures-blue);
@@ -34,9 +35,33 @@
   --font-family: var(--saures-font);
 }
 
-html:root, body, #app, .sc, .page-card, .page-card-head,
-h1, h2, h3, h4, h5, h6, button, input, textarea, select {
+/* Include portalled menus, dialogs and tooltips. Keep the root rem scale for
+   layout and leave SVG geometry and icon fonts at their native sizes. */
+html:root {
   font-family: var(--saures-font);
+}
+
+body, body *:not(:where(svg, svg *, .icon, .emoji, [class*="lucide-"],
+  [class*="icon-"], [class*="fa-"], [class*="material-icons"])),
+body ::placeholder {
+  font-family: var(--saures-font) !important;
+  font-size: var(--saures-text-size) !important;
+}
+
+body :is(h1, h2, h3, h4, h5, h6, button) {
+  font-weight: 600;
+}
+
+body :is(input, textarea, select) {
+  font-weight: 400;
+}
+
+[data-slot="sidebar"] button, .saures-dashboard section > button {
+  font-weight: 400;
+}
+
+[data-slot="sidebar"] button[aria-current="page"] {
+  font-weight: 600;
 }
 
 html[data-theme="light"] {
@@ -125,11 +150,6 @@ html[data-theme="light"] {
 
 #saures-counterparties.sc {
   --sc-accent: var(--saures-blue);
-  font-family: var(--saures-font);
-}
-
-#saures-counterparties.sc :is(input, select, textarea, button) {
-  font-family: var(--saures-font);
 }
 
 @media (max-width: 639px) {
