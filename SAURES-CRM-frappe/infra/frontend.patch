@@ -3832,3 +3832,524 @@ new file mode 100644
 +
 +onMounted(() => run())
 +</script>
+--- a/src/components/Settings/Users.vue
++++ b/src/components/Settings/Users.vue
+@@ -9,12 +9,12 @@
+         <p class="text-p-base text-ink-gray-6">
+           {{
+             __(
+-              'Add or invite users and choose their role to control what they can see and do.',
++              'Новые сотрудники получают права администратора CRM.',
+             )
+           }}
+         </p>
+       </div>
+-      <div class="flex item-center space-x-2 w-3/12 justify-end">
++      <div v-if="isAdmin()" class="flex item-center space-x-2 w-3/12 justify-end">
+         <Dropdown
+           :options="[
+             {
+@@ -48,7 +48,7 @@
+
+     <!-- Empty State -->
+     <EmptyState
+-      v-if="!users.loading && users.data?.crmUsers?.length == 1"
++      v-if="isAdmin() && !users.loading && users.data?.crmUsers?.length == 1"
+       name="Users"
+       :description="__('Add one to get started.')"
+       icon="user"
+@@ -77,16 +77,6 @@
+             />
+           </template>
+         </TextInput>
+-        <Select
+-          v-model="currentRole"
+-          class="shrink-0"
+-          :options="[
+-            { label: __('All'), value: 'All' },
+-            { label: __('Admin'), value: 'System Manager' },
+-            { label: __('Manager'), value: 'Sales Manager' },
+-            { label: __('Sales User'), value: 'Sales User' },
+-          ]"
+-        />
+       </div>
+       <ul class="divide-y divide-outline-elevation-2 overflow-y-auto px-2">
+         <template v-for="user in usersList" :key="user.name">
+@@ -125,27 +115,6 @@
+                 }"
+                 align="end"
+               />
+-              <Tooltip
+-                v-if="isManager() && user.role == 'System Manager'"
+-                :text="__('Cannot change role of user with Admin access')"
+-              >
+-                <Button :label="__('Admin')" icon-left="lucide-shield" />
+-              </Tooltip>
+-              <Dropdown
+-                v-else
+-                :options="getDropdownOptions(user)"
+-                :button="{
+-                  label: roleMap[user.role],
+-                  iconRight: 'lucide-chevron-down',
+-                  iconLeft:
+-                    user.role === 'System Manager'
+-                      ? 'lucide-shield'
+-                      : user.role === 'Sales Manager'
+-                        ? 'lucide-briefcase'
+-                        : 'lucide-user-check',
+-                }"
+-                align="end"
+-              />
+             </div>
+           </li>
+         </template>
+@@ -183,25 +152,15 @@
+   TextInput,
+   toast,
+   call,
+-  Tooltip,
+-  Select,
+ } from 'frappe-ui'
+ import { ref, computed, onMounted } from 'vue'
+ import { ConfirmDelete } from '../../utils'
+
+-const { users, isAdmin, isManager } = usersStore()
++const { users, isAdmin } = usersStore()
+
+ const showAddExistingModal = ref(false)
+ const searchRef = ref(null)
+ const search = ref('')
+-const currentRole = ref('All')
+-
+-const roleMap = {
+-  'System Manager': __('Admin'),
+-  'Sales Manager': __('Manager'),
+-  'Sales User': __('Sales User'),
+-}
+-
+ const usersList = computed(() => {
+   let filteredUsers =
+     users.data?.crmUsers?.filter((user) => user.name !== 'Administrator') || []
+@@ -212,10 +171,6 @@
+         user.name?.includes(search.value) ||
+         user.full_name?.includes(search.value),
+     )
+-    .filter((user) => {
+-      if (currentRole.value === 'All') return true
+-      return user.role === currentRole.value
+-    })
+ })
+
+ const confirmRemove = ref(false)
+@@ -228,54 +183,6 @@
+       label: __('Remove'),
+     }),
+   ]
+-}
+-
+-function getDropdownOptions(user) {
+-  let options = [
+-    {
+-      label: __('Admin'),
+-      icon: 'lucide-shield',
+-      selected: user.role === 'System Manager',
+-      onClick: () => updateRole(user, 'System Manager'),
+-      condition: () => isAdmin(),
+-    },
+-    {
+-      label: __('Manager'),
+-      icon: 'lucide-briefcase',
+-      selected: user.role === 'Sales Manager',
+-      onClick: () => updateRole(user, 'Sales Manager'),
+-      condition: () => isAdmin(),
+-    },
+-    {
+-      label: __('Sales User'),
+-      icon: 'lucide-user-check',
+-      selected: user.role === 'Sales User',
+-      onClick: () => updateRole(user, 'Sales User'),
+-    },
+-  ]
+-
+-  return options.filter((option) => option.condition?.() || true)
+-}
+-
+-function updateRole(user, newRole) {
+-  if (user.role === newRole) return
+-
+-  call('crm.api.user.update_user_role', {
+-    user: user.name,
+-    new_role: newRole,
+-  })
+-    .then(() => {
+-      toast.success(
+-        __('{0} has been granted {1} access', [
+-          user.full_name,
+-          roleMap[newRole],
+-        ]),
+-      )
+-      users.reload()
+-    })
+-    .catch((e) => {
+-      toast.error(e?.messages?.[0] || __('Something went wrong'))
+-    })
+ }
+
+ function removeUser(user) {
+--- a/src/components/Settings/InviteUserPage.vue
++++ b/src/components/Settings/InviteUserPage.vue
+@@ -8,7 +8,7 @@
+         <p class="text-p-base text-ink-gray-6">
+           {{
+             __(
+-              'Invite users to access CRM. Specify their roles to control access and permissions.',
++              'Приглашённые сотрудники получат права администратора CRM.',
+             )
+           }}
+         </p>
+@@ -46,14 +46,6 @@
+         >
+           {{ userExistMessage || inviteeExistMessage }}
+         </div>
+-        <FormControl
+-          v-model="role"
+-          type="select"
+-          class="mt-4"
+-          :label="__('Invite As')"
+-          :options="roleOptions"
+-          :description="description"
+-        />
+       </div>
+       <template v-if="pendingInvitations.data?.length && !invitees.length">
+         <div class="flex flex-col gap-4">
+@@ -69,9 +61,6 @@
+               <div class="text-base">
+                 <span class="text-ink-gray-8">
+                   {{ user.email }}
+-                </span>
+-                <span class="text-ink-gray-5">
+-                  ({{ roleMap[user.role] }})
+                 </span>
+               </div>
+               <div>
+@@ -108,11 +97,10 @@
+ import { ref, computed } from 'vue'
+
+ const { completeStep } = useCrmOnboarding()
+-const { users, isAdmin } = usersStore()
++const { users } = usersStore()
+ const { capture } = useTelemetry()
+
+ const invitees = ref([])
+-const role = ref('Sales User')
+ const error = ref(null)
+
+ const userExistMessage = computed(() => {
+@@ -147,41 +135,15 @@
+   ])
+ })
+
+-const description = computed(() => {
+-  return {
+-    'System Manager':
+-      'Can manage all aspects of the CRM, including user management, customizations and settings.',
+-    'Sales Manager':
+-      'Can manage and invite new users, and create public & private views (reports).',
+-    'Sales User':
+-      'Can work with leads and deals and create private views (reports).',
+-  }[role.value]
+-})
+-
+-const roleOptions = computed(() => {
+-  return [
+-    { value: 'Sales User', label: __('Sales User') },
+-    ...(isAdmin() ? [{ value: 'Sales Manager', label: __('Manager') }] : []),
+-    ...(isAdmin() ? [{ value: 'System Manager', label: __('Admin') }] : []),
+-  ]
+-})
+-
+-const roleMap = {
+-  'Sales User': __('Sales User'),
+-  'Sales Manager': __('Manager'),
+-  'System Manager': __('Admin'),
+-}
+-
+ const inviteByEmail = createResource({
+   url: 'crm.api.invite_by_email',
+   makeParams() {
+     return {
+       emails: convertArrayToString(invitees.value),
+-      role: role.value,
++      role: 'System Manager',
+     }
+   },
+   onSuccess(data) {
+-    role.value = 'Sales User'
+     error.value = null
+     invitees.value = []
+     pendingInvitations.reload()
+@@ -208,7 +170,7 @@
+   type: 'list',
+   doctype: 'CRM Invitation',
+   filters: { status: 'Pending' },
+-  fields: ['name', 'email', 'role'],
++  fields: ['name', 'email'],
+   pageLength: 999,
+   auto: true,
+ })
+--- a/src/components/Modals/AddExistingUserModal.vue
++++ b/src/components/Modals/AddExistingUserModal.vue
+@@ -10,7 +10,7 @@
+         <p class="text-p-sm">
+           {{
+             __(
+-              'Add existing system users to this CRM. Assign them a role to grant access with their current credentials.',
++              'При добавлении в CRM выбранные пользователи получат права администратора.',
+             )
+           }}
+         </p>
+@@ -41,14 +41,6 @@
+           :emptyPlaceholder="__('No Users Found')"
+         />
+       </div>
+-      <FormControl
+-        v-model="role"
+-        type="select"
+-        class="mt-4"
+-        :label="__('Role')"
+-        :options="roleOptions"
+-        :description="description"
+-      />
+     </template>
+     <template #actions>
+       <div class="flex justify-end gap-2">
+@@ -69,39 +61,18 @@
+ import { validateEmail } from '@/utils'
+ import { usersStore } from '@/stores/users'
+ import { createResource, toast } from 'frappe-ui'
+-import { ref, computed } from 'vue'
++import { ref } from 'vue'
+
+-const { users, isAdmin } = usersStore()
++const { users } = usersStore()
+
+ const show = defineModel({ type: Boolean })
+
+ const newUsers = ref([])
+-const role = ref('Sales User')
+-
+-const description = computed(() => {
+-  return {
+-    'System Manager':
+-      'Can manage all aspects of the CRM, including user management, customizations and settings.',
+-    'Sales Manager':
+-      'Can manage and invite new users, and create public & private views (reports).',
+-    'Sales User':
+-      'Can work with leads and deals and create private views (reports).',
+-  }[role.value]
+-})
+-
+-const roleOptions = computed(() => {
+-  return [
+-    { value: 'Sales User', label: __('Sales User') },
+-    ...(isAdmin() ? [{ value: 'Sales Manager', label: __('Manager') }] : []),
+-    ...(isAdmin() ? [{ value: 'System Manager', label: __('Admin') }] : []),
+-  ]
+-})
+-
+ const addNewUser = createResource({
+   url: 'crm.api.user.add_existing_users',
+   makeParams: () => ({
+     users: JSON.stringify(newUsers.value),
+-    role: role.value,
++    role: 'System Manager',
+   }),
+   onSuccess: () => {
+     toast.success(__('Users Added Successfully'))
+--- a/src/components/Setup/SetupInvite.vue
++++ b/src/components/Setup/SetupInvite.vue
+@@ -4,7 +4,7 @@
+       {{ __('Invite your team') }}
+     </h1>
+     <p class="mt-2 text-p-base text-ink-gray-6">
+-      {{ __('The CRM works best when your whole sales team is in it.') }}
++      {{ __('Приглашённые сотрудники получат права администратора CRM.') }}
+     </p>
+
+     <p class="mt-3 text-p-sm text-ink-gray-6">
+@@ -14,10 +14,12 @@
+       {{ __('Invite your whole team.') }}
+     </p>
+
++    <Button v-if="!isAdmin()" :label="__('Skip this step')" @click="emit('skip')" />
+     <InviteStep
+       class="invite-step mt-8"
+-      :roles="roleOptions"
+-      default-role="Sales User"
++      v-else
++      :roles="[]"
++      default-role="System Manager"
+       :send="send"
+       :labels="labels"
+       @invitees="showInPreview"
+@@ -43,10 +45,10 @@
+ <script setup>
+ import { useCrmOnboarding } from '@/composables/onboarding'
+ import { usersStore } from '@/stores/users'
+-import { call } from 'frappe-ui'
++import { Button, call } from 'frappe-ui'
+ import { InviteStep } from '@framework/ui/components/SetupFlow'
+ import { useTelemetry } from '@framework/ui/telemetry'
+-import { computed, inject, onActivated, ref } from 'vue'
++import { inject, onActivated, ref } from 'vue'
+
+ const emit = defineEmits(['done', 'skip', 'connectEmail'])
+ const noMailbox = ref(false)
+@@ -55,16 +57,6 @@
+ const { isAdmin } = usersStore()
+ const { completeStep } = useCrmOnboarding()
+ const { capture } = useTelemetry()
+-
+-const roleOptions = computed(() => [
+-  { value: 'Sales User', label: __('Sales User') },
+-  ...(isAdmin()
+-    ? [
+-        { value: 'Sales Manager', label: __('Manager') },
+-        { value: 'System Manager', label: __('Admin') },
+-      ]
+-    : []),
+-])
+
+ const labels = {
+   placeholder: 'name@company.com',
+@@ -84,8 +76,6 @@
+   if (preview) preview.invites = invitees
+ }
+
+-// CRM invites through its own CRM Invitation, which adds the roles below the one picked
+-// and the Flow role when the person joins.
+ async function send(role, emails) {
+   noMailbox.value = false
+   try {
+@@ -108,6 +98,9 @@
+ </script>
+
+ <style scoped>
++.invite-step :deep([data-invite-row] .w-40) {
++  display: none;
++}
+ /* Temporary: moves into frappe's InviteStep in the next release. */
+ .invite-step :deep(.mt-6) {
+   justify-content: flex-end;
+--- a/src/components/Settings/Settings.vue
++++ b/src/components/Settings/Settings.vue
+@@ -100,5 +100,5 @@
+ import SlaConfig from './Sla/SlaConfig.vue'
+
+-const { isManager, getUser } = usersStore()
++const { isManager, isAdmin, getUser } = usersStore()
+
+ const user = computed(() => getUser() || {})
+@@ -164,7 +164,7 @@
+           label: __('Invite User'),
+           icon: 'user-plus',
+           component: markRaw(InviteUserPage),
+-          condition: () => isManager(),
++          condition: () => isAdmin(),
+         },
+         {
+           label: __('Sales Hierarchy'),
+--- a/src/components/CommandPalette/useCRMCommands.js
++++ b/src/components/CommandPalette/useCRMCommands.js
+@@ -102,7 +102,7 @@
+   const { emit } = useBroadcast()
+   const { showModal } = useDoctypeModal()
+   const { user } = sessionStore()
+-  const { isManager } = usersStore()
++  const { isManager, isAdmin } = usersStore()
+   const state = createSearchState()
+   const context = {
+     capture,
+@@ -110,6 +110,7 @@
+     showModal,
+     user,
+     isManager,
++    isAdmin,
+     whatsappInstalled: isWhatsAppInstalled,
+     state,
+     route: useRoute(),
+@@ -131,7 +132,7 @@
+ }
+
+ function buildCommands(context) {
+-  const { capture, emit, showModal, isManager, whatsappInstalled, state } =
++  const { capture, emit, showModal, isManager, isAdmin, whatsappInstalled, state } =
+     context
+   const tracked = trackWith(capture)
+   return ordered([
+@@ -141,7 +142,7 @@
+     ...contextualCommands(tracked),
+     ...navigationCommands(tracked),
+     ...createCommands(tracked, emit, showModal),
+-    ...settingsCommands(tracked, isManager, whatsappInstalled.value),
++    ...settingsCommands(tracked, isManager, isAdmin, whatsappInstalled.value),
+     ...(state.error.value ? [searchErrorCommand()] : []),
+     ...state.recent.value.map((item) => recordCommand(item, 'Recent', tracked)),
+     ...state.records.value.map((item) =>
+@@ -345,7 +346,7 @@
+   }
+ }
+
+-function settingsCommands(tracked, isManager, whatsappInstalled) {
++function settingsCommands(tracked, isManager, isAdmin, whatsappInstalled) {
+   return [
+     tracked(
+       {
+@@ -356,21 +357,23 @@
+         keywords:
+           'configure preferences profile users brand telephony erpnext automations app menu',
+         children: () =>
+-          settingsChildren(tracked, isManager(), whatsappInstalled),
++          settingsChildren(tracked, isManager(), isAdmin(), whatsappInstalled),
+       },
+       'settings',
+     ),
+   ]
+ }
+
+-function settingsChildren(tracked, isManager, whatsappInstalled) {
++function settingsChildren(tracked, isManager, isAdmin, whatsappInstalled) {
+   const sections = SETTINGS_SECTIONS.filter(
+     (section) => isManager || !section.manager,
+   )
+   const commands = sections.flatMap((section) =>
+-    section.pages.map(([page, icon, keywords]) =>
+-      settingsChild(page, icon, section.title, keywords),
+-    ),
++    section.pages
++      .filter(([page]) => isAdmin || page !== 'Invite User')
++      .map(([page, icon, keywords]) =>
++        settingsChild(page, icon, section.title, keywords),
++      ),
+   )
+   if (isManager && whatsappInstalled) {
+     commands.push(settingsChild('WhatsApp', 'message-circle', 'Integrations'))
+--- a/src/components/Settings/AssignmentRules/AssigneeSearch.vue
++++ b/src/components/Settings/AssignmentRules/AssigneeSearch.vue
+@@ -66,7 +66,7 @@
+               {{ __('No Results Found') }}
+             </li>
+           </ComboboxOptions>
+-          <div class="border-t p-1.5 pb-0.5 *:w-full">
++          <div v-if="isAdmin()" class="border-t p-1.5 pb-0.5 *:w-full">
+             <Button
+               variant="ghost"
+               icon-left="lucide-plus"
+@@ -103,6 +103,6 @@
+
+ const emit = defineEmits(['addAssignee'])
+ const query = ref('')
+-const { users } = usersStore()
++const { users, isAdmin } = usersStore()
+ const { $dialog } = globalStore()
+ const assignmentRuleData = inject('assignmentRuleData')
