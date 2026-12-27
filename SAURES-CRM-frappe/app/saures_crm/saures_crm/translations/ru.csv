@@ -100,3 +100,210 @@ SAURES Catalog Source,Источник каталога
 SAURES Approved Price Currency,Валюта утверждённой цены
 SAURES Price Approved By,Кто утвердил цену
 SAURES Price Approved At,Дата утверждения цены
+Enter a value,Укажите значение
+Select {0},Выберите «{0}»
+Enter {0},Введите «{0}»
+No {0} available,Нет доступных вариантов для поля «{0}»
+This field is read only and cannot be edited.,Поле доступно только для чтения.
+(required),(обязательно)
+Company Description,Описание компании
+Company description discovered by Domain Enrichment.,Описание компании с её сайта.
+Job Title,Должность
+Salutation,Обращение
+Person,Контактное лицо
+Primary,Основной
+Primary email,Основной адрес электронной почты
+Primary mobile no,Основной мобильный телефон
+Primary phone,Основной телефон
+Mobile No.,Мобильный телефон
+Industry,Отрасль
+Lost Reason,Причина проигрыша
+Lead Score,Оценка лида
+Lead Temperature,Степень заинтересованности
+Cold,Холодный
+Warm,Тёплый
+Hot,Горячий
+Last Inbound At,Последнее входящее сообщение
+Last Outbound At,Последнее исходящее сообщение
+Awaiting Reply Since,Ожидает ответа с
+No.,№
+Total,Итого
+Net Total,Итого после скидки
+Total after discount,Сумма с учётом скидки
+Attachments,Вложения
+Delete Task,Удалить задачу
+created this lead,создал(а) лид
+created this deal,создал(а) сделку
+converted the lead to this deal,создал(а) сделку из лида
+added a note,добавил(а) заметку
+pinned the note,закрепил(а) заметку
+unpinned the note,открепил(а) заметку
+note updates from,Изменения заметки от
+No leads yet,Лидов пока нет
+No deals yet,Сделок пока нет
+Add contact,Добавить контакт
+Set primary contact,Назначить основной контакт
+Change status,Изменить статус
+Send email,Отправить письмо
+Make a call,Позвонить
+Delete lead,Удалить лид
+Delete deal,Удалить сделку
+Convert to deal,Создать сделку
+Call Log,Журнал звонков
+Enrich,Заполнить с сайта
+Enrich from website,Заполнить поля данными с сайта компании
+Enriched from website,Заполнено по данным сайта компании
+Enriching…,Получаем данные с сайта…
+Enrichment successful,Данные с сайта получены
+Enrichment failed.,Не удалось получить данные с сайта.
+Enrichment undone,Изменения отменены
+Enrichment undone. Kept your edits to: {0},Данные с сайта отменены. Ваши правки сохранены в полях {0}
+Add website to auto enrich,Укажите сайт компании для автоматического заполнения
+Save your changes before enriching,Сохраните изменения перед заполнением с сайта
+Save your changes before undoing,Сохраните изменения перед отменой
+Could not start enrichment.,Не удалось начать заполнение с сайта.
+Could not undo enrichment.,Не удалось отменить заполнение с сайта.
+Re-enrich this record?,Снова заполнить поля с сайта?
+This record was already enriched. Enriching again may update those fields with newer values from the website.,Поля уже заполнены по данным сайта. При повторном заполнении значения могут обновиться.
+These fields you edited will be replaced: {0},Ваши изменения в следующих полях будут заменены: {0}
+Undo enrichment?,Отменить заполнение с сайта?
+Undo last enrichment,Отменить последнее заполнение с сайта
+This restores the values these fields had before the last enrichment.,Будут восстановлены значения полей до последнего заполнения с сайта.
+"Nothing to undo, you've edited all enriched fields",Вы изменили все заполненные поля. Отменять нечего.
+Filled: {0},Заполнены поля: {0}
+Attach a File,Прикрепить файл
+Send an Email,Отправить письмо
+Go to Website,Открыть сайт
+Set First Name,Указать имя
+Set an Organization,Указать организацию
+Remove Image,Удалить изображение
+View Contact,Открыть контакт
+Contact Added,Контакт добавлен
+Contact Already Added,Этот контакт уже добавлен
+Contact Removed,Контакт удалён
+Primary Contact Set,Основной контакт назначен
+No Contacts Added,Контакты пока не добавлены
+No Primary Contact Set,Основной контакт не назначен
+No Mobile Number Set,Мобильный телефон не указан
+No mobile number,Мобильный телефон не указан
+Please set a mobile number to make calls,Укажите мобильный телефон для звонков
+Please set a website to visit,Укажите адрес сайта
+Please set an email address to send emails,Укажите адрес электронной почты для отправки писем
+Edit Fields Layout,Настроить расположение полей
+Edit Grid Fields,Настроить столбцы
+Edit Grid Fields Layout,Настроить расположение столбцов
+Edit Row,Редактировать строку
+Edit deal's mandatory fields layout,Настроить обязательные поля сделки
+Toggle on for Preview,Включить предпросмотр
+No priority,Без приоритета
+Use custom value,Указать своё значение
+"Use ""{0}""",Использовать «{0}»
+No Activities Found,История пока пуста
+There are no activities to display here. Go ahead and make some changes.,Здесь появятся записи о взаимодействиях и изменениях.
+No Attachments Found,Вложений пока нет
+No files have been attached yet. Upload files to see them here.,"Прикрепите файл, чтобы он появился в этом разделе."
+No Call History,Звонков пока нет
+No recent calls to display. Log a call or call someone now!,Позвоните или добавьте запись о звонке.
+No Comments Found,Комментариев пока нет
+Be the first to add one.,Добавьте первый комментарий.
+No Data Fields Added Yet,Поля пока не добавлены
+No data fields have been added yet.,Добавьте поля в настройках карточки.
+No Emails Found,Писем пока нет
+No emails found in your inbox. New messages will appear here soon.,Здесь появятся новые входящие письма.
+No Notes Found,Заметок пока нет
+Nothing here for now. Add a note to keep track of things.,"Добавьте заметку, чтобы сохранить важную информацию."
+No Tasks Found,Задач пока нет
+Nothing to do at the moment. Start organizing by adding one here.,"Добавьте задачу, чтобы запланировать работу."
+Quotations,Коммерческие предложения
+No quotations yet,Коммерческих предложений пока нет
+Create a quotation from this deal to see it here.,Создайте коммерческое предложение по этой сделке.
+Valid till {0},Действует до {0}
+An Error Occurred,Произошла ошибка
+Error occurred,Произошла ошибка
+Document Not Found,Документ не найден
+Customer Created Successfully,Клиент создан
+Failed to load activities,Не удалось загрузить историю взаимодействий
+Failed to delete comment,Не удалось удалить комментарий
+Failed to update comment,Не удалось обновить комментарий
+Failed to delete note,Не удалось удалить заметку
+Deleting note...,Удаление заметки…
+Note deleted,Заметка удалена
+Pin to top,Закрепить вверху
+Pinned by {0} · {1},Закрепил(а) {0} · {1}
+Unpin,Открепить
+Playback Speed,Скорость воспроизведения
+Are you sure you want to make this attachment {0}?,Изменить видимость вложения на «{0}»?
+BCC,Скрытая копия
+Email actions,Действия с письмом
+Scheduled email actions,Действия с запланированным письмом
+Email sent,Письмо отправлено
+Failed to send email,Не удалось отправить письмо
+Send now,Отправить сейчас
+Send now?,Отправить сейчас?
+It will be sent right away instead of on {0}.,Письмо будет отправлено сразу. Запланированная дата — {0}.
+Delete scheduled email?,Удалить запланированное письмо?
+It won't be sent. This can't be undone.,Отправка будет отменена без возможности восстановления.
+Scheduled email deleted,Запланированное письмо удалено
+Failed to delete scheduled email,Не удалось удалить запланированное письмо
+Failed to edit scheduled email,Не удалось изменить запланированное письмо
+Moved to the composer. Schedule it again when ready.,Письмо открыто в редакторе. Запланируйте отправку после редактирования.
+Send or discard the email you are writing first,Сначала отправьте текущее письмо или отмените его.
+Follow up in,Напомнить через
+Follow up on: {0},Напомнить {0}
+Follow up with more options…,Другие варианты напоминания…
+Could not add the follow-up,Не удалось создать напоминание
+Dismiss reply,Закрыть ответ
+Replying to,В ответ на
+React,Добавить реакцию
+Reacted by,Реакции от
+Failed to send message,Не удалось отправить сообщение
+Form submitted,Форма отправлена
+Hidden: the form marks this answer as sensitive,"Ответ скрыт, поскольку содержит конфиденциальные данные"
+1 file,1 файл
+{0} files,Количество файлов: {0}
+Add a caption...,Добавьте подпись…
+WhatsApp Message,Сообщение в WhatsApp
+No WhatsApp messages yet,Сообщений в WhatsApp пока нет
+Add a mobile number to send WhatsApp messages.,Укажите мобильный телефон для отправки сообщений в WhatsApp.
+Add a mobile number to start a WhatsApp conversation.,"Укажите мобильный телефон, чтобы начать переписку в WhatsApp."
+Add a primary contact to this deal to message them on WhatsApp.,Назначьте основной контакт сделки для переписки в WhatsApp.
+Add mobile number,Добавить мобильный телефон
+Change mobile number,Изменить мобильный телефон
+Change number,Изменить номер
+Choose the number to send from. Replies come back to the same number.,Выберите номер для отправки. Ответы придут на тот же номер.
+Use this number by default,Использовать этот номер по умолчанию
+Send a template to start the conversation.,"Отправьте шаблонное сообщение, чтобы начать переписку."
+Conversation continued on another record,Переписка продолжена в другой карточке
+Conversation continued on another {0},Переписка продолжена в другой карточке: {0}
+Message {0} on WhatsApp,Написать {0} в WhatsApp
+Move chat to this {0},Перенести переписку в эту карточку: {0}
+Replies to this number arrive on a record you cannot open.,Ответы на этот номер поступают в недоступную вам карточку.
+"This number is already in a chat on a record you cannot open, so its replies arrive there.",Этот номер уже связан с перепиской в недоступной вам карточке. Ответы поступают туда.
+Lost Details,Подробности проигрыша
+Interactions,Взаимодействия
+Company logo discovered by Domain Enrichment.,Логотип компании с её сайта.
+From Number,Номер звонящего
+To Number,Номер получателя
+Reminded For,Дата последнего напоминания
+The due date the assignee was last reminded of,"Срок выполнения, о котором исполнителю напомнили в последний раз"
+SAURES Approved Price File SHA256 (empty = unconfirmed),"Контрольная сумма файла утверждённых цен SAURES (пусто, если цена не утверждена)"
+SAURES Imported File SHA256,Контрольная сумма загруженного файла SAURES
+SAURES Feed Date,Дата загрузки каталога SAURES
+SAURES Record Revision SHA256,Контрольная сумма версии записи SAURES
+SAURES record,Запись звонка
+SAURES task,Задача
+SAURES result,Результат звонка
+SAURES employee,Сотрудник
+SAURES counterparty,Контрагент SAURES
+SAURES speech_status,Статус распознавания речи
+SAURES handled,Обработан
+SAURES audio_error,Ошибка записи
+SAURES duration,Продолжительность
+SAURES client,Клиент
+SAURES extension,Внутренний номер
+SAURES channels,Каналы связи
+SAURES match,Совпадение
+SAURES seconds,Длительность в секундах
+SAURES uid,Идентификатор звонка
+SAURES source,Источник
+SAURES received,Дата получения

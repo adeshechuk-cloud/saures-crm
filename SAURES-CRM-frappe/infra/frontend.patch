@@ -4384,3 +4384,506 @@ new file mode 100644
 +const saures = computed(() => brand.logo === '/assets/saures_crm/images/saures.svg')
  const { groups: dropdownItems } = useAppMenu(
    () => settings.value?.dropdown_items,
+--- a/src/utils/fieldTransforms.js
++++ b/src/utils/fieldTransforms.js
+@@ -1,3 +1,13 @@
+ import { evaluateExpression } from '@/utils/expressions'
++
++// CRM Fields Layout sends generated English placeholders alongside custom ones.
++export function fieldPlaceholder({ label, placeholder, fieldtype }) {
++  if (placeholder === 'Add ' + label + '...') return __('Enter a value')
++  if (placeholder === 'Select ' + label + '...') return __('Select an option')
++  if (placeholder) return __(placeholder)
++  return ['Select', 'Link', 'User'].includes(fieldtype)
++    ? __('Select {0}', [__(label)])
++    : __('Enter {0}', [__(label)])
++}
+ 
+ /**
+--- a/src/components/SidePanelLayout.vue
++++ b/src/components/SidePanelLayout.vue
+@@ -49,8 +49,8 @@
+                     >
+                       <div
+-                        class="w-[35%] min-w-20 shrink-0 flex items-center gap-0.5"
++                        class="w-[40%] min-w-20 shrink-0 flex items-center gap-0.5"
+                         :class="{ 'pt-[9px]': isTextareaField(field) }"
+                       >
+-                        <div class="truncate text-sm text-ink-gray-5">
++                        <div class="min-w-0 whitespace-normal break-words text-sm text-ink-gray-5">
+                           {{ __(field.label) }}
+                         </div>
+@@ -72,5 +72,5 @@
+                         ['Button', 'HTML'].includes(field.fieldtype)
+                           ? 'w-full'
+-                          : 'w-[65%]',
++                          : 'min-w-0 flex-1',
+                       ]"
+                     >
+@@ -112,5 +112,5 @@
+                           :validate="field.validate"
+                           :onCreate="field.onCreate"
+-                          :label="field.label"
++                          :label="__(field.label)"
+                         />
+                         <Checkbox
+@@ -154,7 +154,5 @@
+                           doctype="User"
+                           :filters="field.filters"
+-                          :placeholder="
+-                            __('Select') + ' ' + field.label + '...'
+-                          "
++                          :placeholder="field.placeholder"
+                           :hideMe="true"
+                           @change="(v) => fieldChange(v, field)"
+@@ -320,5 +318,5 @@
+                         <ButtonControl
+                           v-else-if="field.fieldtype === 'Button'"
+-                          :label="field.label"
++                          :label="__(field.label)"
+                           :icon="field.icon"
+                           :theme="getButtonTheme(field.button_color)"
+@@ -439,5 +437,5 @@
+ import SidePanelModal from '@/components/Modals/SidePanelModal.vue'
+ import { getMeta } from '@/stores/meta'
+-import { parseLinkFilters } from '@/utils/fieldTransforms'
++import { fieldPlaceholder, parseLinkFilters } from '@/utils/fieldTransforms'
+ import { usersStore } from '@/stores/users'
+ import { isMobileView } from '@/composables/settings'
+@@ -525,5 +523,5 @@
+   if (field.fieldtype == 'Select' && typeof field.options === 'string') {
+     field.options = field.options.split('\n').map((option) => {
+-      return { label: option, value: option }
++      return { label: __(option), value: option }
+     })
+ 
+@@ -569,5 +567,5 @@
+     ...field,
+     filters: parseLinkFilters(field.link_filters),
+-    placeholder: field.placeholder || field.label,
++    placeholder: fieldPlaceholder(field),
+     display_via_depends_on: evaluateDependsOnValue(field.depends_on, doc.value),
+     mandatory_via_depends_on: evaluateDependsOnValue(
+--- a/src/components/Controls/Grid.vue
++++ b/src/components/Controls/Grid.vue
+@@ -40,5 +40,5 @@
+                 : ''
+             "
+-            :title="field.label"
++            :title="__(field.label)"
+           >
+             {{ __(field.label) }}
+@@ -247,4 +247,5 @@
+                         class="text-sm text-ink-gray-8"
+                         type="select"
++                        :placeholder="__('Select an option')"
+                         variant="outline"
+                         :options="field.options"
+@@ -331,5 +332,5 @@
+                         <ButtonControl
+                           class="button-control"
+-                          :label="field.label"
++                          :label="__(field.label)"
+                           :icon="field.icon"
+                           :theme="getButtonTheme(field.button_color)"
+@@ -503,5 +504,5 @@
+ import { usersStore } from '@/stores/users'
+ import { getMeta } from '@/stores/meta'
+-import { parseLinkFilters } from '@/utils/fieldTransforms'
++import { fieldPlaceholder, parseLinkFilters } from '@/utils/fieldTransforms'
+ import { isFetchedFromLink } from '@/utils/fetchFrom'
+ import { createDocument } from '@/composables/document'
+@@ -651,5 +652,5 @@
+     ...field,
+     filters: parseLinkFilters(field.link_filters),
+-    placeholder: field.placeholder || field.label,
++    placeholder: fieldPlaceholder(field),
+   }
+ 
+--- a/src/components/Controls/GridFieldsEditorModal.vue
++++ b/src/components/Controls/GridFieldsEditorModal.vue
+@@ -32,5 +32,5 @@
+               <div class="flex items-center gap-2">
+                 <DragVerticalIcon class="h-3.5 cursor-grab" />
+-                <div>{{ field.label }}</div>
++                <div>{{ __(field.label) }}</div>
+               </div>
+               <div class="flex items-center gap-2">
+@@ -66,5 +66,5 @@
+           <template #item-label="{ item }">
+             <div class="flex flex-col gap-1 text-ink-gray-9">
+-              <div>{{ item.label }}</div>
++              <div>{{ __(item.label) }}</div>
+               <div class="text-ink-gray-4 text-sm">
+                 {{ `${item.fieldname} - ${item.fieldtype}` }}
+--- a/src/components/SidePanelLayoutEditor.vue
++++ b/src/components/SidePanelLayoutEditor.vue
+@@ -69,5 +69,5 @@
+                   <div class="flex items-center gap-2">
+                     <DragVerticalIcon class="h-3.5 cursor-grab" />
+-                    <div>{{ field.label }}</div>
++                    <div>{{ __(field.label) }}</div>
+                   </div>
+                   <Button
+@@ -102,5 +102,5 @@
+               <template #item-label="{ item }">
+                 <div class="flex flex-col gap-1 text-ink-gray-9">
+-                  <div>{{ item.label }}</div>
++                  <div>{{ __(item.label) }}</div>
+                   <div class="text-ink-gray-4 text-sm">
+                     {{ `${item.fieldname} - ${item.fieldtype}` }}
+--- a/src/components/FieldLayoutEditor.vue
++++ b/src/components/FieldLayoutEditor.vue
+@@ -200,5 +200,5 @@
+                             class="field-drag-handle h-3.5 cursor-grab"
+                           />
+-                          <div class="truncate">{{ field.label }}</div>
++                          <div class="truncate">{{ __(field.label) }}</div>
+                         </div>
+                         <Button
+@@ -232,5 +232,5 @@
+                     <template #item-label="{ item }">
+                       <div class="flex flex-col gap-1 text-ink-gray-9">
+-                        <div>{{ item.label }}</div>
++                        <div>{{ __(item.label) }}</div>
+                         <div class="text-ink-gray-4 text-sm">
+                           {{ `${item.fieldname} - ${item.fieldtype}` }}
+--- a/src/components/FieldLayout/Column.vue
++++ b/src/components/FieldLayout/Column.vue
+@@ -5,5 +5,5 @@
+       class="text-ink-gray-9 max-w-fit text-base"
+     >
+-      {{ column.label }}
++      {{ __(column.label) }}
+     </div>
+     <template v-for="field in column.fields" :key="field.fieldname">
+--- a/src/components/Activities/DataFields.vue
++++ b/src/components/Activities/DataFields.vue
+@@ -21,5 +21,5 @@
+         />
+         <Button
+-          label="Save"
++          :label="__('Save')"
+           :disabled="!document.isDirty || document.enriching"
+           variant="solid"
+--- a/src/components/FieldLayout/Field.vue
++++ b/src/components/FieldLayout/Field.vue
+@@ -48,7 +48,7 @@
+       v-model="data[field.fieldname]"
+       type="text"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :disabled="true"
+-      :description="field.description"
++      :description="__(field.description)"
+     />
+     <Grid
+@@ -65,7 +65,7 @@
+       class="w-full"
+       :options="field.options"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @update:modelValue="(e) => fieldChange(e, field)"
+     />
+@@ -77,7 +77,7 @@
+       :class="field.prefix ? 'prefix' : ''"
+       :options="field.options"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @update:modelValue="(e) => fieldChange(e, field)"
+     >
+@@ -124,5 +124,5 @@
+         "
+         :filters="field.filters"
+-        :placeholder="getPlaceholder(field)"
++        :placeholder="fieldPlaceholder(field)"
+         :disabled="Boolean(field.disabled)"
+         :onCreate="field.create"
+@@ -151,5 +151,5 @@
+       :doctype="field.options"
+       :filters="field.filters"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :hideMe="true"
+       @change="(v) => fieldChange(v, field)"
+@@ -178,5 +178,5 @@
+       v-model="data[field.fieldname]"
+       :options="getAutocompleteOptions(field)"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       @update:modelValue="(v) => fieldChange(v, field, data)"
+@@ -186,5 +186,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', false, true, false)"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -195,5 +195,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', true, true, false)"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -204,5 +204,5 @@
+       :model-value="data[field.fieldname]"
+       :format="getFormat('', '', true, false, false)"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :disabled="Boolean(field.disabled)"
+       class="border-none"
+@@ -215,7 +215,7 @@
+       type="textarea"
+       :value="data[field.fieldname]"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="fieldChange($event.target.value, field)"
+     />
+@@ -223,7 +223,7 @@
+       v-else-if="field.fieldtype === 'Password'"
+       :value="data[field.fieldname]"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="fieldChange($event.target.value, field)"
+     />
+@@ -231,8 +231,8 @@
+       v-else-if="field.fieldtype === 'Int'"
+       type="text"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :value="data[field.fieldname] || '0'"
+       :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :description="__(field.description)"
+       @change="fieldChange($event.target.value, field)"
+     />
+@@ -241,7 +241,7 @@
+       type="text"
+       :value="getFormattedPercent(field.fieldname, data)"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="fieldChange(flt($event.target.value), field)"
+     />
+@@ -250,7 +250,7 @@
+       type="text"
+       :value="getFormattedFloat(field.fieldname, data)"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="fieldChange(flt($event.target.value), field)"
+     />
+@@ -259,7 +259,7 @@
+       type="text"
+       :value="getFormattedCurrency(field.fieldname, data, parentDoc)"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="fieldChange(flt($event.target.value), field)"
+     />
+@@ -267,7 +267,7 @@
+       v-else-if="field.fieldtype === 'Duration'"
+       :value="data[field.fieldname]"
+-      :placeholder="getPlaceholder(field)"
+-      :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :placeholder="fieldPlaceholder(field)"
++      :disabled="Boolean(field.disabled)"
++      :description="__(field.description)"
+       @change="(v) => fieldChange(v, field)"
+     />
+@@ -281,5 +281,5 @@
+     <ButtonControl
+       v-else-if="field.fieldtype === 'Button'"
+-      :label="field.label"
++      :label="__(field.label)"
+       :icon="field.icon"
+       :theme="getButtonTheme(field.button_color)"
+@@ -302,5 +302,5 @@
+       v-else-if="field.fieldtype === 'Text Editor'"
+       :value="data[field.fieldname]"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :mentions="isNote"
+       :bubbleMenu="isNote"
+@@ -318,8 +318,8 @@
+       v-else-if="field.options === 'Phone'"
+       type="text"
+-      :placeholder="getPlaceholder(field)"
++      :placeholder="fieldPlaceholder(field)"
+       :value="data[field.fieldname]"
+       :disabled="Boolean(field.disabled)"
+-      :description="field.description"
++      :description="__(field.description)"
+       :error="
+         Boolean(data[field.fieldname]) && !validatePhone(data[field.fieldname])
+@@ -333,8 +333,8 @@
+         class="flex-1"
+         type="text"
+-        :placeholder="getPlaceholder(field)"
++        :placeholder="fieldPlaceholder(field)"
+         :value="data[field.fieldname]"
+         :disabled="Boolean(field.disabled)"
+-        :description="field.description"
++        :description="__(field.description)"
+         @change="fieldChange($event.target.value, field)"
+       />
+@@ -380,4 +380,5 @@
+ import {
+   parseLinkFilters,
++  fieldPlaceholder,
+   applyStateFieldOptions,
+ } from '@/utils/fieldTransforms'
+@@ -602,5 +603,4 @@
+     ...field,
+     filters: parseLinkFilters(field.link_filters),
+-    placeholder: field.placeholder || field.label,
+     display_via_depends_on: displayViaDependsOn,
+     mandatory_via_depends_on: evaluateDependsOnValue(
+@@ -651,15 +651,4 @@
+   return interpolateTemplate(field.value.options || '', data.value)
+ })
+-
+-const getPlaceholder = (field) => {
+-  if (field.placeholder) {
+-    return __(field.placeholder)
+-  }
+-  if (['Select', 'Link'].includes(field.fieldtype)) {
+-    return __('Select {0}', [__(field.label)])
+-  } else {
+-    return __('Enter {0}', [__(field.label)])
+-  }
+-}
+ 
+ const getOptions = (options) => {
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -467,5 +467,5 @@
+     commands.push({
+       id: 'lead-convert',
+-      title: 'Convert to deal',
++      title: __('Convert to deal'),
+       group: 'Lead',
+       icon: 'repeat-2',
+@@ -495,5 +495,5 @@
+   return {
+     id: 'lead-status',
+-    title: 'Change status',
++    title: __('Change status'),
+     group: 'Lead',
+     icon: 'circle-dot',
+@@ -533,5 +533,5 @@
+     commands.push({
+       id: 'lead-email',
+-      title: 'Send email',
++      title: __('Send email'),
+       group: 'Lead',
+       icon: 'mail',
+@@ -542,5 +542,5 @@
+     commands.push({
+       id: 'lead-call',
+-      title: 'Make a call',
++      title: __('Make a call'),
+       group: 'Lead',
+       icon: 'phone',
+@@ -574,5 +574,5 @@
+   return {
+     id: 'lead-delete',
+-    title: 'Delete lead',
++    title: __('Delete lead'),
+     group: 'Lead',
+     icon: 'trash-2',
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -607,5 +607,5 @@
+     {
+       id: 'deal-add-contact',
+-      title: 'Add contact',
++      title: __('Add contact'),
+       group: 'Deal',
+       icon: 'user-round-plus',
+@@ -639,5 +639,5 @@
+   return {
+     id: 'deal-primary-contact',
+-    title: 'Set primary contact',
++    title: __('Set primary contact'),
+     group: 'Deal',
+     icon: 'user-round-check',
+@@ -658,5 +658,5 @@
+   return {
+     id: 'deal-status',
+-    title: 'Change status',
++    title: __('Change status'),
+     group: 'Deal',
+     icon: 'circle-dot',
+@@ -696,5 +696,5 @@
+     commands.push({
+       id: 'deal-email',
+-      title: 'Send email',
++      title: __('Send email'),
+       group: 'Deal',
+       icon: 'mail',
+@@ -705,5 +705,5 @@
+     commands.push({
+       id: 'deal-call',
+-      title: 'Make a call',
++      title: __('Make a call'),
+       group: 'Deal',
+       icon: 'phone',
+@@ -737,5 +737,5 @@
+   return {
+     id: 'deal-delete',
+-    title: 'Delete deal',
++    title: __('Delete deal'),
+     group: 'Deal',
+     icon: 'trash-2',
+--- a/src/components/Activities/AllModals.vue
++++ b/src/components/Activities/AllModals.vue
+@@ -26,5 +26,5 @@
+     name: task?.name,
+     doctype: 'CRM Task',
+-    title: 'Task',
++    title: __('Task'),
+     defaults: {
+       reference_doctype: props.doctype,
+@@ -62,5 +62,5 @@
+     name: note?.name,
+     doctype: 'FCRM Note',
+-    title: 'Note',
++    title: __('Note'),
+     defaults: {
+       reference_doctype: props.doctype,
+@@ -103,5 +103,5 @@
+   showModal({
+     doctype: 'CRM Call Log',
+-    title: 'Call Log',
++    title: __('Call Log'),
+     defaults: {
+       reference_doctype: props.doctype,
