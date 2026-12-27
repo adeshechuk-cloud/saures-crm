@@ -9,6 +9,7 @@ import re
 import frappe
 
 from . import qualification_limits as limits
+from . import qualification_wire
 from .counterparty import api
 from .counterparty.install import is_qualification
 from .fields import _lock_name
@@ -96,23 +97,66 @@ def _save(doc):
         _writing.reset(token)
 
 
-def _reserve(plan_id, plan, request):
+def _plan_key(plan_id):
     limits.require(type(plan_id) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", plan_id),
                    "invalid plan ID")
+    return _digest(plan_id)
+
+
+def _fingerprint(plan, rules):
+    return _digest(asdict(replace(plan, rules=tuple(rules[key] for key in sorted(rules)))))
+
+
+def _plan_hash(fingerprint):
+    return _digest(["offline-wire-v1", frappe.local.site, frappe.conf.saures_local_owner, fingerprint])
+
+
+def approval_digest(plan_id, plan):
+    """Fingerprint for a separate, trusted offline approval. Never writes site settings."""
+    fingerprint = _fingerprint(plan, limits.validate_plan(plan))
+    return _digest([_plan_key(plan_id), _plan_hash(fingerprint)])
+
+
+def _unique_keys(pairs):
+    result = dict(pairs)
+    limits.require(len(result) == len(pairs), "ambiguous site configuration")
+    return result
+
+
+def _check_approval(pin):
+    # Re-read the site's own file so revocation and changed flags take effect
+    # even in a process with a cached frappe.conf.
+    try:
+        with open(frappe.get_site_path("site_config.json"), encoding="utf-8") as config:
+            site = json.load(config, object_pairs_hook=_unique_keys)
+    except (OSError, ValueError):
+        raise limits.OutsideScope("approval unavailable") from None
+    limits.require(type(site) is dict and site.get("saures_local_owner") == frappe.conf.saures_local_owner
+                   and site.get("saures_simulator_approval") == pin, "plan not approved")
+    flags = dict(saures_qualification=1, saures_catalog_test_mode=0, mute_emails=1,
+                 pause_scheduler=1, disable_scheduler=1, saures_messenger_network=0,
+                 saures_telephony_network=0, saures_messenger_scheduler=0)
+    limits.require(all(type(site.get(key)) is int and site[key] == value for key, value in flags.items()),
+                   "unsafe site configuration")
+
+
+def _reserve(plan_id, plan, request, wire):
     limits.require(type(request) is Request and type(request.rule) is limits.Rule
                    and all(type(value) is str for value in (request.method, request.route, request.provider_id,
                                                            request.filename)), "invalid request")
     rules = limits.validate_plan(plan)
-    fingerprint = _digest(asdict(replace(plan, rules=tuple(rules[key] for key in sorted(rules)))))
-    plan_key = _digest(plan_id)
+    legacy_hash = _fingerprint(plan, rules)
+    fingerprint = _plan_hash(legacy_hash)
+    plan_key = _plan_key(plan_id)
+    _check_approval(_digest([plan_key, fingerprint]))
     lock = _lock_name(JOURNAL)
     limits.require(frappe.db.sql("SELECT GET_LOCK(%s, 0)", (lock,))[0][0] == 1, "journal busy")
     try:
         # Locking read avoids a stale snapshot after a concurrent commit.
         rows = frappe.db.sql(
             """SELECT plan_id, plan_hash, action, operation, reserved, status, provider_id_hash
-               FROM `tabSaures Qualification Request` WHERE plan_id=%s OR plan_hash=%s FOR UPDATE""",
-            (plan_key, fingerprint), as_dict=True)
+               FROM `tabSaures Qualification Request` WHERE plan_id=%s OR plan_hash IN (%s, %s) FOR UPDATE""",
+            (plan_key, fingerprint, legacy_hash), as_dict=True)
         limits.require(all(row.plan_hash == fingerprint and row.plan_id == plan_key for row in rows), "plan changed")
         limits.require(all(row.status == "confirmed" for row in rows), "review previous result")
         used = {row.action: row for row in rows}
@@ -136,9 +180,11 @@ def _reserve(plan_id, plan, request):
                 limits.require("SpeechKit.poll" in used, "missing completed poll")
         else:
             limits.require(request.provider_id == "", "unexpected provider ID")
+        qualification_wire.check(request, wire)
         doc = frappe.new_doc(JOURNAL)
         doc.update(dict(plan_id=plan_key, plan_hash=fingerprint, action=rule.action, operation=operation_key,
-                        request_hash=_digest([asdict(rule), request.method, request.route, request.provider_id]),
+                        request_hash=_digest([asdict(rule), request.method, request.route, request.provider_id,
+                                              sha256(wire.data).hexdigest()]),
                         budget=plan.budget, reserved=rule.charge, status="unknown"))
         # An interrupted process must leave a durable, non-retryable reservation.
         _save(doc)
@@ -173,13 +219,15 @@ def _record(doc, request, reply):
     return doc.status
 
 
-def simulate(plan_id, plan, request, simulator):
-    """Run one simulator call in a dedicated qualification transaction."""
+def simulate(plan_id, plan, request, wire, simulator):
+    """Dispatch only the immutable, checked frame, once, to an offline simulator."""
     _check_site()
-    doc = _reserve(plan_id, plan, request)
+    doc = _reserve(plan_id, plan, request, wire)
     try:
-        limits.require(datetime.now(timezone.utc) < plan.expires, "expired before dispatch")
-        return _record(doc, request, simulator(request))
+        _check_site()
+        _check_approval(approval_digest(plan_id, plan))
+        limits.require(plan.starts <= datetime.now(timezone.utc) < plan.expires, "outside time window")
+        return _record(doc, request, simulator(wire))
     except Exception:
         frappe.db.rollback()
         raise limits.OutsideScope("unknown result; reconcile before continuing") from None
@@ -187,7 +235,5 @@ def simulate(plan_id, plan, request, simulator):
 
 def results(plan_id):
     _check_site()
-    limits.require(type(plan_id) is str and re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", plan_id),
-                   "invalid plan ID")
-    return frappe.get_all(JOURNAL, filters={"plan_id": _digest(plan_id)}, order_by="creation asc",
-                          fields=["action", "operation", "budget", "reserved", "status", "response_hash"])
+    return frappe.get_all(JOURNAL, filters={"plan_id": _plan_key(plan_id)}, order_by="creation asc",
+                          fields=["action", "operation", "request_hash", "budget", "reserved", "status", "response_hash"])
