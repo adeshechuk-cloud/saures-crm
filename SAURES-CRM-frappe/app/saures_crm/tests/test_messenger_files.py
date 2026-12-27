@@ -39,10 +39,10 @@ class AttachmentTests(TestCase):
     def test_max_upload_no_credentials(self):
         with patch.object(frappe, "conf", {}), patch.object(bots, "_network"), \
                 patch.object(bots, "_https", return_value=b"{}") as https:
-            bots.media("MAX", "https://platform-api2.max.ru/upload", "synthetic_token_for_test",
+            bots.media("MAX", "https://fu.oneme.ru/api/upload.do?sig=synthetic", "synthetic_token_for_test",
                        upload=("test.txt", b"abc"))
             host, path, verb, headers, body, _ = https.call_args.args
-            self.assertEqual((host, path, verb), ("platform-api2.max.ru", "/upload", "POST"))
+            self.assertEqual((host, path, verb), ("fu.oneme.ru", "/api/upload.do?sig=synthetic", "POST"))
             self.assertNotIn("Authorization", headers)
             self.assertIn(b'name="data"', body)
 

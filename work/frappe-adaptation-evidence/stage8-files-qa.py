@@ -24,9 +24,9 @@ MIME = "text/plain"
 FILE_ID = "synthetic-" + token_hex(16)
 UPLOAD_KEY = "upload-" + token_hex(16)
 SOURCE_KEY = "source-" + token_hex(16)
-BASE = "https://platform-api2.max.ru"
+BASE = "https://media.example.test"
 DOWNLOAD_URL = BASE + "/files/" + SOURCE_KEY
-UPLOAD_URL = BASE + "/uploads/" + UPLOAD_KEY
+UPLOAD_URL = "https://fu.oneme.ru/api/upload.do?sig=" + UPLOAD_KEY
 IMAGE_URL = BASE + "/images/" + SOURCE_KEY
 image = BytesIO()
 Image.new("RGB", (2, 2), "blue").save(image, format="PNG")
@@ -239,7 +239,8 @@ try:
     print("Synthetic files", TAG, flush=True)
     assert bots.MAX_FILE == LIMIT
     denied(lambda: bots.media("MAX", DOWNLOAD_URL, TOKENS[2]), bots.Failure)
-    with patch.object(bots, "exchange", file_exchange), patch.object(bots, "media", media):
+    with patch.dict(frappe.conf, saures_max_media_hosts=["media.example.test"]), \
+            patch.object(bots, "exchange", file_exchange), patch.object(bots, "media", media):
         for check in (settings, receive, protection, downloads, sending_files):
             print("CHECK", check.__name__, flush=True)
             check()

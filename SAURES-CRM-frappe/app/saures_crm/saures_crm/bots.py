@@ -6,7 +6,7 @@ from http.client import HTTPSConnection
 import json
 import logging
 import re
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib3.filepost import encode_multipart_formdata
 
 import frappe
@@ -23,6 +23,7 @@ from . import mail_transport
 HOSTS = {"Telegram": "api.telegram.org", "MAX": "platform-api2.max.ru"}
 LIMIT = 2 * 1024 * 1024
 MAX_FILE = 5 * 1024 * 1024
+MAX_FILE_UPLOAD = ("fu.oneme.ru", "/api/upload.do")
 
 
 class Failure(Exception):
@@ -31,6 +32,10 @@ class Failure(Exception):
         self.retry = retry
         self.revoked = revoked
         self.rejected = rejected
+
+
+class AttachmentNotReady(Failure):
+    """MAX explicitly rejected a message because its uploaded file is still processing."""
 
 
 def validate_token(channel, token):
@@ -52,15 +57,23 @@ def _https(host, path, verb, headers, body, limit):
             client.request(verb, path, body, headers)
             response = client.getresponse()
             if response.status in (401, 403):
-                raise Failure("Ошибка авторизации", revoked=True, rejected=True)
+                if host == HOSTS["Telegram"] or "Authorization" in headers:
+                    raise Failure("Ошибка авторизации", revoked=True, rejected=True)
+                raise Failure("Вложение недоступно", rejected=True)
             if response.status == 429:
                 delay = response.getheader("Retry-After", "60")
                 raise Failure("Ограничение частоты", retry=int(delay) if delay.isdigit() else 60, rejected=True)
-            if response.status != 200 or response.length and response.length > limit:
+            processing = (response.status == 400 and host == HOSTS["MAX"] and verb == "POST"
+                          and path.startswith("/messages?"))
+            if (response.status != 200 and not processing) or (response.length and response.length > limit):
                 raise Failure("Ошибка ответа провайдера")
             raw = response.read(limit + 1)
             if not raw or len(raw) > limit or response.length:
                 raise Failure("Неполный или слишком большой ответ")
+            if processing:
+                if json.loads(raw).get("code") == "attachment.not.ready":
+                    raise AttachmentNotReady("Вложение ещё обрабатывается", rejected=True)
+                raise Failure("Ошибка ответа провайдера")
             return raw
     except Failure:
         raise
@@ -68,7 +81,7 @@ def _https(host, path, verb, headers, body, limit):
         raise Failure("Ошибка соединения") from None
 
 
-def _target(channel, url):
+def _target(channel, url, *, upload=False):
     if not isinstance(url, str) or len(url) > 4096 or not re.fullmatch(r"[!-~]+", url):
         raise Failure("Недопустимый адрес вложения")
     try:
@@ -87,10 +100,14 @@ def _target(channel, url):
                 or ".." in path or "//" in path):
             raise Failure("Недопустимый путь Telegram")
         path = path[len(prefix):]
+    elif upload:
+        signatures = parse_qs(target.query, keep_blank_values=True).get("sig", [])
+        if (host, target.path) != MAX_FILE_UPLOAD or len(signatures) != 1 or not signatures[0]:
+            raise Failure("Недопустимый адрес загрузки MAX")
     else:
         # A CDN must be explicitly approved on the server. Never forward bot credentials to it.
         approved = frappe.conf.get("saures_max_media_hosts") or []
-        if host != HOSTS[channel] and (not isinstance(approved, list) or host not in approved):
+        if host == HOSTS[channel] or not isinstance(approved, list) or host not in approved:
             raise Failure("Домен вложений MAX не разрешён")
     return host, path
 
@@ -98,7 +115,7 @@ def _target(channel, url):
 def media(channel, url, token, upload=None):
     _network()
     validate_token(channel, token)
-    host, path = _target(channel, url)
+    host, path = _target(channel, url, upload=upload is not None)
     if channel == "Telegram":
         if upload:
             raise Failure("Неверный тип загрузки")
@@ -209,7 +226,8 @@ async def _call(channel, token, method, params):
                 return [item.to_dict() for item in await bot.get_updates(**params)]
             if method == "getFile":
                 item = await bot.get_file(params["file_id"])
-                if not item.file_path or not item.file_path.startswith("https://api.telegram.org/file/bot0:local/"):
+                if (item.file_id != params["file_id"] or not item.file_path
+                        or not item.file_path.startswith("https://api.telegram.org/file/bot0:local/")):
                     raise Failure("Недопустимый путь Telegram")
                 if item.file_size and item.file_size > MAX_FILE:
                     raise Failure("Слишком большой файл")
@@ -240,7 +258,13 @@ async def _call(channel, token, method, params):
                     raise Failure("Нет подтверждения загрузки", rejected=True)
                 params["attachments"] = [AttachmentUpload(type=UploadType.FILE,
                                            payload=AttachmentPayload(token=uploaded["token"]))]
-            result = await bot.send_message(**params)
+            try:
+                result = await bot.send_message(**params)
+            except AttachmentNotReady:
+                if not attachment:
+                    raise
+                await asyncio.sleep(1)
+                result = await bot.send_message(**params)
             return result.model_dump()
     raise Failure("Неизвестный метод")
 
@@ -348,6 +372,13 @@ def event(channel, update):
                 filename=filename, size=size, mime=mime)
 
 
+def check_receipt(item, file, size_key, name_key):
+    filename, raw, _ = file
+    if (not item or item.get(name_key) not in (None, filename)
+            or item.get(size_key) not in (None, len(raw))):
+        raise Failure("Не подтверждено вложение")
+
+
 def transmit(channel, token, peer, body, reply, file=None):
     params = dict(chat_id=int(peer), text=body)
     if channel == "Telegram":
@@ -360,17 +391,28 @@ def transmit(channel, token, peer, body, reply, file=None):
             data = request(channel, token, "sendDocument", params)
         else:
             data = request(channel, token, "sendMessage", params)
-        if data["chat"]["id"] != int(peer) or type(data["message_id"]) is not int:
+        if (data["chat"]["id"] != int(peer) or data["chat"].get("type") != "private"
+                or type(data["message_id"]) is not int or data["message_id"] <= 0):
             raise Failure("Не подтверждён адресат")
+        if file:
+            document = data.get("document") or {}
+            if not document.get("file_id"):
+                raise Failure("Не подтверждено вложение")
+            check_receipt(document, file, "file_size", "file_name")
         return str(data["message_id"])
     if reply:
         params["link"] = NewMessageLink(type="reply", mid=reply)
     if file:
         params["file"] = file[:2]
     data = request(channel, token, "/messages", params)["message"]
-    if data["recipient"]["chat_id"] != int(peer):
+    if data["recipient"]["chat_id"] != int(peer) or data["recipient"].get("chat_type") != "dialog":
         raise Failure("Не подтверждён адресат")
     mid = data["body"]["mid"]
+    if file:
+        items = data["body"].get("attachments") or []
+        if len(items) != 1 or items[0].get("type") != "file":
+            raise Failure("Не подтверждено вложение")
+        check_receipt(items[0], file, "size", "filename")
     if not isinstance(mid, str) or not mid or len(mid) > 140:
         raise Failure("Не подтверждён идентификатор")
     return mid
