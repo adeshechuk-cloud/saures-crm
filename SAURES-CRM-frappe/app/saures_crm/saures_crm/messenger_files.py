@@ -4,6 +4,8 @@ from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 import re
+import subprocess
+import sys
 import wave
 
 from cryptography.fernet import Fernet
@@ -43,36 +45,29 @@ def validate(filename, raw):
             if "\x00" in raw.decode("utf-8"):
                 raise ValueError
         elif mime in ("image/jpeg", "image/png"):
-            with Image.open(BytesIO(raw), formats=["JPEG", "PNG"]) as image:
+            trailer = b"\xff\xd9" if mime == "image/jpeg" else b"\x00\x00\x00\x00IEND\xaeB\x60\x82"
+            if not raw.endswith(trailer):
+                raise ValueError
+            stream = BytesIO(raw)
+            with Image.open(stream, formats=["JPEG", "PNG"]) as image:
                 if Image.MIME[image.format] != mime or image.width * image.height > 16000000:
                     raise ValueError
                 image.verify()
+                if mime == "image/png" and stream.tell() != len(raw) - 4:
+                    raise ValueError
         elif mime == "audio/wav":
+            if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
+                raise ValueError
             with wave.open(BytesIO(raw), "rb") as audio:
                 frames = audio.getnframes()
                 expected = frames * audio.getnchannels() * audio.getsampwidth()
                 if not 0 < expected <= len(raw) or len(audio.readframes(frames)) != expected:
                     raise ValueError
-        elif mime == "application/pdf":
-            if not raw.startswith(b"%PDF-") or b"startxref" not in raw[-1024:] or not raw.rstrip().endswith(b"%%EOF"):
-                raise ValueError
-        elif mime == "video/mp4":
-            if raw[4:8] != b"ftyp" or not 12 <= int.from_bytes(raw[:4], "big") <= len(raw):
-                raise ValueError
-            if b"moov" not in raw or b"mdat" not in raw:
-                raise ValueError
-        elif mime == "audio/ogg":
-            if not raw.startswith(b"OggS") or len(raw) < 28 or raw[4] != 0:
-                raise ValueError
-            segments = raw[26]
-            if not segments or len(raw) < 27 + segments + sum(raw[27:27 + segments]):
-                raise ValueError
-        elif mime == "audio/mpeg":
-            if len(raw) < 128 or not raw.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")):
-                raise ValueError
-        elif mime == "video/webm":
-            if not raw.startswith(b"\x1a\x45\xdf\xa3") or b"webm" not in raw[:64] or b"\x18\x53\x80\x67" not in raw:
-                raise ValueError
+        else:
+            # The decoder receives only the file bytes and MIME, never the site environment.
+            subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("attachment_validation.py")), mime],
+                           input=raw, timeout=10, check=True, env={}, cwd="/",
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         raise frappe.ValidationError("Содержимое не соответствует формату файла") from None
     return filename, raw, mime

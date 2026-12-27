@@ -14,7 +14,7 @@ COPY --chown=frappe:0 messenger.lock /opt/saures/
 COPY --chown=frappe:0 vendor/*.whl /opt/saures/vendor/
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
     --find-links=/opt/saures/vendor -r /opt/saures/messenger.lock \
-    && env/bin/python -c "import telegram, maxapi"
+    && env/bin/python -c "import telegram, maxapi, av, pypdf"
 COPY --chown=frappe:0 saures_crm/ apps/saures_crm/
 # Expose the app's plain
 # public files through the same bench assets directory used by native apps.

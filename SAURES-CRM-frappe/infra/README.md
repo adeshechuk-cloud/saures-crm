@@ -5,10 +5,10 @@
 Для новой изолированной сборки в `SAURES-CRM-frappe/infra` подготовьте локальный кеш SDK. Используйте Python с pip, на Windows замените `python3` на `py -3`. Для повторной сборки достаточно готового кеша.
 
 ```sh
-python3 -m pip download --only-binary=:all: --no-deps --require-hashes --dest .runtime/sdk -r messenger.lock
+python3 -m pip download --platform manylinux_2_28_x86_64 --python-version 3.14 --implementation cp --abi cp314 --only-binary=:all: --no-deps --require-hashes --dest .runtime/sdk -r messenger.lock
 ```
 
-В `messenger.lock` зафиксированы шесть wheel-файлов. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ. Лицензионные тексты сохраняются в пакетах dist-info. Список версий, ограничения и результаты испытаний приведены в [отчёте этапа 8](../../work/frappe-adaptation-evidence/stage8-max-telegram-2026-12-27.md).
+В `messenger.lock` зафиксированы семь wheel-файлов. PyAV 19.1.0 использует Linux x86_64 и ABI CPython 3.12+, остальные пакеты универсальны. Для проверки PDF используется pypdf из базового образа. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ. Лицензионные тексты сохраняются в пакетах dist-info. Список версий, ограничения и результаты испытаний приведены в [отчёте этапа 8](../../work/frappe-adaptation-evidence/stage8-max-telegram-2026-12-27.md).
 
 Из папки `SAURES-CRM-frappe/infra` в обычной Windows-консоли:
 

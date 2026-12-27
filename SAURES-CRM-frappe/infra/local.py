@@ -122,7 +122,8 @@ def input_files():
     for line in (INFRA/'messenger.lock').read_text().splitlines():
         package,checksum=line.split()
         name,version=package.split('==')
-        wheel=name.replace('-','_')+'-'+version+'-py3-none-any.whl'
+        platform_tag = 'cp312-abi3-manylinux_2_28_x86_64' if name == 'av' else 'py3-none-any'
+        wheel=name.replace('-','_')+'-'+version+'-'+platform_tag+'.whl'
         path=checked(INFRA/'.runtime'/'sdk'/wheel)
         if not path.is_file() or checksum!='--hash=sha256:'+digest(path):
             refuse('Missing or invalid messenger wheel: '+wheel)
