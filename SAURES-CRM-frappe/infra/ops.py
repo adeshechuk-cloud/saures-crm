@@ -10,11 +10,11 @@ SECRET=Path('/run/saures-secret'); SITE_DIR=SITES/SITE
 LIMIT=128*1024*1024
 NAMES=('site_config.json','database.sql.gz','public.tgz','private.tgz')
 SAFETY={'mute_emails':1,'disable_telemetry':1,'pause_scheduler':1,'disable_scheduler':1,
+        'saures_messenger_network':0,'saures_messenger_scheduler':0,
         'server_script_enabled':0,'developer_mode':0,'saures_catalog_test_mode':1}
 
 if SITE == 'saures-qualification.localhost':
-    SAFETY.update(saures_catalog_test_mode=0, saures_qualification=1, saures_messenger_network=0,
-                  saures_telephony_network=0, saures_messenger_scheduler=0)
+    SAFETY.update(saures_catalog_test_mode=0, saures_qualification=1, saures_telephony_network=0)
 
 def fail(message):raise RuntimeError(message)
 def owner():
@@ -49,6 +49,8 @@ def verify_site():
     return conf
 def common_config():
     conf={**SAFETY,'db_host':'db','db_port':3306,'redis_cache':'redis://redis-cache:6379','redis_queue':'redis://redis-queue:6379','redis_socketio':'redis://redis-queue:6379','socketio_port':9000,'webserver_host':'backend','webserver_port':8000}
+    if SITE == 'saures-test.localhost':
+        conf['workers'] = {'saures_messenger': {'timeout': 300}}
     write_json(SITES/'common_site_config.json',conf)
     (SITES/'apps.txt').write_text('\n'.join(sorted(p.name for p in (BENCH/'apps').iterdir() if p.is_dir()))+'\n')
     assets=SITES/'assets'
@@ -170,6 +172,20 @@ def restore():
         if saved.get('encryption_key'):conf['encryption_key']=saved['encryption_key']
         conf.update(SAFETY,saures_local_owner=owner(),db_host='db',db_port=3306)
         write_json(SITE_DIR/'site_config.json',conf)
+        frappe=connect()
+        try:
+            from frappe.utils.scheduler import toggle_scheduler
+            from saures_crm import messenger
+            toggle_scheduler(False)
+            # A restored reservation can no longer have an active sender in this project.
+            for name in frappe.get_all(messenger.MESSAGE, filters={"direction":"out","status":messenger.PENDING},
+                                       pluck="name"):
+                doc=frappe.get_doc(messenger.MESSAGE,name,for_update=True)
+                doc.status=messenger.UNKNOWN
+                messenger._store(doc)
+            frappe.db.commit()
+        finally:
+            frappe.destroy()
         verify()
 if __name__=='__main__':
     try:

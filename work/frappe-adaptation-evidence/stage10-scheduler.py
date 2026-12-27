@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.utils import scheduler
-from frappe.utils.background_jobs import start_worker
+from frappe.utils.background_jobs import get_job, start_worker
 from saures_crm import bots, messenger
 
 SITE = "saures-test.localhost"
@@ -70,6 +70,7 @@ def main():
     assert frappe.conf.disable_scheduler and frappe.conf.pause_scheduler
     assert not frappe.db.count(messenger.ACCOUNT) and not frappe.db.count("Email Queue")
     assert not frappe.db.get_single_value("System Settings", "enable_scheduler")
+    assert messenger.SYNC_QUEUE in frappe.conf.workers
     jobs = frappe.get_all(JOB, fields=["name", "stopped", "cron_format", "create_log", "method"])
     job = next(row for row in jobs if row.method == "saures_crm.messenger.tick")
     assert job.cron_format == "*/5 * * * *"
@@ -99,16 +100,22 @@ def main():
         frappe.destroy()
         start = time.monotonic()
         pids.append(launch(scheduler.start_scheduler))
-        worker = lambda: start_worker(queue="default", quiet=True)
+        pids.append(launch(lambda: start_worker(queue="default", quiet=True)))
+        worker = lambda: start_worker(queue=messenger.SYNC_QUEUE, quiet=True)
         pids.append(launch(worker))
         completed = 0
+        last_end = None
         while time.monotonic() - start < 300 and completed < 3:
             time.sleep(5)
             connect()
             states = frappe.get_all(LOG, filters={"scheduled_job_type": job.name}, pluck="status")
             assert "Failed" not in states
-            if states.count("Complete") > completed:
-                completed = states.count("Complete")
+            sync = get_job("saures-messenger-sync")
+            if sync and sync.is_failed:
+                raise AssertionError("Messenger queue failed")
+            if sync and sync.is_finished and sync.ended_at != last_end:
+                last_end = sync.ended_at
+                completed += 1
                 for name, cursor in zip(accounts, ("11", "25")):
                     row = messenger._account(name)
                     assert row.synced and not row.error and str(row.cursor) == cursor

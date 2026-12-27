@@ -26,6 +26,9 @@ FIELDS = ("name", "body", "direction", "status", "stamp", "external_id", "reply"
           "task", "edited", "attachment", "filename", "size", "mime", "sha", "available")
 UNKNOWN = "Результат неизвестен"
 PENDING = "Отправляется"
+REVIEWED = {"found": "Сверено вручную: найдено в переписке",
+            "absent": "Сверено вручную: не найдено в переписке"}
+SYNC_QUEUE = "saures_messenger"
 
 
 def guard(doc, method=None):
@@ -283,11 +286,33 @@ def _poll(name):
         _store(account)
 
 
-def tick():
-    """One isolated pass. The transport still enforces the synthetic site's network ban."""
+def _scheduler_enabled():
     _admin()
-    if (frappe.conf.get("saures_messenger_scheduler") != 1 or frappe.conf.get("disable_scheduler")
-            or frappe.conf.get("pause_scheduler")):
+    return (frappe.conf.get("saures_messenger_scheduler") == 1
+            and not frappe.conf.get("maintenance_mode")
+            and not frappe.conf.get("disable_scheduler") and not frappe.conf.get("pause_scheduler")
+            and frappe.db.get_single_value("System Settings", "enable_scheduler"))
+
+
+def _site_id():
+    owner = frappe.conf.get("saures_local_owner")
+    return sha256(owner.encode()).hexdigest() if owner else None
+
+
+def tick():
+    """The scheduled job only requests a poll. Redis never holds outgoing messages or tokens."""
+    if not _scheduler_enabled():
+        return
+    site_id = _site_id()
+    if site_id:
+        frappe.enqueue("saures_crm.messenger.process_sync", queue=SYNC_QUEUE,
+                       job_id="saures-messenger-sync", deduplicate=True,
+                       site_id=site_id)
+
+
+def process_sync(site_id):
+    # A queued job may outlive permission to run or belong to a different site copy.
+    if not _scheduler_enabled() or not site_id or site_id != _site_id():
         return
     stale = frappe.get_all(MESSAGE, filters={"direction": "out", "status": PENDING,
                            "stamp": ["<", now_datetime() - timedelta(minutes=5)]},
@@ -425,6 +450,22 @@ def history(doctype, name):
 
 def _result(doc):
     return {"name": doc.name, "status": doc.status}
+
+
+@post
+def reconcile(name, decision):
+    """Record the operator's observation without inferring provider acceptance or resending."""
+    _, _, doc = _message(name)
+    if not _visible(doc) or frappe.session.user not in ("Administrator", doc.actor):
+        raise frappe.PermissionError
+    if not isinstance(decision, str) or decision not in REVIEWED:
+        raise frappe.ValidationError("Укажите результат сверки")
+    if doc.direction != "out" or not doc.operation or doc.status not in (UNKNOWN, REVIEWED[decision]):
+        raise api.SauresConflict("Отправка не ожидает сверки")
+    if doc.status == UNKNOWN:
+        doc.status = REVIEWED[decision]
+        _store(doc)
+    return _result(doc)
 
 
 def _attachment(name, preview_page=None):

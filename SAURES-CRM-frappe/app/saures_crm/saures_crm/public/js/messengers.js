@@ -337,7 +337,8 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         let result;
         try{
           result=await call('send',args);
-          if(!['Ошибка отправки','Отменено','Принято провайдером','Результат неизвестен','Отправляется']
+          if(!['Ошибка отправки','Отменено','Принято провайдером','Результат неизвестен','Отправляется',
+            'Сверено вручную: найдено в переписке','Сверено вручную: не найдено в переписке']
             .includes(result?.status))throw new Error();
         }catch{
           warning.hidden=false;
@@ -416,6 +417,23 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     function render(row){
       const item=message(row);
       const actions=el('div',undefined,'sc-actions');
+      if(row.direction==='out'&&row.status==='Результат неизвестен'){
+        const review=button('Сверить отправку',()=>{
+          const prompt=el('p','Проверьте переписку в мессенджере. Сверка только запишет ваш результат и снимет блокировку новой отправки.');
+          const decide=(label,decision)=>{
+            const control=button(label,()=>run(control,async()=>{
+              const result=await call('reconcile',{name:row.name,decision});
+              editor.replaceChildren();
+              await refresh();
+              return result.status;
+            }));
+            return control;
+          };
+          editor.replaceChildren(prompt,decide('Сообщение найдено','found'),
+            decide('Сообщение не найдено','absent'),button('Отменить',()=>editor.replaceChildren()));
+        });
+        actions.append(review);
+      }
       if(accountOf(dialog)?.enabled&&accountOf(dialog)?.verified&&row.external_id)actions.append(button('Ответить',()=>{
         if(body.readOnly)return;
         replyTo=row.name;

@@ -58,7 +58,10 @@ class ScheduledBotTests(TestCase):
         self.account = frappe._dict(channel="Telegram", name="a", enabled=1, verified=1, token="masked",
                                     cursor="10", retry_at=None, sync_failures=0)
         self.framework = self.enterContext(patch.object(messenger, "frappe"))
-        self.framework.conf = {"saures_messenger_scheduler": 1}
+        self.framework.PermissionError = frappe.PermissionError
+        self.framework.ValidationError = frappe.ValidationError
+        self.framework.conf = {"saures_messenger_scheduler": 1, "saures_local_owner": "synthetic"}
+        self.framework.db.get_single_value.return_value = 1
         self.enterContext(patch.object(messenger, "now_datetime", return_value=self.now))
         self.enterContext(patch.object(messenger, "_store"))
         self.enterContext(patch.object(messenger, "_ready", return_value="synthetic"))
@@ -77,6 +80,36 @@ class ScheduledBotTests(TestCase):
                 self.framework.conf[key] = 1 - value
         self.framework.get_all.assert_not_called()
         self.batch.assert_not_called()
+        self.framework.enqueue.assert_not_called()
+
+    def test_queue_and_execution_gates(self):
+        with patch.object(messenger, "_admin"):
+            messenger.tick()
+            kwargs = self.framework.enqueue.call_args.kwargs
+            self.assertEqual(kwargs["queue"], messenger.SYNC_QUEUE)
+            self.assertTrue(kwargs["deduplicate"])
+            self.assertNotIn("synthetic", repr(kwargs))
+            messenger.process_sync("old-site")
+            self.framework.db.get_single_value.return_value = 0
+            messenger.process_sync(kwargs["site_id"])
+            self.framework.get_all.assert_not_called()
+
+    def test_reconcile_requires_authorized_unknown_and_is_idempotent(self):
+        doc = frappe._dict(name="op", status=messenger.UNKNOWN, operation="op", direction="out", actor="staff")
+        with patch.object(messenger, "_message", return_value=(self.account, None, doc)), \
+                patch.object(messenger, "_visible", return_value=True), patch.object(bots, "transmit") as transmit:
+            self.framework.session.user = "other"
+            with self.assertRaises(frappe.PermissionError):
+                messenger.reconcile("op", "found")
+            self.framework.session.user = "staff"
+            with self.assertRaises(frappe.ValidationError):
+                messenger.reconcile("op", "retry")
+            self.assertEqual(messenger.reconcile("op", "found"), messenger.reconcile("op", "found"))
+            self.assertEqual(doc.status, messenger.REVIEWED["found"])
+            with self.assertRaises(messenger.api.SauresConflict):
+                messenger.reconcile("op", "absent")
+            messenger._store.assert_called_once_with(doc)
+            transmit.assert_not_called()
 
     def test_retry_limit_and_provider_delay(self):
         self.batch.side_effect = bots.Failure("Ограничение", retry=3600)
@@ -98,7 +131,7 @@ class ScheduledBotTests(TestCase):
         with patch.object(messenger, "_admin"), patch.object(messenger, "_account",
                 side_effect=[self.account, self.account, other]), \
                 patch.object(bots, "event"), patch.object(messenger, "_apply", side_effect=RuntimeError("secret")):
-            messenger.tick()
+            messenger.process_sync(messenger._site_id())
         self.framework.db.rollback.assert_called_once()
         self.assertEqual(self.account.cursor, "10")
         self.assertNotIn("secret", self.account.error)
@@ -109,7 +142,7 @@ class ScheduledBotTests(TestCase):
         with patch.object(messenger, "_admin"), \
                 patch.object(messenger, "_message", side_effect=frappe.PermissionError), \
                 patch.object(messenger, "_account", side_effect=[frappe.PermissionError, self.account]):
-            messenger.tick()
+            messenger.process_sync(messenger._site_id())
         self.assertEqual([call.args for call in self.framework.db.set_value.call_args_list], [
             (messenger.MESSAGE, "pending", "modified", self.now),
             (messenger.ACCOUNT, "disabled", "modified", self.now)])
