@@ -207,7 +207,7 @@ def send_reminders():
             continue
         marker = pending_marker(current, due)
         if not marker or not frappe.has_permission(
-                TASK, "read", doc=current, user=row.assigned_to, print_logs=False):
+                TASK, "read", doc=current, user=row.assigned_to):
             continue
         user = frappe.db.get_value("User", row.assigned_to, ["enabled", "user_type"], as_dict=True)
         if not user or not user.enabled or user.user_type != "System User":
@@ -218,7 +218,7 @@ def send_reminders():
         message = f"{label} · {current.title} · {deadline}"
         reference = (current.reference_doctype, current.reference_docname)
         if reference[0] not in SALES or not frappe.has_permission(
-                reference[0], "read", doc=reference[1], user=row.assigned_to, print_logs=False):
+                reference[0], "read", doc=reference[1], user=row.assigned_to):
             reference = (TASK, current.name)
         notify_user(dict(assigned_to=row.assigned_to, notification_type="Reminder",
                          message=frappe.utils.escape_html(message),

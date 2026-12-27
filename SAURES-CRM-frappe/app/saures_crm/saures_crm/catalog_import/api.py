@@ -129,6 +129,7 @@ def apply_import(source: str, content_base64: str, preview_sha256: str, price_co
                     doc = frappe.get_doc("CRM Product", change.before["name"], for_update=True)
                     doc.update(fields)
                     doc.save()
+                doc.reload()
                 snapshots.append({"before": change.before, "after": snapshot(doc)})
         finally:
             frappe.flags.saures_catalog_import = old_context
@@ -186,6 +187,7 @@ def rollback_import(operation_id: str):
             else:
                 doc.disabled = 1
             doc.save()
+            doc.reload()
             rows.append({"before": previous, "after": snapshot(doc)})
     confirmation = record_batch(receipt.intent_hash, {"rollback": operation_id, "rows": rows})
     return {"rolled_back": True, "operation_id": confirmation}

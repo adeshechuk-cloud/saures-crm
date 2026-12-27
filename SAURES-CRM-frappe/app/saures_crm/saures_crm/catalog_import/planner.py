@@ -47,7 +47,7 @@ def decimal_string(value: object) -> str | None:
     try:
         amount = Decimal(str(value))
         require(amount.is_finite(), "Invalid persisted rate")
-        return str(amount)
+        return format(amount.normalize(), "f")
     except (ValueError, InvalidOperation) as exc:
         raise CatalogValidationError("Invalid persisted rate") from exc
 

@@ -1,4 +1,5 @@
 """Synthetic, manager-only batch. Frappe Data Import commits individual rows."""
+from decimal import Decimal
 from hashlib import sha256
 import json
 import re
@@ -10,7 +11,6 @@ from .counterparty import api
 from .counterparty.validation import counterparty_data, clean, multiline
 from .catalog_import.tables import unique_keys
 from .catalog_import.line_policy import TYPE
-from decimal import Decimal
 from .pipelines import PIPE, KEY, ARCHIVE, OPEN, admin
 from .tasks import KEY as TASK_KEY, insert as insert_task
 
@@ -61,7 +61,7 @@ def identities(data, seen, ref):
 
 def validate(client, seen, lock):
     require(isinstance(client, dict) and set(client) <= {"id", "dealer", "data", "contact", "deals"}
-            and client.get("dealer") is False and not DEALER.search(json.dumps(client, ensure_ascii=False)),
+            and client.get("dealer") is False and not DEALER.search(json.dumps({k: v for k, v in client.items() if k != "dealer"}, ensure_ascii=False)),
             "Dealer or unclassified project")
     ref = identifier(client.get("id"))
     cp = api.parse(counterparty_data, client.get("data"))
@@ -86,7 +86,8 @@ def validate(client, seen, lock):
                 "description", "tasks", "products"}, "Invalid deal")
         project = identifier(deal.get("id"))
         source = identifier(deal.get("source"))
-        require(("source", source) not in seen, "Duplicate project source")
+        require(("source", source) not in seen and seen.get(("existing_source", source), ref) == ref,
+                "Duplicate project source")
         seen["source", source] = ref
         require((ref, project) not in seen and field(deal, "project").startswith("DEMO-"), "Duplicate project")
         seen[ref, project] = ref
@@ -141,7 +142,7 @@ def plan(content, lock=False):
     seen, rows = {}, []
     currency = frappe.db.get_single_value("FCRM Settings", "currency")
     for dt, fieldname in (("Contact Email", "email_id"), ("Contact Phone", "phone")):
-        for entry in frappe.get_list(dt, fields=[fieldname], limit_page_length=0):
+        for entry in frappe.get_list(dt, fields=[fieldname], parent_doctype="Contact", limit_page_length=0):
             value = entry.get(fieldname)
             if value:
                 if fieldname == "phone":
@@ -150,6 +151,11 @@ def plan(content, lock=False):
                         value = "7" + value[1:]
                 seen["existing", "phone" if fieldname == "phone" else "email", value.casefold()] = True
 
+    for existing in frappe.get_list(api.CREATION_RECEIPT, filters={"target_doctype": api.CP, BATCH: ["is", "set"]},
+                                    fields=[BATCH], limit_page_length=0):
+        batch = json.loads(existing[BATCH])
+        for _, source in batch["projects"]:
+            seen["existing_source", source] = batch["source"]
     for client in clients:
         state = list(validate(client, seen, lock))
         ref = client["id"]
