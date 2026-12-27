@@ -9,7 +9,7 @@ if not find_spec("frappe"):
     raise SkipTest("Run Dashboard tests in the Frappe CRM image")
 
 import frappe
-from saures_crm import dashboard
+from saures_crm import dashboard, pipelines
 
 
 def deal(name, status, **fields):
@@ -58,6 +58,19 @@ class DashboardTests(TestCase):
         self.assertEqual(result["lead_trend"]["data"][1]["Количество"], 2)
         self.assertEqual(len(dashboard._layout(result)), 14)
 
+    def test_terminal_dates_precede_stage_history(self):
+        for status, card in (("Sold", "won_deals"), ("Rejected", "lost_deals")):
+            with self.subTest(status=status):
+                history = [{"from": status, "from_date": datetime(2026, 12, 26, 23, 59)}]
+                row = deal("X", status, closed_date=date(2026, 11, 30), status_change_log=history)
+                self.assertEqual(self.metrics(deals=[row])[card]["value"], 0)
+                row.closed_date = self.start
+                row.status_change_log = []
+                self.assertEqual(self.metrics(deals=[row])[card]["value"], 1)
+                row.closed_date = None
+                row.status_change_log = history
+                self.assertEqual(self.metrics(deals=[row])[card]["value"], 1)
+
     def test_empty_and_unconfirmed(self):
         result = self.metrics()
         self.assertEqual(result["conversion"]["value"], "—")
@@ -92,22 +105,53 @@ class DashboardTests(TestCase):
             self.assertEqual(query.call_args_list[2].kwargs["filters"]["status"], ["in", dashboard.TASK_STATES])
             self.assertEqual(result["active_names"], [])
             self.assertEqual(result["overdue_names"], [])
-            self.assertEqual(result["active_statuses"], ["Draft"])
-            self.assertEqual(result["active_filters"][dashboard.KEY], "main")
+            self.assertEqual(result["active_statuses"], ["Draft", "Next"])
+            self.assertNotIn(dashboard.KEY, result["active_filters"])
             self.assertEqual(result["pipelines"][2], {"name": "custom", "title": "Продажи", "kind": "CRM Deal"})
             query.reset_mock()
             result = dashboard._snapshot(None, None, "rep", True, "custom")
             self.assertEqual(result["active_statuses"], ["Next"])
+            self.assertEqual(result["active_filters"][dashboard.KEY], "custom")
             self.assertEqual(result["selected_pipeline"], "custom")
             self.assertNotIn(dashboard.KEY, query.call_args_list[0].kwargs["filters"])
             self.assertEqual(query.call_args_list[1].kwargs["filters"][dashboard.KEY], "custom")
             query.reset_mock()
-            dashboard._snapshot(None, None, "rep", True, "lead")
+            result = dashboard._snapshot(None, None, "rep", True, "lead")
+            self.assertEqual(result["active_statuses"], ["Draft", "Next"])
+            self.assertNotIn(dashboard.KEY, result["active_filters"])
             self.assertEqual(query.call_args_list[0].kwargs["filters"][dashboard.KEY], "lead")
             self.assertNotIn(dashboard.KEY, query.call_args_list[1].kwargs["filters"])
             with patch.object(frappe, "throw", side_effect=frappe.ValidationError):
                 with self.assertRaises(frappe.ValidationError):
                     dashboard._snapshot(None, None, "rep", True, "invalid")
+
+    def test_native_list_only_all_active_deals(self):
+        active = {"status": ["in", ["Next", "Draft"]]}
+        with patch.object(pipelines, "site_gate"), patch.object(pipelines, "require_permission"), \
+                patch.object(pipelines, "default_pipeline", return_value="main"), \
+                patch.object(pipelines, "stages", return_value=[]), \
+                patch.object(frappe, "get_list", return_value=["Draft", "Next"]), \
+                patch.object(frappe.local, "db", create=True) as db, patch("crm.api.doc.get_data") as get_data:
+            db.exists.return_value = True
+
+            def request(defaults, doctype="CRM Deal", view_type="list", filters=None, view_name=""):
+                pipelines.native_view(doctype, filters or {}, "creation desc", default_filters=defaults,
+                                      view={"view_type": view_type, "custom_view_name": view_name},
+                                      column_field="status")
+                return get_data.call_args.args[-1]
+
+            self.assertEqual(request(active.copy()), active)
+            for options in ({"doctype": "CRM Lead"}, {"view_type": "kanban"},
+                            {"view_type": "group_by"}, {"view_name": "saved"}):
+                self.assertEqual(request(active.copy(), **options)[dashboard.KEY], "main")
+            for names in ([], ["Draft"], ["Next", "Draft", "Won"], ["Next", "Draft", "Draft"]):
+                self.assertEqual(request({"status": ["in", names]})[dashboard.KEY], "main")
+            self.assertEqual(request({})[dashboard.KEY], "main")
+            self.assertEqual(request(active.copy(), filters={dashboard.KEY: "custom"})[dashboard.KEY], "custom")
+            with patch.object(frappe, "throw", side_effect=frappe.ValidationError):
+                for doctype in ("CRM Lead", "CRM Deal"):
+                    with self.assertRaises(frappe.ValidationError):
+                        request({**active, dashboard.KEY: ["in", ["main", "custom"]]}, doctype=doctype)
 
 
 if __name__ == "__main__":

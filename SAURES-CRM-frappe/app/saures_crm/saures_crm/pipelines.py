@@ -421,6 +421,21 @@ def board(doctype: str, pipeline: str, status: str = "", q: str = "", owner: str
     return {"rows": records, "totals": totals(doctype, filters, search), "fields": list(extra.values())}
 
 
+def _all_active_deals(doctype, view, filters, defaults):
+    """Only the dashboard's exact open-stage list may span deal pipelines."""
+    if (doctype != "CRM Deal" or not isinstance(view, dict) or view.get("view_type") != "list"
+            or view.get("custom_view_name") or KEY in filters or KEY in defaults):
+        return False
+    status = defaults.get("status")
+    if (not isinstance(status, list) or len(status) != 2 or status[0] != "in"
+            or not isinstance(status[1], list) or not status[1]
+            or not all(isinstance(name, str) for name in status[1])
+            or ("status" in filters and filters["status"] != status)):
+        return False
+    current = frappe.get_list("CRM Deal Status", filters={"type": ["in", OPEN]}, pluck="name", limit=0)
+    return sorted(current) == sorted(status[1])
+
+
 @frappe.whitelist()
 def native_view(doctype: str, filters: dict, order_by: str, page_length: int = 20, page_length_count: int = 20,
                 column_field: str | None = None, title_field: str | None = None, columns=None, rows=None,
@@ -432,6 +447,9 @@ def native_view(doctype: str, filters: dict, order_by: str, page_length: int = 2
         site_gate()
         require_permission(doctype, "read")
         defaults = frappe.parse_json(default_filters or {})
+        if _all_active_deals(doctype, view, filters, defaults):
+            return get_data(doctype, filters, order_by, page_length, page_length_count, column_field,
+                            title_field, columns, rows, kanban_columns, kanban_fields, view, defaults)
         effective = {**filters, **defaults}
         pipeline = effective.get(KEY)
         if not pipeline and isinstance(effective.get("status"), str):

@@ -78,9 +78,7 @@ def _pipeline_scope(pipeline):
         for stage in pipe.stages:
             stages[pipe.kind][stage.name] = stage.type
             labels[stage.name] = stage.get(LABEL) or stage.name
-    default_deal = next((pipe for pipe in pipes if pipe.kind == "CRM Deal" and pipe.is_default), None)
-    deal_pipe = selected if selected and selected.kind == "CRM Deal" else default_deal
-    return pipes, filters, stages, labels, deal_pipe
+    return pipes, filters, stages, labels
 
 
 def _products(deals):
@@ -114,11 +112,10 @@ def _amount_card(deals, products):
     return text, note
 
 
-def _closing_day(deal, stage):
-    if stage == "Won" and deal.closed_date:
+def _closing_day(deal):
+    if deal.closed_date:
         return deal.closed_date
-    # CRM does not set closed_date on Lost. Use the current stage entry,
-    # never the mutable document modification time.
+    # Legacy deals may lack closed_date. Fall back to the current stage entry.
     history = deal.get("status_change_log")
     if history:
         last = history[-1]
@@ -148,7 +145,7 @@ def _metrics(leads, deals, tasks, lead_types, deal_types, products, start, end, 
         stage = deal_types.get(deal.status)
         if stage not in closed:
             continue
-        day = _closing_day(deal, stage)
+        day = _closing_day(deal)
         if day and start <= day <= end:
             closed[stage].append(deal)
             if stage == "Won":
@@ -222,7 +219,7 @@ def _snapshot(from_date, to_date, user, details, pipeline=None):
     today = now_datetime().date()
     start, end = _period(from_date, to_date, today)
     user, allowed = _dashboard_scope(user or None)
-    pipes, filters, stages, labels, deal_pipe = _pipeline_scope(pipeline)
+    pipes, filters, stages, labels = _pipeline_scope(pipeline)
     lead_filter = {**_scope("lead_owner", user, allowed), **filters["CRM Lead"]}
     leads = _rows("CRM Lead", ["name", "creation", "status", "converted"], lead_filter)
     deal_filter = {**_scope("deal_owner", user, allowed), **filters["CRM Deal"]}
@@ -235,11 +232,10 @@ def _snapshot(from_date, to_date, user, details, pipeline=None):
                                      _products(deals), start, end, today, labels)
     if not details:
         return data
-    # The native list requires one pipeline even for an all-pipeline dashboard.
-    active_statuses = [stage.name for stage in deal_pipe.stages if stage.type in OPEN] if deal_pipe else []
+    active_statuses = [stage.name for pipe in pipes if pipe.kind == "CRM Deal"
+                       and (not deal_filter.get(KEY) or pipe.name == deal_filter[KEY])
+                       for stage in pipe.stages if stage.type in OPEN]
     active_filters = {**deal_filter, "status": ["in", active_statuses]}
-    if deal_pipe:
-        active_filters[KEY] = deal_pipe.name
     upcoming = sorted((row for row in tasks if row.due_date and row.due_date.date() >= today),
                       key=lambda row: row.due_date)[:5]
     return {
