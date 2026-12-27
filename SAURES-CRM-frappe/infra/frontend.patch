@@ -1115,3 +1115,1797 @@
    return recordRoute({
      doctype: task.reference_doctype,
      name: task.reference_docname,
+diff --git a/src/components/Activities/Activities.vue b/src/components/Activities/Activities.vue
+index eeecd9a..36d4171 100644
+--- a/src/components/Activities/Activities.vue
++++ b/src/components/Activities/Activities.vue
+@@ -4,11 +4,13 @@
+     v-model:showFilesUploader="showFilesUploader"
+     v-model:emailBox="emailBox"
+     :title="title"
++    :doctype="doctype"
+     :doc="doc"
+     :modalRef="modalRef"
+   />
+   <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
+-    <QuotationsList v-if="title == 'Quotations'" :deal="docname" />
++    <Mail v-if="title == 'Emails'" :doctype="doctype" :name="docname" />
++    <QuotationsList v-else-if="title == 'Quotations'" :deal="docname" />
+     <div
+       v-else-if="all_activities?.loading"
+       class="flex flex-1 flex-col items-center justify-center gap-3 text-2xl-medium text-ink-gray-4"
+@@ -218,13 +220,12 @@
+             :id="activity.name"
+             class="pb-5 mt-px"
+           >
+-            <EmailArea
+-              :activity="activity"
+-              :emailBox="emailBox"
+-              :doctype="doctype"
+-              :docname="docname"
+-              @reload="all_activities.reload()"
+-            />
++            <router-link
++              :to="{ name: 'Mail', query: { doctype, name: docname, id: activity.name } }"
++              class="text-ink-blue-5"
++            >
++              Почта · {{ activity.data?.subject || activity.name }}
++            </router-link>
+           </div>
+           <div
+             v-else-if="activity.activity_type == 'comment'"
+@@ -577,7 +578,7 @@
+   </FadedScrollableDiv>
+   <div>
+     <CommunicationArea
+-      v-if="['Emails', 'Comments', 'Activity'].includes(title)"
++      v-if="['Comments', 'Activity'].includes(title)"
+       ref="emailBox"
+       v-model="doc"
+       v-model:reload="reload_email"
+@@ -704,7 +705,7 @@
+ </template>
+ <script setup>
+ import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
+-import EmailArea from '@/components/Activities/EmailArea.vue'
++import Mail from '@/pages/Mail.vue'
+ import CommentArea from '@/components/Activities/CommentArea.vue'
+ import CallArea from '@/components/Activities/CallArea.vue'
+ import NoteArea from '@/components/Activities/NoteArea.vue'
+diff --git a/src/components/Activities/ActivityHeader.vue b/src/components/Activities/ActivityHeader.vue
+index 09e8118..5721bc2 100644
+--- a/src/components/Activities/ActivityHeader.vue
++++ b/src/components/Activities/ActivityHeader.vue
+@@ -9,9 +9,9 @@
+     <Button
+       v-if="title == 'Emails'"
+       variant="solid"
+-      :label="__('New Email')"
++      label="Написать письмо"
+       iconLeft="lucide-plus"
+-      @click="emailBox.openEmailBox()"
++      @click="router.push({ name: 'Mail', query: { doctype, name: doc.name, compose: '1' } })"
+     />
+     <Button
+       v-else-if="title == 'Comments'"
+@@ -65,6 +65,7 @@
+   </div>
+ </template>
+ <script setup>
++import { useRouter } from 'vue-router'
+ import MultiActionButton from '@/components/MultiActionButton.vue'
+ import Email2Icon from '@/components/Icons/Email2Icon.vue'
+ import CommentIcon from '@/components/Icons/CommentIcon.vue'
+@@ -79,7 +80,9 @@ import { callEnabled } from '@/composables/telephony'
+ import { Dropdown } from 'frappe-ui'
+ import { computed, h } from 'vue'
+
++const router = useRouter()
+ const props = defineProps({
++  doctype: String,
+   title: { type: String, default: '' },
+   doc: { type: Object, default: () => ({}) },
+   modalRef: { type: Object, default: () => ({}) },
+diff --git a/src/components/CommandPalette/recordCommands.js b/src/components/CommandPalette/recordCommands.js
+index 2382927..849ac1f 100644
+--- a/src/components/CommandPalette/recordCommands.js
++++ b/src/components/CommandPalette/recordCommands.js
+@@ -1,5 +1,4 @@
+ import { call, toast } from 'frappe-ui'
+-import { nextTick } from 'vue'
+ import { copyToClipboard } from '@/utils'
+ import { usersStore } from '@/stores/users'
+ import { showActivitiesTab } from '@/utils/activitiesTab'
+@@ -126,10 +125,8 @@ function templateCommand(context) {
+   ]
+ }
+
+-async function openEmailTemplates(context) {
+-  await context.openEmailBox()
+-  await nextTick()
+-  context.activities()?.emailBox?.editor?.openTemplateSelector?.()
++function openEmailTemplates(context) {
++  context.openEmailBox()
+ }
+
+ function createCommands(context) {
+diff --git a/src/components/CommunicationArea.vue b/src/components/CommunicationArea.vue
+index 4c2801a..13c35dd 100644
+--- a/src/components/CommunicationArea.vue
++++ b/src/components/CommunicationArea.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <div class="relative flex justify-between gap-3 border-t px-4 py-2.5">
+     <div
+-      v-if="showEmailBox || showCommentBox"
++      v-if="showCommentBox"
+       class="group absolute inset-x-0 -top-1 z-10 flex h-2 cursor-row-resize touch-none items-center"
+       @pointerdown="startResize"
+       @pointermove="resize"
+@@ -16,12 +16,9 @@
+     <div class="flex gap-1.5">
+       <Button
+         variant="ghost"
+-        :class="[
+-          showEmailBox ? '!bg-surface-gray-4 hover:!bg-surface-gray-3' : '',
+-        ]"
+-        :label="__('Reply')"
++        label="Написать письмо"
+         :iconLeft="Email2Icon"
+-        @click="toggleEmailBox()"
++        @click="openEmailBox()"
+       />
+       <Button
+         variant="ghost"
+@@ -34,46 +31,6 @@
+       />
+     </div>
+   </div>
+-  <div
+-    v-show="showEmailBox"
+-    ref="emailPanel"
+-    @keydown.ctrl.enter.capture.stop="submitEmail"
+-    @keydown.meta.enter.capture.stop="submitEmail"
+-  >
+-    <EmailEditor
+-      ref="newEmailEditor"
+-      v-model:content="newEmail"
+-      v-model="doc"
+-      v-model:attachments="attachments"
+-      :submitButtonProps="{
+-        variant: 'solid',
+-        onClick: submitEmail,
+-        disabled: emailEmpty,
+-      }"
+-      :scheduleSend="scheduleEmail"
+-      :discardButtonProps="{
+-        onClick: async () => {
+-          await deleteAttachedFiles()
+-          showEmailBox = false
+-          newEmailEditor.subject = subject
+-          newEmailEditor.toEmails = doc.email ? [doc.email] : []
+-          newEmailEditor.ccEmails = []
+-          newEmailEditor.bccEmails = []
+-          newEmailEditor.cc = false
+-          newEmailEditor.bcc = false
+-          newEmailEditor.inReplyTo = ''
+-          newEmail = ''
+-        },
+-      }"
+-      :editable="showEmailBox"
+-      :height="clampedEditorHeight"
+-      :doctype="doctype"
+-      :subject="subject"
+-      :placeholder="
+-        __('Hi John, \n\nCan you please provide more details on this...')
+-      "
+-    />
+-  </div>
+   <div
+     v-show="showCommentBox"
+     ref="commentPanel"
+@@ -106,20 +63,15 @@
+ </template>
+
+ <script setup>
+-import EmailEditor from '@/components/EmailEditor.vue'
++import { useRouter } from 'vue-router'
+ import CommentBox from '@/components/CommentBox.vue'
+ import CommentIcon from '@/components/Icons/CommentIcon.vue'
+ import Email2Icon from '@/components/Icons/Email2Icon.vue'
+-import { isContentEmpty, htmlToText } from '@/utils'
+-import { createDialog } from '@/utils/dialogs'
+-import {
+-  getEmailSubject,
+-  loadUserEmailSubjects,
+-} from '@/composables/emailSubject'
++import { isContentEmpty } from '@/utils'
+ import { usersStore } from '@/stores/users'
+ import { useStorage, useWindowSize } from '@vueuse/core'
+ import { useTelemetry } from '@framework/ui/telemetry'
+-import { call, createResource, toast } from 'frappe-ui'
++import { call, toast } from 'frappe-ui'
+ import { ref, watch, computed } from 'vue'
+
+ const props = defineProps({
+@@ -134,29 +86,17 @@ const emit = defineEmits(['scroll'])
+ const { getUser } = usersStore()
+ const { capture } = useTelemetry()
+
+-const showEmailBox = ref(false)
++const router = useRouter()
+ const showCommentBox = ref(false)
+-const newEmail = useStorage(
+-  `emailBoxContent-${getUser().email}-${props.doctype}-${doc.value.name}`,
+-  '',
+-)
+-// A restored draft already carries its signature; this flag (persisted with the
+-// draft) stops setSignature from prepending another one on every reopen/reload.
+-const signatureAdded = useStorage(
+-  `emailSignatureAdded-${getUser().email}-${props.doctype}-${doc.value.name}`,
+-  false,
+-)
+ const newComment = useStorage(
+   `commentBoxContent-${getUser().email}-${props.doctype}-${doc.value.name}`,
+   '',
+ )
+-const newEmailEditor = ref(null)
+ const newCommentEditor = ref(null)
+
+ const MIN_EDITOR_HEIGHT = 112
+ const MAX_EDITOR_HEIGHT_RATIO = 0.6
+
+-const emailPanel = ref(null)
+ const commentPanel = ref(null)
+ const editorHeight = useStorage('communicationEditorHeight', 0)
+ const { height: windowHeight } = useWindowSize()
+@@ -173,8 +113,7 @@ function clampEditorHeight(height) {
+ }
+
+ function startResize(event) {
+-  const panel = showEmailBox.value ? emailPanel.value : commentPanel.value
+-  const editor = panel?.querySelector('[data-resizable-editor]')
++  const editor = commentPanel.value?.querySelector('[data-resizable-editor]')
+   if (!editor) return
+   event.preventDefault()
+   event.currentTarget.setPointerCapture(event.pointerId)
+@@ -206,51 +145,6 @@ const attachments = useStorage(
+   },
+ )
+
+-loadUserEmailSubjects()
+-
+-const subject = computed(() => getEmailSubject(props.doctype, doc.value))
+-
+-// Subject format may load after mount; update it unless the user already typed one
+-watch(subject, (value, oldValue) => {
+-  const editor = newEmailEditor.value
+-  if (editor && editor.subject === oldValue) editor.subject = value
+-})
+-
+-const signature = createResource({
+-  url: 'crm.api.get_user_signature',
+-  cache: 'user-email-signature',
+-  auto: true,
+-})
+-
+-function setSignature(editor) {
+-  if (!signature.data || signatureAdded.value) return
+-  const sig = signature.data.replace(/\n/g, '<br>')
+-  let emailContent = editor.getHTML()
+-  emailContent = emailContent.startsWith('<p></p>')
+-    ? emailContent.slice(7)
+-    : emailContent
+-  editor.commands.setContent(sig + emailContent)
+-  editor.commands.focus('start')
+-  signatureAdded.value = true
+-}
+-
+-// Clearing the draft (send / discard) resets the guard so the next fresh
+-// compose gets its signature again.
+-watch(newEmail, (value) => {
+-  if (!value) signatureAdded.value = false
+-})
+-
+-watch(
+-  () => showEmailBox.value,
+-  (value) => {
+-    if (value) {
+-      let editor = newEmailEditor.value.editor
+-      editor.commands.focus()
+-      setSignature(editor)
+-    }
+-  },
+-)
+-
+ watch(
+   () => showCommentBox.value,
+   (value) => {
+@@ -262,42 +156,6 @@ watch(
+
+ const commentEmpty = computed(() => isContentEmpty(newComment.value))
+
+-const emailEmpty = computed(
+-  () =>
+-    isContentEmpty(newEmail.value) || !newEmailEditor.value?.toEmails?.length,
+-)
+-
+-const emailBlocked = computed(
+-  () => emailEmpty.value || newEmailEditor.value?.sendBlocked,
+-)
+-
+-async function sendMail(sendAfter = null) {
+-  let fromEmail = newEmailEditor.value.fromEmail || getUser().email
+-  let recipients = newEmailEditor.value.toEmails
+-  let subject = newEmailEditor.value.subject
+-  let cc = newEmailEditor.value.ccEmails || []
+-  let bcc = newEmailEditor.value.bccEmails || []
+-
+-  if (attachments.value.length) {
+-    capture('email_attachments_added')
+-  }
+-  await call('frappe.core.doctype.communication.email.make', {
+-    recipients: recipients.join(', '),
+-    attachments: attachments.value.map((x) => x.name),
+-    cc: cc.join(', '),
+-    bcc: bcc.join(', '),
+-    subject: subject,
+-    content: newEmail.value,
+-    doctype: props.doctype,
+-    name: doc.value.name,
+-    send_email: 1,
+-    sender: fromEmail,
+-    sender_full_name: getUser()?.full_name || undefined,
+-    send_after: sendAfter || undefined,
+-    in_reply_to: newEmailEditor.value.inReplyTo || undefined,
+-  })
+-}
+-
+ async function sendComment() {
+   let _attachments = attachments.value.length
+     ? attachments.value.map((x) => x.name)
+@@ -334,69 +192,6 @@ async function deleteAttachedFiles() {
+   attachments.value = []
+ }
+
+-async function submitEmail() {
+-  if (emailBlocked.value) return
+-  showEmailBox.value = false
+-  // toast.promise returns the toast id (not the promise), so await the send
+-  // itself — otherwise the reload below fires before the email is committed and
+-  // the new email is missing from the refetched list.
+-  const sending = sendMail()
+-  toast.promise(sending, {
+-    loading: __('Sending email...'),
+-    success: __('Email sent'),
+-    error: (e) => e?.messages?.[0] || __('Failed to send email!'),
+-  })
+-  if (await afterSend(sending))
+-    capture('email_sent', { doctype: props.doctype })
+-}
+-
+-function scheduleEmail(sendAfter, label, confirmed) {
+-  if (emailBlocked.value) return
+-  if (confirmed) return confirmSchedule(sendAfter, label)
+-  createDialog({
+-    title: __('Schedule email?'),
+-    message: __('It will be sent on {0}.', [label]),
+-    actions: [
+-      {
+-        label: __('Schedule'),
+-        variant: 'solid',
+-        onClick: ({ close }) => {
+-          close()
+-          confirmSchedule(sendAfter, label)
+-        },
+-      },
+-    ],
+-  })
+-}
+-
+-async function confirmSchedule(sendAfter, label) {
+-  showEmailBox.value = false
+-  const scheduling = sendMail(sendAfter)
+-  toast.promise(scheduling, {
+-    loading: __('Scheduling email...'),
+-    success: __('Email scheduled for {0}', [label]),
+-    error: (e) => e?.messages?.[0] || __('Failed to schedule email!'),
+-  })
+-  if (await afterSend(scheduling)) {
+-    capture('email_scheduled', { doctype: props.doctype })
+-  }
+-}
+-
+-// Clears the draft and refreshes the timeline once the email is saved
+-async function afterSend(sending) {
+-  try {
+-    await sending
+-  } catch {
+-    return false
+-  }
+-  newEmail.value = ''
+-  newEmailEditor.value.inReplyTo = ''
+-  attachments.value = []
+-  reload.value = true
+-  emit('scroll')
+-  return true
+-}
+-
+ async function submitComment() {
+   if (commentEmpty.value) return
+   showCommentBox.value = false
+@@ -418,74 +213,22 @@ async function submitComment() {
+   capture('comment_sent', { doctype: props.doctype })
+ }
+
+-function toggleEmailBox() {
+-  if (showCommentBox.value) {
+-    showCommentBox.value = false
+-  }
+-  showEmailBox.value = !showEmailBox.value
+-}
+-
+ function toggleCommentBox() {
+-  if (showEmailBox.value) {
+-    showEmailBox.value = false
+-  }
+   showCommentBox.value = !showCommentBox.value
+ }
+
+ // Callable from outside (e.g. the command palette); setting the exposed ref
+ // from a parent doesn't write through to .value, so open via a method.
+ function openCommentBox() {
+-  if (showEmailBox.value) showEmailBox.value = false
+   showCommentBox.value = true
+ }
+
+ function openEmailBox() {
+-  if (showCommentBox.value) showCommentBox.value = false
+-  showEmailBox.value = true
+-}
+-
+-// A composer holding only the signature counts as empty
+-const hasDraft = computed(() => {
+-  const text = (html) => htmlToText(html || '').replace(/\s+/g, '')
+-  const content = text(newEmail.value)
+-  return (
+-    !!attachments.value.length ||
+-    (!!content && content !== text(signature.data))
+-  )
+-})
+-
+-// Puts a cancelled scheduled email back in the composer
+-function restoreDraft(draft) {
+-  const split = (emails) =>
+-    emails
+-      ? emails
+-          .split(',')
+-          .map((e) => e.trim())
+-          .filter(Boolean)
+-      : []
+-  const editor = newEmailEditor.value
+-  // The draft already carries its signature
+-  signatureAdded.value = true
+-  editor.subject = draft.subject
+-  editor.inReplyTo = draft.in_reply_to || ''
+-  editor.toEmails = split(draft.recipients)
+-  editor.ccEmails = split(draft.cc)
+-  editor.bccEmails = split(draft.bcc)
+-  editor.cc = !!editor.ccEmails.length
+-  editor.bcc = !!editor.bccEmails.length
+-  editor.replyAddresses = [draft.sender?.match(/<(.+)>/)?.[1] || draft.sender]
+-  attachments.value = draft.attachments
+-  newEmail.value = draft.content
+-  openEmailBox()
++  router.push({
++    name: 'Mail',
++    query: { doctype: props.doctype, name: doc.value.name, compose: '1' },
++  })
+ }
+
+-defineExpose({
+-  show: showEmailBox,
+-  showComment: showCommentBox,
+-  editor: newEmailEditor,
+-  openCommentBox,
+-  openEmailBox,
+-  hasDraft,
+-  restoreDraft,
+-})
++defineExpose({ showComment: showCommentBox, openCommentBox, openEmailBox })
+ </script>
+diff --git a/src/components/Layouts/AppSidebar.vue b/src/components/Layouts/AppSidebar.vue
+index 3f4b514..43a3001 100644
+--- a/src/components/Layouts/AppSidebar.vue
++++ b/src/components/Layouts/AppSidebar.vue
+@@ -126,6 +126,16 @@
+                 <template #prefix><Icon icon="lucide-users" class="size-4" /></template>
+                 <span v-if="!isCollapsed">Контрагенты</span>
+               </SidebarItem>
++              <SidebarItem
++                v-if="section.hideLabel"
++                label="Почта"
++                :route="{ name: 'Mail' }"
++                :active="activeItem === 'Mail'"
++                @click="selectItem($event, 'Mail')"
++              >
++                <template #prefix><Icon icon="lucide-mail" class="size-4" /></template>
++                <span v-if="!isCollapsed">Почта</span>
++              </SidebarItem>
+               <SidebarItem
+                 v-for="link in section.views"
+                 :key="link.key"
+diff --git a/src/components/Settings/Integrations.vue b/src/components/Settings/Integrations.vue
+new file mode 100644
+index 0000000..5d36af9
+--- /dev/null
++++ b/src/components/Settings/Integrations.vue
+@@ -0,0 +1,259 @@
++<template>
++  <div class="space-y-5 p-5 text-base text-ink-gray-8">
++    <h2 class="text-2xl-semibold">Электронная почта · IMAP / SMTP</h2>
++    <p>Добавьте ящик, сохраните параметры и проверьте подключение. После успешной проверки выберите период и включите синхронизацию.</p>
++    <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++    <p v-if="busy" role="status">Выполняется операция…</p>
++    <fieldset :disabled="busy" class="space-y-4">
++      <form v-if="config" ref="form" class="space-y-4" @submit.prevent="save">
++        <div class="grid gap-3 sm:grid-cols-2">
++          <FormControl v-model="config.title" required label="Название" />
++          <FormControl v-model="config.email" required type="email" label="Email" :disabled="!!config.name" />
++          <FormControl v-model="config.sender" required label="Имя отправителя" />
++          <FormControl
++            v-model="config.responsible"
++            required
++            label="Ответственный"
++            type="select"
++            :options="staff"
++          />
++          <FormControl v-model="config.imap_host" required label="IMAP-сервер" />
++          <FormControl v-model="config.imap_port" type="select" label="IMAP-порт" :options="imapPorts" />
++          <FormControl v-model="config.smtp_host" required label="SMTP-сервер" />
++          <FormControl v-model="config.smtp_port" type="select" label="SMTP-порт" :options="smtpPorts" />
++          <FormControl v-model="config.login" required label="Логин" />
++          <label class="grid gap-1">
++            Пароль приложения
++            <input
++              name="password"
++              class="rounded border border-outline-gray-2 bg-surface-base px-3 py-1"
++              autocomplete="new-password"
++              type="password"
++              :placeholder="config.has_password ? '•••••••• · сохранён' : ''"
++              :required="!config.has_password"
++            />
++          </label>
++        </div>
++        <p>Авторизация по логину и паролю приложения</p>
++        <p v-if="config.has_password">Оставьте поле пароля пустым, чтобы сохранить текущий пароль.</p>
++        <FormControl v-model="config.signature" type="textarea" label="Подпись" />
++        <details v-if="config.signature">
++          <summary>Предпросмотр подписи</summary>
++          <p class="whitespace-pre-wrap">{{ config.signature }}</p>
++        </details>
++        <div class="flex flex-wrap gap-2">
++          <Button variant="solid" type="submit" label="Сохранить" :loading="busy" />
++          <Button label="Отмена" type="button" @click="config = null" />
++        </div>
++      </form>
++      <template v-else>
++        <Button label="Добавить почтовый ящик" icon-left="lucide-plus" @click="edit()" />
++        <p v-if="!accounts.length && !busy">Не настроено</p>
++        <section
++          v-for="account in accounts"
++          :key="account.name"
++          class="space-y-3 rounded-lg border border-outline-gray-2 p-4"
++        >
++          <h3 class="text-lg-semibold">{{ account.title }} · {{ account.email }}</h3>
++          <p>{{ states[account.status] }} · {{ account.enabled ? 'Включён' : 'Выключен' }}</p>
++          <p>IMAP {{ account.imap_result || '—' }} · SMTP {{ account.smtp_result || '—' }}</p>
++          <p>Последняя успешная проверка · {{ account.checked_at || '—' }}</p>
++          <p>Синхронизация · {{ account.sync ? 'Разрешена' : 'Остановлена' }}</p>
++          <p>Последняя успешная синхронизация · {{ account.last_sync || '—' }}</p>
++          <details>
++            <summary>Журнал ошибок</summary>
++            <p v-if="!account.errors?.length">Ошибок нет</p>
++            <p v-for="(item, index) in account.errors" :key="index">
++              {{ item.time }} · {{ item.operation }} · {{ item.category }} ·
++              Повторы {{ item.retries }} · {{ item.status }}
++            </p>
++          </details>
++          <div class="flex flex-wrap gap-2">
++            <Button label="Изменить" @click="edit(account)" />
++            <Button v-if="account.has_password" label="Удалить пароль" @click="clearPassword(account)" />
++            <Button
++              v-if="account.has_password"
++              label="Проверить подключение"
++              @click="run('check', { name: account.name })"
++            />
++            <Button
++              v-if="account.enabled"
++              label="Отключить"
++              @click="toggle(account, false, false)"
++            />
++            <Button
++              v-else-if="account.verified || account.status === 'connected'"
++              label="Включить"
++              @click="toggle(account, true, false)"
++            />
++          </div>
++          <div v-if="account.status === 'connected'" class="flex flex-wrap items-end gap-2">
++            <FormControl
++              v-if="!account.history"
++              v-model="periods[account.name]"
++              label="Глубина истории"
++              type="select"
++              :options="historyOptions"
++            />
++            <FormControl
++              v-if="!account.history && periods[account.name] === 'date'"
++              v-model="dates[account.name]"
++              type="date"
++              label="Дата начала"
++            />
++            <span v-if="account.history">История · {{ historyLabel(account.history) }}</span>
++            <Button
++              v-if="account.sync"
++              label="Остановить синхронизацию"
++              @click="toggle(account, true, false)"
++            />
++            <Button
++              v-else
++              label="Включить синхронизацию"
++              :disabled="!account.history && !periods[account.name]"
++              @click="toggle(account, true, true)"
++            />
++          </div>
++        </section>
++      </template>
++    </fieldset>
++    <section class="space-y-2 border-t border-outline-gray-2 pt-4">
++      <p v-for="service in services" :key="service">{{ service }} · Недоступно в текущей версии</p>
++    </section>
++  </div>
++</template>
++
++<script setup>
++import { Button, FormControl, call } from 'frappe-ui'
++import { computed, onMounted, reactive, ref } from 'vue'
++import { usersStore } from '@/stores/users'
++
++const services = ['WestCall · Телефония', 'Yandex SpeechKit · Расшифровка звонков', 'Telegram', 'MAX']
++const states = {
++  unconfigured: 'Не настроено',
++  unchecked: 'Настроено, не проверено',
++  connected: 'Подключено',
++  disabled: 'Отключено',
++  error: 'Ошибка подключения',
++}
++const imapPorts = [
++  { label: '993 · TLS', value: '993' },
++  { label: '143 · STARTTLS', value: '143' },
++]
++const smtpPorts = [
++  { label: '465 · TLS', value: '465' },
++  { label: '587 · STARTTLS', value: '587' },
++]
++const historyOptions = [
++  { label: 'Выберите период', value: '' },
++  { label: 'Только новые письма', value: 'new' },
++  { label: 'Последние 7 дней', value: '7' },
++  { label: 'Последние 30 дней', value: '30' },
++  { label: 'Последние 90 дней', value: '90' },
++  { label: 'С указанной даты', value: 'date' },
++  { label: 'Вся история', value: 'all' },
++]
++const { users } = usersStore()
++const staff = computed(() =>
++  (users.data?.crmUsers || []).filter(user => user.enabled).map(user => ({
++    label: user.full_name || user.name,
++    value: user.name,
++  })),
++)
++const accounts = ref([])
++const config = ref(null)
++const form = ref(null)
++const periods = reactive({})
++const dates = reactive({})
++const busy = ref(false)
++const error = ref('')
++
++function historyLabel(value) {
++  return historyOptions.find(option => option.value === value)?.label || value
++}
++
++function edit(account = {}) {
++  error.value = ''
++  config.value = {
++    name: account.name || '',
++    email: account.email || '',
++    title: account.title || '',
++    sender: account.sender || '',
++    responsible: account.responsible || '',
++    login: account.login || '',
++    imap_host: account.imap_host || '',
++    imap_port: String(account.imap_port || 993),
++    smtp_host: account.smtp_host || '',
++    smtp_port: String(account.smtp_port || 465),
++    signature: account.signature || '',
++    has_password: account.has_password,
++  }
++}
++
++async function run(method, args = {}) {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  try {
++    const result = method === 'save'
++      ? await saveAccount(args)
++      : await call('saures_crm.mail_accounts.' + method, args)
++    if (method === 'list_accounts') accounts.value = result
++    else {
++      accounts.value = [result, ...accounts.value.filter(item => item.name !== result.name)]
++      config.value = null
++    }
++  } catch (failure) {
++    error.value = method === 'save'
++      ? 'Не удалось сохранить настройки. Проверьте параметры и повторите попытку.'
++      : failure.messages?.[0] || 'Не удалось выполнить операцию.'
++  } finally {
++    busy.value = false
++  }
++}
++
++// Keep credentials out of reactive state and the request logger.
++async function saveAccount(fields) {
++  const data = form.value ? new FormData(form.value) : new FormData()
++  for (const [key, value] of Object.entries(fields)) data.set(key, value)
++  if (form.value) form.value.elements.password.value = ''
++  const response = await fetch('/api/method/saures_crm.mail_accounts.save', {
++    method: 'POST',
++    headers: { 'X-Frappe-CSRF-Token': window.csrf_token },
++    body: data,
++  })
++  if (!response.ok) throw new Error()
++  return (await response.json()).message
++}
++
++function save() {
++  const fields = { ...config.value }
++  delete fields.has_password
++  run('save', fields)
++}
++
++function clearPassword(account) {
++  if (!window.confirm('Удалить пароль и отключить ящик?')) return
++  edit(account)
++  const fields = { ...config.value }
++  delete fields.has_password
++  config.value = null
++  run('save', { ...fields, clear_password: 1 })
++}
++
++function toggle(account, enabled, sync) {
++  const name = account.name
++  let history = sync && !account.history ? periods[name] : ''
++  if (history === 'date') {
++    history = dates[name]
++    if (!history) {
++      error.value = 'Укажите дату начала синхронизации.'
++      return
++    }
++  }
++  if (history === 'all' && !window.confirm('Загрузить всю историю? Объём данных может быть большим.')) return
++  run('toggle', { name, enabled: Number(enabled), sync: Number(sync), history, confirm_all: Number(history === 'all') })
++}
++
++onMounted(() => run('list_accounts'))
++</script>
+diff --git a/src/components/Settings/Profile/UserEmailSettings.vue b/src/components/Settings/Profile/UserEmailSettings.vue
+index fa4d092..f8664b5 100644
+--- a/src/components/Settings/Profile/UserEmailSettings.vue
++++ b/src/components/Settings/Profile/UserEmailSettings.vue
+@@ -48,74 +48,6 @@
+           @change="(val) => (user.doc.email_signature = val)"
+         />
+       </div>
+-      <div class="flex flex-col gap-4 mt-16">
+-        <div class="flex flex-col gap-1">
+-          <span class="text-base-medium text-ink-gray-8">
+-            {{ __('Emails') }}
+-          </span>
+-          <span class="text-p-sm text-ink-gray-6">
+-            {{
+-              __('Switch between outgoing email accounts when sending emails')
+-            }}
+-          </span>
+-        </div>
+-        <div>
+-          <div
+-            v-if="user.doc.user_emails?.length"
+-            class="w-full border rounded-5 mb-2 border-outline-elevation-2"
+-          >
+-            <div
+-              class="grid grid-cols-[4fr_4fr_0.3fr] gap-2 px-4 py-3 text-sm-medium text-ink-gray-5 border-b border-outline-elevation-2"
+-            >
+-              <span>{{ __('Email Account') }}</span>
+-              <span>{{ __('Email') }}</span>
+-              <span></span>
+-            </div>
+-            <div
+-              v-for="e in user.doc.user_emails"
+-              :key="e.name"
+-              class="grid grid-cols-[4fr_4fr_0.3fr] gap-2 group items-center px-4 py-2.5 text-base border-b border-outline-elevation-2 last:border-b-0"
+-            >
+-              <span class="text-ink-gray-8 font-medium truncate">
+-                {{ e.email_account }}
+-              </span>
+-              <span class="text-ink-gray-6 truncate">{{ e.email_id }}</span>
+-              <div class="group-hover:opacity-100 opacity-0 transition-opacity">
+-                <Button
+-                  class="w-10"
+-                  variant="ghost"
+-                  :tooltip="__('Remove')"
+-                  icon="lucide-x"
+-                  @click.prevent="removeEmail(e)"
+-                />
+-              </div>
+-            </div>
+-          </div>
+-          <Combobox
+-            :model-value="null"
+-            :options="filteredEmails"
+-            @update:selected-option="(e) => addEmail(e)"
+-          >
+-            <template #trigger="{ open, setOpen }">
+-              <Button
+-                class="!bg-surface-elevation-2"
+-                variant="outline"
+-                :label="__('Add Email')"
+-                iconLeft="lucide-plus"
+-                @click="setOpen(!open)"
+-              />
+-            </template>
+-            <template #item-label="{ item }">
+-              <div class="flex flex-col gap-1 text-ink-gray-9">
+-                <div>{{ item.label }}</div>
+-                <div class="text-ink-gray-4 text-sm">
+-                  {{ item.email }}
+-                </div>
+-              </div>
+-            </template>
+-          </Combobox>
+-        </div>
+-      </div>
+     </template>
+   </SettingsLayoutBase>
+ </template>
+@@ -127,9 +59,7 @@ import { userEmailSubjects } from '@/composables/emailSubject'
+ import {
+   Badge,
+   Button,
+-  Combobox,
+   createDocumentResource,
+-  createListResource,
+   toast,
+ } from 'frappe-ui'
+ import { computed, inject } from 'vue'
+@@ -140,46 +70,10 @@ const { user: sessionUser } = inject('session')
+
+ const user = createDocumentResource({ doctype: 'User', name: sessionUser })
+
+-const emails = createListResource({
+-  doctype: 'Email Account',
+-  cache: 'Outgoing Email Accounts',
+-  fields: ['name', 'email_id'],
+-  filters: { enable_outgoing: 1 },
+-  auto: true,
+-})
+-
+-const filteredEmails = computed(() => {
+-  if (!emails.data) return []
+-  const linkedEmails = user.doc.user_emails?.map((e) => e.email_id) || []
+-  return emails.data
+-    .map((doc) => ({
+-      label: doc.name,
+-      value: doc.name,
+-      email: doc.email_id,
+-    }))
+-    .filter((e) => !linkedEmails.includes(e.email))
+-})
+-
+ const isDirty = computed(() => {
+   return JSON.stringify(user.doc) !== JSON.stringify(user.originalDoc)
+ })
+
+-function addEmail(email) {
+-  if (!user.doc.user_emails) {
+-    user.doc.user_emails = []
+-  }
+-  user.doc.user_emails.push({
+-    email_account: email.label,
+-    email_id: email.email,
+-  })
+-}
+-
+-function removeEmail(email) {
+-  user.doc.user_emails = user.doc.user_emails.filter(
+-    (e) => e.email_id !== email.email_id,
+-  )
+-}
+-
+ function update() {
+   user.save.submit(null, {
+     onSuccess: () => {
+diff --git a/src/components/Settings/Settings.vue b/src/components/Settings/Settings.vue
+index 79883b5..2ac8714 100644
+--- a/src/components/Settings/Settings.vue
++++ b/src/components/Settings/Settings.vue
+@@ -83,7 +83,7 @@ import DashboardSettings from '@/components/Settings/DashboardSettings.vue'
+ import WorkflowAutomationPage from '@/components/Settings/WorkflowAutomations/WorkflowAutomationPage.vue'
+ import EmailTemplatePage from '@/components/Settings/EmailTemplate/EmailTemplatePage.vue'
+ import TelephonyPage from '@/components/Settings/Telephony/TelephonyPage.vue'
+-import EmailConfig from '@/components/Settings/EmailConfig.vue'
++import Integrations from '@/components/Settings/Integrations.vue'
+ import Icon from '@/components/Icon.vue'
+ import { usersStore } from '@/stores/users'
+ import {
+@@ -178,12 +178,6 @@ const allTabs = computed(() => {
+     {
+       label: __('Email'),
+       items: [
+-        {
+-          label: __('Accounts'),
+-          icon: Email2Icon,
+-          component: markRaw(EmailConfig),
+-          condition: () => isManager(),
+-        },
+         {
+           label: __('Templates'),
+           icon: EmailTemplateIcon,
+@@ -235,8 +229,14 @@ const allTabs = computed(() => {
+       condition: () => isManager(),
+     },
+     {
+-      label: __('Integrations', null, 'FCRM'),
++      label: 'Интеграции',
+       items: [
++        {
++          label: 'Электронная почта',
++          icon: Email2Icon,
++          component: markRaw(Integrations),
++          condition: () => user.value.name === 'Administrator',
++        },
+         {
+           label: __('Telephony'),
+           icon: PhoneIcon,
+diff --git a/src/components/Setup/SetupEmail.vue b/src/components/Setup/SetupEmail.vue
+index d345045..bce6971 100644
+--- a/src/components/Setup/SetupEmail.vue
++++ b/src/components/Setup/SetupEmail.vue
+@@ -1,162 +1,11 @@
+ <template>
+-  <div class="flex flex-col">
+-    <h1 class="text-2xl-semibold text-ink-gray-9">
+-      {{ __('Connect your email') }}
+-    </h1>
+-    <p class="mt-2 text-p-base text-ink-gray-6">
+-      {{
+-        __(
+-          'Send and receive email from the CRM, and keep every conversation on the right lead or deal.',
+-        )
+-      }}
+-    </p>
+-
+-    <EmailAccounts
+-      ref="panel"
+-      class="mt-8"
+-      doctype=""
+-      guided
+-      @created="onCreated"
+-    />
+-
+-    <ErrorMessage v-if="error" class="mt-3" :message="error" />
+-
+-    <div class="mt-auto pt-8">
+-      <div v-if="confirmSkip" ref="skipQuestion">
+-        <Alert
+-          :title="__('Skip email for now?')"
+-          :description="
+-            __(
+-              'Emails won\'t show on leads and deals, you can\'t reply from the CRM, and incoming mail won\'t create leads. Connect it later from Settings.',
+-            )
+-          "
+-          :icon="false"
+-          :primary-action="{
+-            label: __('Connect email'),
+-            variant: 'solid',
+-            onClick: () => (confirmSkip = false),
+-          }"
+-          :secondary-action="{
+-            label: __('Skip anyway'),
+-            onClick: () => emit('skip'),
+-          }"
+-        />
+-      </div>
+-      <div
+-        v-else-if="connected || screen === 'providers'"
+-        class="flex justify-end gap-2"
+-      >
+-        <Button
+-          v-if="!connected"
+-          :label="__('Set up later')"
+-          @click="confirmSkip = true"
+-        />
+-        <Button
+-          v-else
+-          variant="solid"
+-          :label="__('Continue')"
+-          @click="finish"
+-        />
+-      </div>
+-    </div>
++  <div class="space-y-4">
++    <h1 class="text-2xl-semibold">Электронная почта</h1>
++    <p>После завершения настройки откройте «Настройки → Интеграции → Электронная почта».</p>
++    <Button label="Продолжить" variant="solid" @click="emit('done')" />
+   </div>
+ </template>
+
+ <script setup>
+-import { useCrmOnboarding } from '@/composables/onboarding'
+-import { Alert, Button, ErrorMessage, call } from 'frappe-ui'
+-import { EmailAccounts } from '@framework/ui/components/EmailAccounts'
+-import {
+-  errorText,
+-  isConnectedResult,
+-} from '@framework/ui/components/EmailAccounts/services'
+-import { useTelemetry } from '@framework/ui/telemetry'
+-import { computed, inject, nextTick, ref, watch } from 'vue'
+-
+-const emit = defineEmits(['done', 'skip'])
+-
+-const { capture } = useTelemetry()
+-const { completeStep } = useCrmOnboarding()
+-const preview = inject('setupPreview', null)
+-
+-const panel = ref(null)
+-const screen = computed(() => panel.value?.screen ?? 'providers')
+-const connected = ref(null)
+-const error = ref('')
+-const confirmSkip = ref(false)
+-
+-const SIGN_IN_SERVICES = {
+-  google: 'GMail',
+-  microsoft: 'Outlook.com',
+-  yahoo: 'Yahoo Mail',
+-  yandex: 'Yandex.Mail',
+-}
+-
+-// read before the panel mounts, as it takes the result off the URL
+-const params = new URL(window.location.href).searchParams
+-const signInResult = params.get('email_oauth')
+-if (signInResult && !isConnectedResult(signInResult))
+-  capture('setup_email_failed', {
+-    provider: SIGN_IN_SERVICES[params.get('email_oauth_provider')] || '',
+-    stage: 'sign_in_return',
+-    reason: signInResult.slice(0, 64),
+-  })
+-
+-// Setup's Back goes one screen back inside the panel before leaving the step
+-const canGoBack = computed(
+-  () => !['providers', 'connected'].includes(screen.value),
+-)
+-const back = () => panel.value?.back()
+-defineExpose({ canGoBack, back })
+-
+-watch(screen, () => {
+-  confirmSkip.value = false
+-  document.querySelector('[data-slot=setup-flow-scroll]')?.scrollTo({ top: 0 })
+-})
+-
+-// On a short screen the question opens below the fold; the step scrolls to show it.
+-const skipQuestion = ref(null)
+-watch(confirmSkip, async (open) => {
+-  if (!open) return
+-  await nextTick()
+-  skipQuestion.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+-})
+-
+-async function onCreated(service, account) {
+-  connected.value = { service, email: account?.email_id }
+-  if (preview) {
+-    preview.provider = service
+-    preview.email = account?.email_id || ''
+-  }
+-  completeStep('connect_your_email')
+-  capture('email_account_created', {
+-    provider: service || 'Custom',
+-    receive_only: Boolean(account && !account.enable_outgoing),
+-  })
+-  if (account) await makeDefault(account)
+-}
+-
+-// the mailbox connected in setup is the one the CRM sends and receives with
+-async function makeDefault(account) {
+-  try {
+-    const defaults = {}
+-    for (const kind of ['incoming', 'outgoing']) {
+-      if (account[`enable_${kind}`] && !account[`default_${kind}`])
+-        defaults[`default_${kind}`] = 1
+-    }
+-    if (!Object.keys(defaults).length) return
+-    // saving a default un-defaults the other accounts
+-    await call('frappe.client.set_value', {
+-      doctype: 'Email Account',
+-      name: account.name,
+-      fieldname: defaults,
+-    })
+-  } catch (e) {
+-    error.value = errorText(e) || __('Could not make it the default account')
+-  }
+-}
+-
+-function finish() {
+-  emit('done', { provider: connected.value.service })
+-}
++const emit = defineEmits(['done'])
+ </script>
+diff --git a/src/pages/Deal.vue b/src/pages/Deal.vue
+index f6826b3..0cd458b 100644
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -411,7 +411,6 @@ import {
+ } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
+-import { showActivitiesTab } from '@/utils/activitiesTab'
+ import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
+ import { useVisitedRecords } from '@/composables/useVisitedRecords'
+
+@@ -1005,12 +1004,11 @@ function deleteDeal() {
+
+ const activities = ref(null)
+
+-async function openEmailBox() {
+-  const tab = ['emails', 'comments', 'activities'].includes(activeTab.value)
+-    ? activeTab.value
+-    : 'emails'
+-  const shown = await showActivitiesTab(() => activities.value, activeTab, tab)
+-  shown?.emailBox?.openEmailBox()
++function openEmailBox() {
++  router.push({
++    name: 'Mail',
++    query: { doctype: 'CRM Deal', name: props.dealId, compose: '1' },
++  })
+ }
+
+ function statusLabel(status) {
+diff --git a/src/pages/Lead.vue b/src/pages/Lead.vue
+index 21e0587..4522ed0 100644
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -318,7 +318,6 @@ import {
+ import { ref, computed, watch, onMounted } from 'vue'
+ import { useRouter, useRoute } from 'vue-router'
+ import { useActiveTabManager } from '@/composables/useActiveTabManager'
+-import { showActivitiesTab } from '@/utils/activitiesTab'
+ import { useUnsavedChangesWarning } from '@/composables/useUnsavedChangesWarning'
+ import { useVisitedRecords } from '@/composables/useVisitedRecords'
+
+@@ -685,12 +684,11 @@ function deleteLead() {
+   showDeleteLinkedDocModal.value = true
+ }
+
+-async function openEmailBox() {
+-  const tab = ['emails', 'comments', 'activities'].includes(activeTab.value)
+-    ? activeTab.value
+-    : 'emails'
+-  const shown = await showActivitiesTab(() => activities.value, activeTab, tab)
+-  shown?.emailBox?.openEmailBox()
++function openEmailBox() {
++  router.push({
++    name: 'Mail',
++    query: { doctype: 'CRM Lead', name: props.leadId, compose: '1' },
++  })
+ }
+
+ function statusLabel(status) {
+diff --git a/src/pages/Mail.vue b/src/pages/Mail.vue
+new file mode 100644
+index 0000000..43f09c6
+--- /dev/null
++++ b/src/pages/Mail.vue
+@@ -0,0 +1,577 @@
++<template>
++  <main class="flex min-h-0 flex-1 flex-col text-base text-ink-gray-8" :class="embedded ? 'p-3 sm:px-10' : 'h-full p-4'">
++    <header class="mb-3 flex flex-wrap items-center gap-2">
++      <h1 v-if="!embedded" class="mr-2 text-2xl-semibold">Почта</h1>
++      <Button v-if="scope.name && !embedded" :label="scope.name" @click="openCard(scope.doctype, scope.name)" />
++      <Button v-if="!embedded && (scope.name || thread || route.query.id)" label="Вся почта" @click="allMail" />
++      <Button v-if="!embedded" label="Написать письмо" variant="solid" @click="compose()" :disabled="busy || !senders.length" />
++      <Button label="Обновить" @click="load()" :loading="busy" />
++      <Button v-if="admin && !embedded" label="Настройки" @click="settings" />
++    </header>
++    <p v-if="error" class="mb-3 text-ink-red-5" role="alert">{{ error }}</p>
++    <p v-if="notice" class="mb-3" role="status">{{ notice }}</p>
++    <p v-if="!busy && !accounts.length">Нет доступных почтовых ящиков.</p>
++    <fieldset :disabled="busy" class="grid min-h-0 min-w-0 flex-1 gap-4 overflow-auto" :class="embedded ? '' : 'lg:grid-cols-[12rem_minmax(14rem,1fr)_minmax(0,2fr)]'">
++      <aside v-if="!embedded" class="space-y-3">
++        <FormControl v-model="account" label="Почтовый ящик" type="select" :options="accountOptions" @update:model-value="filter" />
++        <Button v-if="admin && selectedAccount?.sync" label="Синхронизировать" @click="sync" />
++        <nav class="flex flex-wrap gap-1 lg:flex-col" aria-label="Папки">
++          <Button
++            v-for="(label, value) in folders"
++            :key="value"
++            :variant="folder === value && !thread ? 'subtle' : 'ghost'"
++            :label="label"
++            class="justify-start"
++            @click="folder = value; filter()"
++          />
++        </nav>
++      </aside>
++      <section class="min-w-0 space-y-2 overflow-y-auto">
++        <form class="flex items-center gap-2" @submit.prevent="filter">
++          <FormControl v-model="search" class="min-w-0 flex-1" placeholder="Поиск писем" aria-label="Поиск писем" />
++          <Button type="submit" label="Найти" />
++        </form>
++        <p v-if="thread">Переписка · {{ thread }}</p>
++        <p v-if="!busy && !messages.length">Писем нет</p>
++        <button
++          v-for="row in messages"
++          :key="row.name"
++          type="button"
++          class="block w-full rounded-lg border border-outline-gray-2 p-3 text-left hover:bg-surface-gray-2"
++          :class="{ 'bg-surface-gray-2': current?.name === row.name }"
++          @click="select(row)"
++        >
++          <span class="block truncate" :class="{ 'font-semibold': row.status === 'Received' && !row.seen }">
++            {{ row.subject || 'Без темы' }}
++          </span>
++          <span class="block truncate">{{ row.status === 'Received' ? row.sender : row.recipients }}</span>
++          <span class="text-sm text-ink-gray-6">{{ row.date }} · {{ statuses[row.status] }}</span>
++        </button>
++        <div class="flex gap-2">
++          <Button v-if="offset" label="Назад" @click="load(offset - limit)" />
++          <Button v-if="messages.length === limit" label="Далее" @click="load(offset + limit)" />
++        </div>
++      </section>
++      <article v-if="current" class="min-w-0 space-y-3 overflow-y-auto break-words">
++        <h2 class="text-xl-semibold">{{ current.subject || 'Без темы' }}</h2>
++        <p>{{ current.date }} · {{ statuses[current.status] }}</p>
++        <p>От {{ current.sender }}</p>
++        <p>Кому {{ current.recipients }}</p>
++        <p v-if="current.cc">Копия {{ current.cc }}</p>
++        <p v-if="current.bcc">Скрытая копия {{ current.bcc }}</p>
++        <div class="flex flex-wrap gap-2">
++          <Button v-if="current.status === 'Draft'" label="Редактировать" @click="compose('edit')" />
++          <template v-if="['Received', 'Sent'].includes(current.status) && senders.length">
++            <Button label="Ответить" @click="compose('reply')" />
++            <Button label="Ответить всем" @click="compose('all')" />
++            <Button label="Переслать" @click="compose('forward')" />
++          </template>
++          <Button v-if="current.thread && !thread" label="Вся переписка" @click="showThread" />
++        </div>
++        <p class="whitespace-pre-wrap border-y border-outline-gray-2 py-4">{{ current.body }}</p>
++        <div v-for="file in current.files" :key="file.name">
++          <Button icon-left="lucide-download" :label="file.filename + ' · ' + file.size + ' Б'" @click="download(file)" />
++        </div>
++        <div class="flex flex-wrap items-center gap-2">
++          <Button
++            v-if="current.reference"
++            :label="types[current.doctype] + ' · ' + current.reference"
++            @click="openCard(current.doctype, current.reference)"
++          />
++          <Button :label="current.reference ? 'Изменить связь' : 'Связать'" @click="linking = !linking" />
++          <Button v-if="current.reference" label="Создать задачу" @click="creation = 'CRM Task'" />
++          <Button v-if="current.status === 'Received'" label="Создать лид" @click="createRecord('CRM Lead')" />
++          <Button v-if="current.status === 'Received'" label="Создать сделку" @click="createRecord('CRM Deal')" />
++        </div>
++        <form v-if="linking" class="space-y-2" @submit.prevent="lookup">
++          <FormControl v-model="kind" type="select" label="Тип записи" :options="typeOptions" @update:model-value="matches = []" />
++          <div class="flex gap-2">
++            <FormControl v-model="term" placeholder="Название или номер" />
++            <Button type="submit" label="Найти запись" />
++          </div>
++          <Button
++            v-for="match in matches"
++            :key="match.name"
++            :label="match.title + ' · ' + match.name"
++            @click="link(kind, match.name)"
++          />
++        </form>
++      </article>
++    </fieldset>
++    <Dialog v-if="editor" v-model:open="writing" title="Письмо" size="3xl" :dismissible="false">
++      <template #default>
++        <form class="max-h-[75dvh] space-y-3 overflow-y-auto p-4" @submit.prevent="save(true)">
++          <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++          <fieldset class="space-y-3" :disabled="busy">
++            <FormControl v-model="editor.account" type="select" required label="От" :options="senderOptions" :disabled="!!editor.id || !!editor.reply_to" />
++            <FormControl v-model="editor.recipients" label="Кому" placeholder="Адреса через запятую" />
++            <div class="grid gap-2 sm:grid-cols-2">
++              <FormControl v-model="editor.cc" label="Копия" />
++              <FormControl v-model="editor.bcc" label="Скрытая копия" />
++            </div>
++            <FormControl v-model="editor.subject" label="Тема" maxlength="140" />
++            <FormControl v-model="editor.body" type="textarea" label="Сообщение" maxlength="100000" :rows="10" />
++            <div class="flex flex-wrap gap-2">
++              <details v-if="signature">
++              <summary>Подпись при отправке</summary>
++              <p class="whitespace-pre-wrap">{{ signature }}</p>
++            </details>
++              <Button v-if="editor.doctype" label="Шаблоны" @click="loadTemplates" />
++              <Button v-for="template in templates" :key="template.name" :label="template.name" @click="applyTemplate(template)" />
++            </div>
++            <div v-for="file in editor.files" :key="file.name">{{ file.filename }} · {{ file.size }} Б</div>
++            <label class="block">Вложения
++              <input ref="uploads" class="block" type="file" multiple />
++            </label>
++            <div class="flex flex-wrap gap-2">
++              <Button label="Сохранить черновик" @click="save(false)" :loading="busy" />
++              <Button variant="solid" type="submit" label="Отправить" :disabled="!editor.recipients.trim()" :loading="busy" />
++            </div>
++          </fieldset>
++        </form>
++      </template>
++    </Dialog>
++    <Dialog v-if="record" v-model:open="creating" :title="'Создать · ' + types[creation]">
++      <template #default>
++        <form class="space-y-3" @submit.prevent="saveRecord">
++          <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++          <FormControl v-model="record.title" required label="Название" maxlength="140" />
++          <FormControl v-model="record.counterparty" required type="select" label="Контрагент" :options="parties" />
++          <FormControl v-model="record.pipeline" required type="select" label="Воронка" :options="pipelines" @update:model-value="record.status = ''" />
++          <FormControl v-model="record.status" required type="select" label="Начальный этап" :options="stages" />
++          <Button variant="solid" type="submit" label="Создать и связать" :loading="busy" :disabled="!record.title.trim() || !record.counterparty || !record.status" />
++        </form>
++      </template>
++    </Dialog>
++    <DoctypeModal
++      v-if="creation === 'CRM Task'"
++      v-model="creating"
++      doctype="CRM Task"
++      :defaults="taskDefaults"
++      @after-insert="notice = 'Создана задача ' + $event.name"
++    />
++  </main>
++</template>
++
++<script setup>
++import { Button, Dialog, FormControl, call, frappeRequest, usePageMeta } from 'frappe-ui'
++import { computed, ref, watch } from 'vue'
++import { useRoute, useRouter } from 'vue-router'
++import { sessionStore } from '@/stores/session'
++import { activeSettingsPage, showSettings } from '@/composables/settings'
++import DoctypeModal from '@/components/Modals/DoctypeModal.vue'
++
++const props = defineProps({ doctype: String, name: String })
++const router = useRouter()
++const route = useRoute()
++const admin = sessionStore().user === 'Administrator'
++const embedded = Boolean(props.name)
++if (!embedded) usePageMeta(() => ({ title: 'Почта' }))
++
++const statuses = {
++  Received: 'Входящее',
++  Draft: 'Черновик',
++  Queued: 'В очереди',
++  Sending: 'Отправляется',
++  Sent: 'Принято SMTP-сервером',
++  Error: 'Ошибка отправки',
++  Unknown: 'Результат отправки неизвестен',
++}
++const folders = {
++  '': 'Все письма',
++  Received: 'Входящие',
++  Outgoing: 'Исходящие',
++  Draft: 'Черновики',
++  Queued: 'Очередь отправки',
++  Error: 'Ошибки отправки',
++  Unknown: 'Неизвестный результат',
++  Unread: 'Непрочитанные',
++}
++const types = { 'Saures Counterparty': 'Контрагент', 'CRM Lead': 'Лид', 'CRM Deal': 'Сделка' }
++const typeOptions = Object.entries(types).map(([value, label]) => ({ value, label }))
++const limit = 50
++const maxBytes = 5 * 1024 * 1024
++const account = ref('')
++const accounts = ref([])
++const folder = ref('')
++const search = ref('')
++const thread = ref('')
++const offset = ref(0)
++const messages = ref([])
++const current = ref(null)
++const busy = ref(false)
++const error = ref('')
++const notice = ref('')
++const linking = ref(false)
++const kind = ref('Saures Counterparty')
++const term = ref('')
++const matches = ref([])
++const editor = ref(null)
++const templates = ref([])
++const uploads = ref(null)
++const creation = ref('')
++const record = ref(null)
++const parties = ref([])
++const pipelines = ref([])
++const stages = computed(() => {
++  const pipeline = pipelines.value.find(item => item.value === record.value?.pipeline)
++  return (pipeline?.stages || [])
++    .filter(item => !item.custom_saures_archived && !['Won', 'Lost'].includes(item.type))
++    .map(item => ({ value: item.name, label: item.custom_saures_label }))
++})
++const writing = computed({
++  get: () => Boolean(editor.value),
++  set: open => { if (!open && !busy.value) editor.value = null },
++})
++const creating = computed({
++  get: () => Boolean(creation.value),
++  set: open => {
++    if (!open) {
++      creation.value = ''
++      record.value = null
++    }
++  },
++})
++const scope = computed(() => {
++  const { doctype, name } = embedded ? props : route.query
++  return { doctype: doctype || '', name: name || '' }
++})
++const senders = computed(() => accounts.value.filter(item => item.enabled && item.status === 'connected'))
++const selectedAccount = computed(() => accounts.value.find(item => item.name === account.value))
++const signature = computed(() => senders.value.find(item => item.name === editor.value?.account)?.signature)
++const senderOptions = computed(() => senders.value.map(item => ({
++  label: item.title + ' · ' + item.email,
++  value: item.name,
++})))
++const accountOptions = computed(() => [
++  { label: 'Все ящики', value: '' },
++  ...accounts.value.map(item => ({ label: item.title + ' · ' + item.email, value: item.name })),
++])
++const taskDefaults = computed(() => ({
++  title: (current.value.subject || 'Письмо').slice(0, 100) + ' · ' + current.value.name,
++  reference_doctype: current.value.doctype,
++  reference_docname: current.value.reference,
++}))
++
++function mail(method, args) {
++  return call('saures_crm.mail.' + method, args)
++}
++
++async function run(action) {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  notice.value = ''
++  try {
++    await action()
++  } catch (failure) {
++    error.value = failure.messages?.[0] || failure.message || 'Операция не выполнена.'
++  } finally {
++    busy.value = false
++  }
++}
++
++function settings() {
++  activeSettingsPage.value = 'Электронная почта'
++  showSettings.value = true
++}
++
++function openCard(doctype, name) {
++  if (doctype === 'Saures Counterparty') {
++    window.location.assign('/saures?counterparty=' + encodeURIComponent(name))
++  } else if (doctype === 'CRM Lead') {
++    router.push({ name: 'Lead', params: { leadId: name } })
++  } else if (doctype === 'CRM Deal') {
++    router.push({ name: 'Deal', params: { dealId: name } })
++  }
++}
++
++async function refresh(page = 0, id = '') {
++  const rows = await mail('list_mail', {
++    ...scope.value,
++    account: account.value,
++    search: search.value.trim(),
++    folder: folder.value,
++    thread: thread.value,
++    offset: page,
++    id,
++  })
++  messages.value = rows
++  offset.value = page
++  current.value = null
++  linking.value = false
++  matches.value = []
++  if (id && rows.length) await open(rows[0])
++}
++
++function load(page = 0) {
++  run(async () => {
++    accounts.value = await call('saures_crm.mail_accounts.list_accounts')
++    await refresh(page)
++  })
++}
++
++function filter() {
++  thread.value = ''
++  load()
++}
++
++function allMail() {
++  thread.value = ''
++  search.value = ''
++  folder.value = ''
++  if (scope.value.name || route.query.id || route.query.thread) router.push({ name: 'Mail' })
++  else load()
++}
++
++function showThread() {
++  const target = current.value.thread
++  if (embedded || scope.value.name || route.query.id) {
++    router.push({ name: 'Mail', query: { thread: target } })
++    return
++  }
++  thread.value = target
++  search.value = ''
++  account.value = ''
++  folder.value = ''
++  load()
++}
++
++async function open(row) {
++  current.value = row
++  linking.value = false
++  matches.value = []
++  if (row.status === 'Received' && !row.seen) {
++    current.value = await mail('read', { id: row.name })
++    row.seen = true
++  }
++}
++
++function select(row) {
++  run(() => open(row))
++}
++
++function sync() {
++  run(async () => {
++    const result = await mail('sync', { account: account.value })
++    await refresh()
++    if (result.error) error.value = result.error
++    else notice.value = 'Получено писем · ' + result.count
++  })
++}
++
++function lookup() {
++  run(async () => {
++    matches.value = await mail('lookup', { doctype: kind.value, search: term.value.trim() })
++    if (!matches.value.length) notice.value = 'Записей не найдено.'
++  })
++}
++
++function createRecord(doctype) {
++  run(async () => {
++    const catalog = await frappeRequest({ url: 'saures_crm.pipelines.catalog', method: 'GET' })
++    pipelines.value = catalog.pipelines
++      .filter(item => item.kind === doctype && item.active)
++      .map(item => ({ value: item.name, label: item.title, stages: item.stages }))
++    const cp = current.value.counterparty || ''
++    const rows = await mail('lookup', { doctype: 'Saures Counterparty', search: cp })
++    parties.value = rows.map(row => ({ value: row.name, label: row.title + ' · ' + row.name }))
++    if (!parties.value.length || !pipelines.value.length) {
++      error.value = 'Для создания записи нужен контрагент и действующая воронка.'
++      return
++    }
++    creation.value = doctype
++    record.value = {
++      title: (current.value.subject || '').slice(0, 140),
++      counterparty: cp,
++      pipeline: pipelines.value[0].value,
++      status: '',
++      request_id: crypto.randomUUID(),
++    }
++  })
++}
++
++function saveRecord() {
++  run(async () => {
++    const { title, ...fields } = record.value
++    const doctype = creation.value
++    const lead = doctype === 'CRM Lead'
++    const saved = await call('saures_crm.counterparty.api.create_' + (lead ? 'lead' : 'deal'), {
++      ...fields, [lead ? 'first_name' : 'project']: title,
++    })
++    creating.value = false
++    notice.value = 'Создана запись · ' + saved.name
++    current.value = await mail('link', { id: current.value.name, doctype, name: saved.name })
++    notice.value = 'Связь сохранена · ' + saved.name
++  })
++}
++
++function link(doctype, name) {
++  run(async () => {
++    current.value = await mail('link', { id: current.value.name, doctype, name })
++    linking.value = false
++    notice.value = 'Связь сохранена · ' + name
++  })
++}
++
++function address(value) {
++  return (value?.match(/<([^<>]+)>/)?.[1] || value || '').trim()
++}
++
++function compose(mode = '') {
++  if (embedded) {
++    router.push({ name: 'Mail', query: { ...scope.value, id: current.value?.name, compose: mode || '1' } })
++    return
++  }
++  const row = mode && mode !== '1' ? current.value : null
++  const sender = senders.value.find(item => item.name === (row?.account || account.value)) || senders.value[0]
++  if (!sender || (mode === 'edit' && sender.name !== row.account)) {
++    error.value = 'Выберите активный почтовый ящик.'
++    return
++  }
++  const reply = mode === 'reply' || mode === 'all'
++  if (reply && row.account !== sender.name) {
++    error.value = 'Для ответа необходимо включить исходный почтовый ящик.'
++    return
++  }
++  const draft = {
++    operation: crypto.randomUUID(),
++    account: sender.name,
++    subject: '',
++    recipients: '',
++    cc: '',
++    bcc: '',
++    body: '',
++    ...scope.value,
++    reply_to: '',
++    files: [],
++    id: '',
++  }
++  if (row) {
++    draft.doctype = row.doctype || ''
++    draft.name = row.reference || ''
++    draft.subject = ((reply ? 'Re: ' : 'Fwd: ') + (row.subject || '')).slice(0, 140)
++    draft.body = '\n\n' + row.date + ' · ' + row.sender + '\n' + row.body
++    if (reply) {
++      draft.reply_to = row.name
++      draft.recipients = row.status === 'Sent' ? row.recipients : address(row.sender)
++      if (mode === 'all') {
++        const recipients = [draft.recipients, row.recipients, row.cc].join(',').split(',')
++        const unique = new Set(recipients.map(address).filter(Boolean).map(value => value.toLowerCase()))
++        unique.delete(sender.email.toLowerCase())
++        draft.recipients = [...unique].join(', ')
++      }
++    }
++    if (mode === 'edit') {
++      Object.assign(draft, {
++        id: row.name, operation: row.operation, subject: row.subject, body: row.body,
++        recipients: row.recipients || '', cc: row.cc || '', bcc: row.bcc || '',
++        reply_to: row.reply_to || '', files: row.files,
++      })
++    }
++  }
++  templates.value = []
++  error.value = ''
++  editor.value = draft
++  if (mode === 'forward' && row.files.length) {
++    run(async () => {
++      const list = new DataTransfer()
++      for (const file of row.files) {
++        const result = await getFile(file)
++        const content = Uint8Array.from(atob(result.content), char => char.charCodeAt(0))
++        list.items.add(new File([content], result.filename))
++      }
++      uploads.value.files = list.files
++    })
++  }
++}
++
++function loadTemplates() {
++  run(async () => {
++    templates.value = await call('frappe.client.get_list', {
++      doctype: 'Email Template',
++      fields: ['name', 'subject', 'response'],
++      filters: { enabled: 1, reference_doctype: editor.value.doctype, use_html: 0 },
++      limit_page_length: 100,
++    })
++    if (!templates.value.length) error.value = 'Текстовые шаблоны для этой карточки отсутствуют.'
++  })
++}
++
++function applyTemplate(template) {
++  editor.value.subject = template.subject || editor.value.subject
++  editor.value.body += template.response || ''
++  templates.value = []
++}
++
++function getFile(file) {
++  return mail('download', { id: current.value.name, file: file.name })
++}
++
++function download(file) {
++  run(async () => {
++    const result = await getFile(file)
++    const bytes = Uint8Array.from(atob(result.content), char => char.charCodeAt(0))
++    const link = document.createElement('a')
++    link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
++    link.download = result.filename
++    link.click()
++    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
++  })
++}
++
++function encode(file) {
++  return new Promise((resolve, reject) => {
++    const reader = new FileReader()
++    reader.onload = () => resolve(reader.result.split(',')[1])
++    reader.onerror = () => reject(new Error('Не удалось прочитать вложение.'))
++    reader.readAsDataURL(file)
++  })
++}
++
++function save(send) {
++  run(async () => {
++    const values = { ...editor.value }
++    const files = values.files
++    delete values.id
++    delete values.files
++    const pending = Array.from(uploads.value.files)
++    const size = [...files, ...pending].reduce((total, file) => total + file.size, 0)
++    if (size > maxBytes) throw new Error('Общий размер вложений превышает 5 МиБ.')
++    if (!values.operation) throw new Error('Идентификатор черновика отсутствует.')
++    let row = await mail('draft', values)
++    if (row.status === 'Draft') {
++      editor.value.id = row.name
++      for (const file of pending) {
++        row = await mail('attach', { id: row.name, filename: file.name, content: await encode(file) })
++        editor.value.files = row.files
++        const remaining = new DataTransfer()
++        for (const next of pending.slice(pending.indexOf(file) + 1)) remaining.items.add(next)
++        uploads.value.files = remaining.files
++      }
++      if (send) row = await mail('send', { id: row.name })
++    }
++    editor.value = null
++    account.value = ''
++    folder.value = ''
++    search.value = ''
++    thread.value = ''
++    await refresh(0, row.name)
++    notice.value = statuses[row.status]
++  })
++}
++
++watch(
++  () => embedded ? props.name : route.query,
++  () => run(async () => {
++    const query = embedded ? {} : route.query
++    editor.value = null
++    search.value = account.value = folder.value = ''
++    thread.value = query.thread || ''
++    accounts.value = await call('saures_crm.mail_accounts.list_accounts')
++    await refresh(0, query.id || '')
++    if (query.compose === '1' || (query.compose && current.value)) compose(query.compose)
++  }),
++  { immediate: true },
++)
++</script>
+diff --git a/src/router.js b/src/router.js
+index 1461dce..a849fa9 100644
+--- a/src/router.js
++++ b/src/router.js
+@@ -24,6 +24,11 @@ const routes = [
+     name: 'Home',
+     component: () => import('@/pages/Home.vue'),
+   },
++  {
++    path: '/mail',
++    name: 'Mail',
++    component: () => import('@/pages/Mail.vue'),
++  },
+   {
+     path: '/notifications',
+     name: 'Notifications',

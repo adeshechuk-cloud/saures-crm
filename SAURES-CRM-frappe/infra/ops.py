@@ -85,7 +85,13 @@ def reminders():
         try:
             if (any(frappe.conf.get(k) != v for k, v in SAFETY.items())
                     or frappe.db.get_single_value('System Settings', 'enable_scheduler')
-                    or frappe.db.count('Email Account') or frappe.db.count('Email Queue')):
+                    or frappe.db.exists('Email Account', {'enable_incoming': 1})
+                    or frappe.db.exists('Email Account', {'enable_outgoing': 1})
+                    or frappe.db.exists('Email Account', {'saures_responsible': ['is', 'not set']})
+                    or frappe.db.sql("""SELECT 1 FROM `tabEmail Queue` q
+                        LEFT JOIN `tabCommunication` c ON c.name = q.communication
+                        WHERE c.saures_key IS NULL OR c.saures_key = ''
+                           OR q.email_account != c.email_account LIMIT 1""")):
                 fail('Reminder isolation requirements failed')
             from saures_crm.tasks import send_reminders
             send_reminders()

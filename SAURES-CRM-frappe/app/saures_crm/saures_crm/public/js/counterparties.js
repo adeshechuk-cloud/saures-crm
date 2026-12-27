@@ -168,6 +168,7 @@
     addAction(d.can_create_task,'Создать задачу','task');
     addAction(d.can_create_contact,'Добавить контакт','contact');
     addAction(d.can_comment,'Добавить комментарий','comment');
+    actions.append(button('Почта',()=>location.assign('/crm/mail?doctype=Saures%20Counterparty&name='+encodeURIComponent(cp.name))));
     actions.append(button('Обновить',()=>openDetail(cp.name)));
     head.append(actions);
 

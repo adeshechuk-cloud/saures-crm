@@ -16,10 +16,27 @@ after_migrate = "saures_crm.install.after_migrate"
 extend_doctype_class = {
     "CRM Lead": ["saures_crm.sales_views.LeadViews"],
     "CRM Deal": ["saures_crm.sales_views.DealViews"],
+    "Email Account": ["saures_crm.mail.AccountGuard"],
+    "Communication": ["saures_crm.mail.CommunicationGuard"],
+    "Email Queue": ["saures_crm.mail.QueueGuard"],
+    "File": ["saures_crm.mail.FileGuard"],
 }
 
 override_whitelisted_methods = {
     "frappe.client.insert": "saures_crm.tasks.insert",
+    "frappe.client.get_password": "saures_crm.mail.block_native",
+    "crm.api.settings.create_email_account": "saures_crm.mail.block_native",
+    "frappe.email.doctype.email_queue.email_queue.retry_sending": "saures_crm.mail.block_native",
+    "frappe.email.doctype.email_queue.email_queue.send_now": "saures_crm.mail.block_native",
+    "frappe.email.doctype.email_account.email_account.pull_emails": "saures_crm.mail.block_native",
+    "frappe.email.doctype.email_account.email_account.set_email_password": "saures_crm.mail.block_native",
+    "frappe.core.doctype.communication.email.mark_email_as_seen": "saures_crm.mail.block_native",
+    "frappe.core.doctype.communication.email.undo_email_send": "saures_crm.mail.block_native",
+    "frappe.core.doctype.communication.email.make": "saures_crm.mail.block_native",
+    "frappe.core.doctype.communication.scheduled_email.cancel_scheduled_email": "saures_crm.mail.block_native",
+    "frappe.core.doctype.communication.scheduled_email.send_scheduled_email_now": "saures_crm.mail.block_native",
+    "crm.api.email.cancel_scheduled_email": "saures_crm.mail.block_native",
+    "crm.api.email.send_scheduled_email_now": "saures_crm.mail.block_native",
     "crm.api.dashboard.get_dashboard": "saures_crm.dashboard.get_dashboard",
     "crm.api.dashboard.get_chart": "saures_crm.dashboard.get_chart",
     "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout": "saures_crm.native_ui.get_fields_layout",
@@ -83,7 +100,8 @@ doc_events["CRM Fields Layout"] = {
 }
 
 
-scheduler_events = {"cron": {"*/5 * * * *": ["saures_crm.tasks.send_reminders"]}}
+scheduler_events = {"cron": {"*/5 * * * *": ["saures_crm.tasks.send_reminders",
+                                            "saures_crm.mail.background_tick"]}}
 
 doctype_js = {
     "CRM Product": "public/js/product.js",
@@ -105,3 +123,15 @@ for dt in ("Saures Counterparty", "CRM Deal", "CRM Task", "Contact", "CRM Organi
     if isinstance(previous, str):
         previous = [previous]
     events["before_validate"] = ["saures_crm.counterparty.archive.protect", *previous]
+
+for dt in ("Email Account", "Email Domain", "Communication", "Email Queue", "File"):
+    events = doc_events.setdefault(dt, {})
+    handler = ("saures_crm.mail_accounts.guard" if dt in ("Email Account", "Email Domain")
+               else "saures_crm.mail.protect")
+    for event in ("before_insert", "before_validate", "on_trash", "before_rename"):
+        previous = events.get(event, [])
+        events[event] = [handler, *previous]
+    has_permission[dt] = "saures_crm.mail.native_permission"
+    permission_query_conditions[dt] = "saures_crm.mail.native_query"
+
+doc_events["DocShare"]["before_validate"].append("saures_crm.mail.protect_share")
