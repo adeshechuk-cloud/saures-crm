@@ -7,7 +7,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 import frappe
 
-from .counterparty import api
+from .counterparty import api, archive
 from .fields import accepted_values, list_fields
 from .counterparty.validation import counterparty_data, clean, multiline
 from .catalog_import.tables import unique_keys
@@ -176,6 +176,8 @@ def plan(content, lock=False):
     for existing in frappe.get_list(api.CREATION_RECEIPT, filters={"target_doctype": api.CP, BATCH: ["is", "set"]},
                                     fields=[BATCH], limit_page_length=0):
         batch = json.loads(existing[BATCH])
+        if "rollback" in batch:
+            continue
         for _, source in batch["projects"]:
             seen["existing_source", source] = batch["source"]
     for client in clients:
@@ -187,8 +189,11 @@ def plan(content, lock=False):
             doc = frappe.get_doc(api.CREATION_RECEIPT, receipt)
             doc.check_permission("read")
             require(doc.intent_hash == digest and doc.target_doctype == api.CP, "Changed source")
-            api.get_cp(doc.target_name)
-            action = "unchanged"
+            if archive.archived(api.CP, doc.target_name, lock=lock):
+                action = "rolled_back"
+            else:
+                api.get_cp(doc.target_name)
+                action = "unchanged"
         else:
             duplicate = any(owner == ref and isinstance(k, tuple) and ("existing", *k) in seen
                             for k, owner in seen.items())
@@ -205,6 +210,8 @@ def preview_import(content: str):
 
 def create(client, digest):
     ref = client["id"]
+    require(not frappe.db.get_value(api.CREATION_RECEIPT, key(ref, "cp"), "name", for_update=True),
+            "Existing counterparty receipt")
     cp = api.create_counterparty(client["data"], request_id=key(ref, "cp"), extra_values=client.get("extra_values"),
                                  contact_values=client.get("contact_values"))
     require(not cp.get("conflict"), "Concurrent duplicate")
@@ -240,8 +247,9 @@ def create(client, digest):
                                       due_date=task.get("due_date"), all_day=int(bool(task.get("due_date"))),
                                       status="Todo", priority="Medium", **{TASK_KEY: key(ref, deal["id"], task["id"])}))
             records.append(("CRM Task", result["name"]))
-    batch = {"source": ref, "projects": [(d["id"], d["source"]) for d in client["deals"]],
+    batch = {"version": 2, "source": ref, "projects": [(d["id"], d["source"]) for d in client["deals"]],
              "records": [(dt, name, str(frappe.db.get_value(dt, name, "modified"))) for dt, name in records]}
+    batch["snapshot"] = archive.snapshot(batch["records"])
     with api.internal_write("saures_creation"):
         frappe.get_doc(dict(doctype=api.CREATION_RECEIPT, request_id=key(ref), intent_hash=digest,
                             target_doctype=api.CP, target_name=cp["name"], **{BATCH: json.dumps(batch)})).insert()
@@ -261,14 +269,43 @@ def apply_import(content: str, preview_sha256: str):
 @frappe.whitelist(methods=["POST"])
 def rollback_import(source_id: str):
     admin()
-    receipt = frappe.get_doc(api.CREATION_RECEIPT, key(identifier(source_id)), for_update=True)
+    if frappe.session.user != "Administrator":
+        frappe.throw("Administrator required", frappe.PermissionError)
+    ref = identifier(source_id)
+    frappe.db.get_value("DocType", api.CP, "name", for_update=True)
+    receipt = frappe.get_doc(api.CREATION_RECEIPT, key(ref), for_update=True)
     receipt.check_permission("read")
-    require(receipt.target_doctype == api.CP and receipt.get(BATCH), "Invalid batch")
-    # Linked identities have mandatory retention. Refuse destructive compensation
-    # and identify affected records. Failed POSTs roll back the complete transaction.
+    require(receipt.owner == frappe.session.user and receipt.target_doctype == api.CP and receipt.get(BATCH),
+            "Invalid batch")
+    batch = json.loads(receipt.get(BATCH))
+    require(batch.get("source") == ref and batch["records"][0][:2] == [api.CP, receipt.target_name], "Invalid receipt")
+    operation = archive.marker(api.CP, receipt.target_name)
+    if archive.archived(api.CP, receipt.target_name, lock=True):
+        return {"rolled_back": True, "conflicts": [], "operation_id": operation, "replayed": True}
+    if batch.get("version") != 2:
+        return {"rolled_back": False, "conflicts": [{"reason": "legacy"}]}
+    records = batch["records"]
     conflicts = []
-    for dt, name, modified in json.loads(receipt.get(BATCH))["records"]:
+    for dt, name, modified in records:
         doc = frappe.get_doc(dt, name, for_update=True)
-        doc.check_permission("read")
-        conflicts.append(dict(doctype=dt, name=name, reason="modified" if str(doc.modified) != modified else "retention"))
-    return {"rolled_back": False, "conflicts": conflicts}
+        doc.check_permission("write")
+        if str(doc.modified) != modified:
+            conflicts.append({"doctype": dt, "name": name, "reason": "modified"})
+    current = archive.snapshot(records)
+    for field in sorted(current.keys() | batch["snapshot"].keys()):
+        if current.get(field) != batch["snapshot"].get(field):
+            conflicts.append({"record": field, "reason": "changed" if field.split("/")[0] in archive.RECORDS else "linked"})
+    if conflicts:
+        return {"rolled_back": False, "conflicts": conflicts}
+    for dt, name, _ in records:
+        if dt == "CRM Task":
+            task = frappe.get_doc(dt, name, for_update=True)
+            task.status = "Canceled"
+            task.save()
+    with api.internal_write("saures_creation"):
+        for dt, name, _ in records:
+            note = {"rollback": operation, "source": ref, "receipt": receipt.name}
+            frappe.get_doc(dict(doctype=api.CREATION_RECEIPT, request_id=archive.marker(dt, name),
+                                intent_hash=receipt.intent_hash, target_doctype=dt, target_name=str(name),
+                                **{BATCH: json.dumps(note)})).insert()
+    return {"rolled_back": True, "conflicts": [], "operation_id": operation, "replayed": False}

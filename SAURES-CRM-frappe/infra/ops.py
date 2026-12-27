@@ -32,6 +32,9 @@ def secret_init():
 def site_config():return json.loads((SITE_DIR/'site_config.json').read_text())
 def verify_marker():
     dbroot()
+    return verify_site()
+
+def verify_site():
     conf=site_config()
     if conf.get('saures_local_owner')!=owner() or conf.get('db_host')!='db' or str(conf.get('db_port'))!='3306' or any(conf.get(k)!=v for k,v in SAFETY.items()):fail('existing site is not the initialized isolated site')
     return conf
@@ -70,6 +73,30 @@ def verify():
         import crm
         if crm.__version__!='16.10.0' or not frappe.__version__.startswith('16.') or not {'frappe','crm','saures_crm'}.issubset(set(frappe.get_installed_apps())):fail('wrong app versions/site installation')
     finally:frappe.destroy()
+def reminders():
+    """Only the local task handler runs. Never start a generic scheduler or queue worker."""
+    import signal
+    from threading import Event
+    stopped = Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopped.set())
+    while not stopped.is_set():
+        verify_site()
+        frappe = connect()
+        try:
+            if (any(frappe.conf.get(k) != v for k, v in SAFETY.items())
+                    or frappe.db.get_single_value('System Settings', 'enable_scheduler')
+                    or frappe.db.count('Email Account') or frappe.db.count('Email Queue')):
+                fail('Reminder isolation requirements failed')
+            from saures_crm.tasks import send_reminders
+            send_reminders()
+            frappe.db.commit()
+        except BaseException:
+            frappe.db.rollback()
+            raise
+        finally:
+            frappe.destroy()
+        stopped.wait(30)
+
 def backup():
     with contextlib.redirect_stdout(io.StringIO()):verify()
     with tempfile.TemporaryDirectory(prefix='saures-backup-') as name:
@@ -128,6 +155,7 @@ if __name__=='__main__':
         if action=='secret-init':secret_init()
         elif action=='init':init_site(sys.stdin.read(512))
         elif action=='verify':verify()
+        elif action=='reminders':reminders()
         elif action=='backup':backup()
         elif action=='restore':restore()
         else:fail('unsupported container operation')

@@ -92,3 +92,16 @@ doctype_js = {
     "CRM Task": "public/js/task.js",
 }
 doctype_list_js = {"CRM Product": "public/js/product_list.js"}
+
+# Compensation preserves native records and original history. Keep the CRM's
+# own permission hooks and add a condition for ordinary operational lists.
+for dt in ("Saures Counterparty", "CRM Deal", "CRM Task", "Contact", "CRM Organization", "ToDo"):
+    permission_query_conditions[dt] = "saures_crm.counterparty.archive.active_query"
+
+for dt in ("Saures Counterparty", "CRM Deal", "CRM Task", "Contact", "CRM Organization",
+           "ToDo", "Comment", "DocShare", "File", "Communication", "FCRM Note", "CRM Call Log", "CRM Notification", "Address"):
+    events = doc_events.setdefault(dt, {})
+    previous = events.get("before_validate", [])
+    if isinstance(previous, str):
+        previous = [previous]
+    events["before_validate"] = ["saures_crm.counterparty.archive.protect", *previous]

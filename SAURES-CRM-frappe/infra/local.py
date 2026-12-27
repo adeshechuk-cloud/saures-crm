@@ -183,7 +183,7 @@ def stop(d,r,l=None):
         items=d.ownership(r)['container'];ids=[]
         for item in items:
             service=item.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')
-            if bool(service in ('frontend','backend','websocket'))==front and item.get('State',{}).get('Running'):
+            if bool(service in ('frontend','backend','websocket','reminders'))==front and item.get('State',{}).get('Running'):
                 ident=item.get('Id','')
                 if not re.fullmatch('[a-f0-9]{64}',ident):refuse('invalid container identity')
                 ids.append(ident)
@@ -203,15 +203,24 @@ def start(d,r,l):
     if r['stage']!='ready':refuse('incomplete contour; no automatic reset')
     stopped(d,r);port_free()
     try:
-        db_start(d,r,l);ops(d,r,l,'verify');d.compose(r,l,'up','-d','--pull','never','--no-build','--no-recreate','backend','websocket','frontend')
+        db_start(d,r,l);ops(d,r,l,'verify');d.compose(r,l,'up','-d','--pull','never','--no-build','--no-recreate','backend','websocket','frontend','reminders')
         result=d.ownership(r);front=[x for x in result['container'] if x.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')=='frontend']
         if len(front)!=1 or front[0].get('HostConfig',{}).get('PortBindings',{}).get('8080/tcp')!=[{'HostIp':'127.0.0.1','HostPort':str(PORT)}]:refuse('unexpected port binding; stop owned services')
+        expected={'backend','websocket','frontend','reminders','db','redis-cache','redis-queue'}
+        services={item['Config']['Labels']['com.docker.compose.service'] for item in result['container']}
+        if services!=expected or len(result['container'])!=len(expected):refuse('unexpected service inventory')
         ingress_name=r['project']+'_ingress'
         for item in result['container']:
             service=item.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')
-            if service=='websocket' and item['HostConfig'].get('Init') is not True:
-                refuse('WebSocket requires Docker init; migrate the stopped service before starting')
+            if service in ('websocket','reminders') and item['HostConfig'].get('Init') is not True:
+                refuse('Service requires Docker init')
+            if service in ('backend','websocket','frontend','reminders') and item['Image']!=l['app_id']:
+                refuse('unexpected application image')
             networks=set(item.get('NetworkSettings',{}).get('Networks',{}))
+            if service=='reminders' and (networks!={r['project']+'_local'} or item['HostConfig'].get('PortBindings')
+                    or not item['State']['Running'] or item['Config']['Cmd']!=['reminders']
+                    or item['Config']['Entrypoint']!=['/home/frappe/frappe-bench/env/bin/python','/opt/saures/ops.py']):
+                refuse('unexpected reminder service configuration')
             if (ingress_name in networks)!=(service=='frontend'):refuse('unexpected ingress network membership')
     except BaseException:stop(d,r,l);raise
     print('Local containers started, application readiness still requires browser check: http://127.0.0.1:18800/')

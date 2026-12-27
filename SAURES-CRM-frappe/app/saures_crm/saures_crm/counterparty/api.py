@@ -18,6 +18,7 @@ from frappe.query_builder.functions import Replace
 from frappe.utils import strip_html
 
 from .install import LINK
+from .archive import ensure_active
 from .validation import FIELDS, KINDS, clean, counterparty_data, multiline, request_key
 
 CP = "Saures Counterparty"
@@ -64,6 +65,7 @@ def parse(fn, *args, **kwargs):
 def get_cp(name, write=False, lock=False):
     name = parse(clean, name, "counterparty ID", mandatory=True)
     doc = frappe.get_doc(CP, name, for_update=lock)
+    ensure_active(CP, name, lock=lock)
     doc.check_permission("write" if write else "read")
     return doc
 
@@ -128,6 +130,7 @@ def create_once(doctype):
                 receipt.check_permission("read")
                 if receipt.owner != actor or receipt.intent_hash != digest or receipt.target_doctype != doctype:
                     frappe.throw("Request ID already used", SauresConflict)
+                ensure_active(doctype, receipt.target_name, lock=True)
                 if doctype == CP:
                     return row(get_cp(receipt.target_name))
                 if doctype == "CRM Task":

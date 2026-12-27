@@ -6,7 +6,7 @@ cd -P -- "${0:A:h}"
 state=$(/usr/bin/python3 local.py status)
 case "$state" in
   '{"stage": "ready", "running": 0}') /usr/bin/python3 local.py start ;;
-  '{"stage": "ready", "running": 6}') ;;
+  '{"stage": "ready", "running": 7}') ;;
   *) print -u2 "Проверьте состояние SAURES CRM: $state"; exit 1 ;;
 esac
 

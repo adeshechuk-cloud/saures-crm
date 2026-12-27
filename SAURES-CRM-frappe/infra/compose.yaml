@@ -96,8 +96,13 @@ services:
       CLIENT_MAX_BODY_SIZE: 50m
     depends_on: [backend, websocket]
     ports: ['127.0.0.1:18800:8080']
-  # Scheduler and workers intentionally NOT started in the unqualified
-  # synthetic contour. Native queues/async functionality remain unqualified.
+  # Only the dedicated internal reminder loop. No generic scheduler or worker.
+  reminders:
+    <<: *app
+    init: true
+    entrypoint: [/home/frappe/frappe-bench/env/bin/python, /opt/saures/ops.py]
+    command: [reminders]
+    depends_on: [backend, websocket]
 
 volumes:
   sites:

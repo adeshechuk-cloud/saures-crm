@@ -8,6 +8,7 @@ from frappe.utils import cint, get_datetime, getdate, now_datetime
 
 from .counterparty.api import CP, SauresConflict, check_staff, create_once, get_cp, parse, site_gate
 from .counterparty.install import LINK
+from .counterparty.archive import archived
 from .counterparty.validation import request_key
 
 TASK = "CRM Task"
@@ -203,7 +204,7 @@ def send_reminders():
             continue
         due = TaskDue(row.assigned_to, now)
         current = frappe.get_doc(TASK, row.name, for_update=True)
-        if current.assigned_to != row.assigned_to:
+        if current.assigned_to != row.assigned_to or archived(TASK, current.name, lock=True):
             continue
         marker = pending_marker(current, due)
         if not marker or not frappe.has_permission(
