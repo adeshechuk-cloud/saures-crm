@@ -6,6 +6,7 @@ from random import Random
 CLASSES = ("Contact", "Company", "Lead", "Deal")
 PROFILES = (600, 2100)
 SEED = 22253
+SUFFIXES = ("A", "-1", "01", "I")
 
 
 def pairs(negatives):
@@ -22,10 +23,10 @@ def pairs(negatives):
                 family += 1
                 # Ground truth and partition keys are metadata, never model features.
                 token = f"demo-{rng.getrandbits(64):016x}"
-                suffix = rng.choice((" A", "-1", " / 01", " I"))
-                variant = suffix.strip().casefold() if duplicate else rng.choice(("b", "2", "02", "ii"))
+                suffix, other = rng.sample(SUFFIXES, 2)
+                variant = (suffix if duplicate else other).casefold()
                 yield (split, kind, family, duplicate,
-                       {signal: token, "title": token.upper() + suffix},
+                       {signal: token, "title": token.upper() + " " + suffix},
                        {signal: token, "title": token + " " + variant})
 
 

@@ -52,6 +52,26 @@ class BoundaryTest(TestCase):
                 f.get_roles.assert_not_called()
                 self.assertFalse(f.db.mock_calls)
 
+    def test_outside_synthetic_no_new_administrator(self):
+        from saures_crm import users
+        with patch.object(users, "frappe") as f:
+            f.local.site, f.conf = QUALIFICATION_SITE, {"saures_qualification": 1}
+            f.throw.side_effect = PermissionError
+            doc = Mock(roles=[Mock(role="System Manager")])
+            doc.name = "staff"
+            doc.is_new.return_value = True
+            with self.assertRaises(PermissionError):
+                users.check_staff_roles(doc)
+            doc.is_new.return_value = False
+            for prior in (None, Mock(roles=[Mock(role="Sales User")])):
+                doc.get_doc_before_save.return_value = prior
+                with self.assertRaises(PermissionError):
+                    users.check_staff_roles(doc)
+            doc.get_doc_before_save.return_value = Mock(roles=list(doc.roles))
+            users.check_staff_roles(doc)
+            doc.roles = []
+            users.check_staff_roles(doc)
+
     def test_synthetic_staff(self):
         from saures_crm import users
         with patch.object(users, "frappe") as f:

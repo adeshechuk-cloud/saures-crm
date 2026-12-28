@@ -108,11 +108,15 @@ class FoundationTests(unittest.TestCase):
             for kind in dd53.CLASSES:
                 self.assertEqual(plan["counts"]["holdout"][kind], {"true": 300, "hard": size})
             seen = set()
+            tokens = {}
             for split, kind, family, label, a, b in dd53.pairs(size):
                 signal = next(k for k in a if k != "title")
                 self.assertEqual(a[signal], b[signal])
                 self.assertNotIn(a[signal], seen)
                 seen.add(a[signal])
+                for side, item in enumerate((a, b)):
+                    tokens.setdefault((split, kind, side, label), set()).add(item["title"].split()[-1].upper())
+            self.assertTrue(all(values == set(dd53.SUFFIXES) for values in tokens.values()))
             self.assertEqual(len(seen), 10000 + 4 * (300 + size))
         with self.assertRaises(ValueError):
             dd53.plan(1)
