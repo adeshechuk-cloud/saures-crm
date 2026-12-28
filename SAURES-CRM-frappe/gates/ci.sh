@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Run from a clean dev/frappe-crm checkout. The output path belongs outside the repo.
+set -euo pipefail
+rev=${1:?exact revision required}
+out=${2:?output directory required}
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/SAURES-CRM-frappe/app/saures_crm"
+gates=SAURES-CRM-frappe/gates
+test "$(git rev-parse HEAD)" = "$rev"
+test "$(git branch --show-current)" = dev/frappe-crm
+mkdir -p "$out"
+python -m unittest discover -s "$gates"
+for file in test_catalog.py test_price_merge.py; do
+    python -m unittest discover -s "$PYTHONPATH/tests" -p "$file"
+done
+python "$gates/check.py" --revision "$rev" > "$out/frappe-candidate.json"
+python "$gates/environment.py" --revision "$rev" > "$out/frappe-environment.json"
+for gate in G-E0-FOUNDATION G-E1; do
+    rc=0
+    python "$gates/check.py" --revision "$rev" --require-gate "$gate" > "$out/refusal.json" || rc=$?
+    test "$rc" = 2
+    cmp "$out/frappe-candidate.json" "$out/refusal.json"
+done
+cd "$out"
+python - "$rev" <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile, ZipInfo
+
+def verify(ok):
+    if not ok:
+        raise SystemExit("Invalid Frappe evidence")
+
+files = [Path("frappe-candidate.json"), Path("frappe-environment.json")]
+candidate, environment = (json.loads(p.read_bytes()) for p in files)
+verify(candidate["revision"] == environment["revision"] == sys.argv[1])
+verify(candidate["tree"] == environment["tree"])
+verify(candidate["controls_sha256"]["SAURES-CRM-frappe/infra/compose.yaml"] == environment["compose_sha256"])
+verify(candidate["import_allowed"] is False and candidate["promotion_allowed"] is False)
+verify(all(candidate[g]["status"] == "OPEN" for g in ("G-E0-FOUNDATION", "G-E1")))
+print("E0 revision", candidate["revision"], "tree", candidate["tree"])
+archive = Path("frappe-offline.zip")
+with ZipFile(archive, "w") as z:
+    for path in files:
+        z.writestr(ZipInfo(path.name), path.read_bytes())
+for path in [*files, archive]:
+    print("E0 SHA256", hashlib.sha256(path.read_bytes()).hexdigest(), path.name)
+PY
