@@ -8,6 +8,7 @@ from uuid import NAMESPACE_URL, uuid5
 import frappe
 
 from .counterparty import api, archive
+from .counterparty.install import synthetic_site
 from .fields import accepted_values, list_fields
 from .counterparty.validation import counterparty_data, clean, multiline
 from .catalog_import.tables import unique_keys
@@ -149,8 +150,14 @@ def validate(client, seen, lock, schema):
                 require(api.parse(date.fromisoformat, day).isoformat() == day, "Invalid due date")
 
 
-def plan(content, lock=False):
+def require_import_admin():
+    if not synthetic_site(frappe.local.site, frappe.conf):
+        frappe.throw("Client import requires the synthetic site", frappe.PermissionError)
     admin()
+
+
+def plan(content, lock=False):
+    require_import_admin()
     # Creation receipts are owner-scoped for managers. Only the administrator
     # can check every existing source before committing a linked batch.
     if frappe.session.user != "Administrator":
@@ -276,7 +283,7 @@ def apply_import(content: str, preview_sha256: str):
 
 @frappe.whitelist(methods=["POST"])
 def rollback_import(source_id: str):
-    admin()
+    require_import_admin()
     if frappe.session.user != "Administrator":
         frappe.throw("Administrator required", frappe.PermissionError)
     ref = identifier(source_id)

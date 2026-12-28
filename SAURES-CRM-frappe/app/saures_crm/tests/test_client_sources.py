@@ -44,6 +44,8 @@ class ClientSourcesTest(TestCase):
         self.create = replace(ci, "create")
         self.archived = replace(ci.archive, "archived", return_value=False)
         self.frappe = replace(ci, "frappe")
+        self.frappe.local.site = "saures-test.localhost"
+        self.frappe.conf = {"saures_catalog_test_mode": 1}
         self.frappe.session.user = "Administrator"
         self.frappe.throw.side_effect = reject
         self.frappe.db.get_single_value.return_value = "RUB"

@@ -15,10 +15,19 @@ def is_qualification():
             and all(frappe.conf.get(flag) == 1 for flag in ("mute_emails", "pause_scheduler", "disable_scheduler")))
 
 
+SYNTHETIC_SITE = "saures-test.localhost"
+
+
+def synthetic_site(site, conf):
+    mode = conf.get("saures_catalog_test_mode")
+    qualification = conf.get("saures_qualification")
+    return (site == SYNTHETIC_SITE and type(mode) is int and mode == 1
+            and (qualification is None or (type(qualification) is int and qualification == 0)))
+
+
 def allowed_site():
     import frappe
-    return (frappe.local.site == "saures-test.localhost" and frappe.conf.get("saures_catalog_test_mode") == 1
-            and not frappe.conf.get("saures_qualification")) or is_qualification()
+    return synthetic_site(frappe.local.site, frappe.conf) or is_qualification()
 
 
 LINK = "custom_saures_counterparty"

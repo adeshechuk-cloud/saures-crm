@@ -13,11 +13,11 @@ from frappe.utils import now_datetime
 from .parser import CatalogValidationError, MAX_BYTES, parse_catalog
 from .planner import FIELDS, ORIGINS, PRICE_AT, SKU, build_plan, normalize
 
-SITE = "saures-test.localhost"
+from ..counterparty.install import SYNTHETIC_SITE as SITE, synthetic_site
 
 
 def _gate(write: bool = False) -> str:
-    if frappe.local.site != SITE or frappe.conf.get("saures_catalog_test_mode") != 1:
+    if not synthetic_site(frappe.local.site, frappe.conf):
         frappe.throw("Catalog import is limited to the explicit SAURES synthetic test site", frappe.PermissionError)
     user = frappe.session.user
     if user == "Guest" or "System Manager" not in frappe.get_roles(user):
