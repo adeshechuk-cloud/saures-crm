@@ -7,11 +7,12 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import runpy
 import subprocess
 from threading import Barrier
@@ -791,26 +792,51 @@ def isolation():
     assert ports == [{"HostIp": "127.0.0.1", "HostPort": "18800"}]
     assert resources["volume"]
     report((51,), "Только синтетический сайт, 2 сети, постоянные тома, 127.0.0.1:18800. Рабочий контур отсутствует")
-    report((59,), "Сверены владельцы, внутренние сети и публикация портов. Наружный трафик и журналы отдельно не проверялись", "PARTIAL")
+
+
+def check_logs(markers, start, end):
+    """Require independent, nonempty evidence from all three Docker log streams."""
+    if not markers or any(len(value) <= 6 for value in markers):
+        raise AssertionError("Неполный набор тестовых маркеров")
+    evidence, failures = [], []
+    for service in ("backend", "frontend", "websocket"):
+        name = backend.removesuffix("-backend-1") + "-" + service + "-1"
+        try:
+            result = subprocess.run(["docker", "logs", "--timestamps", "--since", start, "--until", end, name],
+                                    capture_output=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired):
+            failures.append(service + ": недоступен")
+            continue
+        lines = (result.stdout + b"\n" + result.stderr).splitlines()
+        entries = [line for line in lines if re.match(rb"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{9}Z ", line)]
+        if result.returncode or not entries:
+            failures.append(service + ": ошибка чтения или пустой журнал")
+            continue
+        if any(marker in stream for marker in markers for stream in (result.stdout, result.stderr)):
+            failures.append(service + ": обнаружен маркер")
+        evidence.append(f"{service} {len(entries)}")
+    if failures:
+        raise AssertionError("; ".join(failures))
+    return ", ".join(evidence)
 
 
 def confidentiality():
-    # Search only for known synthetic values. Never print the source text, cookies or credentials.
+    # Only a synthetic preview. Check authorization before closing the log window.
+    payload = {"content": json.dumps({"mode": "synthetic-demo", "clients": [
+        {"id": tag, "dealer": False, "data": {"email": tag + "@example.invalid"}}
+    ]})}
+    for subject in (Client(), viewer, seller):
+        status, _ = subject.req(CLI + "preview_import", payload, expected=DENIED)
+        if status != 403:
+            raise AssertionError("Не подтверждён отказ по правам")
+    end = datetime.now(timezone.utc)
+    start = (end - timedelta(minutes=45)).isoformat()
     secrets = [a["password"] for a in accounts] + [manager["password"]]
     secrets += [client.headers["X-Frappe-CSRF-Token"] for client in (admin, seller, viewer)]
     secrets += [tag + "@example.invalid"]
-    assert all(len(secret) > 6 for secret in secrets)
-    services = ("backend", "frontend", "websocket")
-    found = False
-    for service in services:
-        name = backend.removesuffix("-backend-1") + "-" + service + "-1"
-        logs = subprocess.check_output(["docker", "logs", "--since", "45m", name], stderr=subprocess.STDOUT)
-        found |= any(secret.encode() in logs for secret in secrets)
-    assert not found, "Обнаружен маркер в журнале"
-    payload = batch(client())
-    for subject in (Client(), viewer, seller):
-        denied(subject, CLI + "preview_import", payload)
-    report((59,), "Журналы 3 контейнеров за 45 мин: нет тестовых паролей, CSRF и email. Запрещённые запросы отклонены")
+    counts = check_logs([value.encode() for value in secrets], start, end.isoformat())
+    report((59,), f"{start} — {end.isoformat()}. Строки: {counts}. "
+                  "Маркеры паролей, CSRF и email отсутствуют. Три отказа HTTP 403.")
 
 
 def verify():
@@ -829,6 +855,8 @@ class RequestContext:
 
 def main():
     global path, output, state, tag, backend, admin, seller, viewer, results, mandatory, accounts, manager
+    if not __debug__:
+        raise SystemExit("QA requires Python assertions")
     parser = argparse.ArgumentParser()
     parser.add_argument("--state-dir", required=True, type=Path)
     parser.add_argument("--verify", action="store_true")
@@ -848,6 +876,8 @@ def main():
     owner = json.loads((ROOT / "SAURES-CRM-frappe/infra/.runtime/owner.json").read_text())
     backend = owner["project"] + "-backend-1"
     print("BASE", subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(), flush=True)
+    if not args.verify and (not args.only or "confidentiality" in args.only):
+        report((59,), "Проверка начата, результаты ещё не подтверждены", "PARTIAL")
     print("BEFORE", diagnostics(), flush=True)
     if args.backup_log:
         log = args.backup_log.read_text()
@@ -870,9 +900,10 @@ def main():
         admin = Client(RequestContext(pw), manager)
         seller = Client(RequestContext(pw), next(u for u in accounts if u["role"] == "Sales User"))
         viewer = Client(RequestContext(pw), next(u for u in accounts if u["role"] == "SAURES Viewer"))
-        mandatory = required_fields()
+        if args.only != ["confidentiality"]:
+            mandatory = required_fields()
         for fn, numbers in (
-                (isolation, (51, 59)), (manual_product, (14, 15)), (initial_import, (16, 17, 18, 19, 27, 30, 31, 34, 36, 38)),
+                (isolation, (51,)), (manual_product, (14, 15)), (initial_import, (16, 17, 18, 19, 27, 30, 31, 34, 36, 38)),
                 (other_formats, (28, 29)), (conflicts, (33, 35)), (verify_conflicts, (33, 35)), (rollback_product, (37,)), (fresh_rollback, (37,)), (check_rollback_replay, (37,)),
                 (restore_fixture, (32,)), (client_import, (39, 40, 41, 42, 43, 45, 47)),
                 (validation, (44, 46, 50)), (atomicity, (48,)), (product_lines, (21, 22, 23, 24, 25)),
@@ -887,6 +918,10 @@ def main():
         save("snapshot", sha256(json.dumps(snapshot(), sort_keys=True).encode()).hexdigest())
         save("before_restart", boot())
     print("AFTER", diagnostics(), flush=True)
+    if args.only == ["confidentiality"]:
+        if results["DATA-59"]["status"] != "PASS":
+            raise SystemExit(1)
+        return
     if any(row["status"] == "FAIL" for row in results.values()):
         raise SystemExit(1)
 
