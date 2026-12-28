@@ -13,6 +13,7 @@ for file in test_catalog.py test_price_merge.py; do
     python -m unittest discover -s "$PYTHONPATH/tests" -p "$file"
 done
 python "$gates/check.py" --revision "$rev" > "$out/frappe-candidate.json"
+python "$gates/e1.py" --revision "$rev" > "$out/frappe-e1-plan.json"
 python "$gates/environment.py" --revision "$rev" > "$out/frappe-environment.json"
 for gate in G-E0-FOUNDATION G-E1; do
     rc=0
@@ -34,6 +35,12 @@ def verify(ok):
 
 files = [Path("frappe-candidate.json"), Path("frappe-environment.json")]
 candidate, environment = (json.loads(p.read_bytes()) for p in files)
+plan = json.loads(Path("frappe-e1-plan.json").read_bytes())
+verify(plan["revision"] == sys.argv[1] and plan["tree"] == candidate["tree"])
+verify(plan["G-E1"] == "OPEN" and plan["foundation"]["status"] == "UNVERIFIED")
+verify(set(plan["outstanding"]) == set(candidate["G-E1"]["blockers"]))
+verify(not any(plan[name] for name in ("import_allowed", "promotion_allowed", "deployment_allowed")))
+print("E1 inventory SHA256", hashlib.sha256(Path("frappe-e1-plan.json").read_bytes()).hexdigest())
 verify(candidate["revision"] == environment["revision"] == sys.argv[1])
 verify(candidate["tree"] == environment["tree"])
 verify(candidate["controls_sha256"]["SAURES-CRM-frappe/infra/compose.yaml"] == environment["compose_sha256"])

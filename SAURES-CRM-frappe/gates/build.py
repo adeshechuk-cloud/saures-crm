@@ -61,15 +61,20 @@ def stage(folder, expected):
             "Staged build input mismatch")
 
 
-def build(revision):
+def build(revision, *, stage_only=False):
     evidence = collect(revision)
-    engine = local_builder()
-    engine.image(BASE)
     source = local.source_hash()
     with tempfile.TemporaryDirectory() as work:
         folder = Path(work) / "context"
         stage(folder, source)
         require(local.source_hash() == source, "Source drift during staging")
+        if stage_only:
+            require(checkout(revision) == evidence["tree"], "Checkout changed during staging")
+            evidence["staging"] = dict(source_sha256=source, image_built=False, site_started=False,
+                                       files=sum(p.is_file() for p in folder.rglob("*")))
+            return evidence
+        engine = local_builder()
+        engine.image(BASE)
         iidfile = Path(work) / "iid"
         engine.call("build", "--builder", engine.context, "--platform", "linux/amd64", "--network", "none", "--pull=false",
                     "--build-arg", "CRM_BASE=" + BASE, "--iidfile", str(iidfile), str(folder), timeout=4200)
@@ -90,4 +95,6 @@ def build(revision):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True)
-    print(json.dumps(build(parser.parse_args().revision), ensure_ascii=False, indent=2))
+    parser.add_argument("--stage-only", action="store_true", help="Check build inputs without Docker")
+    args = parser.parse_args()
+    print(json.dumps(build(args.revision, stage_only=args.stage_only), ensure_ascii=False, indent=2))
