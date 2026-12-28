@@ -10,7 +10,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
   };
   const attachmentLabels={document:'Документ',photo:'Фото',image:'Изображение',audio:'Аудио',
     video:'Видео',voice:'Голосовое сообщение',file:'Файл'};
-  const channels=[['','Все каналы'],['Telegram','Telegram'],['Telegram Business','Telegram Business'],['MAX','MAX']];
+  const channels=[['','Все каналы'],['Telegram','Telegram'],['Telegram Business','Telegram Business'],['Telegram · личный (имитатор)','Telegram · личный (имитатор)'],['MAX','MAX']];
   const panel=title=>append(el('section',undefined,'sc-panel sc-stack'),el('h2',title));
 
   function attachmentInfo(row){
@@ -210,6 +210,77 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     return section;
   }
 
+  const personal='Telegram · личный (имитатор)';
+  const telegram=(method,args)=>request('saures_crm.personal_telegram.'+method,args,true);
+
+  function personalPanel(profiles,accounts,run){
+    const box=el('details');
+    box.append(el('summary','Личный Telegram · имитатор'));
+    const area=el('div',undefined,'sc-stack');
+    box.append(area);
+    const profile=input('Тестовый профиль','profile',profiles[0],profiles.map(p=>[p,p]));
+    const controls=el('div',undefined,'sc-stack');
+    area.append(el('small','Только синтетические данные. Реального подключения нет.'),profile,controls);
+    function draw(){
+      const title=profile.lastChild.value;
+      const current=accounts.find(a=>a.channel===personal&&a.title===title);
+      controls.replaceChildren();
+      if(current?.error)controls.append(errorNode(current.error));
+      function action(label,step,extra=()=>({})){
+        const control=button(label,()=>run(control,async()=>{
+          if(title!==profile.lastChild.value)return;
+          const result=step==='start'?await telegram('start',{profile:title}):
+            await telegram('manage',{name:current.name,action:step,...extra()});
+          if(result.dialogs){
+            if(title!==profile.lastChild.value)return;
+            const peers=input('Рабочий диалог','peer','',[['','Выберите диалог'],
+              ...result.dialogs.map(d=>[d.peer,d.title+' · '+d.peer])]);
+            const period=input('Период','days','1',[['1','Сутки'],['7','7 дней'],['30','30 дней']]);
+            controls.replaceChildren(peers,period,el('small','До 50 последних сообщений. Только текст.'));
+            action('Загрузить выбранную историю','history',()=>{
+              if(!peers.lastChild.value)throw new Error('Выберите рабочий диалог.');
+              return {peer:peers.lastChild.value,days:period.lastChild.value};
+            });
+            controls.append(button('Назад',draw));
+            return;
+          }
+          if(current)Object.assign(current,result);
+          else accounts.push(result);
+          draw();
+          if(result.error){
+            if(step==='revoke'||(step==='dialogs'||step==='history')&&!result.verified)location.reload();
+            return result.error;
+          }
+          if(step==='history'||step==='revoke'||result.step==='ready'){
+            location.assign('/saures?tab=messengers');
+            return;
+          }
+          return 'Состояние подключения обновлено.';
+        }));
+        controls.append(control);
+      }
+      const step=current?.step;
+      if(step==='code'||step==='password'){
+        const code=step==='code';
+        const proof=input(code?'Тестовый код':'Тестовый пароль 2FA','proof','',
+          [['','Выберите вариант'],[code?'00000':'demo-ok','Верный'],[code?'11111':'demo-error','Неверный']]);
+        controls.append(proof);
+        action(code?'Подтвердить код':'Подтвердить 2FA',step,()=>{
+          if(!proof.lastChild.value)throw new Error('Выберите тестовое подтверждение.');
+          return {proof:proof.lastChild.value};
+        });
+        action('Отменить вход','cancel');
+      }else if(step==='ready'||step==='revoke'){
+        controls.append(el('small',step==='ready'?'Подключено к имитатору':'Отзыв не подтверждён. Обмен остановлен.'));
+        if(step==='ready')action('Выбрать рабочий диалог','dialogs');
+        action('Отозвать сессию','revoke');
+      }else action('Начать тестовый вход','start');
+    }
+    profile.addEventListener('change',draw);
+    draw();
+    return box;
+  }
+
   async function open(selected){
     const sidebar=panel('Диалоги'),center=panel('Переписка'),side=panel('Связи');
     const info=el('p','Загрузка…');
@@ -247,6 +318,9 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     const accountOf=d=>accounts.find(a=>a.name===d.account);
     const filters=append(el('div',undefined,'sc-stack'),search,channel,account,
       append(el('label',undefined,'sc-unread'),unread,'Только непрочитанные в CRM'));
+    const profiles=await telegram('profiles').catch(()=>[]);
+    let panelNode;
+    if(profiles.length)sidebar.append(panelNode=personalPanel(profiles,accounts,run));
     sidebar.append(filters,items);
     const filter=()=>{
       items.replaceChildren();
@@ -286,6 +360,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     const file=el('input');
     file.type='file';
     const attach=append(el('label','Вложение до 5 МиБ'),file);
+    if(dialog.channel===personal)attach.hidden=true;
     const remove=button('Убрать вложение',()=>{
       file.value='';
       remove.hidden=true;
@@ -540,7 +615,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         actions.append(review);
       }
       const active=accountOf(dialog);
-      if(active?.enabled&&active.verified&&active.business_reply!==false&&row.external_id&&row.status!=='Удалено в Telegram')actions.append(button('Ответить',()=>{
+      if(active?.enabled&&active.verified&&active.business_reply!==false&&(dialog.channel!==personal||profiles.length)&&row.external_id&&row.status!=='Удалено в Telegram')actions.append(button('Ответить',()=>{
         if(body.readOnly)return;
         replyTo=row.name;
         reply.replaceChildren('Ответ · '+(row.body||row.attachment||'').slice(0,80),
@@ -583,6 +658,14 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       composer.hidden=true;
       unavailable.hidden=false;
       if(!initial)[dialogs,accounts]=await Promise.all([call('dialogs'),call('accounts')]);
+      if(!initial&&panelNode){
+        const updated=personalPanel(profiles,accounts,run);
+        updated.open=panelNode.open;
+        updated.querySelector('select').value=panelNode.querySelector('select').value;
+        updated.querySelector('select').dispatchEvent(new Event('change'));
+        panelNode.replaceWith(updated);
+        panelNode=updated;
+      }
       const current=dialogs.find(d=>d.name===name);
       if(!current)throw new Error('Диалог недоступен.');
       if(current.send_scope!==dialog.send_scope)throw new Error('Сеанс изменился. Обновите страницу.');
@@ -615,7 +698,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       offset=0;
       messages.replaceChildren();
       await load();
-      composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false);
+      composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false&&(dialog.channel!==personal||profiles.length));
       unavailable.textContent=active?.business_reply===false&&active.enabled
         ?'Telegram Business не разрешает этому боту отвечать.'
         :'Отправка недоступна. Проверьте состояние аккаунта.';

@@ -11,7 +11,7 @@ from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password, remove_encrypted_password
 
 from .integration_log import post
-from . import bots, tasks, messenger_files
+from . import bots, tasks, messenger_files, personal_telegram as personal
 from .counterparty import api
 from .counterparty.archive import ensure_active
 from .mail_accounts import _admin, _staff, _text, _flag
@@ -64,7 +64,7 @@ def _user():
 def _account(name, lock=False):
     user = _user()
     doc = frappe.get_doc(ACCOUNT, name, for_update=lock)
-    if user != "Administrator" and user != doc.employee:
+    if user != doc.employee and (user != "Administrator" or doc.channel == personal.CHANNEL):
         raise frappe.PermissionError
     _staff(doc.employee)
     return doc
@@ -92,6 +92,8 @@ def _message(name):
 def _public(doc):
     data = {key: doc.get(key) for key in PUBLIC}
     data.update(configured=bool(doc.token), admin=frappe.session.user == "Administrator")
+    if doc.channel == personal.CHANNEL:
+        data["step"] = doc.cursor
     if doc.business_id:
         data.update(channel=BUSINESS, business_reply=bool(doc.business_reply and doc.verified))
         if data["admin"]:
@@ -103,8 +105,9 @@ def _public(doc):
 def accounts():
     user = _user()
     filters = {} if user == "Administrator" else {"employee": user}
-    return [_public(frappe.get_doc(ACCOUNT, name)) for name in
-            frappe.get_all(ACCOUNT, filters=filters, pluck="name", order_by="title")]
+    return [_public(doc) for name in
+            frappe.get_all(ACCOUNT, filters=filters, pluck="name", order_by="title")
+            if (doc := frappe.get_doc(ACCOUNT, name)).channel != personal.CHANNEL or doc.employee == user]
 
 
 @post
@@ -168,6 +171,8 @@ def _ready(doc, active=True):
 def check(name):
     _admin()
     doc = _account(name, True)
+    if doc.channel == personal.CHANNEL:
+        raise frappe.PermissionError
     token = _ready(doc, False)
     doc.checked = now_datetime()
     try:
@@ -194,6 +199,8 @@ def check(name):
 def toggle(name, enabled):
     _admin()
     doc = _account(name, True)
+    if doc.channel == personal.CHANNEL:
+        raise frappe.PermissionError
     doc.enabled = _flag(enabled)
     if doc.enabled and not doc.verified:
         raise frappe.ValidationError("Сначала проверьте подключение")
@@ -205,6 +212,8 @@ def toggle(name, enabled):
 def forget(name):
     _admin()
     doc = _account(name, True)
+    if doc.channel == personal.CHANNEL:
+        raise frappe.PermissionError
     doc.update(dict(enabled=0, verified=0, token=None, checked=None, business_reply=0))
     _store(doc)
     remove_encrypted_password(ACCOUNT, name, "token")
@@ -215,10 +224,12 @@ def _key(dialog, mid):
 
 
 def _apply(account, event):
-    if not event or event["sender"] == account.external_id:
+    is_personal = account.channel == personal.CHANNEL
+    if not event or (not is_personal and event["sender"] == account.external_id):
         return
     peer = event.pop("peer")
-    outgoing = account.business_id and event["sender"] == account.business_user
+    outgoing = (event["sender"] == account.external_id if is_personal else
+                account.business_id and event["sender"] == account.business_user)
     title = event.pop("title")
     filters = dict(account=account.name, peer=peer)
     # The account lock can follow an earlier consistent read under REPEATABLE READ.
@@ -242,7 +253,8 @@ def _apply(account, event):
         doc = frappe.new_doc(MESSAGE)
         doc.update(dict(account=account.name, dialog=dialog.name, event_key=key,
                         direction="out" if outgoing else "in",
-                        status="Из переписки Telegram Business" if outgoing else "Получено"))
+                        status=("Из переписки Telegram" if is_personal else "Из переписки Telegram Business")
+                        if outgoing else "Получено"))
         if not outgoing:
             dialog.unread = (dialog.unread or 0) + 1
     event["body"] = escape(event["body"], quote=False)
@@ -302,6 +314,8 @@ def _business_event(account, update):
 
 
 def _sync(account):
+    if account.channel == personal.CHANNEL:
+        raise frappe.PermissionError
     token = _ready(account)
     version = account.modified
     try:
@@ -395,7 +409,7 @@ def process_sync(site_id):
     stale = frappe.get_all(MESSAGE, filters={"direction": "out", "status": PENDING,
                            "stamp": ["<", now_datetime() - timedelta(minutes=5)]},
                            order_by="modified asc", limit=20, pluck="name")
-    active = frappe.get_all(ACCOUNT, filters={"enabled": 1, "verified": 1},
+    active = frappe.get_all(ACCOUNT, filters={"enabled": 1, "verified": 1, "channel": ["!=", personal.CHANNEL]},
                             or_filters=[["retry_at", "is", "not set"], ["retry_at", "<=", now_datetime()]],
                             order_by="modified asc", limit=10, pluck="name")
     for operation, doctype, names in ((_recover, MESSAGE, stale), (_poll, ACCOUNT, active)):
@@ -436,9 +450,15 @@ def _visible(row):
 
 @post
 def thread(name, offset=0):
-    _, dialog = _dialog(name, True)
+    account, dialog = _dialog(name, True)
     if not str(offset).isdigit() or int(offset) > 100000:
         raise frappe.ValidationError("Неверная страница")
+    if account.channel == personal.CHANNEL:
+        stale = frappe.db.get_value(MESSAGE, {"dialog": name, "account": account.name,
+            "direction": "out", "actor": frappe.session.user, "status": PENDING,
+            "stamp": ["<", now_datetime() - timedelta(minutes=5)]}, "name", for_update=True)
+        if stale:
+            _recover(stale)
     rows = []
     start = 0
     while len(rows) < int(offset) + 50:
@@ -599,6 +619,8 @@ def preview_attachment(name, page=1):
 def send(name, body, operation, reply="", filename="", content=""):
     account, dialog = _dialog(name, True)
     operation = api.parse(api.request_key, operation)
+    if account.channel == personal.CHANNEL and (filename or content or not personal.available()):
+        raise frappe.PermissionError
     file = messenger_files.outgoing(filename, content)
     if (not isinstance(body, str) or not (body.strip() or file) or len(body) > 4000
             or "\x00" in body or (file and account.channel == "Telegram" and len(body) > 1024)):
@@ -681,14 +703,20 @@ def send(name, body, operation, reply="", filename="", content=""):
     try:
         if file:
             file = (doc.filename, messenger_files.read(doc), doc.mime)
-        mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file,
-                            business_id=account.business_id or None)
+        if account.channel == personal.CHANNEL:
+            mid = personal.transmit(account, dialog.peer, body, parent.external_id if reply else "")
+        else:
+            mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file,
+                                business_id=account.business_id or None)
         doc.external_id = mid
         doc.event_key = _key(name, mid)
         doc.status = "Принято провайдером"
     except bots.Failure as exc:
         doc.status = "Ошибка отправки" if exc.rejected else UNKNOWN
-        _failure(account, exc)
+        if account.channel == personal.CHANNEL and exc.revoked:
+            personal._clear(account, "Ошибка авторизации")
+        else:
+            _failure(account, exc)
     except Exception:
         doc.status = UNKNOWN
     _store(doc)
