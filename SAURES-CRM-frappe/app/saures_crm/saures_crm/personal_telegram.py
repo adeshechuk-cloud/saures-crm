@@ -1,12 +1,13 @@
 """Personal Telegram on the isolated simulator. No network client is installed by default."""
 import asyncio
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 import json
 import os
 
 import frappe
 from frappe.utils import now_datetime
-from frappe.utils.password import remove_encrypted_password, set_encrypted_password
+from frappe.utils.password import decrypt, remove_encrypted_password, set_encrypted_password
 
 from . import bots, messenger as m
 from .counterparty.install import allowed_site
@@ -46,16 +47,65 @@ def _clear(doc, error=None):
     return m._public(doc)
 
 
-def _read(doc):
+def _read(doc, *, lock=True):
     if not available() or doc.channel != CHANNEL or doc.employee != frappe.session.user or not doc.token:
         raise frappe.PermissionError
-    state = json.loads(doc.get_password("token"))
-    if (state["account"], state["employee"]) != (doc.name, doc.employee):
+    if lock:
+        # A consistent read before the account lock may still see an older consent map.
+        encrypted = frappe.db.get_value("__Auth", {"doctype": m.ACCOUNT, "name": doc.name,
+            "fieldname": "token", "encrypted": 1}, "password", order_by="name", for_update=True)
+        if not encrypted:
+            raise frappe.PermissionError
+        state = json.loads(decrypt(encrypted))
+    else:
+        state = json.loads(doc.get_password("token"))
+    if ((state["account"], state["employee"]) != (doc.name, doc.employee)
+            or (doc.verified and state.get("identity") != doc.external_id)):
         raise frappe.PermissionError
     return state
 
 
-async def _exchange(state, action, *, proof="", peer="", days=0, body="", reply=""):
+def _restricted(msg):
+    return (getattr(msg, "ttl_period", None) or getattr(msg, "noforwards", False)
+            or getattr(getattr(msg, "media", None), "ttl_seconds", None))
+
+
+def _metadata(msg):
+    result = dict(attachment="", source=None, filename=None, size=0, mime=None)
+    media = msg.document or msg.photo
+    if _restricted(msg) or not media or not msg.file:
+        return result
+    kind = "photo" if msg.photo else "document"
+    info = msg.file
+    result.update(attachment=kind, filename=info.name or ("photo.jpg" if msg.photo else ""),
+                  size=info.size, mime=info.mime_type)
+    if type(info.size) is int and 0 < info.size <= bots.MAX_FILE and media.id:
+        result["source"] = m._key(msg.chat_id, [msg.id, kind, media.id, info.size, info.mime_type, info.name])
+    return result
+
+
+async def _download(client, dialog, me, target):
+    mid, direction, source, size = target
+    msg = await client.get_messages(dialog.input_entity, ids=int(mid))
+    if (not msg or str(msg.id) != mid or msg.chat_id != dialog.id or bool(msg.out) != (direction == "out")
+            or msg.sender_id != (me.id if msg.out else dialog.id)
+            or not source or _metadata(msg)["source"] != source):
+        raise bots.Failure("Вложение недоступно")
+    data = bytearray()
+    stream = client.iter_download(msg.media)
+    try:
+        async for chunk in stream:
+            if not chunk or len(data) + len(chunk) > min(size, bots.MAX_FILE):
+                raise bots.Failure("Неполный или слишком большой ответ")
+            data.extend(chunk)
+    finally:
+        await stream.close()
+    if len(data) != size:
+        raise bots.Failure("Неполный или слишком большой ответ")
+    return bytes(data)
+
+
+async def _exchange(state, action, *, proof="", peer="", days=0, body="", reply="", file=None, cursor=0):
     from telethon import errors
     client = simulator(state["profile"], state.get("session"))
     try:
@@ -89,25 +139,55 @@ async def _exchange(state, action, *, proof="", peer="", days=0, body="", reply=
         if peer not in dialogs:
             raise frappe.PermissionError
         dialog = dialogs[peer]
+        if action == "download":
+            return await _download(client, dialog, me, file)
         if action == "send":
-            result = await client.send_message(dialog.input_entity, body, parse_mode=None,
-                                               link_preview=False, reply_to=int(reply) if reply else None)
-            if not result.out or result.chat_id != dialog.id or not result.id:
+            parent = int(reply) if reply else None
+            if file:
+                filename, raw, mime = file
+                stream = BytesIO(raw)
+                stream.name = filename
+                result = await client.send_file(dialog.input_entity, stream, caption=body,
+                    force_document=True, mime_type=mime, parse_mode=None, reply_to=parent)
+                if (not result.document or result.file.name != filename or result.file.size != len(raw)
+                        or result.file.mime_type != mime):
+                    raise bots.Failure("Не подтверждено вложение")
+            else:
+                result = await client.send_message(dialog.input_entity, body, parse_mode=None,
+                                                   link_preview=False, reply_to=parent)
+            if not result.out or result.chat_id != dialog.id or type(result.id) is not int or result.id <= 0:
                 raise bots.Failure("Не подтверждён адресат")
             return str(result.id)
+        if action == "latest":
+            latest = await client.get_messages(dialog.input_entity, limit=1)
+            if (not latest or latest[0].chat_id != dialog.id or type(latest[0].id) is not int
+                    or latest[0].id <= 0 or latest[0].sender_id != (me.id if latest[0].out else dialog.id)):
+                raise bots.Failure("Не подтверждён адресат")
+            return latest[0].id
+        incremental = action == "updates"
+        options = dict(min_id=cursor, reverse=True) if incremental else {}
+        messages = await client.get_messages(dialog.input_entity, limit=50, **options)
         end = datetime.now(timezone.utc)
         start = end - timedelta(days=days)
         events = []
-        for msg in await client.get_messages(dialog.input_entity, limit=50):
+        for msg in messages:
             if msg.chat_id != dialog.id or msg.sender_id != (me.id if msg.out else dialog.id):
                 raise frappe.PermissionError
-            if not start <= msg.date <= end or not msg.id or not msg.raw_text:
+            if incremental:
+                if type(msg.id) is not int or msg.id <= cursor:
+                    raise bots.Failure("Неверный формат обновления")
+                cursor = msg.id
+            elif not start <= msg.date <= end or not msg.id:
+                continue
+            if _restricted(msg):
+                continue
+            metadata = _metadata(msg)
+            if not msg.raw_text and not metadata["attachment"]:
                 continue
             events.append(dict(peer=peer, title=dialog.name[:120], sender=str(msg.sender_id),
                                external_id=str(msg.id), stamp=msg.date, edited=msg.edit_date,
-                               body=msg.raw_text, attachment="", source=None, filename=None,
-                               size=0, mime=None))
-        return events
+                               body=msg.raw_text or "", **metadata))
+        return (events, cursor) if incremental else events
     except errors.FloodWaitError as exc:
         raise bots.Failure("Ограничение частоты", retry=exc.seconds, rejected=True) from None
     except (errors.UnauthorizedError, errors.PhoneCodeExpiredError):
@@ -217,6 +297,115 @@ def manage(name, action, proof="", peer="", days=""):
         return m._failure(doc, exc)
 
 
-def transmit(doc, peer, body, reply):
+def transmit(doc, peer, body, reply, file):
     state = _read(doc)
-    return _run(state, "send", peer=peer, body=body, reply=reply)
+    return _run(state, "send", peer=peer, body=body, reply=reply, file=file)
+
+
+def fetch(account, dialog, message):
+    target = (message.external_id, message.direction, decrypt(message.source), message.size)
+    try:
+        raw = _run(_read(account), "download", peer=dialog.peer, file=target)
+    except bots.Failure as exc:
+        # Download/preview have made no file or message writes. Preserve denial on HTTP rollback.
+        if exc.revoked or exc.retry:
+            if exc.revoked:
+                _clear(account, "Ошибка авторизации")
+            else:
+                m._failure(account, exc)
+            frappe.db.commit()
+        raise frappe.ValidationError("Не удалось получить вложение") from None
+    return m.messenger_files.validate(message.filename, raw)
+
+
+def watched(account):
+    if not available() or not account["enabled"] or not account["verified"]:
+        return ()
+    return _read(m._account(account["name"]), lock=False).get("watch", {})
+
+
+@post
+def watch(name, enabled):
+    """Start at the current head. Never backfill the interval before consent."""
+    account, dialog = m._dialog(name, True)
+    state = _read(account)
+    if account.cursor != "ready" or not account.enabled or not account.verified:
+        raise frappe.PermissionError
+    cursors = state.setdefault("watch", {})
+    if m._flag(enabled):
+        m._ready(account)
+        if dialog.peer not in cursors:
+            try:
+                cursors[dialog.peer] = _run(state, "latest", peer=dialog.peer)
+            except bots.Failure as exc:
+                if exc.revoked:
+                    return _clear(account, "Ошибка авторизации")
+                return m._failure(account, exc)
+    else:
+        cursors.pop(dialog.peer, None)
+    _save(account, state)
+    return {"watching": dialog.peer in cursors}
+
+
+def _poll(name):
+    account = m._account(name, True)
+    if (account.channel != CHANNEL or account.cursor != "ready" or not account.enabled
+            or not account.verified or (account.retry_at and account.retry_at > now_datetime())):
+        return
+    state = _read(account)
+    cursors = state.get("watch")
+    if not cursors:
+        return
+    for peer, cursor in list(cursors.items()):
+        dialog = frappe.db.get_value(m.DIALOG, {"account": name, "peer": peer}, "name", for_update=True)
+        try:
+            if not dialog or type(cursor) is not int or cursor <= 0:
+                raise frappe.PermissionError
+            m._dialog(dialog, True)
+            events, updated = _run(state, "updates", peer=peer, cursor=cursor)
+        except (frappe.PermissionError, frappe.DoesNotExistError):
+            # Loss of access requires a fresh opt-in, even after permissions return.
+            del cursors[peer]
+            continue
+        except bots.Failure as exc:
+            if exc.revoked:
+                return _clear(account, "Ошибка авторизации")
+            if not exc.retry:
+                account.retry_at = now_datetime() + timedelta(minutes=5)
+            _save(account, state)
+            return m._failure(account, exc)
+        for event in events:
+            m._apply(account, event)
+        cursors[peer] = updated
+    account.synced, account.error, account.retry_at = now_datetime(), None, None
+    _save(account, state)
+
+
+def _worker_allowed():
+    return (available() and frappe.session.user == "Administrator"
+            and not frappe.conf.get("maintenance_mode") and frappe.conf.get("pause_scheduler") == 1
+            and not frappe.db.get_single_value("System Settings", "enable_scheduler"))
+
+
+def tick():
+    if _worker_allowed():
+        frappe.enqueue("saures_crm.personal_telegram.process_sync", queue=m.SYNC_QUEUE,
+                       job_id="saures-personal-telegram", deduplicate=True, site_id=m._site_id())
+
+
+def process_sync(site_id):
+    """One isolated RQ job. Never accept an employee or peer from a queue payload."""
+    if not _worker_allowed() or not site_id or site_id != m._site_id():
+        return
+    rows = frappe.get_all(m.ACCOUNT, filters={"channel": CHANNEL, "enabled": 1, "verified": 1},
+                          fields=["name", "employee"], order_by="modified asc")
+    for row in rows:
+        try:
+            frappe.set_user(row.employee)
+            _poll(row.name)
+            frappe.db.commit()
+        except Exception:
+            frappe.db.rollback()
+            frappe.logger("saures_messenger").warning("Personal Telegram poll failed")
+        finally:
+            frappe.set_user("Administrator")

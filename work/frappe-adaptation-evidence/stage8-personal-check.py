@@ -120,7 +120,8 @@ erased(a)
 assert len(m.thread(dialog)) >= 5
 denied(step, a, "dialogs")
 assert step(b, "dialogs")["dialogs"]
-client.authorized.clear()
+state = p._read(m._account(b))
+frappe.cache.delete(client.cache_key(state["profile"], state["session"]))
 assert not step(b, "dialogs")["verified"]
 erased(b)
 frappe.db.commit()

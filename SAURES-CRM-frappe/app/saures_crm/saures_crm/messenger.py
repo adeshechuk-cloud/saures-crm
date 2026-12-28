@@ -1,4 +1,4 @@
-"""Private bot conversations. The account lock serializes cursor and delivery changes."""
+"""Private messenger conversations. The account lock serializes cursor and delivery changes."""
 from datetime import datetime, timedelta
 from hashlib import sha256
 from html import escape, unescape
@@ -164,6 +164,8 @@ def _ready(doc, active=True):
         raise frappe.ValidationError("Подключение выключено")
     if doc.retry_at and doc.retry_at > now_datetime():
         raise frappe.ValidationError("Дождитесь окончания ограничения частоты")
+    if doc.channel == personal.CHANNEL:
+        return personal._read(doc)["session"]
     return doc.get_password("token")
 
 
@@ -429,12 +431,15 @@ def process_sync(site_id):
 def dialogs():
     result = []
     for account in accounts():
+        watches = personal.watched(account) if account["channel"] == personal.CHANNEL else ()
         rows = frappe.get_all(DIALOG, filters={"account": account["name"]},
                               fields=["name", "account", "title", "peer", "unread", "last", "cp"])
         for row in rows:
             if row.cp and not frappe.has_permission(api.CP, "read", row.cp):
                 continue
             row.channel = account["channel"]
+            if row.channel == personal.CHANNEL:
+                row.watching = row.peer in watches
             # The browser only needs an opaque namespace for the outstanding operation.
             row.send_scope = _key(frappe.local.site, [frappe.session.user, row.name])
             result.append(row)
@@ -585,7 +590,7 @@ def send_status(name, operation):
 
 
 def _attachment(name, preview_page=None):
-    account, _, doc = _message(name)
+    account, dialog, doc = _message(name)
     if not _visible(doc) or doc.status == DELETED:
         raise frappe.PermissionError
     if preview_page is not None and (doc.mime not in ("application/pdf", "video/mp4", "video/webm")
@@ -597,7 +602,8 @@ def _attachment(name, preview_page=None):
         token = _ready(account)
         if account.business_id:
             _business_access(account, token)
-        file = messenger_files.fetch(doc, account.channel, token)
+        file = (personal.fetch(account, dialog, doc) if account.channel == personal.CHANNEL
+                else messenger_files.fetch(doc, account.channel, token))
         messenger_files.save(doc, file)
         _store(doc)
     return doc
@@ -619,11 +625,11 @@ def preview_attachment(name, page=1):
 def send(name, body, operation, reply="", filename="", content=""):
     account, dialog = _dialog(name, True)
     operation = api.parse(api.request_key, operation)
-    if account.channel == personal.CHANNEL and (filename or content or not personal.available()):
+    if account.channel == personal.CHANNEL and not personal.available():
         raise frappe.PermissionError
     file = messenger_files.outgoing(filename, content)
     if (not isinstance(body, str) or not (body.strip() or file) or len(body) > 4000
-            or "\x00" in body or (file and account.channel == "Telegram" and len(body) > 1024)):
+            or "\x00" in body or (file and account.channel in ("Telegram", personal.CHANNEL) and len(body) > 1024)):
         raise frappe.ValidationError("Введите текст до 4000 символов")
     stored = escape(body, quote=False)
     old = frappe.db.get_value(MESSAGE, {"operation": operation}, "name", for_update=True)
@@ -649,7 +655,7 @@ def send(name, body, operation, reply="", filename="", content=""):
                     actor=frappe.session.user, direction="out", stamp=now_datetime(), status=PENDING))
     _store(doc)
     if file:
-        doc.attachment = "document" if account.channel == "Telegram" else "file"
+        doc.attachment = "document" if account.channel in ("Telegram", personal.CHANNEL) else "file"
         messenger_files.save(doc, file)
         _store(doc)
     account.last_send = dialog.last = doc.stamp
@@ -673,7 +679,9 @@ def send(name, body, operation, reply="", filename="", content=""):
     if doc.status != PENDING:
         return _result(doc)
     if (dialog.cp != old_cp or not account.enabled or not account.verified
-            or account.get_password("token") != token):
+            or (account.retry_at and account.retry_at > now_datetime())
+            or (personal._read(account)["session"] if account.channel == personal.CHANNEL
+                else account.get_password("token")) != token):
         doc.status = "Отменено"
         _store(doc)
         return _result(doc)
@@ -704,7 +712,7 @@ def send(name, body, operation, reply="", filename="", content=""):
         if file:
             file = (doc.filename, messenger_files.read(doc), doc.mime)
         if account.channel == personal.CHANNEL:
-            mid = personal.transmit(account, dialog.peer, body, parent.external_id if reply else "")
+            mid = personal.transmit(account, dialog.peer, body, parent.external_id if reply else "", file)
         else:
             mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file,
                                 business_id=account.business_id or None)

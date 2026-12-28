@@ -54,6 +54,36 @@ async function run() {
     await page.getByRole('link',{name:/Отдел закупок.*Тест 1/}).first().click()
     await page.getByText('Тест 81/5 <b>текст</b>',{exact:true}).first().waitFor()
     assert.equal(await page.locator('.sc-thread b').count(),0)
+    if(process.argv.includes('--files')){
+      const received=page.locator('.sc-thread article').filter({hasText:'in.txt'})
+      const old=await received.count()
+      const start='Включить автосинхронизацию новых сообщений'
+      const stop='Остановить автосинхронизацию'
+      await button(start).click()
+      await button(stop).waitFor()
+      console.log('Waiting for unattended delivery')
+      await received.nth(old).waitFor({timeout:240000})
+      const incoming=received.last()
+      const downloadStarted=page.waitForEvent('download')
+      await incoming.getByRole('button',{name:'Скачать'}).click()
+      const download=await downloadStarted
+      const bytes=fs.readFileSync(await download.path())
+      assert.equal(download.suggestedFilename(),'in.txt')
+      assert.equal(bytes.toString('base64'),JSON.parse(fs.readFileSync(process.argv[3],'utf8')).txt)
+      await button(stop).click()
+      await button(start).waitFor()
+      await incoming.getByRole('button',{name:'Ответить'}).click()
+      const name='personal-'+Date.now()+'.txt'
+      await page.locator('.sc-messengers input[type=file]').setInputFiles({name,mimeType:'text/plain',buffer:bytes})
+      await button('Отправить').click()
+      const outgoing=page.locator('.sc-thread article').filter({hasText:name})
+      await outgoing.getByText('Принято провайдером',{exact:false}).first().waitFor()
+      const next=page.waitForEvent('download')
+      await outgoing.getByRole('button',{name:'Скачать'}).click()
+      assert.deepEqual(fs.readFileSync(await (await next).path()),bytes)
+      console.log('PASS live update, TXT download, stop, reply attachment, private copy')
+      await page.waitForTimeout(1100)
+    }
     await button('Ответить').click()
     const body=page.getByLabel('Текст сообщения')
     const reply='Ответ имитатору '+Date.now()

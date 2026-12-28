@@ -236,7 +236,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
             const peers=input('Рабочий диалог','peer','',[['','Выберите диалог'],
               ...result.dialogs.map(d=>[d.peer,d.title+' · '+d.peer])]);
             const period=input('Период','days','1',[['1','Сутки'],['7','7 дней'],['30','30 дней']]);
-            controls.replaceChildren(peers,period,el('small','До 50 последних сообщений. Только текст.'));
+            controls.replaceChildren(peers,period,el('small','До 50 последних сообщений. Файлы загружаются по запросу.'));
             action('Загрузить выбранную историю','history',()=>{
               if(!peers.lastChild.value)throw new Error('Выберите рабочий диалог.');
               return {peer:peers.lastChild.value,days:period.lastChild.value};
@@ -360,7 +360,6 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     const file=el('input');
     file.type='file';
     const attach=append(el('label','Вложение до 5 МиБ'),file);
-    if(dialog.channel===personal)attach.hidden=true;
     const remove=button('Убрать вложение',()=>{
       file.value='';
       remove.hidden=true;
@@ -492,6 +491,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       const selectedFile=file.files[0];
       if(!body.value.trim()&&!selectedFile)return 'Введите сообщение или выберите файл.';
       if(selectedFile&&(!selectedFile.size||selectedFile.size>maxSize))return 'Выберите файл размером от 1 Б до 5 МиБ.';
+      if(selectedFile&&dialog.channel===personal&&body.value.length>1024)return 'Сократите подпись до 1024 символов.';
       lockComposer(true);
       try{
         const args={name,body:body.value,reply:replyTo};
@@ -545,7 +545,13 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     }),'sc-primary');
     const more=button('Загрузить предыдущие',()=>run(more,load));
     const refreshButton=button('Обновить',()=>run(refreshButton,refresh));
-    center.append(append(el('div',undefined,'sc-actions'),more,refreshButton),messages);
+    const watch=button('',()=>run(watch,async()=>{
+      const result=await telegram('watch',{name,enabled:dialog.watching?0:1});
+      await refresh();
+      return result.error||(result.watching?'Автосинхронизация включена для новых сообщений.':'Автосинхронизация выключена.');
+    }));
+    watch.hidden=true;
+    center.append(append(el('div',undefined,'sc-actions'),more,refreshButton,watch),messages);
     const composer=append(el('div',undefined,'sc-stack'),reply,body,attach,remove,send);
     const unavailable=el('p','Отправка недоступна. Проверьте состояние аккаунта.');
     center.append(warning,composer,unavailable);
@@ -699,6 +705,9 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       messages.replaceChildren();
       await load();
       composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false&&(dialog.channel!==personal||profiles.length));
+      watch.hidden=dialog.channel!==personal||composer.hidden;
+      watch.textContent=dialog.watching?'Остановить автосинхронизацию':'Включить автосинхронизацию новых сообщений';
+      watch.setAttribute('aria-pressed',String(!!dialog.watching));
       unavailable.textContent=active?.business_reply===false&&active.enabled
         ?'Telegram Business не разрешает этому боту отвечать.'
         :'Отправка недоступна. Проверьте состояние аккаунта.';
@@ -708,6 +717,21 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       if(initial||!warning.hidden)await checkStatus();
     }
     await run(refreshButton,()=>refresh(true));
+    if(dialog.channel===personal&&profiles.length){
+      const idle=()=>!busy&&!document.hidden&&!body.value&&!file.files.length&&!replyTo&&warning.hidden&&
+        !editor.children.length&&!messages.querySelector('.sc-preview:not([hidden])')&&offset<=50&&
+        messages.scrollHeight-messages.clientHeight-messages.scrollTop<12;
+      const timer=setInterval(async()=>{
+        if(!center.isConnected){clearInterval(timer);return;}
+        if(!dialog.watching||!idle())return;
+        try{
+          const latest=(await call('dialogs')).find(d=>d.name===name);
+          if(center.isConnected&&idle()&&(!latest?.watching||latest.unread||latest.last!==dialog.last)){
+            await run(refreshButton,refresh);
+          }
+        }catch{ /* Keep the thread and any draft during a temporary disconnect. */ }
+      },15000);
+    }
   }
   return {open,historyPanel};
 }
