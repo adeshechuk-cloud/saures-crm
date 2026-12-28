@@ -526,4 +526,8 @@ CI базового SHA, run `49521361372`, завершился до испол
 
 ## 28.12.2026 · Этап 7 · Контроль миграции и браузера
 
-Ветка `dev/frappe-crm`, [сценарии и отчёт](../work/frappe-adaptation-evidence/stage7-final-2026-12-28.md), коммит сценариев `e9657c14c3244006762380e19fbe82982e7963bc`. На синтетическом сайте переход с `a0e8b9a` на `0c8a9cc` проверен двумя запусками `bench --site saures-test.localhost migrate --skip-search-index`. Контрольные суммы, права, HTTP 12/12 и Chrome base/submit/history прошли. На `93396fe` команда `env/bin/python -B -m unittest discover -s apps/saures_crm/tests` прошла 100/100 без сети. Выполнены независимая сверка и `git diff --check`. Стенд остановлен. Внешний обмен и реальные расходы не проверялись. Следующий шаг — приёмка синтетических сценариев владельцем.
+Ветка `dev/frappe-crm`, [сценарии и отчёт](../work/frappe-adaptation-evidence/stage7-final-2026-12-28.md), коммит сценариев `e9657c14c3244006762380e19fbe82982e7963bc`. На синтетическом сайте переход с `a0e8b9a` на `0c8a9cc` проверен двумя запусками `bench --site saures-test.localhost migrate --skip-search-index`. Контрольные суммы, права, HTTP 12/12 и Chrome base/submit/history прошли. На `93396fe` команда `env/bin/python -B -m unittest discover -s apps/saures_crm/tests` прошла 100/100 без сети. Выполнены независимая сверка и `git diff --check`. Стенд остановлен. Внешний обмен и реальные расходы не проверялись.
+
+## 28.12.2026 · Приёмка этапа 7 Frappe CRM
+
+Андрей принял этап 7 «Телефония WestCall и Yandex SpeechKit» в локальном синтетическом контуре. Статус — **ACCEPTED**. Принята ревизия `7c49abb52d3a48410eb48ee043a7969d339338cb` ветки `dev/frappe-crm`. Реальное подключение обоих сервисов отложено по решению владельца. [Итоговый отчёт и границы приёмки](../work/frappe-adaptation-evidence/stage7-final-2026-12-28.md).
