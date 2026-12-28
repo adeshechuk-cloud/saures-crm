@@ -1,0 +1,36 @@
+{
+  "revision": "9cf293a2b6b802a647650ab20bf8e2bc50382f8b",
+  "tree": "4c995b3a668042ce74d5b2e174cf642e272a31e8",
+  "staging": {
+    "source_sha256": "3dbcdd66837d0fa79d1a9db90645d76a02d82feaf8e99f6d877532a6e70b2128",
+    "image_built": false,
+    "site_started": false,
+    "files": 154
+  },
+  "build": {
+    "image": "sha256:9261bf4f51d458bee32eed4514af882dfef398682cdfdd25f61ebc892c61f13f",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "3dbcdd66837d0fa79d1a9db90645d76a02d82feaf8e99f6d877532a6e70b2128",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 103,
+      "skipped": 0
+    },
+    "site_started": false
+  },
+  "pip_check": "No broken requirements found.",
+  "vulnerability_scan": false,
+  "licenses_reviewed": false,
+  "comparison": {
+    "prior_revision": "35ca87aed6518fbc37de7d3f5c6aa5abf053f57d",
+    "prior_image": "sha256:3fe858bccd72074115370c582e57130a6a244da2e25883512f9f345eb253e4a8",
+    "identical_image_ids": false,
+    "matching_filesystem_layers": 36
+  }
+}

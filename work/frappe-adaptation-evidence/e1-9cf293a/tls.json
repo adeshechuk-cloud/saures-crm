@@ -1,0 +1,23 @@
+{
+  "synthetic_only": true,
+  "healthy": {
+    "site": "saures-qualification.localhost",
+    "port": 49884,
+    "tls": "TLSv1.3",
+    "ping": "pong",
+    "expires_epoch": 1801079722,
+    "tls_lt_14d": false
+  },
+  "redirect": "ValueError",
+  "unavailable": "ValueError",
+  "wrong_ca": "SSLCertVerificationError",
+  "expiring": {
+    "site": "saures-qualification.localhost",
+    "port": 49892,
+    "tls": "TLSv1.2",
+    "ping": "pong",
+    "expires_epoch": 1799092522,
+    "tls_lt_14d": true
+  },
+  "wrong_name": "SSLCertVerificationError"
+}

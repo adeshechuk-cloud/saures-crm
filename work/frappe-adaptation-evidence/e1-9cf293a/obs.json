@@ -1,0 +1,88 @@
+{
+  "synthetic_only": true,
+  "operator_notified": false,
+  "scenarios": {
+    "healthy": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": []
+    },
+    "db_down": {
+      "live": true,
+      "readiness": "NOT_READY",
+      "operation": "read",
+      "alerts": [
+        "DATABASE"
+      ]
+    },
+    "queue_down": {
+      "live": true,
+      "readiness": "NOT_READY",
+      "operation": "read",
+      "alerts": [
+        "QUEUE"
+      ]
+    },
+    "optional_down": {
+      "live": true,
+      "readiness": "DEGRADED",
+      "operation": "read",
+      "alerts": []
+    },
+    "oldest_pending": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "OUTBOX_LAG"
+      ]
+    },
+    "server_errors": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "HTTP_5XX"
+      ]
+    },
+    "slow": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "LATENCY"
+      ]
+    },
+    "backup_missed": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "BACKUP_MISSING"
+      ]
+    },
+    "binlog_missed": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "BINLOG_MISSING"
+      ]
+    },
+    "tls_short": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "TLS_EXPIRING"
+      ]
+    },
+    "recovered": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": []
+    }
+  }
+}

@@ -1,0 +1,21 @@
+db_only image=mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8 cpus=1 memory=768m network=none
+WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8.4) and no specific platform was requested
+initializing=source
+starting=source
+version=11.8.10-MariaDB-ubu2404-log
+-- CHANGE MASTER TO MASTER_LOG_FILE='events.000001', MASTER_LOG_POS=867;
+target=events.000002:768 utc=2026-12-28T19:51:58.566593929Z
+3fe4aeb5ff08a84371cc5ce8aa73aa7d1ece3175771a9a08dde3905867ef0895  full.sql
+f9bcbb613000a086b65b7ed9f7568d42e835d624ce0201a71fdb0302f89de585  events.000001
+401a45ceaaf8eba8dbfcf1be0e523da34311dd802a9d89cad0d0dff8cded574c  events.000002
+3461f039ad82e0fdc9d56c6095f78846a61bd2ed9f2f34e74ce5f9c788949595  target.tsv
+missing_segment=rejected damaged_segment=rejected
+full.sql: OK
+events.000001: OK
+events.000002: OK
+target.tsv: OK
+initializing=restored
+starting=restored
+3461f039ad82e0fdc9d56c6095f78846a61bd2ed9f2f34e74ce5f9c788949595  actual.tsv
+rows=3 excluded_id_4=absent
+db_only_rpo_upper_seconds=1.33 db_only_rto_seconds=9.92
