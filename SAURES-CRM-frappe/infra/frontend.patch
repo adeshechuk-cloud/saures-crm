@@ -6232,7 +6232,7 @@ new file mode 100644
    <CallUI class="mr-3 mt-2" />
 --- a/src/components/Layouts/MobileLayout.vue
 +++ b/src/components/Layouts/MobileLayout.vue
-@@ -18,2 +18,76 @@
+@@ -18,2 +18,77 @@
  availabilityStore()
  </script>
 +
@@ -6259,6 +6259,7 @@ new file mode 100644
 +  overscroll-behavior-x: contain;
 +  scroll-snap-type: x mandatory;
 +  scroll-padding-inline: 6px;
++  margin-inline: 34px;
 +  gap: 6px;
 +  padding: 2px 6px;
 +}
@@ -6504,48 +6505,52 @@ index 9fab32a..f8cfa21 100644
    />
 --- a/src/pages/MobileLead.vue
 +++ b/src/pages/MobileLead.vue
-@@ -71,5 +71,5 @@
+@@ -71,5 +71,6 @@
      </div>
    </div>
 -  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
-+  <div v-if="doc.name" ref="tabContainer" class="flex min-h-0 flex-1 overflow-hidden">
++  <div v-if="doc.name" ref="tabContainer" class="relative flex min-h-0 flex-1 overflow-hidden">
++    <MobileTabArrows :can-scroll="canScroll" @move="scrollTabs" />
      <Tabs
        v-model="activeTab"
-@@ -167,5 +167,5 @@
+@@ -167,5 +168,6 @@
  import { isMobileView } from '@/composables/settings'
  import { whatsappEnabled } from '@/composables/whatsapp'
 -import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import MobileTabArrows from '@/components/Mobile/MobileTabArrows.vue'
 +import { useMobileRecordTabs } from '@/composables/useActiveTabManager'
  import { useVisitedRecords } from '@/composables/useVisitedRecords'
  import {
-@@ -364,5 +364,5 @@
+@@ -364,5 +366,5 @@
  })
 
 -const { activeTab } = useActiveTabManager(tabs, 'lastLeadTab')
-+const { activeTab, tabContainer } = useMobileRecordTabs(tabs, 'lastLeadTab')
++const { activeTab, tabContainer, canScroll, scrollTabs } = useMobileRecordTabs(tabs, 'lastLeadTab')
 
  const sections = createResource({
 --- a/src/pages/MobileDeal.vue
 +++ b/src/pages/MobileDeal.vue
-@@ -57,5 +57,5 @@
+@@ -57,5 +57,6 @@
      </div>
    </div>
 -  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
-+  <div v-if="doc.name" ref="tabContainer" class="flex min-h-0 flex-1 overflow-hidden">
++  <div v-if="doc.name" ref="tabContainer" class="relative flex min-h-0 flex-1 overflow-hidden">
++    <MobileTabArrows :can-scroll="canScroll" @move="scrollTabs" />
      <Tabs
        v-model="activeTab"
-@@ -303,5 +303,5 @@
+@@ -303,5 +304,6 @@
  import { callEnabled } from '@/composables/telephony'
  import { canViewQuotations } from '@/composables/erpnext'
 -import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import MobileTabArrows from '@/components/Mobile/MobileTabArrows.vue'
 +import { useMobileRecordTabs } from '@/composables/useActiveTabManager'
  import { useVisitedRecords } from '@/composables/useVisitedRecords'
  import {
-@@ -506,5 +506,5 @@
+@@ -506,5 +508,5 @@
    return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
  })
 -const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
-+const { activeTab, tabContainer } = useMobileRecordTabs(tabs, 'lastDealTab')
++const { activeTab, tabContainer, canScroll, scrollTabs } = useMobileRecordTabs(tabs, 'lastDealTab')
 
  const sections = createResource({
 --- a/src/composables/useActiveTabManager.js
@@ -6557,7 +6562,7 @@ index 9fab32a..f8cfa21 100644
 +import { useDebounceFn, useEventListener, useResizeObserver, useStorage } from '@vueuse/core'
  import { parseActivityHash, withHash } from '@/utils/activityHash'
 
-@@ -77,2 +77,37 @@
+@@ -77,2 +77,52 @@
    return { activeTab, changeTabTo }
  }
 +
@@ -6566,6 +6571,7 @@ index 9fab32a..f8cfa21 100644
 +  const tabContainer = ref(null)
 +  const list = ref(null)
 +  const buttons = ref([])
++  const canScroll = ref({ left: false, right: false })
 +
 +  watch([tabContainer, tabs], () => {
 +    list.value = tabContainer.value?.querySelector('.mobile-record-tabs > [role="tablist"]')
@@ -6576,11 +6582,25 @@ index 9fab32a..f8cfa21 100644
 +  // Keep every button in the scroll layout and keyboard navigation.
 +  function updateEdges() {
 +    if (!list.value) return
++    const { scrollLeft, clientWidth, scrollWidth } = list.value
++    canScroll.value.left = scrollLeft > 1
++    canScroll.value.right = scrollLeft + clientWidth < scrollWidth - 1
 +    const bounds = list.value.getBoundingClientRect()
 +    for (const tab of buttons.value) {
 +      const rect = tab.getBoundingClientRect()
 +      tab.toggleAttribute('data-outside', rect.left < bounds.left || rect.right > bounds.right)
 +    }
++  }
++
++  function scrollTabs(direction) {
++    if (!list.value || !buttons.value.length) return
++    const start = buttons.value[0].offsetLeft
++    const offsets = buttons.value.map(tab => tab.offsetLeft - start)
++    const left = list.value.scrollLeft
++    const target = direction === 'left'
++      ? offsets.reverse().find(x => x < left - 1)
++      : offsets.find(x => x > left + 1)
++    if (target != null) list.value.scrollTo({ left: target })
 +  }
 +
 +  function revealTab() {
@@ -6593,5 +6613,51 @@ index 9fab32a..f8cfa21 100644
 +  useEventListener(list, 'scroll', updateEdges, { passive: true })
 +  watch(activeTab, revealTab, { flush: 'post' })
 +  useResizeObserver(() => [list.value, ...buttons.value], revealTab)
-+  return { activeTab, tabContainer }
++  return { activeTab, tabContainer, canScroll, scrollTabs }
 +}
+diff --git a/src/components/Mobile/MobileTabArrows.vue b/src/components/Mobile/MobileTabArrows.vue
+new file mode 100644
+--- /dev/null
++++ b/src/components/Mobile/MobileTabArrows.vue
+@@ -0,0 +1,41 @@
++<script setup>
++defineProps({ canScroll: { type: Object, required: true } })
++defineEmits(['move'])
++</script>
++
++<template>
++  <button
++    v-for="side in ['left', 'right']"
++    :key="side"
++    type="button"
++    class="tab-arrow"
++    :class="side"
++    :disabled="!canScroll[side]"
++    :aria-label="side === 'left' ? 'Прокрутить вкладки влево' : 'Прокрутить вкладки вправо'"
++    @click="$emit('move', side)"
++  >
++    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
++      <path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
++    </svg>
++  </button>
++</template>
++
++<style scoped>
++.tab-arrow {
++  position: absolute;
++  top: 0;
++  z-index: 1;
++  display: grid;
++  place-items: center;
++  width: 34px;
++  height: 43px;
++  color: var(--saures-blue);
++  border-bottom: 1px solid var(--outline-gray-2);
++}
++.left { left: 0; }
++.right { right: 0; }
++.left svg { transform: rotate(180deg); }
++.tab-arrow:disabled { color: #bcc8d5; }
++.tab-arrow:enabled:active { background: #eaf4ff; }
++.tab-arrow:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
++</style>
