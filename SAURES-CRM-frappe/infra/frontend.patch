@@ -6218,3 +6218,190 @@ new file mode 100644
 +    <div class="flex min-h-8 items-center text-2xl-semibold text-ink-gray-8">
        {{ __(title) }}
      </div>
+diff --git a/src/components/Kanban/KanbanView.vue b/src/components/Kanban/KanbanView.vue
+index baa80c0..7d023d4 100644
+--- a/src/components/Kanban/KanbanView.vue
++++ b/src/components/Kanban/KanbanView.vue
+@@ -89,7 +89,7 @@
+                     v-if="options.getRoute"
+                     :to="options.getRoute(fields)"
+                     class="absolute inset-0 rounded-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4"
+-                    :aria-label="fields[titleField] || __('No Title')"
++                    :aria-label="fields[titleField] || options.getFallbackTitle?.(fields) || __('No Title')"
+                   />
+                   <!-- clicks fall through to the card link; only tooltip triggers take hover -->
+                   <div
+diff --git a/src/components/ViewControls.vue b/src/components/ViewControls.vue
+index 3d0d7af..ebbc975 100644
+--- a/src/components/ViewControls.vue
++++ b/src/components/ViewControls.vue
+@@ -591,7 +591,16 @@ function getParams() {
+   const columns = _view?.columns || ''
+   const rows = _view?.rows || ''
+   const column_field = _view?.column_field || 'status'
+-  const title_field = _view?.title_field || ''
++  const dealKanban = props.doctype === 'CRM Deal' && view_type === 'kanban'
++  const legacyTitle = dealKanban && _view?.is_standard && _view.title_field === 'organization'
++  const title_field = legacyTitle ? 'custom_saures_project' : _view?.title_field || ''
++  let requestRows = rows
++  if (dealKanban && rows) {
++    const savedRows = typeof rows === 'string' ? JSON.parse(rows) : rows
++    if (savedRows?.length) {
++      requestRows = [...new Set([...savedRows, 'custom_saures_project', 'name'])]
++    }
++  }
+   const kanban_columns = _view?.kanban_columns || ''
+   const kanban_fields = _view?.kanban_fields || ''
+ 
+@@ -631,7 +640,7 @@ function getParams() {
+     kanban_columns: kanban_columns,
+     kanban_fields: kanban_fields,
+     columns: columns,
+-    rows: rows,
++    rows: requestRows,
+     page_length: pageLength.value,
+     page_length_count: pageLengthCount.value,
+   }
+diff --git a/src/pages/Deal.vue b/src/pages/Deal.vue
+index 20e2d5a..db2f0c7 100644
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -78,7 +78,7 @@
+           </div>
+         </Tooltip>
+         <div class="flex min-w-0 flex-col gap-2.5 text-ink-gray-9">
+-          <Tooltip :text="organization?.name || __('Set an Organization')">
++          <Tooltip :text="title">
+             <div class="break-words text-3xl-medium">
+               {{ title }}
+             </div>
+@@ -322,7 +322,7 @@
+     v-model="showDeleteLinkedDocModal"
+     :doctype="'CRM Deal'"
+     :docname="dealId"
+-    :title="doc.organization"
++    :title="title"
+     name="Deals"
+   />
+   <LostReasonModal
+@@ -549,7 +549,7 @@ const breadcrumbs = computed(() => {
+ 
+ const title = computed(() => {
+   let t = doctypeMeta.value?.title_field || 'name'
+-  return doc.value?.[t] || props.dealId
++  return doc.value?.custom_saures_project || doc.value?.[t] || props.dealId
+ })
+ 
+ const followUpTitle = computed(() => {
+diff --git a/src/pages/Deals.vue b/src/pages/Deals.vue
+index a8336d0..c1694e0 100644
+--- a/src/pages/Deals.vue
++++ b/src/pages/Deals.vue
+@@ -38,12 +38,13 @@
+     v-model="deals"
+     :options="{
+       getRoute: (row) => getRoute(row.name),
++      getFallbackTitle: dealFallbackTitle,
+       onNewClick: (column) => onNewClick(column),
+     }"
+     @update="(data) => viewControls.updateKanbanSettings(data)"
+     @loadMore="(columnName) => viewControls.loadMoreKanban(columnName)"
+   >
+-    <template #title="{ titleField, itemName }">
++    <template #title="{ fields, titleField, itemName }">
+       <div class="flex gap-2 items-center">
+         <div v-if="titleField === 'status'">
+           <IndicatorIcon :class="getRow(itemName, titleField).color" />
+@@ -103,7 +104,7 @@
+         >
+           {{ getRow(itemName, titleField).label }}
+         </div>
+-        <div v-else class="text-ink-gray-4">{{ __('No Title') }}</div>
++        <div v-else class="truncate text-base">{{ dealFallbackTitle(fields) }}</div>
+       </div>
+     </template>
+ 
+@@ -325,6 +326,10 @@ const triggerResize = ref(1)
+ const updatedPageCount = ref(20)
+ const viewControls = ref(null)
+ 
++function dealFallbackTitle(deal) {
++  return deal.custom_saures_project || deal.name
++}
++
+ function getRow(name, field) {
+   function getValue(value) {
+     if (value && typeof value === 'object' && !Array.isArray(value)) {
+diff --git a/src/pages/Lead.vue b/src/pages/Lead.vue
+index 159dd35..3ad9aac 100644
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -37,6 +37,7 @@
+         </template>
+       </Dropdown>
+       <Tooltip
++        v-if="doc.name && !doc.converted"
+         :disabled="!isLeadConversionDisabled"
+         :text="__('Cannot convert a lost lead to deal')"
+       >
+@@ -225,7 +226,7 @@
+     :errorMessage="errorMessage"
+   />
+   <ConvertToDealModal
+-    v-if="showConvertToDealModal"
++    v-if="showConvertToDealModal && !doc.converted"
+     v-model="showConvertToDealModal"
+     :lead="doc"
+   />
+@@ -462,7 +463,7 @@ function leadCommands() {
+     ...communicationCommands(),
+   ]
+   commands.push(...scriptCommands())
+-  if (!isLeadConversionDisabled.value)
++  if (doc.value.name && !doc.value.converted && !isLeadConversionDisabled.value)
+     commands.push({
+       id: 'lead-convert',
+       title: __('Convert to deal'),
+diff --git a/src/pages/MobileDeal.vue b/src/pages/MobileDeal.vue
+index a514815..91acf4d 100644
+--- a/src/pages/MobileDeal.vue
++++ b/src/pages/MobileDeal.vue
+@@ -250,7 +250,7 @@
+     v-model="showDeleteLinkedDocModal"
+     :doctype="'CRM Deal'"
+     :docname="dealId"
+-    :title="doc.organization"
++    :title="title"
+     name="Deals"
+   />
+   <LostReasonModal
+@@ -420,7 +420,7 @@ const breadcrumbs = computed(() => {
+ 
+ const title = computed(() => {
+   let t = doctypeMeta.value?.title_field || 'name'
+-  return doc.value?.[t] || props.dealId
++  return doc.value?.custom_saures_project || doc.value?.[t] || props.dealId
+ })
+ 
+ usePageMeta(() => {
+diff --git a/src/pages/MobileLead.vue b/src/pages/MobileLead.vue
+index 9fab32a..f8cfa21 100644
+--- a/src/pages/MobileLead.vue
++++ b/src/pages/MobileLead.vue
+@@ -55,6 +55,7 @@
+         :actions="document.actions"
+       />
+       <Tooltip
++        v-if="doc.name && !doc.converted"
+         :disabled="!isLeadConversionDisabled"
+         :text="__('Cannot convert a lost lead to deal')"
+       >
+@@ -116,7 +117,7 @@
+     :errorMessage="errorMessage"
+   />
+   <ConvertToDealModal
+-    v-if="showConvertToDealModal"
++    v-if="showConvertToDealModal && !doc.converted"
+     v-model="showConvertToDealModal"
+     :lead="doc"
+   />

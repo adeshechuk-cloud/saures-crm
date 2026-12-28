@@ -76,6 +76,7 @@ class DealViews(SalesViews):
     def default_kanban_settings(cls):
         data = super().default_kanban_settings()
         fields = json.loads(data["kanban_fields"])
-        data["kanban_fields"] = json.dumps(["custom_saures_project", "net_total", "currency",
+        data["title_field"] = "custom_saures_project"
+        data["kanban_fields"] = json.dumps(["net_total", "currency",
                                             *[f for f in fields if f != "annual_revenue"]])
         return data
