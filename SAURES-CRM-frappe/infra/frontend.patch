@@ -6037,3 +6037,184 @@ new file mode 100644
 +  }
 +}
  </style>
+--- a/src/pages/MobileLead.vue
++++ b/src/pages/MobileLead.vue
+@@ -2,5 +2,5 @@
+   <LayoutHeader>
+     <header
+-      class="relative flex h-10.5 items-center justify-between gap-2 py-2.5 pl-2"
++      class="mobile-record-header flex min-h-10.5 flex-wrap items-center justify-between gap-2 py-2 pl-2"
+     >
+       <Breadcrumbs :items="breadcrumbs">
+@@ -9,5 +9,5 @@
+         </template>
+       </Breadcrumbs>
+-      <div class="shrink-0">
++      <div class="min-w-0 max-w-full">
+         <Dropdown
+           v-if="doc"
+@@ -22,7 +22,11 @@
+           "
+         >
++          <template #item-label="{ item }">
++            <span class="block max-w-[calc(100vw-6rem)] whitespace-normal [overflow-wrap:anywhere]">{{ item.label }}</span>
++          </template>
+           <template #default="{ open }">
+             <Button
+               v-if="doc.status"
++              class="status-button"
+               :label="statusLabel(doc.status)"
+               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+@@ -39,5 +43,5 @@
+   <div
+     v-if="doc.name"
+-    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    class="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5"
+   >
+     <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
+@@ -66,10 +70,10 @@
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
++  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
+     <Tabs
+       v-model="activeTab"
+       as="div"
+       :tabs="tabs"
+-      class="flex flex-1 overflow-auto flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-3 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
++      class="mobile-record-tabs flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+     >
+       <template #tab-panel="{ tab }">
+--- a/src/pages/MobileDeal.vue
++++ b/src/pages/MobileDeal.vue
+@@ -2,5 +2,5 @@
+   <LayoutHeader>
+     <header
+-      class="relative flex h-10.5 items-center justify-between gap-2 py-2.5 pl-2"
++      class="mobile-record-header flex min-h-10.5 flex-wrap items-center justify-between gap-2 py-2 pl-2"
+     >
+       <Breadcrumbs :items="breadcrumbs">
+@@ -9,5 +9,5 @@
+         </template>
+       </Breadcrumbs>
+-      <div class="shrink-0">
++      <div class="min-w-0 max-w-full">
+         <Dropdown
+           v-if="doc"
+@@ -22,7 +22,11 @@
+           "
+         >
++          <template #item-label="{ item }">
++            <span class="block max-w-[calc(100vw-6rem)] whitespace-normal [overflow-wrap:anywhere]">{{ item.label }}</span>
++          </template>
+           <template #default="{ open }">
+             <Button
+               v-if="doc.status"
++              class="status-button"
+               :label="statusLabel(doc.status)"
+               :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+@@ -39,5 +43,5 @@
+   <div
+     v-if="doc.name"
+-    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
++    class="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5"
+   >
+     <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
+@@ -53,10 +57,10 @@
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
++  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
+     <Tabs
+       v-model="activeTab"
+       as="div"
+       :tabs="tabs"
+-      class="flex flex-1 overflow-auto flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-3 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
++      class="mobile-record-tabs flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+     >
+       <template #tab-panel="{ tab }">
+--- a/src/components/Mobile/MobileAppHeader.vue
++++ b/src/components/Mobile/MobileAppHeader.vue
+@@ -1,5 +1,5 @@
+ <template>
+   <div class="flex pr-3">
+-    <div class="z-20 ml-2 flex items-center justify-center">
++    <div class="z-20 ml-2 flex shrink-0 items-center justify-center">
+       <Button
+         class="size-7"
+@@ -10,5 +10,5 @@
+       </Button>
+     </div>
+-    <div id="app-header" class="flex-1" />
++    <div id="app-header" class="min-w-0 flex-1" />
+   </div>
+   <CallUI class="mr-3 mt-2" />
+--- a/src/components/Layouts/MobileLayout.vue
++++ b/src/components/Layouts/MobileLayout.vue
+@@ -18,2 +18,57 @@
+ availabilityStore()
+ </script>
++
++<style scoped>
++:deep(.mobile-record-header .truncate),
++:deep(.mobile-record-tabs [role='tab'] .truncate) {
++  white-space: normal;
++  overflow-wrap: anywhere;
++  text-overflow: clip;
++}
++
++:deep(.mobile-record-header .status-button) {
++  max-width: 100%;
++  height: auto;
++  min-height: 32px;
++  padding-block: 5px;
++  text-align: left;
++}
++
++:deep(.mobile-record-tabs > [role='tablist']) {
++  flex: none;
++  flex-wrap: wrap;
++  gap: 2px 8px;
++  padding: 4px 10px;
++}
++
++/* The built-in indicator tracks one horizontal row. */
++:deep(.mobile-record-tabs > [role='tablist'] [data-slot='tab-indicator']) {
++  display: none;
++}
++
++:deep(.mobile-record-tabs > [role='tablist'] [role='tab']) {
++  max-width: 100%;
++  min-width: 0;
++  padding-inline: 5px;
++  border-bottom: 2px solid transparent;
++}
++
++:deep(.mobile-record-tabs > [role='tablist'] [role='tab'][aria-selected='true']) {
++  border-bottom-color: var(--saures-blue);
++}
++
++:deep(.mobile-record-tabs > [role='tablist'] [role='tab'] > span) {
++  max-width: 100%;
++  min-height: 36px;
++  height: auto;
++  text-align: left;
++}
++
++:deep(.mobile-record-tabs > [role='tabpanel']:not([hidden])) {
++  display: flex;
++  flex: 1;
++  min-height: 0;
++  flex-direction: column;
++  overflow: auto;
++}
++</style>
+--- a/src/components/Activities/ActivityHeader.vue
++++ b/src/components/Activities/ActivityHeader.vue
+@@ -4,5 +4,5 @@
+     class="mx-3 my-3 flex items-center justify-between text-lg-medium sm:mx-10 sm:mb-4 sm:mt-8"
+   >
+-    <div class="flex h-8 items-center text-2xl-semibold text-ink-gray-8">
++    <div class="flex min-h-8 items-center text-2xl-semibold text-ink-gray-8">
+       {{ __(title) }}
+     </div>
