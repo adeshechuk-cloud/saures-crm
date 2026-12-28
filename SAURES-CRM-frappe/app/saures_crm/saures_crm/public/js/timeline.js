@@ -52,7 +52,19 @@ window.sauresTimeline = function (doctype, name, call) {
           ? await call('saures_crm.mail.download', { id: row.name, file: file.name })
           : await call('saures_crm.messenger.download', { name: row.name })
         if (!control.isConnected) return
+        if (data.filename !== file.filename || (row.kind === 'message' &&
+            (file.mime !== data.mime || (file.sha && file.sha !== data.sha) ||
+             (file.size && file.size !== data.size)))) {
+          control.textContent = 'Вложение изменилось. Обновите ленту.'
+          return
+        }
         const bytes = Uint8Array.from(atob(data.content), char => char.charCodeAt(0))
+        if (file.size && file.size !== bytes.length) throw new Error('Размер файла изменился')
+        if (row.kind === 'message') {
+          const digest = await crypto.subtle.digest('SHA-256', bytes)
+          const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+          if (hex !== data.sha || data.size !== bytes.length) throw new Error('Ошибка проверки файла')
+        }
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }))
         const download = link(label, url)
         download.download = file.filename

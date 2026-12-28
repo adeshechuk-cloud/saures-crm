@@ -108,7 +108,8 @@ def _messages(doctype, name, cp):
             continue
         yield _event("message", row, row.stamp, channel, dialog.title, unescape(row.body or ""),
                      dialog=row.dialog, filename=row.filename, attachment=row.attachment, mime=row.mime,
-                     available=row.available, size=row.size, status=row.status, direction=row.direction)
+                     available=bool(row.available and row.status != messenger.DELETED),
+                     size=row.size, sha=row.sha, status=row.status, direction=row.direction)
 
 
 @post
