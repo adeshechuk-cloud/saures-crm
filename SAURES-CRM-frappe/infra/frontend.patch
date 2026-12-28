@@ -6232,7 +6232,7 @@ new file mode 100644
    <CallUI class="mr-3 mt-2" />
 --- a/src/components/Layouts/MobileLayout.vue
 +++ b/src/components/Layouts/MobileLayout.vue
-@@ -18,2 +18,62 @@
+@@ -18,2 +18,76 @@
  availabilityStore()
  </script>
 +
@@ -6257,6 +6257,8 @@ new file mode 100644
 +  overflow-x: auto;
 +  overflow-y: hidden;
 +  overscroll-behavior-x: contain;
++  scroll-snap-type: x mandatory;
++  scroll-padding-inline: 6px;
 +  gap: 6px;
 +  padding: 2px 6px;
 +}
@@ -6267,9 +6269,16 @@ new file mode 100644
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab']) {
 +  flex: 0 0 auto;
-+  min-width: max-content;
++  min-width: 0;
++  max-width: 100%;
++  scroll-snap-align: start;
 +  padding-inline: 6px;
 +  border-bottom: 2px solid transparent;
++}
++
++:deep(.mobile-record-tabs > [role='tablist'] [role='tab'][data-outside]) {
++  opacity: 0;
++  pointer-events: none;
 +}
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab'][aria-selected='true']) {
@@ -6277,10 +6286,15 @@ new file mode 100644
 +}
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab'] > span) {
-+  white-space: nowrap;
++  max-width: 100%;
 +  min-height: 36px;
 +  height: auto;
 +  text-align: left;
++}
++
++:deep(.mobile-record-tabs > [role='tablist'] [role='tab'] .truncate) {
++  white-space: normal;
++  overflow-wrap: anywhere;
 +}
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab'] > span > svg[aria-hidden='true']) {
@@ -6540,24 +6554,44 @@ index 9fab32a..f8cfa21 100644
  import { ref, watch } from 'vue'
  import { useRoute, useRouter } from 'vue-router'
 -import { useDebounceFn, useStorage } from '@vueuse/core'
-+import { useDebounceFn, useResizeObserver, useStorage } from '@vueuse/core'
++import { useDebounceFn, useEventListener, useResizeObserver, useStorage } from '@vueuse/core'
  import { parseActivityHash, withHash } from '@/utils/activityHash'
 
-@@ -77,2 +77,17 @@
+@@ -77,2 +77,37 @@
    return { activeTab, changeTabTo }
  }
 +
 +export function useMobileRecordTabs(tabs, storageKey) {
 +  const { activeTab } = useActiveTabManager(tabs, storageKey)
 +  const tabContainer = ref(null)
++  const list = ref(null)
++  const buttons = ref([])
 +
-+  function revealTab() {
-+    const list = tabContainer.value?.querySelector('.mobile-record-tabs > [role="tablist"]')
-+    const tab = list?.querySelector('[role="tab"][aria-selected="true"]')
-+    if (tab) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
++  watch([tabContainer, tabs], () => {
++    list.value = tabContainer.value?.querySelector('.mobile-record-tabs > [role="tablist"]')
++    buttons.value = Array.from(list.value?.querySelectorAll('[role="tab"]') ?? [])
++    revealTab()
++  }, { flush: 'post' })
++
++  // Keep every button in the scroll layout and keyboard navigation.
++  function updateEdges() {
++    if (!list.value) return
++    const bounds = list.value.getBoundingClientRect()
++    for (const tab of buttons.value) {
++      const rect = tab.getBoundingClientRect()
++      tab.toggleAttribute('data-outside', rect.left < bounds.left || rect.right > bounds.right)
++    }
 +  }
 +
++  function revealTab() {
++    const tab = list.value?.querySelector('[role="tab"][aria-selected="true"]')
++    if (!tab) return
++    list.value.scrollLeft = tab.offsetLeft - (list.value.clientWidth - tab.offsetWidth) / 2
++    updateEdges()
++  }
++
++  useEventListener(list, 'scroll', updateEdges, { passive: true })
 +  watch(activeTab, revealTab, { flush: 'post' })
-+  useResizeObserver(tabContainer, revealTab)
++  useResizeObserver(() => [list.value, ...buttons.value], revealTab)
 +  return { activeTab, tabContainer }
 +}
