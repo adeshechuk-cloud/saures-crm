@@ -1,0 +1,128 @@
+"""Offline Frappe candidate inventory. No site connection or deployment authority."""
+import argparse
+import csv
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from graphlib import TopologicalSorter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROFILE = ROOT / "SAURES-CRM-frappe"
+SPEC = ROOT / "docs/spec"
+BRANCH = "dev/frappe-crm"
+REPO = "adeshechuk-cloud/saures-crm"
+WORKFLOW = ".github/workflows/frappe-checks.yml"
+# Reuse only source registry readers. The legacy CI reader targets a different application.
+sys.path.insert(0, str(ROOT / "next/tools"))
+from candidate_evidence import PINNED_BASELINE_HASH, required_gate_evidence
+
+E0, E1 = "G-E0-FOUNDATION", "G-E1"
+CONTROLS = [
+    WORKFLOW, "docs/MVP-SCOPE-2026-12-18.md", "docs/gate-policy.md",
+    "docs/spec/trace-222.tsv", "docs/spec/dependency-222.json", "next/tools/spec_trace.py", "next/tools/candidate_evidence.py", "next/tools/gate_policy.py",
+    "SAURES-CRM-frappe/implementation.md", "SAURES-CRM-frappe/infra/crm-release-tree.json",
+    "SAURES-CRM-frappe/infra/media.lock", "SAURES-CRM-frappe/infra/messenger.lock",
+    "SAURES-CRM-frappe/infra/Dockerfile", "SAURES-CRM-frappe/infra/frontend.patch",
+    "SAURES-CRM-frappe/infra/compose.yaml", "SAURES-CRM-frappe/infra/local.py",
+]
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True, timeout=60).strip()
+
+
+def digest(path):
+    require(path.is_file() and path.resolve() == path, "Missing or redirected input")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def checkout(revision):
+    require(re.fullmatch("[0-9a-f]{40}", revision) and git("rev-parse", "HEAD") == revision, "Revision mismatch")
+    require(git("branch", "--show-current") == BRANCH, "Unexpected branch")
+    require(git("remote", "get-url", "origin").removesuffix(".git") in
+            (f"https://github.com/{REPO}", f"git@github.com:{REPO}"), "Unexpected origin")
+    require(not git("status", "--porcelain", "--untracked-files=all"), "Dirty checkout")
+    return git("rev-parse", "HEAD^{tree}")
+
+
+def baseline():
+    manifest = SPEC / "source-222.sha256"
+    require(digest(manifest) == PINNED_BASELINE_HASH, "Untrusted source manifest")
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        expected, filename = line.split("  ", 1)
+        require(digest(SPEC / "2.2.2-tech" / filename) == expected, "Specification changed")
+
+
+def trace(graph, scope, tests):
+    edges = graph["individual_w1_contract_edges"]
+    require(len(scope) == 85 and set(edges) == set(scope), "Incomplete W1 scope")
+    order = list(TopologicalSorter(edges).static_order())
+    require(set(order) == set(scope), "Unexpected W1 prerequisite")
+    at = {key: graph["workbook_individual_declarations"][key]["acceptanceTest"] for key in scope}
+    require(all(at[key] == key.replace("FR-", "AT-") for key in scope)
+            and set(at.values()) == {t for t in tests if t.startswith("AT-")}, "Incomplete AT mapping")
+    with (SPEC / "trace-222.tsv").open(encoding="utf-8", newline="") as stream:
+        rows = {r["ID"]: r for r in csv.DictReader(stream, delimiter="\t") if r["ID"] in scope}
+    require(set(rows) == set(scope), "Missing requirement link")
+    return [{"id": key, "requires": edges[key], "test": at[key], "package": rows[key]["Пакет"],
+             "related": re.findall(r"(?:DD|OWN)-[0-9]+", rows[key]["DD"] + " " + rows[key]["OWN"])}
+            for key in order]
+
+
+def collect(revision):
+    tree = checkout(revision)
+    baseline()
+    # Rebuild the graph from the pinned workbook, checking cycles, membership and mappings.
+    subprocess.run([sys.executable, "-B", "next/tools/spec_trace.py", "--check"], cwd=ROOT,
+                   check=True, stdout=subprocess.DEVNULL, timeout=120)
+    graph = json.loads((SPEC / "dependency-222.json").read_text(encoding="utf-8"))
+    foundation, _ = required_gate_evidence(E0)
+    scope, tests = required_gate_evidence(E1)
+    blockers = json.loads((PROFILE / "gates/blockers.json").read_text(encoding="utf-8"))
+    require(set(blockers) == {E0, E1}, "Incomplete blocker register")
+    for gate, entries in blockers.items():
+        require(isinstance(entries, dict) and entries and all(isinstance(v, str) and v.strip()
+                for v in entries.values()), f"Unverified blocker register for {gate}")
+    files = CONTROLS + git("ls-files", "SAURES-CRM-frappe/gates").splitlines()
+    result = {
+        "profile": "Frappe CRM 16.10.0 / Framework 16.67.1 / MariaDB 11.8",
+        "repository": REPO, "branch": BRANCH, "revision": revision, "tree": tree,
+        "app_tree": git("rev-parse", "HEAD:SAURES-CRM-frappe/app/saures_crm"),
+        "baseline_sha256": PINNED_BASELINE_HASH,
+        "controls_sha256": {name: digest(ROOT / name) for name in sorted(files)},
+        E0: {"status": "OPEN", "conditions": foundation, "blockers": blockers[E0]},
+        E1: {"status": "OPEN", "requires": E0, "w1": trace(graph, scope, tests),
+             "test_ids": sorted(set(tests) | {"RES-02", "SEC-01", "OBS-01"}),
+             "early_contracts": ["SUP-01", "SUP-02", "SUP-03", "SUP-04", "FR-11-10"],
+             "blockers": blockers[E1]},
+        "review": "REVIEW_PENDING", "ci_attested": False, "import_allowed": False,
+        "promotion_allowed": False,
+    }
+    require(checkout(revision) == tree, "Checkout changed during collection")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--require-gate", choices=(E0, E1))
+    args = parser.parse_args()
+    evidence = collect(args.revision)
+    print(json.dumps(evidence, ensure_ascii=False, indent=2))
+    if args.require_gate:
+        # A local inventory cannot attest CI, review, prior gates or owner decisions.
+        print(args.require_gate, "OPEN", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

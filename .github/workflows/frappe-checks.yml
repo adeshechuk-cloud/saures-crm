@@ -1,0 +1,47 @@
+name: Frappe candidate checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/frappe-crm]
+    paths:
+      - 'SAURES-CRM-frappe/**'
+      - '.github/workflows/frappe-checks.yml'
+      - 'docs/spec/**'
+      - 'next/tools/candidate_evidence.py'
+      - 'next/tools/spec_trace.py'
+      - 'next/tools/gate_policy.py'
+permissions:
+  contents: read
+concurrency:
+  group: frappe-checks-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  offline:
+    if: github.repository == 'adeshechuk-cloud/saures-crm' && github.ref == 'refs/heads/dev/frappe-crm' && (github.event_name == 'workflow_dispatch' || vars.SAURES_FRAPPE_CI == '1')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONPATH: SAURES-CRM-frappe/app/saures_crm
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install workbook reader
+        run: python -I -m pip install --only-binary=:all: --no-deps openpyxl==3.1.5 et-xmlfile==2.0.0
+      - name: Check trace and offline regressions
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s SAURES-CRM-frappe/gates
+          python -m unittest discover -s "$PYTHONPATH/tests" -p test_catalog.py
+          python -m unittest discover -s "$PYTHONPATH/tests" -p test_price_merge.py
+          python SAURES-CRM-frappe/gates/check.py --revision "$GITHUB_SHA" > "$RUNNER_TEMP/frappe-candidate.json"
+      - name: Save inventory only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frappe-inventory-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/frappe-candidate.json
+          if-no-files-found: error
