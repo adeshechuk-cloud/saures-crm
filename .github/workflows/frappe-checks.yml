@@ -31,7 +31,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install workbook reader
-        run: python -I -m pip install --only-binary=:all: --no-deps openpyxl==3.1.5 et-xmlfile==2.0.0
+        run: |
+          python -I -m pip install --only-binary=:all: --no-deps openpyxl==3.1.5 et-xmlfile==2.0.0
       - name: Check trace and offline regressions
         run: |
           set -euo pipefail

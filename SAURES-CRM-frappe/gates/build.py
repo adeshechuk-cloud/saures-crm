@@ -1,5 +1,7 @@
 """Build and test an isolated candidate without touching the installed image lock or a site."""
 import argparse
+import hashlib
+import os
 import json
 import re
 import shutil
@@ -28,31 +30,49 @@ print(json.dumps({"passed": result.testsRun, "skipped": len(result.skipped)}))
 """
 
 
-def stage(folder):
+def local_builder():
+    require(not any(key.startswith(("BUILDX_", "BUILDKIT_")) for key in os.environ),
+            "External builder overrides refused")
+    engine = local.Docker()
+    info = engine.call("buildx", "inspect", engine.context)
+    require(re.findall(r"^Driver:\s+(\S+)", info, re.M) == ["docker"] and
+            re.findall(r"^Endpoint:\s+(\S+)", info, re.M) == [engine.context],
+            "Unexpected build driver or endpoint")
+    return engine
+
+
+def stage(folder, expected):
     inputs = local.input_files()
     # local.py also enumerates ignored/untracked files. Only package reviewed app files.
     app = {str(p.relative_to(ROOT).as_posix()) for key, p in inputs.items() if key.startswith("app/")}
     require(app == set(git("ls-files", "SAURES-CRM-frappe/app/saures_crm").splitlines()),
             "Unexpected app build inputs")
+    copies = {}
     for key, path in inputs.items():
         relative = key.removeprefix("infra/") if key.startswith("infra/") else "saures_crm/" + key.removeprefix("app/")
         dest = folder / relative
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, dest)
+        copies[key] = dest
+    files = {path for path in folder.rglob("*") if path.is_file() or path.is_symlink()}
+    require(files == set(copies.values()) and not any(p.is_symlink() for p in files), "Unexpected staged file")
+    actual = {key: local.digest(path) for key, path in copies.items()}
+    require(hashlib.sha256(json.dumps(actual, sort_keys=True).encode()).hexdigest() == expected,
+            "Staged build input mismatch")
 
 
 def build(revision):
     evidence = collect(revision)
-    engine = local.Docker()
+    engine = local_builder()
     engine.image(BASE)
     source = local.source_hash()
     with tempfile.TemporaryDirectory() as work:
         folder = Path(work) / "context"
-        stage(folder)
+        stage(folder, source)
         require(local.source_hash() == source, "Source drift during staging")
         iidfile = Path(work) / "iid"
-        engine.call("build", "--platform", "linux/amd64", "--network", "none", "--pull=false",
-                    "--build-arg", "CRM_BASE=" + BASE, "--iidfile", str(iidfile), str(folder), timeout=1800)
+        engine.call("build", "--builder", engine.context, "--platform", "linux/amd64", "--network", "none", "--pull=false",
+                    "--build-arg", "CRM_BASE=" + BASE, "--iidfile", str(iidfile), str(folder), timeout=4200)
         image = iidfile.read_text().strip()
     require(re.fullmatch(r"sha256:[0-9a-f]{64}", image), "Invalid image ID")
     run = ("run", "--rm", "--network", "none", "--pull", "never", "--platform", "linux/amd64",
