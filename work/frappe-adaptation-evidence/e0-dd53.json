@@ -1,0 +1,124 @@
+[
+  {
+    "seed": 22253,
+    "counts": {
+      "train": {
+        "Contact": {
+          "true": 625,
+          "hard": 625
+        },
+        "Company": {
+          "true": 625,
+          "hard": 625
+        },
+        "Lead": {
+          "true": 625,
+          "hard": 625
+        },
+        "Deal": {
+          "true": 625,
+          "hard": 625
+        }
+      },
+      "calibration": {
+        "Contact": {
+          "true": 625,
+          "hard": 625
+        },
+        "Company": {
+          "true": 625,
+          "hard": 625
+        },
+        "Lead": {
+          "true": 625,
+          "hard": 625
+        },
+        "Deal": {
+          "true": 625,
+          "hard": 625
+        }
+      },
+      "holdout": {
+        "Contact": {
+          "true": 300,
+          "hard": 600
+        },
+        "Company": {
+          "true": 300,
+          "hard": 600
+        },
+        "Lead": {
+          "true": 300,
+          "hard": 600
+        },
+        "Deal": {
+          "true": 300,
+          "hard": 600
+        }
+      }
+    },
+    "sha256": "fbceb51b4336a4c5b2cb51b78e114bae5af58bcb857e9c28bbc3a7cfd490a637",
+    "zero_error_upper_95": 0.004980443380361299
+  },
+  {
+    "seed": 22253,
+    "counts": {
+      "train": {
+        "Contact": {
+          "true": 625,
+          "hard": 625
+        },
+        "Company": {
+          "true": 625,
+          "hard": 625
+        },
+        "Lead": {
+          "true": 625,
+          "hard": 625
+        },
+        "Deal": {
+          "true": 625,
+          "hard": 625
+        }
+      },
+      "calibration": {
+        "Contact": {
+          "true": 625,
+          "hard": 625
+        },
+        "Company": {
+          "true": 625,
+          "hard": 625
+        },
+        "Lead": {
+          "true": 625,
+          "hard": 625
+        },
+        "Deal": {
+          "true": 625,
+          "hard": 625
+        }
+      },
+      "holdout": {
+        "Contact": {
+          "true": 300,
+          "hard": 2100
+        },
+        "Company": {
+          "true": 300,
+          "hard": 2100
+        },
+        "Lead": {
+          "true": 300,
+          "hard": 2100
+        },
+        "Deal": {
+          "true": 300,
+          "hard": 2100
+        }
+      }
+    },
+    "sha256": "59453498a8f062336e5bcf5e40baf6582d8caa0c3ab28cfd9faa5cc77dbebec1",
+    "zero_error_upper_95": 0.0014255221545351748
+  }
+]
