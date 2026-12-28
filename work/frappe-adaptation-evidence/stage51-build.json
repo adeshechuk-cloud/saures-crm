@@ -1,0 +1,22 @@
+{
+  "revision": "4ffd0cd887500c2d6039633bb49f7760475f5a98",
+  "candidate_sha256": "62fb6a9f156c476f7a24dcae5df642f879490bac97a1e8a05848cc080ac956b0",
+  "build_manifest_sha256": "7d6e8e287786837196fa0ef2af414b26945bd72d0225cebda04e9a1e1ccbe9dc",
+  "local_build": {
+    "image": "sha256:c404aa7e16e1217aff38c5875a30604d7756daa1828f9612455a635609e89066",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "496125cc41350d5d1b1caef81f333ecf7083f7c5b2115c31fc1a0f63c228b81f",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 96,
+      "skipped": 0
+    },
+    "site_started": false
+  }
+}
