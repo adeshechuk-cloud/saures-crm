@@ -99,6 +99,26 @@ class FoundationTests(unittest.TestCase):
             with self.subTest(original=original), self.assertRaises(ValueError):
                 check.decisions(*docs, self.scopes)
 
+    def test_limited_owner_approval(self):
+        register = check.decisions(*self.docs, self.scopes)
+        self.assertEqual({k for k, v in register.items() if v["status"] == "ACCEPTED_OWNER"},
+                         {"E0-01", "E0-25", "E0-33"})
+        self.assertEqual(register["E0-17"]["status"], "PROPOSED")
+        self.assertIn("локальный", register["E0-17"]["owner_record"]["scope"])
+        for i, old, new in [
+            (0, "E0-25 | В | ACCEPTED_OWNER", "E0-25 | В | OPEN"),
+            (0, "E0-17 | В | PROPOSED", "E0-17 | В | ACCEPTED_OWNER"),
+            (0, "E0-10 | Т | PROPOSED", "E0-10 | Т | ACCEPTED_OWNER"),
+            (3, "Только текущий локальный контур", "Все контуры"),
+            (3, "RPO ≤ 15", "RPO ≤ 30"), (3, "MariaDB", "PostgreSQL"),
+        ]:
+            docs = self.docs.copy()
+            docs[i] = docs[i].replace(old, new)
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                check.decisions(*docs, self.scopes)
+        with self.assertRaises(ValueError):
+            check.owner_limits(self.docs[-1] * 2)
+
     def test_dd53_design(self):
         import dd53
         for size in dd53.PROFILES:

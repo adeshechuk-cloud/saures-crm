@@ -112,6 +112,29 @@ def inventory(graph):
             "early": sorted(graph["early_capabilities"])}
 
 
+# Only the following decisions have owner approval at the stated scope.
+# The temporary local role policy does not settle E0-17 for real users.
+OWNER_LIMITS = {
+    "E0-01": ("1", "Проектная база",
+              "Вариант A, Frappe CRM, Frappe ORM, MariaDB, штатный UI, saures_crm, Docker, REST и OpenAPI/Swagger"),
+    "E0-17": ("2", "Только текущий локальный контур",
+              "System Manager для всех сотрудников до отдельного решения"),
+    "E0-25": ("3", "Цели основного контура",
+              "50 пользователей, 25 одновременно, доступность 99,5% в месяц, RPO ≤ 15 мин, RTO ≤ 2 ч"),
+}
+
+
+def owner_limits(owner):
+    rows = {}
+    for line in owner.splitlines():
+        if line.startswith("| ") and line.split("|")[1].strip().isdigit():
+            item, key, scope, value = (col.strip() for col in line.strip("|").split("|"))
+            require(key not in rows, "Duplicate owner decision")
+            rows[key] = (item, scope, value)
+    require(rows == OWNER_LIMITS, "Owner scope or target mismatch")
+    return rows
+
+
 def decisions(journal, design, access, owner, scopes):
     source = (SPEC / "2.2.2-tech/01_Описание_архитектура_испытания_E0.md").read_text(encoding="utf-8")
     expected = dict(re.findall(r"^\| (E0-\d+) \| ([ВТФ]) \|", source, re.M))
@@ -120,20 +143,28 @@ def decisions(journal, design, access, owner, scopes):
         r"^## (ADR-\d+) · .+$", design, re.M), "Incomplete architecture register")
     require(all(title in access for title in ("## ADR-05 ·", "## Поля и производные данные",
             "## Модель угроз и отрицательные испытания")), "Missing access controls")
+    limits = owner_limits(owner)
     result = {}
     for line in journal.splitlines():
         if not line.startswith("| E0-"):
             continue
         key, kind, status, scope, note = (col.strip() for col in line.strip("|").split("|"))
         require(key not in result and expected.get(key) == kind, "Unknown, repeated or misclassified decision")
-        # This inventory deliberately cannot accept new approvals or verify suppliers.
+        # Technical readiness and approval of the baseline are separate.
         allowed = {"В": {"OPEN", "PROPOSED"}, "Т": {"PROPOSED"}, "Ф": {"BLOCKED_EXTERNAL"}}
-        require(status in ({"ACCEPTED_OWNER"} if key == "E0-33" else allowed[kind]),
+        if key in {"E0-01", "E0-25", "E0-33"}:
+            allowed["В"] = {"ACCEPTED_OWNER"}
+        elif key == "E0-17":
+            allowed["В"] = {"PROPOSED"}
+        require(status in allowed[kind],
                 "Unsupported decision status")
         require(scope and set(scope.split()) <= scopes and note, "Decision missing scope or evidence request")
         if kind == "В":
             require(key in owner, "Owner agenda incomplete")
         result[key] = {"class": kind, "status": status, "scope": scope.split()}
+        if key in limits:
+            _, boundary, decision = limits[key]
+            result[key]["owner_record"] = {"scope": boundary, "decision": decision, "date": "2026-12-28"}
     require(set(result) == set(expected), "Incomplete decision register")
     return result
 
