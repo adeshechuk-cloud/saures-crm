@@ -217,7 +217,7 @@ def save(title, email, sender, imap_host, imap_port, smtp_host, smtp_port, login
     return _public(doc)
 
 
-def log_error(doc, operation, category, retries=0):
+def log_error(doc, operation, category, retries=0, *, uid=None, validity=None):
     """Keep a bounded per-account history with fixed categories, never raw exceptions."""
     if operation not in ("IMAP", "SMTP", "check", "sync", "send", "receive", "outbox", "inbox"):
         operation = "mail"
@@ -229,6 +229,8 @@ def log_error(doc, operation, category, retries=0):
     entries = json.loads(doc.saures_errors or "[]")
     entries.insert(0, dict(time=now_datetime().isoformat(timespec="seconds"), operation=operation,
                            category=category, retries=int(retries), status="error"))
+    if uid is not None:
+        entries[0].update(uid=int(uid), validity=int(validity))
     doc.db_set("saures_errors", json.dumps(entries[:30], ensure_ascii=False))
 
 

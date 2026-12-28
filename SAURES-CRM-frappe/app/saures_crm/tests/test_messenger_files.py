@@ -1,6 +1,7 @@
 from importlib.util import find_spec
 from io import BytesIO
 import logging
+import subprocess
 from unittest import SkipTest, TestCase
 from unittest.mock import patch
 
@@ -18,9 +19,21 @@ class AttachmentTests(TestCase):
             image = BytesIO()
             Image.new("RGB", (8, 8)).save(image, format)
             raw = image.getvalue()
-            self.assertEqual(messenger_files.validate("test" + extension, raw)[1], raw)
-            with self.assertRaises(frappe.ValidationError):
-                messenger_files.validate("test" + extension, raw[:10])
+            filename = "test" + extension
+            with self.subTest(format=format, truncated=False):
+                try:
+                    accepted = messenger_files.validate(filename, raw)
+                except frappe.ValidationError as exc:
+                    # The public validator deliberately suppresses decoder details.
+                    raise AssertionError("Valid image rejected") from exc.__context__
+                self.assertEqual(accepted[1], raw)
+            with self.subTest(format=format, truncated=True):
+                with self.assertRaises(frappe.ValidationError) as rejected:
+                    messenger_files.validate(filename, raw[:10])
+                # A timeout or a killed decoder must not count as a format rejection.
+                cause = rejected.exception.__context__
+                self.assertIsInstance(cause, subprocess.CalledProcessError)
+                self.assertEqual(cause.returncode, 1)
 
     def test_minimum_signatures(self):
         samples = {"mp3": b"ID3", "pdf": b"%PDF-", "mp4": b"1234ftyp",

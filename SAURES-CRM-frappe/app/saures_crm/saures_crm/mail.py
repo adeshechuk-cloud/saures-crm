@@ -273,6 +273,24 @@ def link(id, doctype, name):
 
 
 @post
+def create_party(id, data, request_id):
+    from .counterparty.api import CREATION_RECEIPT, create_counterparty
+
+    doc = get_mail(id, lock=True)
+    if doc.saures_phase != "Received" or not isinstance(request_id, str) or not request_id:
+        raise frappe.ValidationError("Выберите входящее письмо")
+    if doc.saures_ref_name:
+        # Return a retry only for the same recorded creation and current link.
+        if (doc.saures_ref_type != CP or
+                frappe.db.get_value(CREATION_RECEIPT, request_id, "target_name") != doc.saures_ref_name):
+            raise frappe.ValidationError("Связь письма изменилась. Обновите письмо")
+    saved = create_counterparty(data=data, request_id=request_id)
+    if saved.get("conflict"):
+        return saved
+    return link(id, CP, saved["name"])
+
+
+@post
 def read(id):
     doc = get_mail(id, lock=True)
     if not doc.seen:
@@ -349,12 +367,16 @@ def references(parent):
     return " ".join((parent.saures_references or "").split()[-10:] + [(parent.message_id or "").strip("<>")]).strip()
 
 
-def save_attachment(doc, filename, raw):
+def validate_attachment(filename, raw, previous_size):
     if (not isinstance(filename, str) or not re.fullmatch(r"[\w .()-]{1,120}", filename)
             or filename.startswith(".") or filename.endswith((" ", ".")) or not raw
             or re.search(r"\.(?:html?|svg|js|exe|cmd|bat|sh|ps1|com|scr|jar|vbs|lnk)$", filename, re.I)
-            or sum(f.size for f in files(doc)) + len(raw) > MAX_FILES):
+            or previous_size + len(raw) > MAX_FILES):
         raise frappe.ValidationError("Недопустимое имя, тип или размер вложения")
+
+
+def save_attachment(doc, filename, raw):
+    validate_attachment(filename, raw, sum(f.size for f in files(doc)))
     with internal_write("saures_mail_write"):
         frappe.get_doc(dict(doctype="File", file_name=filename, is_private=1, content=raw,
                             attached_to_doctype=COMM, attached_to_name=doc.name)).insert(ignore_permissions=True)
@@ -558,11 +580,12 @@ def sync(account):
     box = mail_accounts.account(account, lock=True)
     if not box.saures_sync or not box.saures_history:
         raise frappe.PermissionError
-    frappe.db.savepoint("mail_batch")
     try:
         return receive(box)
     except Exception as exc:
-        frappe.db.rollback(save_point="mail_batch")
+        # A full rollback also runs private File cleanup callbacks.
+        frappe.db.rollback()
+        box = mail_accounts.account(account, lock=True)
         mail_accounts.log_error(box, "sync", exc)
         return dict(count=0, error=mail_transport.error_message(exc))
 

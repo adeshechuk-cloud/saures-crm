@@ -1650,7 +1650,7 @@ new file mode 100644
 index 0000000..5d36af9
 --- /dev/null
 +++ b/src/components/Settings/Integrations.vue
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,288 @@
 +<template>
 +  <div class="space-y-5 p-5 text-base text-ink-gray-8">
 +    <h2 class="text-2xl-semibold">Электронная почта · IMAP / SMTP</h2>
@@ -1713,6 +1713,15 @@ index 0000000..5d36af9
 +          <p>Последняя успешная проверка · {{ account.checked_at || '—' }}</p>
 +          <p>Синхронизация · {{ account.sync ? 'Разрешена' : 'Остановлена' }}</p>
 +          <p>Последняя успешная синхронизация · {{ account.last_sync || '—' }}</p>
++          <div v-if="account.enabled && account.status === 'connected'" class="space-y-2">
++            <Button label="Тестовое письмо" @click="testBox = account.name" />
++            <template v-if="testBox === account.name">
++              <p>Получатель тестового письма · {{ account.email }}</p>
++              <Button label="Отправить тестовое письмо" @click="sendTest(account)" />
++              <Button label="Отмена" @click="testBox = ''" />
++            </template>
++            <a v-if="testResults[account.name]" class="underline" :href="'/crm/mail?id=' + encodeURIComponent(testResults[account.name])">Посмотреть статус тестового письма</a>
++          </div>
 +          <details>
 +            <summary>Журнал ошибок</summary>
 +            <p v-if="!account.errors?.length">Ошибок нет</p>
@@ -1817,6 +1826,30 @@ index 0000000..5d36af9
 +const busy = ref(false)
 +const error = ref('')
 +
++const testBox = ref('')
++const testKeys = reactive({})
++const testResults = reactive({})
++
++async function sendTest(account) {
++  if (busy.value || testBox.value !== account.name) return
++  busy.value = true
++  error.value = ''
++  try {
++    const operation = testKeys[account.name] ||= crypto.randomUUID()
++    const draft = await call('saures_crm.mail.draft', {
++      operation, account: account.name, recipients: account.email,
++      subject: 'Проверка доставки SAURES CRM', body: 'Тестовое письмо для проверки почтового ящика.',
++    })
++    const result = await call('saures_crm.mail.send', { id: draft.name })
++    testResults[account.name] = result.name
++    delete testKeys[account.name]
++    testBox.value = ''
++  } catch (failure) {
++    error.value = failure.messages?.[0] || 'Не удалось поставить тестовое письмо в очередь.'
++  } finally {
++    busy.value = false
++  }
++}
 +function historyLabel(value) {
 +  return historyOptions.find(option => option.value === value)?.label || value
 +}
@@ -2321,7 +2354,7 @@ new file mode 100644
 index 0000000..43f09c6
 --- /dev/null
 +++ b/src/pages/Mail.vue
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,619 @@
 +<template>
 +  <main class="flex min-h-0 flex-1 flex-col text-base text-ink-gray-8" :class="embedded ? 'p-3 sm:px-10' : 'h-full p-4'">
 +    <header class="mb-3 flex flex-wrap items-center gap-2">
@@ -2404,6 +2437,7 @@ index 0000000..43f09c6
 +          />
 +          <Button :label="current.reference ? 'Изменить связь' : 'Связать'" @click="linking = !linking" />
 +          <Button v-if="current.reference" label="Создать задачу" @click="creation = 'CRM Task'" />
++          <Button v-if="current.status === 'Received' && !current.reference" label="Создать контрагента" @click="newParty" />
 +          <Button v-if="current.status === 'Received'" label="Создать лид" @click="createRecord('CRM Lead')" />
 +          <Button v-if="current.status === 'Received'" label="Создать сделку" @click="createRecord('CRM Deal')" />
 +        </div>
@@ -2452,6 +2486,18 @@ index 0000000..43f09c6
 +              <Button variant="solid" type="submit" label="Отправить" :disabled="!editor.recipients.trim()" :loading="busy" />
 +            </div>
 +          </fieldset>
++        </form>
++      </template>
++    </Dialog>
++    <Dialog v-if="party" v-model:open="creating" title="Создать контрагента">
++      <template #default>
++        <form class="space-y-3" @submit.prevent="saveParty">
++          <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
++          <FormControl v-model="party.kind" required type="select" label="Тип контрагента" :options="['Физлицо', 'ИП', 'Организация']" />
++          <FormControl v-model="party.display_name" required label="Название" maxlength="140" />
++          <FormControl v-if="party.kind !== 'Физлицо'" v-model="party.legal_name" required label="Юридическое наименование" maxlength="140" />
++          <FormControl v-model="party.email" type="email" label="Email" />
++          <Button variant="solid" type="submit" label="Создать и связать" :loading="busy" />
 +        </form>
 +      </template>
 +    </Dialog>
@@ -2535,6 +2581,7 @@ index 0000000..43f09c6
 +const uploads = ref(null)
 +const creation = ref('')
 +const record = ref(null)
++const party = ref(null)
 +const parties = ref([])
 +const pipelines = ref([])
 +const stages = computed(() => {
@@ -2550,7 +2597,8 @@ index 0000000..43f09c6
 +const creating = computed({
 +  get: () => Boolean(creation.value),
 +  set: open => {
-+    if (!open) {
++    if (!open && !busy.value) {
++      party.value = null
 +      creation.value = ''
 +      record.value = null
 +    }
@@ -2691,6 +2739,32 @@ index 0000000..43f09c6
 +  })
 +}
 +
++function newParty() {
++  creation.value = 'Saures Counterparty'
++  error.value = ''
++  party.value = { kind: 'Физлицо', display_name: '', legal_name: '', email: address(current.value.sender), request_id: crypto.randomUUID() }
++}
++
++function saveParty() {
++  run(async () => {
++    const { request_id, ...fields } = party.value
++    const result = await mail('create_party', {
++      id: current.value.name, request_id, data: {
++        inn: '', kpp: '', ogrn: '', city: '', phone: '', ...fields,
++        legal_name: fields.kind === 'Физлицо' ? '' : fields.legal_name,
++      },
++    })
++    if (result.conflict) {
++      error.value = 'Найдены совпадения. Проверьте существующих контрагентов через «Связать»: ' +
++        result.duplicates.map(item => item.display_name + ' · ' + item.name).join(', ')
++      return
++    }
++    current.value = result
++    party.value = null
++    creation.value = ''
++    notice.value = 'Создан и связан контрагент · ' + result.reference
++  })
++}
 +function createRecord(doctype) {
 +  run(async () => {
 +    const catalog = await frappeRequest({ url: 'saures_crm.pipelines.catalog', method: 'GET' })
@@ -2723,7 +2797,8 @@ index 0000000..43f09c6
 +    const saved = await call('saures_crm.counterparty.api.create_' + (lead ? 'lead' : 'deal'), {
 +      ...fields, [lead ? 'first_name' : 'project']: title,
 +    })
-+    creating.value = false
++    creation.value = ''
++    record.value = null
 +    notice.value = 'Создана запись · ' + saved.name
 +    current.value = await mail('link', { id: current.value.name, doctype, name: saved.name })
 +    notice.value = 'Связь сохранена · ' + saved.name
