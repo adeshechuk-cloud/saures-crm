@@ -213,8 +213,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", required=True)
     parser.add_argument("--require-gate", choices=(E0, E1))
+    parser.add_argument("--attest-run", type=int, help="Verify an external G-E0 review against GitHub")
     args = parser.parse_args()
+    if args.attest_run is not None and args.require_gate != E0:
+        parser.error("--attest-run is restricted to --require-gate G-E0-FOUNDATION")
     evidence = collect(args.revision)
+    if args.attest_run is not None:
+        import os
+        import attestation
+
+        try:
+            decision = attestation.verify(evidence, args.attest_run, os.environ.get("SAURES_E0_TRUST_SHA256", ""))
+        except (ValueError, KeyError, IndexError, TypeError, OSError, subprocess.SubprocessError) as error:
+            # Keep tokens, API responses and log redirects out of the decision and diagnostics.
+            reason = str(error) if isinstance(error, attestation.Rejected) else type(error).__name__
+            print(E0, "GATE_BLOCKED", reason, file=sys.stderr)
+            return 2
+        print(json.dumps(decision, ensure_ascii=False, indent=2))
+        return 0
     print(json.dumps(evidence, ensure_ascii=False, indent=2))
     if args.require_gate:
         # A local inventory cannot attest CI, review, prior gates or owner decisions.
