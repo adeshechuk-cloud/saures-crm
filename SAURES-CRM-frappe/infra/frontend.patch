@@ -6232,13 +6232,12 @@ new file mode 100644
    <CallUI class="mr-3 mt-2" />
 --- a/src/components/Layouts/MobileLayout.vue
 +++ b/src/components/Layouts/MobileLayout.vue
-@@ -18,2 +18,61 @@
+@@ -18,2 +18,62 @@
  availabilityStore()
  </script>
 +
 +<style scoped>
-+:deep(.mobile-record-header .truncate),
-+:deep(.mobile-record-tabs [role='tab'] .truncate) {
++:deep(.mobile-record-header .truncate) {
 +  white-space: normal;
 +  overflow-wrap: anywhere;
 +  text-overflow: clip;
@@ -6254,20 +6253,22 @@ new file mode 100644
 +
 +:deep(.mobile-record-tabs > [role='tablist']) {
 +  flex: none;
-+  flex-wrap: wrap;
-+  gap: 0 3px;
++  flex-wrap: nowrap;
++  overflow-x: auto;
++  overflow-y: hidden;
++  overscroll-behavior-x: contain;
++  gap: 6px;
 +  padding: 2px 6px;
 +}
 +
-+/* The built-in indicator tracks one horizontal row. */
 +:deep(.mobile-record-tabs > [role='tablist'] [data-slot='tab-indicator']) {
 +  display: none;
 +}
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab']) {
-+  max-width: 100%;
-+  min-width: 0;
-+  padding-inline: 5px;
++  flex: 0 0 auto;
++  min-width: max-content;
++  padding-inline: 6px;
 +  border-bottom: 2px solid transparent;
 +}
 +
@@ -6276,8 +6277,8 @@ new file mode 100644
 +}
 +
 +:deep(.mobile-record-tabs > [role='tablist'] [role='tab'] > span) {
-+  max-width: 100%;
-+  min-height: 32px;
++  white-space: nowrap;
++  min-height: 36px;
 +  height: auto;
 +  text-align: left;
 +}
@@ -6487,3 +6488,76 @@ index 9fab32a..f8cfa21 100644
      v-model="showConvertToDealModal"
      :lead="doc"
    />
+--- a/src/pages/MobileLead.vue
++++ b/src/pages/MobileLead.vue
+@@ -71,5 +71,5 @@
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
++  <div v-if="doc.name" ref="tabContainer" class="flex min-h-0 flex-1 overflow-hidden">
+     <Tabs
+       v-model="activeTab"
+@@ -167,5 +167,5 @@
+ import { isMobileView } from '@/composables/settings'
+ import { whatsappEnabled } from '@/composables/whatsapp'
+-import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useMobileRecordTabs } from '@/composables/useActiveTabManager'
+ import { useVisitedRecords } from '@/composables/useVisitedRecords'
+ import {
+@@ -364,5 +364,5 @@
+ })
+
+-const { activeTab } = useActiveTabManager(tabs, 'lastLeadTab')
++const { activeTab, tabContainer } = useMobileRecordTabs(tabs, 'lastLeadTab')
+
+ const sections = createResource({
+--- a/src/pages/MobileDeal.vue
++++ b/src/pages/MobileDeal.vue
+@@ -57,5 +57,5 @@
+     </div>
+   </div>
+-  <div v-if="doc.name" class="flex min-h-0 flex-1 overflow-hidden">
++  <div v-if="doc.name" ref="tabContainer" class="flex min-h-0 flex-1 overflow-hidden">
+     <Tabs
+       v-model="activeTab"
+@@ -303,5 +303,5 @@
+ import { callEnabled } from '@/composables/telephony'
+ import { canViewQuotations } from '@/composables/erpnext'
+-import { useActiveTabManager } from '@/composables/useActiveTabManager'
++import { useMobileRecordTabs } from '@/composables/useActiveTabManager'
+ import { useVisitedRecords } from '@/composables/useVisitedRecords'
+ import {
+@@ -506,5 +506,5 @@
+   return tabOptions.filter((tab) => (tab.condition ? tab.condition() : true))
+ })
+-const { activeTab } = useActiveTabManager(tabs, 'lastDealTab')
++const { activeTab, tabContainer } = useMobileRecordTabs(tabs, 'lastDealTab')
+
+ const sections = createResource({
+--- a/src/composables/useActiveTabManager.js
++++ b/src/composables/useActiveTabManager.js
+@@ -1,5 +1,5 @@
+ import { ref, watch } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+-import { useDebounceFn, useStorage } from '@vueuse/core'
++import { useDebounceFn, useResizeObserver, useStorage } from '@vueuse/core'
+ import { parseActivityHash, withHash } from '@/utils/activityHash'
+
+@@ -77,2 +77,17 @@
+   return { activeTab, changeTabTo }
+ }
++
++export function useMobileRecordTabs(tabs, storageKey) {
++  const { activeTab } = useActiveTabManager(tabs, storageKey)
++  const tabContainer = ref(null)
++
++  function revealTab() {
++    const list = tabContainer.value?.querySelector('.mobile-record-tabs > [role="tablist"]')
++    const tab = list?.querySelector('[role="tab"][aria-selected="true"]')
++    if (tab) list.scrollLeft = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2
++  }
++
++  watch(activeTab, revealTab, { flush: 'post' })
++  useResizeObserver(tabContainer, revealTab)
++  return { activeTab, tabContainer }
++}
