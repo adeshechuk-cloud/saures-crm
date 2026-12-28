@@ -616,3 +616,13 @@ G-E1 OPEN. Открыты E1-CI, E1-B01, E1-TEST и E1-REVIEW. Следующи�
 ### Этап 9 · Серверный прогон REC-04
 
 На `b2a71eb68a1f384f0e4b06e3fdc42fe535007f78` выполнен `env/bin/python -B - < stage9-history-qa.py` с очисткой кеша после подключения к изолированному сайту. Код выхода 0, REC-04 PASS. [Отчёт, ограничения, повторный запуск и сценарий приёмки](../work/frappe-adaptation-evidence/stage9-history.md). Следующий шаг — сквозной браузерный прогон на собранном интерфейсе.
+
+### 29.12.2026 · Единый кандидат 5.1, 8, 9А, 9Б, 10
+
+[Заключение](../work/frappe-adaptation-evidence/pre-stage11-closure-2026-12-29.md) · [Испытания](../work/frappe-adaptation-evidence/e1-8478ddd/observations.tsv) · [QA](../work/frappe-adaptation-evidence/pre-stage11-qa.md) · [Аудит](../work/frappe-adaptation-evidence/pre-stage11-audit.md) · [Риски](../work/frappe-adaptation-evidence/pre-stage11-open-issues.md)
+
+От e06ca9ce до 8478ddd53b781b75c9901411693ab2ad41afa349, дерево bd2ac785d63ac438f6a631a67855607899d05252. GitHub Actions 52389026664 job 162048542441 attempt 1 success. Через gates/e1.py --verify-prior и доверие из исходного диалога повторно подтверждён cbfad811 только для G-E0-FOUNDATION. Суммы четырёх файлов CI проверены через e1_review.inventory. gates/build.py --revision на чистой копии dev/frappe-crm, 163 входа, 1264 файла CRM, 109 тестов, 0 пропусков, pip check. Образ sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703.
+
+В изолированном проекте 18811 выполнены pre-stage11-b01.py, pre-stage11-db.py, pre-stage11-qa.cjs, pre-stage11-mfa.py, pre-stage11-recovery.py, pre-stage11-obs.py и pre-stage11-logs.py. Нагрузочные проверки stage8-formats-qa.py и stage8-decoder-load.py проходили в контейнерах без сети. Восстановление до входа 338,766 с при плановой остановке, без заявлений об аварийном RPO/RTO. Квалификация интеграций накопительно 90 PASS, 1 PARTIAL, 6 BLOCKED, 2 NOT_TESTED, 1 NOT_SUPPORTED. На B01 подтверждены REC-04, MAX-12 и локальная ротация TG-03.
+
+Проверки Trivy image, pip-audit, Gitleaks git --redact, git diff --check, python3 -B work/frappe-adaptation-evidence/pre-stage11-check.py. 348 HIGH и 15 CRITICAL в приложении по базе Trivy, включая повторы по путям. G-E1 OPEN / REVIEW_PENDING. Следующее допустимое действие — проверить совместимые исправления базы, оставшиеся обязательные сценарии и регрессию одной новой ревизии в синтетической среде. Отдельное утверждение SHA-256 вне Git требуется после независимых положительных заключений. Рабочий 18800 недоступен до и после, его контейнеры не менялись. Этап 11 не начат.

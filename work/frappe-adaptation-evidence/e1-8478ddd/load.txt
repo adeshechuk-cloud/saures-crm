@@ -1,0 +1,18 @@
+CPU quota 25000 100000
+Startup seconds 48.477
+txt 1.597
+png 9.03
+jpg 3.989
+jpeg 0.497
+wav 0.112
+pdf 1.385
+mp3 1.36
+ogg 0.804
+mp4 1.491
+webm 1.391
+mp3 10 checks on two threads, max seconds 3.464
+png 10 checks on two threads, max seconds 6.095
+pdf 10 checks on two threads, max seconds 5.212
+Blocked on timeout after 12.795
+Startup seconds 40.061
+Recovery passed

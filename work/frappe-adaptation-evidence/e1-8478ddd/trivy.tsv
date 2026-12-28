@@ -1,0 +1,364 @@
+Severity	ID	Type	Package	Installed	Fixed	Source	Review	Status
+HIGH	CVE-2026-76642	debian	bsdutils	1:2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	bsdutils	1:2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	bsdutils	1:2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	bsdutils	1:2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+CRITICAL	CVE-2026-153128	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121035	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121052	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121083	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121118	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121185	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-130982	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-147884	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-147895	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-148009	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-148081	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155242	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155244	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155247	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155248	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155250	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155251	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155252	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155255	debian	chromium-common	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+CRITICAL	CVE-2026-153128	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121035	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121052	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121083	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121118	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-121185	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-130982	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-147884	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-147895	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-148009	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-148081	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155242	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155244	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155247	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155248	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155250	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155251	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155252	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-155255	debian	chromium-headless-shell	156.0.8078.149-1~deb13u1	156.0.8078.159-1~deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	RENDER	REVIEW_PENDING
+HIGH	CVE-2026-12064	debian	curl	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-8458	debian	curl	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-91094	debian	dpkg	1.22.22	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-105437	debian	git	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-111760	debian	git	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-114466	debian	git	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-105437	debian	git-man	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-111760	debian	git-man	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-114466	debian	git-man	1:2.47.3-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-24882	debian	gpg	2.4.7-21+deb13u1+b5	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-24882	debian	gpgconf	2.4.7-21+deb13u1+b5	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-54369	debian	libacl1	2.3.2-2+b1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	libblkid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	libblkid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	libblkid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	libblkid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-146838	debian	libc-bin	2.41-12+deb13u6	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-146838	debian	libc6	2.41-12+deb13u6	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-12064	debian	libcurl3t64-gnutls	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-8458	debian	libcurl3t64-gnutls	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-12064	debian	libcurl4t64	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-8458	debian	libcurl4t64	8.14.1-2+deb13u7	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-113351	debian	libexpat1	2.9.0-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-115506	debian	libexpat1	2.9.0-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-117610	debian	libexpat1	2.9.0-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-118370	debian	libexpat1	2.9.0-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-137992	debian	libexpat1	2.9.0-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-109908	debian	libfontenc1	1:1.1.8-1+b2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-137717	debian	libgssapi-krb5-2	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144713	debian	libgssapi-krb5-2	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144715	debian	libgssapi-krb5-2	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-137717	debian	libk5crypto3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144713	debian	libk5crypto3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144715	debian	libk5crypto3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-137717	debian	libkrb5-3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144713	debian	libkrb5-3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144715	debian	libkrb5-3	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-137717	debian	libkrb5support0	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144713	debian	libkrb5support0	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-144715	debian	libkrb5support0	1.21.3-5+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	liblastlog2-2	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	liblastlog2-2	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	liblastlog2-2	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	liblastlog2-2	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101679	debian	libmariadb3	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101775	debian	libmariadb3	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101796	debian	libmariadb3	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	libmount1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	libmount1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	libmount1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	libmount1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2025-69720	debian	libncurses6	6.5+20250216-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2025-69720	debian	libncursesw6	6.5+20250216-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-149235	debian	libnss3	2:3.110-1+deb13u5	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-9538	debian	libperl5.40	5.40.1-6+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	libsmartcols1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	libsmartcols1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	libsmartcols1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	libsmartcols1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-37555	debian	libsndfile1	1.2.2-2+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-119373	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-119374	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-119379	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-119586	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-154739	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-154740	debian	libsqlite3-0	3.46.1-7+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-16742	debian	libsystemd0	257.13-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2025-69720	debian	libtinfo6	6.5+20250216-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-16742	debian	libudev1	257.13-1~deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	libuuid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	libuuid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	libuuid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	libuuid1	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-88806	debian	libx11-6	2:1.8.12-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-88806	debian	libx11-data	2:1.8.12-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-88806	debian	libx11-xcb1	2:1.8.12-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-109089	debian	libxi6	2:1.8.2-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-109090	debian	libxi6	2:1.8.2-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+CRITICAL	CVE-2026-6653	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-74860	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-86138	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-86140	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-86142	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-86143	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-86144	debian	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-88807	debian	libxrender1	1:0.9.12-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-94286	debian	libxtst6	2:1.2.5-1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	login	1:4.16.0-2+really2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	login	1:4.16.0-2+really2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	login	1:4.16.0-2+really2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	login	1:4.16.0-2+really2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-150246	debian	login.defs	1:4.17.4-2	1:4.17.5-0+deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101679	debian	mariadb-client	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101775	debian	mariadb-client	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101796	debian	mariadb-client	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101679	debian	mariadb-client-core	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101775	debian	mariadb-client-core	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101796	debian	mariadb-client-core	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101679	debian	mariadb-common	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101775	debian	mariadb-common	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-101796	debian	mariadb-common	1:11.8.9+ds-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	mount	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	mount	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	mount	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	mount	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2025-69720	debian	ncurses-base	6.5+20250216-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2025-69720	debian	ncurses-bin	6.5+20250216-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-150246	debian	passwd	1:4.17.4-2	1:4.17.5-0+deb13u1	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-9538	debian	perl	5.40.1-6+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-9538	debian	perl-base	5.40.1-6+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-9538	debian	perl-modules-5.40	5.40.1-6+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-76642	debian	util-linux	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78408	debian	util-linux	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78409	debian	util-linux	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-78410	debian	util-linux	2.41.5-0+deb13u1	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-154491	debian	vim	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-155333	debian	vim	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-154491	debian	vim-common	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-155333	debian	vim-common	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-154491	debian	vim-runtime	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-155333	debian	vim-runtime	2:9.1.1230-2+deb13u2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2022-4055	debian	xdg-utils	1.2.1-2	-	sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703 (debian 13.8)	OS	REVIEW_PENDING
+HIGH	CVE-2026-44728	node-pkg	@babel/plugin-transform-modules-systemjs	7.29.0	7.29.4, 8.0.0-alpha.13	home/frappe/frappe-bench/apps/crm/frontend/node_modules/@babel/plugin-transform-modules-systemjs/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	GHSA-j95f-988m-3j2f	node-pkg	@tiptap/core	3.27.0	3.30.5	home/frappe/frappe-bench/apps/crm/frontend/node_modules/@tiptap/core/package.json	JS	REVIEW_PENDING
+HIGH	GHSA-j95f-988m-3j2f	node-pkg	@tiptap/core	3.30.1	3.30.5	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/@tiptap/core/package.json	JS	REVIEW_PENDING
+HIGH	GHSA-g2v6-rqmx-r4w6	node-pkg	@vue/server-renderer	3.5.32	3.5.42, 3.6.0-rc.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/@vue/server-renderer/package.json	JS	REVIEW_PENDING
+HIGH	GHSA-g2v6-rqmx-r4w6	node-pkg	@vue/server-renderer	3.5.41	3.5.42, 3.6.0-rc.6	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/@vue/server-renderer/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102276	node-pkg	brace-expansion	1.1.11	5.0.10, 3.0.7, 2.1.5, 1.1.19	home/frappe/frappe-bench/apps/frappe/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102278	node-pkg	brace-expansion	1.1.11	5.0.11, 3.0.8, 2.1.6, 1.1.20	home/frappe/frappe-bench/apps/frappe/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-13149	node-pkg	brace-expansion	1.1.11	5.0.7, 1.1.16, 2.1.2	home/frappe/frappe-bench/apps/frappe/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-14257	node-pkg	brace-expansion	1.1.11	5.0.8, 3.0.3, 2.1.3, 1.1.17	home/frappe/frappe-bench/apps/frappe/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-69152	node-pkg	brace-expansion	1.1.11	1.1.18, 2.1.4, 3.0.6, 5.0.9	home/frappe/frappe-bench/apps/frappe/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102276	node-pkg	brace-expansion	1.1.18	5.0.10, 3.0.7, 2.1.5, 1.1.19	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102278	node-pkg	brace-expansion	1.1.18	5.0.11, 3.0.8, 2.1.6, 1.1.20	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102276	node-pkg	brace-expansion	2.1.0	5.0.10, 3.0.7, 2.1.5, 1.1.19	home/frappe/frappe-bench/apps/crm/frontend/node_modules/filelist/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102278	node-pkg	brace-expansion	2.1.0	5.0.11, 3.0.8, 2.1.6, 1.1.20	home/frappe/frappe-bench/apps/crm/frontend/node_modules/filelist/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-13149	node-pkg	brace-expansion	2.1.0	5.0.7, 1.1.16, 2.1.2	home/frappe/frappe-bench/apps/crm/frontend/node_modules/filelist/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-14257	node-pkg	brace-expansion	2.1.0	5.0.8, 3.0.3, 2.1.3, 1.1.17	home/frappe/frappe-bench/apps/crm/frontend/node_modules/filelist/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-69152	node-pkg	brace-expansion	2.1.0	1.1.18, 2.1.4, 3.0.6, 5.0.9	home/frappe/frappe-bench/apps/crm/frontend/node_modules/filelist/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102276	node-pkg	brace-expansion	2.1.4	5.0.10, 3.0.7, 2.1.5, 1.1.19	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/glob/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102278	node-pkg	brace-expansion	2.1.4	5.0.11, 3.0.8, 2.1.6, 1.1.20	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/glob/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102276	node-pkg	brace-expansion	5.0.9	5.0.10, 3.0.7, 2.1.5, 1.1.19	home/frappe/frappe-bench/apps/crm/frontend/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-102278	node-pkg	brace-expansion	5.0.9	5.0.11, 3.0.8, 2.1.6, 1.1.20	home/frappe/frappe-bench/apps/crm/frontend/node_modules/brace-expansion/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73088	node-pkg	browserslist	4.22.1	4.28.7	home/frappe/frappe-bench/apps/frappe/node_modules/browserslist/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73089	node-pkg	browserslist	4.22.1	4.28.7	home/frappe/frappe-bench/apps/frappe/node_modules/browserslist/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73088	node-pkg	browserslist	4.28.2	4.28.7	home/frappe/frappe-bench/apps/crm/frontend/node_modules/browserslist/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73089	node-pkg	browserslist	4.28.2	4.28.7	home/frappe/frappe-bench/apps/crm/frontend/node_modules/browserslist/package.json	JS	REVIEW_PENDING
+CRITICAL	CVE-2026-137199	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/crm/frontend/node_modules/cross-spawn/package.json	WINDOWS	REVIEW_PENDING
+CRITICAL	CVE-2026-137199	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/frappe/flow/node_modules/cross-spawn/package.json	WINDOWS	REVIEW_PENDING
+CRITICAL	CVE-2026-137199	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/cross-spawn/package.json	WINDOWS	REVIEW_PENDING
+HIGH	CVE-2026-137197	node-pkg	cross-spawn	7.0.6	7.1.1, 6.0.8	home/frappe/frappe-bench/apps/crm/frontend/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-137197	node-pkg	cross-spawn	7.0.6	7.1.1, 6.0.8	home/frappe/frappe-bench/apps/frappe/flow/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-137197	node-pkg	cross-spawn	7.0.6	7.1.1, 6.0.8	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-137198	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/crm/frontend/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-137198	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/frappe/flow/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-137198	node-pkg	cross-spawn	7.0.6	7.1.0, 6.0.7	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/cross-spawn/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-118664	node-pkg	decode-uri-component	0.2.2	0.5.1	home/frappe/frappe-bench/apps/frappe/node_modules/decode-uri-component/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-144292	node-pkg	dompurify	3.4.0	3.5.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/dompurify/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-144292	node-pkg	dompurify	3.4.13	3.5.0	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/dompurify/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-144292	node-pkg	dompurify	3.4.15	3.5.0	home/frappe/frappe-bench/apps/frappe/island-toolchain/node_modules/dompurify/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-144292	node-pkg	dompurify	3.4.18	3.5.0	home/frappe/frappe-bench/apps/frappe/flow/node_modules/dompurify/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-145164	node-pkg	domutils	2.8.0	4.1.0	home/frappe/frappe-bench/apps/frappe/node_modules/domutils/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-145165	node-pkg	domutils	2.8.0	4.1.0	home/frappe/frappe-bench/apps/frappe/node_modules/domutils/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-13676	node-pkg	fast-uri	3.1.0	4.0.1, 3.1.3, 2.4.2	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-16221	node-pkg	fast-uri	3.1.0	2.4.3, 3.1.4, 4.1.1	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-18446	node-pkg	fast-uri	3.1.0	2.4.4, 3.1.5, 4.1.2	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-6321	node-pkg	fast-uri	3.1.0	3.1.1, 2.4.1	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-6322	node-pkg	fast-uri	3.1.0	3.1.2, 2.4.1	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-75975	node-pkg	fast-uri	3.1.0	2.4.5, 3.1.6, 4.1.3	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-76172	node-pkg	fast-uri	3.1.0	2.4.5, 3.1.6, 4.1.3	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-84292	node-pkg	fast-uri	3.1.0	2.4.6, 3.1.7, 4.1.4	home/frappe/frappe-bench/apps/crm/frontend/node_modules/fast-uri/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-115895	node-pkg	happy-dom	20.9.0	21.0.4	home/frappe/frappe-bench/apps/crm/frontend/node_modules/happy-dom/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-118660	node-pkg	happy-dom	20.9.0	21.0.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/happy-dom/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-29063	node-pkg	immutable	4.3.4	4.3.8, 5.1.5, 3.8.3	home/frappe/frappe-bench/apps/frappe/node_modules/immutable/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-59879	node-pkg	immutable	4.3.4	4.3.9, 5.1.8, 3.8.4	home/frappe/frappe-bench/apps/frappe/node_modules/immutable/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-59880	node-pkg	immutable	4.3.4	4.3.9, 5.1.8, 3.8.4	home/frappe/frappe-bench/apps/frappe/node_modules/immutable/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-84375	node-pkg	js-yaml	4.3.1	4.3.2, 3.15.2	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/js-yaml/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2022-46175	node-pkg	json5	0.5.1	2.2.2, 1.0.2	home/frappe/frappe-bench/apps/frappe/node_modules/json5/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2024-52011	node-pkg	launch-editor	2.6.1	2.9.0	home/frappe/frappe-bench/apps/frappe/node_modules/launch-editor/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-112942	node-pkg	launch-editor	2.6.1	2.14.2	home/frappe/frappe-bench/apps/frappe/node_modules/launch-editor/package.json	BUILD_JS	REVIEW_PENDING
+CRITICAL	CVE-2022-37601	node-pkg	loader-utils	0.2.17	2.0.3, 1.4.1	home/frappe/frappe-bench/apps/frappe/node_modules/loader-utils/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-4800	node-pkg	lodash	4.17.21	4.18.0	home/frappe/frappe-bench/apps/frappe/node_modules/lodash/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-4800	node-pkg	lodash-es	4.17.21	4.18.0	home/frappe/frappe-bench/apps/frappe/node_modules/lodash-es/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-26996	node-pkg	minimatch	3.1.2	10.2.1, 9.0.6, 8.0.5, 7.4.7, 6.2.1, 5.1.7, 4.2.4, 3.1.3	home/frappe/frappe-bench/apps/frappe/node_modules/minimatch/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-27903	node-pkg	minimatch	3.1.2	10.2.3, 9.0.7, 8.0.6, 7.4.8, 6.2.2, 5.1.8, 4.2.5, 3.1.3	home/frappe/frappe-bench/apps/frappe/node_modules/minimatch/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-27904	node-pkg	minimatch	3.1.2	10.2.3, 9.0.7, 8.0.6, 7.4.8, 6.2.2, 5.1.8, 4.2.5, 3.1.4	home/frappe/frappe-bench/apps/frappe/node_modules/minimatch/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67213	node-pkg	nanoid	3.3.11	3.3.18, 5.1.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67214	node-pkg	nanoid	3.3.11	3.3.16, 5.1.16	home/frappe/frappe-bench/apps/crm/frontend/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73086	node-pkg	nanoid	3.3.11	3.3.12, 5.1.11	home/frappe/frappe-bench/apps/crm/frontend/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67213	node-pkg	nanoid	3.3.16	3.3.18, 5.1.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/@vitejs/plugin-vue-jsx/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67213	node-pkg	nanoid	3.3.16	3.3.18, 5.1.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/vite/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67213	node-pkg	nanoid	3.3.8	3.3.18, 5.1.6	home/frappe/frappe-bench/apps/frappe/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-67214	node-pkg	nanoid	3.3.8	3.3.16, 5.1.16	home/frappe/frappe-bench/apps/frappe/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73086	node-pkg	nanoid	3.3.8	3.3.12, 5.1.11	home/frappe/frappe-bench/apps/frappe/node_modules/nanoid/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-133245	node-pkg	parse5	8.0.1	8.1.1	home/frappe/frappe-bench/apps/frappe/flow/node_modules/parse5/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-33671	node-pkg	picomatch	2.3.1	4.0.4, 3.0.2, 2.3.2	home/frappe/frappe-bench/apps/frappe/node_modules/picomatch/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	5.2.18	8.5.12	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-sync/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	5.2.18	8.5.18	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-sync/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	6.0.23	8.5.12	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-local-by-default/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	6.0.23	8.5.12	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-scope/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	6.0.23	8.5.18	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-local-by-default/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	6.0.23	8.5.18	home/frappe/frappe-bench/apps/frappe/node_modules/postcss-modules-scope/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	7.0.39	8.5.12	home/frappe/frappe-bench/apps/frappe/node_modules/@vue/component-compiler-utils/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	7.0.39	8.5.18	home/frappe/frappe-bench/apps/frappe/node_modules/@vue/component-compiler-utils/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	8.4.31	8.5.12	home/frappe/frappe-bench/apps/frappe/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	8.4.31	8.5.18	home/frappe/frappe-bench/apps/frappe/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-45623	node-pkg	postcss	8.5.9	8.5.12	home/frappe/frappe-bench/apps/crm/frontend/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73646	node-pkg	postcss	8.5.9	8.5.18	home/frappe/frappe-bench/apps/crm/frontend/node_modules/postcss/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-127109	node-pkg	promzard	3.0.1	-	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/promzard/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-104847	node-pkg	prosemirror-view	1.41.9	1.42.3	home/frappe/frappe-bench/apps/crm/frontend/node_modules/prosemirror-view/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-104847	node-pkg	prosemirror-view	1.42.2	1.42.3	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/prosemirror-view/package.json	JS	REVIEW_PENDING
+CRITICAL	CVE-2026-9277	node-pkg	shell-quote	1.8.1	1.8.4	home/frappe/frappe-bench/apps/frappe/node_modules/shell-quote/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-13311	node-pkg	shell-quote	1.8.1	1.9.0	home/frappe/frappe-bench/apps/frappe/node_modules/shell-quote/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-69185	node-pkg	socket.io-parser	4.2.6	4.2.7, 3.4.5, 3.3.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/socket.io-parser/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-93749	node-pkg	source-map-js	1.0.2	1.2.2	home/frappe/frappe-bench/apps/frappe/node_modules/source-map-js/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-93749	node-pkg	source-map-js	1.2.1	1.2.2	home/frappe/frappe-bench/apps/crm/frontend/node_modules/source-map-js/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-93749	node-pkg	source-map-js	1.2.1	1.2.2	home/frappe/frappe-bench/apps/frappe/island-toolchain/node_modules/source-map-js/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-93749	node-pkg	source-map-js	1.2.1	1.2.2	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/source-map-js/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-29074	node-pkg	svgo	2.8.0	2.8.1, 3.3.3, 4.0.1	home/frappe/frappe-bench/apps/frappe/node_modules/svgo/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-73650	node-pkg	svgo	2.8.0	2.8.3, 3.3.4, 4.0.2	home/frappe/frappe-bench/apps/frappe/node_modules/svgo/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-84370	node-pkg	svgo	2.8.0	2.8.4, 3.3.5, 4.1.0	home/frappe/frappe-bench/apps/frappe/node_modules/svgo/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-116576	node-pkg	systeminformation	5.33.1	5.33.16	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/systeminformation/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140118	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140119	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140229	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140230	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140231	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140234	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140235	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140236	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140238	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140239	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140240	node-pkg	tar	7.5.22	8.0.2	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140241	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140242	node-pkg	tar	7.5.22	7.5.24	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140244	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140245	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140246	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140247	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140248	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140249	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140250	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140251	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140252	node-pkg	tar	7.5.22	8.0.0	home/frappe/.nvm/versions/node/v24.24.0/lib/node_modules/npm/node_modules/tar/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-44705	node-pkg	tmp	0.2.4	0.2.6	home/frappe/frappe-bench/apps/frappe/node_modules/tmp/package.json	JS	REVIEW_PENDING
+CRITICAL	CVE-2026-140097	node-pkg	vite	8.2.0	8.3.7, 8.2.5, 8.1.7, 7.3.8, 6.4.6	home/frappe/frappe-bench/apps/crm/frontend/node_modules/vite/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-112942	node-pkg	vite	8.2.0	8.3.3, 8.2.4, 8.1.6, 7.3.7, 6.4.4	home/frappe/frappe-bench/apps/crm/frontend/node_modules/vite/package.json	BUILD_JS	REVIEW_PENDING
+CRITICAL	CVE-2026-140097	node-pkg	vite	8.2.2	8.3.7, 8.2.5, 8.1.7, 7.3.8, 6.4.6	home/frappe/frappe-bench/apps/frappe/island-toolchain/node_modules/vite/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2026-112942	node-pkg	vite	8.2.2	8.3.3, 8.2.4, 8.1.6, 7.3.7, 6.4.4	home/frappe/frappe-bench/apps/frappe/island-toolchain/node_modules/vite/package.json	BUILD_JS	REVIEW_PENDING
+HIGH	CVE-2024-37890	node-pkg	ws	8.11.0	5.2.4, 6.2.3, 7.5.10, 8.17.1	home/frappe/frappe-bench/apps/frappe/node_modules/socket.io-adapter/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.11.0	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/node_modules/socket.io-adapter/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-48779	node-pkg	ws	8.11.0	5.2.5, 6.2.4, 7.5.11, 8.21.0	home/frappe/frappe-bench/apps/frappe/node_modules/socket.io-adapter/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.18.3	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/engine.io-client/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-48779	node-pkg	ws	8.18.3	5.2.5, 6.2.4, 7.5.11, 8.21.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/engine.io-client/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.20.0	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-48779	node-pkg	ws	8.20.0	5.2.5, 6.2.4, 7.5.11, 8.21.0	home/frappe/frappe-bench/apps/crm/frontend/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.21.0	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/flow/node_modules/engine.io-client/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.21.3	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/flow/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.21.3	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/island-toolchain/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.21.3	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/node_modules/engine.io-client/node_modules/ws/package.json	JS	REVIEW_PENDING
+HIGH	CVE-2026-140009	node-pkg	ws	8.21.3	5.2.8, 6.2.7, 7.5.14, 8.23.0	home/frappe/frappe-bench/apps/frappe/studio/frontend/node_modules/ws/package.json	JS	REVIEW_PENDING
+CRITICAL	CVE-2026-120506	python-pkg	orjson	3.11.9	-	home/frappe/frappe-bench/env/lib/python3.14/site-packages/orjson-3.11.9.dist-info/METADATA	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-111182	python-pkg	orjson	3.11.9	-	home/frappe/frappe-bench/env/lib/python3.14/site-packages/orjson-3.11.9.dist-info/METADATA	PARSE	REVIEW_PENDING
+HIGH	CVE-2025-26240	python-pkg	pdfkit	1.0.0	-	home/frappe/frappe-bench/env/lib/python3.14/site-packages/pdfkit-1.0.0.dist-info/METADATA	PARSE	REVIEW_PENDING
+HIGH	CVE-2026-150312	python-pkg	pypdf	6.21.4	7.2.0	home/frappe/frappe-bench/env/lib/python3.14/site-packages/pypdf-6.21.4.dist-info/METADATA	PARSE	REVIEW_PENDING
+HIGH	CVE-2025-47273	python-pkg	setuptools	70.3.0	78.1.1	Python	PY	REVIEW_PENDING
+CRITICAL	CVE-2023-24538	gobinary	stdlib	v1.19	1.19.8, 1.20.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+CRITICAL	CVE-2023-24540	gobinary	stdlib	v1.19	1.19.9, 1.20.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+CRITICAL	CVE-2024-24790	gobinary	stdlib	v1.19	1.21.11, 1.22.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+CRITICAL	CVE-2025-68121	gobinary	stdlib	v1.19	1.24.13, 1.25.7, 1.26.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-27664	gobinary	stdlib	v1.19	1.18.6, 1.19.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-2879	gobinary	stdlib	v1.19	1.18.7, 1.19.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-2880	gobinary	stdlib	v1.19	1.18.7, 1.19.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-32190	gobinary	stdlib	v1.19	1.19.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41715	gobinary	stdlib	v1.19	1.18.7, 1.19.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41716	gobinary	stdlib	v1.19	1.18.8, 1.19.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41720	gobinary	stdlib	v1.19	1.18.9, 1.19.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41722	gobinary	stdlib	v1.19	1.19.6, 1.20.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41723	gobinary	stdlib	v1.19	1.19.6, 1.20.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41724	gobinary	stdlib	v1.19	1.19.6, 1.20.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2022-41725	gobinary	stdlib	v1.19	1.19.6, 1.20.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-24534	gobinary	stdlib	v1.19	1.19.8, 1.20.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-24536	gobinary	stdlib	v1.19	1.19.8, 1.20.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-24537	gobinary	stdlib	v1.19	1.19.8, 1.20.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-24539	gobinary	stdlib	v1.19	1.19.9, 1.20.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-29400	gobinary	stdlib	v1.19	1.19.9, 1.20.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-29403	gobinary	stdlib	v1.19	1.19.10, 1.20.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-39325	gobinary	stdlib	v1.19	1.20.10, 1.21.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-45283	gobinary	stdlib	v1.19	1.20.11, 1.21.4, 1.20.12, 1.21.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-45287	gobinary	stdlib	v1.19	1.20.0	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2023-45288	gobinary	stdlib	v1.19	1.21.9, 1.22.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2024-34156	gobinary	stdlib	v1.19	1.22.7, 1.23.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2025-61726	gobinary	stdlib	v1.19	1.24.12, 1.25.6	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2025-61729	gobinary	stdlib	v1.19	1.24.11, 1.25.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-111943	gobinary	stdlib	v1.19	1.26.10, 1.27.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-25679	gobinary	stdlib	v1.19	1.25.8, 1.26.1	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-27145	gobinary	stdlib	v1.19	1.25.11, 1.26.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-32280	gobinary	stdlib	v1.19	1.25.9, 1.26.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-32281	gobinary	stdlib	v1.19	1.25.9, 1.26.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-32283	gobinary	stdlib	v1.19	1.25.9, 1.26.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-33811	gobinary	stdlib	v1.19	1.25.10, 1.26.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-33814	gobinary	stdlib	v1.19	1.25.10, 1.26.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-33818	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-39820	gobinary	stdlib	v1.19	1.25.10, 1.26.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-39821	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-39822	gobinary	stdlib	v1.19	1.25.12, 1.26.5, 1.27.0-rc.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-39836	gobinary	stdlib	v1.19	1.25.10, 1.26.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-42499	gobinary	stdlib	v1.19	1.25.10, 1.26.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-42504	gobinary	stdlib	v1.19	1.25.11, 1.26.4	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-56853	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-56858	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-56859	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-56860	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-56862	gobinary	stdlib	v1.19	1.25.13, 1.26.6, 1.27.0-rc.3	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-78667	gobinary	stdlib	v1.19	1.26.9, 1.27.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-78669	gobinary	stdlib	v1.19	1.26.9, 1.27.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-97031	gobinary	stdlib	v1.19	1.26.9, 1.27.2	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-97044	gobinary	stdlib	v1.19	1.26.12, 1.27.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-97048	gobinary	stdlib	v1.19	1.26.12, 1.27.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-97049	gobinary	stdlib	v1.19	1.26.12, 1.27.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING
+HIGH	CVE-2026-97053	gobinary	stdlib	v1.19	1.26.12, 1.27.5	home/frappe/frappe-bench/apps/frappe/node_modules/esbuild-linux-64/bin/esbuild	BUILD_GO	REVIEW_PENDING

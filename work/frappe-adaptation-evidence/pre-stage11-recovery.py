@@ -1,0 +1,268 @@
+"""Offline rehearsal for synthetic B01 only. Run from SAURES-CRM-frappe, after QA."""
+import argparse
+import gzip
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import sys
+from time import monotonic, sleep
+import urllib.parse
+
+sys.path.insert(0, str(Path("infra").resolve()))
+import b01
+import local
+
+
+PYTHON = "/home/frappe/frappe-bench/env/bin/python"
+DB_AUTH = """set -eu
+umask 077
+cnf=$(mktemp /dev/shm/b01.XXXXXX)
+trap 'rm -f "$cnf"' EXIT
+printf '[client]\\nuser=root\\npassword=%s\\n' "$(cat /run/saures-secret/db-root)" >"$cnf"
+"""
+SQL = 'mariadb --defaults-extra-file="$cnf" -NB'
+CONFIG = "saures-test.localhost/site_config.json"
+# Store only the closed project's site config and ordinary uploaded files.
+SNAPSHOT = """
+import json, os, sys, tarfile
+from pathlib import Path
+sys.path.insert(0, "/opt/saures")
+import ops
+os.chdir(ops.SITES)
+if ops.site_config().get("saures_b01") != 1 or ops.site_config()["saures_local_owner"] != ops.owner():
+    raise RuntimeError("Not this B01")
+with tarfile.open(fileobj=sys.stdout.buffer, mode="w|gz") as t:
+    for path in ("common_site_config.json", "apps.txt", ops.SITE+"/site_config.json",
+                 ops.SITE+"/public/files", ops.SITE+"/private/files"):
+        if Path(path).exists():
+            t.add(path)
+"""
+RESTORE = """
+import os, sys, tarfile
+sys.path.insert(0, "/opt/saures")
+import ops
+ops.dbroot()
+if ops.SITE_DIR.exists():
+    raise RuntimeError("New destination only")
+os.chdir(ops.SITES)
+with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as t:
+    for info in t:
+        if not (info.isreg() or info.isdir()):
+            raise RuntimeError("Unexpected archive member")
+        t.extract(info, filter="data")
+for subdir in ("logs", "locks", "private/backups", "private/files", "public/files"):
+    (ops.SITE_DIR/subdir).mkdir(exist_ok=True, parents=True)
+site = ops.site_config()
+if site.get("saures_b01") != 1:
+    raise RuntimeError("Wrong backup")
+site.update(saures_local_owner=ops.owner())
+ops.write_json(ops.SITE_DIR/"site_config.json", site)
+"""
+INVENTORY = """
+import json, hashlib, sys
+sys.path.insert(0, "/opt/saures")
+import ops
+db = ops.connect().db
+rows = {}
+for table in ("User", "Has Role", "CRM Deal", "CRM Lead", "CRM Call Log", "Communication",
+              "Saures Messenger Message", "Saures Messenger Dialog", "CRM Task", "File", "Saures Counterparty",
+              "Comment", "Version", "FCRM Note", "Saures Messenger Account"):
+    values = db.sql("SELECT * FROM `tab" + table + "` ORDER BY name")
+    rows[table] = [len(values), hashlib.sha256(repr(values).encode()).hexdigest()]
+for folder in ("private/files", "public/files"):
+    files = [hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ops.SITE_DIR/folder).rglob("*")) if p.is_file()]
+    rows[folder] = [len(files), hashlib.sha256(repr(files).encode()).hexdigest()]
+from saures_crm import telephony
+from saures_crm.counterparty import api
+calls = db.sql("SELECT name FROM `tabCRM Call Log` WHERE saures_audio IS NOT NULL AND saures_audio != '' ORDER BY name")
+audio = [hashlib.sha256(telephony.audio_bytes(telephony.call_doc(row[0]))).hexdigest() for row in calls]
+rows["decoded_audio"] = [len(audio), hashlib.sha256(repr(audio).encode()).hexdigest()]
+parties = db.sql("SELECT name FROM `tabSaures Counterparty` WHERE display_name LIKE 'qa11%' ORDER BY name")
+cards = []
+for row in parties:
+    page = api.interactions(api.CP, row[0])
+    events = list(page["events"])
+    while page["next_cursor"]:
+        page = api.interactions(api.CP, row[0], cursor=page["next_cursor"])
+        events.extend(page["events"])
+        if len(events) > 5000:
+            raise RuntimeError("Pagination limit")
+    cards.append(events)
+rows["qa_events"] = [sum(map(len,cards)), ""]
+rows["qa_cards"] = [len(cards),hashlib.sha256(json.dumps(cards,default=str,sort_keys=True).encode()).hexdigest()]
+print(json.dumps(rows, sort_keys=True))
+"""
+
+
+def require(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def sql(engine, database, script, query=SQL):
+    return engine.call("exec", "-i", database, "bash", "-c", DB_AUTH+query,
+                       payload=script if isinstance(script, bytes) else script.encode(), raw=True, timeout=240)
+
+
+def op(engine, record, lock, script, payload=None):
+    return engine.compose(record, lock, "run", "--rm", "-T", "--no-deps",
+                          "--entrypoint", PYTHON, "ops", "-c", script,
+                          payload=payload, raw=True, timeout=480)
+
+
+def containers(engine, record):
+    return {row["Config"]["Labels"]["com.docker.compose.service"]: row["Id"]
+            for row in engine.ownership(record)["container"]}
+
+
+def get_login(directory, admin):
+    # The macOS Python 3.9 LibreSSL does not accept this exact leaf as a trust
+    # anchor. Use curl's local trust file and prohibit proxies and redirects.
+    query = ["/usr/bin/curl","-q","--silent","--show-error","--fail","--noproxy","*",
+             "--max-time","90","--cacert",str(directory/"server.crt")]
+    for attempt in range(16):
+        try:
+            if json.loads(local.run(query+["https://127.0.0.1:18811/api/method/ping"])) == {"message":"pong"}:
+                break
+        except local.Blocked:
+            pass
+        sleep(2)
+    else:
+        raise ValueError("HTTPS not ready")
+    body = urllib.parse.urlencode(dict(usr="Administrator", pwd=admin))
+    reply = local.run(query+["--data-binary","@-","https://127.0.0.1:18811/api/method/login"],payload=body.encode())
+    require(json.loads(reply).get("message") == "Logged In", "Login")
+
+
+def drill(source, record, lock, qa=False):
+    target_path = source.directory/("restore-" + secrets.token_hex(5))
+    target_path.mkdir(mode=0o700)
+    target = b01.Docker(target_path)
+    b01.certificate(target_path)
+    dst = local.new_record(target, lock, target_path/"owner.json", "b01")
+    ids = b01.verify_inventory(source.ownership(record), record)
+    result = dict(source=record["project"], target=dst["project"], image=lock["app_id"])
+    print("Backup preparation", flush=True)
+    database = ids["db"]
+    cache = ids["redis-queue"]
+    dbname = "saures_test_" + record["token"][:12]
+    try:
+        pause = monotonic()
+        source.call("stop", "-t", "45", *[ids[s] for s in ("frontend","backend","scheduler","websocket")])
+        for _ in range(45):
+            if not source.call("exec",cache,"redis-cli","--scan","--pattern","rq:queue:*"):
+                break
+            sleep(2)
+        source.call("stop", "-t", "60", ids["worker"])
+        require(not source.call("exec", cache, "redis-cli", "--scan", "--pattern", "rq:queue:*"),
+                "Queue must be drained before recovery")
+        source.call("exec", cache, "redis-cli", "SAVE")
+        rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
+        require(rdb.startswith(b"REDIS"), "Missing queue data")
+        op(source, record, lock, b01.CHECK)
+        before = json.loads(op(source, record, lock, INVENTORY))
+        print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
+        files = op(source, record, lock, SNAPSHOT)
+        data = sql(source, database, b"", 'mariadb-dump --defaults-extra-file="$cnf" '
+                   '--single-transaction --master-data=2 --hex-blob --databases '+dbname)
+        first, start = re.search(rb"MASTER_LOG_FILE='(b01-bin\.\d+)', MASTER_LOG_POS=(\d+)", data).groups()
+        marker = "b01_" + secrets.token_hex(8)
+        cut = monotonic()
+        last, end = sql(source, database, f"USE {dbname}; CREATE TABLE {marker} (id INT PRIMARY KEY);"
+                       f"INSERT INTO {marker} VALUES (1); FLUSH BINARY LOGS;"
+                       f"INSERT INTO {marker} VALUES (2); SHOW MASTER STATUS;").split()[:2]
+        require(first.startswith(b"b01-bin.") and int(last.split(b".")[-1]) == int(first.split(b".")[-1])+1
+                and re.fullmatch(rb"b01-bin\.\d+", last) and end.isdigit(), "Binlog sequence")
+        sql(source, database, f"USE {dbname}; INSERT INTO {marker} VALUES (3); FLUSH BINARY LOGS; DROP TABLE {marker};")
+        replay = sql(source, database, b"", "cd /var/lib/mysql; mariadb-binlog --no-defaults --verify-binlog-checksum "
+                     f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
+        require(b"BINLOG" in replay, "Empty binlog replay")
+        phrase = secrets.token_urlsafe(32)
+        parts = {"files": files, "rdb": rdb, "dump": gzip.compress(data), "binlog": gzip.compress(replay)}
+        for name, block in parts.items():
+            (target_path/(name+".sfrappe")).write_bytes(local.seal(block, phrase, dict(lock, part=name)))
+        result["sizes"] = {name:len(block) for name, block in parts.items()}
+        outage = monotonic()
+        source.call("stop", "-t", "45", ids["db"], ids["redis-queue"], ids["redis-cache"])
+        local.stopped(source, record)
+        result["loss_window_s"] = round(outage-cut, 3)
+        print("Source fenced. Restoring", flush=True)
+        def read(key):
+            return (target_path/(key+".sfrappe")).read_bytes()
+        altered = bytearray(read("binlog"))
+        altered[-1] ^= 1
+        try:
+            local.unseal(bytes(altered), phrase, dict(lock, part="binlog"))
+        except local.Blocked:
+            result["corrupt_rejected"] = True
+        else:
+            raise ValueError("Corruption accepted")
+        restored = {k:local.unseal(read(k), phrase, dict(lock, part=k)) for k in parts}
+        require(restored == parts, "Backup payload mismatch")
+        print("Sealed backup round trip and corruption refusal OK", flush=True)
+        local.bootstrap_db(target, dst, lock)
+        hosts = containers(target, dst)
+        db = hosts["db"]
+        sql(target, db, gzip.decompress(restored["dump"]))
+        sql(target, db, gzip.decompress(restored["binlog"]))
+        require(sql(target, db, f"USE {dbname}; SELECT id FROM {marker} ORDER BY id;") == b"1\n2\n", "PITR marker")
+        result["pitr_rows"] = [1, 2]
+        print("PITR markers 1, 2 present and 3 excluded", flush=True)
+        op(target, dst, lock, RESTORE, restored["files"])
+        import io, tarfile
+        with tarfile.open(fileobj=io.BytesIO(restored["files"])) as tar:
+            cfg = json.load(tar.extractfile(CONFIG))
+        user = cfg.get("db_user") or cfg["db_name"]
+        require(user == dbname == cfg["db_name"] and re.fullmatch("[a-zA-Z0-9]+",cfg["db_password"]), "DB identity")
+        sql(target, db, f"CREATE USER '{user}'@'%' IDENTIFIED BY '{cfg['db_password']}';"
+                        f"GRANT ALL ON `{dbname}`.* TO '{user}'@'%';")
+        queue = hosts["redis-queue"]
+        target.call("stop", queue)
+        target.call("run","--rm","-i","--pull","never","--network","none","--platform","linux/amd64",
+                    "--mount",f"type=volume,src={dst['project']}_redis-queue,dst=/data",
+                    "--entrypoint","sh",b01.REDIS,"-c","cat >/data/dump.rdb && chown redis:redis /data/dump.rdb",
+                    payload=restored["rdb"])
+        target.call("start",queue)
+        op(target, dst, lock, b01.CHECK)
+        after = json.loads(op(target, dst, lock, INVENTORY))
+        require(after == before, "Restored inventory mismatch: " + ",".join(k for k in before if before[k]!=after.get(k)))
+        result["matched"] = {k:v[0] for k,v in before.items()}
+        local.stopped(source, record)
+        target.compose(dst, lock, "up","-d","--no-build","--no-recreate","--pull","never","backend","websocket","frontend")
+        get_login(target_path, (source.directory/"admin").read_text())
+        result["recovery_login_s"] = round(monotonic()-outage, 3)
+        result["planned_unavailability_s"] = round(monotonic()-pause, 3)
+        print(json.dumps(result), flush=True)
+        if qa:
+            admin = target_path/"admin"
+            admin.write_bytes((source.directory/"admin").read_bytes())
+            try:
+                print("QA available",target_path.name,flush=True)
+                for _ in range(300):
+                    if (target_path/"qa-finished").exists():
+                        break
+                    sleep(2)
+            finally:
+                admin.unlink()
+    finally:
+        local.stop(target, dst)
+        local.stopped(target, dst)
+        local.stop(source, record)
+        b01.start(source, record, lock)
+        print("Source services restarted", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", required=True)
+    parser.add_argument("--qa", action="store_true", help="Keep the restored copy available for up to 10 min")
+    args = parser.parse_args()
+    require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
+    os.umask(0o077)
+    with local.operation_lock():
+        d = b01.Docker(local.STATE/("b01-"+args.image[7:19]))
+        r = local.read_json(d.directory/"owner.json")
+        require(r["kind"] == "b01" and r["stage"] == "ready" and r["image_id"] == args.image, "Wrong B01")
+        drill(d,r,{"app_id":args.image,"app_tag":args.image}, args.qa)

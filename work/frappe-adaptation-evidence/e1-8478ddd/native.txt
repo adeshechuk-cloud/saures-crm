@@ -1,0 +1,12 @@
+apps/crm/playwright.config.ts True
+["baseURL: process.env.BASE_URL || 'http://crm.test:8000',", 'storageState: authFile,']
+apps/crm/e2e/tests/auth.setup.ts True
+["await page.goto('/crm')", 'await page.context().storageState({ path: authFile })']
+apps/frappe/frappe/tests True
+frappe 16.67.1
+crm 16.10.0
+rq 2.6.1
+redis 7.1.1
+PyMySQL 1.1.2
+Pillow 13.0.0
+av 19.1.0

@@ -1,0 +1,10 @@
+B01 timeline OK 15 events 3931 ms
+TG-03 PASS simulated getMe, 401, foreign identity, recheck, same account history
+P2 PASS disabled and re-enabled User, queued poll has no provider call
+MariaDB PASS identical one winner, replay, archive
+MariaDB PASS conflicting case one winner, replay, archive
+Archived client imports replayed after restart 2
+MariaDB PASS one deadlock victim, both locks acquired after rollback
+Non-RUB currency rejected
+MariaDB PASS synthetic partial prices including zero, replay, atomic rollback
+Currency restored

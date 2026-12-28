@@ -1,0 +1,59 @@
+{
+  "revision": "8478ddd53b781b75c9901411693ab2ad41afa349",
+  "tree": "bd2ac785d63ac438f6a631a67855607899d05252",
+  "compose_sha256": "46018f319053875ac821c990deaad1fa859f404098d1b9701143457cd13cd20a",
+  "profiles": {
+    "test": {
+      "site": "saures-test.localhost",
+      "loopback_port": 18800,
+      "declared_services": [
+        "backend",
+        "db",
+        "frontend",
+        "ops",
+        "redis-cache",
+        "redis-queue",
+        "reminders",
+        "secret-init",
+        "websocket"
+      ],
+      "project_volumes": [
+        "db-data",
+        "db-secret",
+        "logs",
+        "redis-queue",
+        "sites"
+      ],
+      "ingress_services": [
+        "frontend"
+      ]
+    },
+    "qualification": {
+      "site": "saures-qualification.localhost",
+      "loopback_port": 18810,
+      "declared_services": [
+        "backend",
+        "db",
+        "frontend",
+        "ops",
+        "redis-cache",
+        "redis-queue",
+        "reminders",
+        "secret-init",
+        "websocket"
+      ],
+      "project_volumes": [
+        "db-data",
+        "db-secret",
+        "logs",
+        "redis-queue",
+        "sites"
+      ],
+      "ingress_services": [
+        "frontend"
+      ]
+    }
+  },
+  "runtime_verified": false,
+  "egress_verified": false
+}

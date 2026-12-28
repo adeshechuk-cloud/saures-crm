@@ -1,0 +1,27 @@
+..............................
+----------------------------------------------------------------------
+Ran 30 tests in 9.546s
+
+OK
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.099s
+
+OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.443s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.003s
+
+OK
+G-E0-FOUNDATION OPEN
+G-E1 OPEN
+E1 inventory SHA256 b02527fbf5c79fd6f8fcac0a6446305c0cf19dfee53cd13ac4aea0e5e669cbc4
+E0 revision 8478ddd53b781b75c9901411693ab2ad41afa349 tree bd2ac785d63ac438f6a631a67855607899d05252
+E0 SHA256 af729201a997149f46469a5a36bb9d606e36671697a9cf4a48cf6156fb306147 frappe-candidate.json
+E0 SHA256 04eb5baf40670f678f829bd178f111064a14fd66fd7d56526b6c79c883c4357b frappe-environment.json
+E0 SHA256 be243ea395ec98c807037c9a4ccef7f3c1c91498bd3d5561a84438552548d93a frappe-offline.zip

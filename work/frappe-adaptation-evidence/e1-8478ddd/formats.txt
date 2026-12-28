@@ -1,0 +1,10 @@
+Preparation seconds 18.492
+Completed 40 failures 0
+Completed 80 failures 0
+Completed 120 failures 0
+Completed 160 failures 0
+Completed 200 failures 0
+Completed 240 failures 0
+Generated txt=38, png=82, jpg=633, jpeg=633, wav=1644, pdf=429, mp3=2925, ogg=188, mp4=1003, webm=623
+Checks 278 max seconds 3.872
+Security samples 11 failures 0 skipped 0

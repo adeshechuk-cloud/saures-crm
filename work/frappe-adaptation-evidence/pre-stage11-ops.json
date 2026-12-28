@@ -1,0 +1,393 @@
+{
+  "revision": "8478ddd53b781b75c9901411693ab2ad41afa349",
+  "switch": {
+    "project": "saures-frappe-9e809797e2f3",
+    "old": "sha256:9261bf4f51d458bee32eed4514af882dfef398682cdfdd25f61ebc892c61f13f",
+    "image": "sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703",
+    "containers": {
+      "frontend": "c5e2602eb9e2164af821f4b54c2da0c36ee12bde207edf821f6e64f20366f0d9",
+      "backend": "f6055307c6d3bd1627421029f01d5730be22e11407e8290a5966444e83a3de9d",
+      "worker": "4cb2ae6c388a6f6bad303056588bbb6ffa83dae8bceb5578def0c9859ebb6409",
+      "scheduler": "0c497b2c52ede27d05f8a774f0b1e3aef50c2ed22e75750d70cdf137283265b5",
+      "websocket": "f80e3fc285fde13f805a30f4f47f15e3fb283b1c25804fd79456c00c2ca6bb5a",
+      "redis-queue": "2b29aad6bfd1d26153a35ca119aa60e857074f281596c1f9266b0b5a12a8aaf9",
+      "db": "c314f3e5a9b62a0f4f7ceecbee55bcad7cf78bb131c9f353d76b6481837fa7ce",
+      "redis-cache": "6128e954c1f36b72a3613f93fab9f0c660f121a799ef394f39d0858d16854f8e"
+    }
+  },
+  "attempts": [
+    {
+      "observations": [
+        {
+          "tls": "TLSv1.3",
+          "expires": 1801081286,
+          "wrong_name": "rejected",
+          "untrusted": "rejected",
+          "plaintext": 400,
+          "websocket": 101
+        },
+        {
+          "project": "saures-frappe-9e809797e2f3",
+          "image": "sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703",
+          "ping_status": 200,
+          "warmup_ms": 2506
+        },
+        {
+          "end": 1798494060,
+          "requests": 7,
+          "errors_5xx": 0,
+          "p95_ms": 8583
+        },
+        {
+          "end": 1798494120,
+          "requests": 10,
+          "errors_5xx": 0,
+          "p95_ms": 2341
+        },
+        {
+          "end": 1798494180,
+          "requests": 9,
+          "errors_5xx": 0,
+          "p95_ms": 3718
+        },
+        {
+          "end": 1798494240,
+          "requests": 9,
+          "errors_5xx": 0,
+          "p95_ms": 3582
+        },
+        {
+          "end": 1798494300,
+          "requests": 10,
+          "errors_5xx": 0,
+          "p95_ms": 2761
+        },
+        {
+          "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+          "queue": "PONG",
+          "cache": "PONG",
+          "worker_jobs_ok": 18,
+          "scheduled_log_entries": 10,
+          "transport_errors": 0
+        }
+      ],
+      "alert_assessment": "BLOCKED",
+      "reason": "Service probe finished after the five-minute window expired. Evaluator rejected stale data."
+    },
+    {
+      "observations": [
+        {
+          "tls": "TLSv1.3",
+          "expires": 1801081286,
+          "wrong_name": "rejected",
+          "untrusted": "rejected",
+          "plaintext": 400,
+          "websocket": 101
+        },
+        {
+          "project": "saures-frappe-9e809797e2f3",
+          "image": "sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703",
+          "ping_status": 200,
+          "warmup_ms": 767
+        },
+        {
+          "end": 1798494600,
+          "requests": 8,
+          "errors_5xx": 0,
+          "p95_ms": 10010
+        },
+        {
+          "end": 1798494660,
+          "requests": 7,
+          "errors_5xx": 0,
+          "p95_ms": 20348
+        },
+        {
+          "end": 1798494720,
+          "requests": 6,
+          "errors_5xx": 0,
+          "p95_ms": 7374
+        },
+        {
+          "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+          "queue": "PONG",
+          "cache": "PONG",
+          "worker_jobs_ok": 25,
+          "scheduled_log_entries": 15
+        },
+        {
+          "end": 1798494780,
+          "requests": 7,
+          "errors_5xx": 0,
+          "p95_ms": 12085
+        },
+        {
+          "end": 1798494840,
+          "requests": 6,
+          "errors_5xx": 0,
+          "p95_ms": 9052
+        }
+      ],
+      "alert_assessment": "BLOCKED",
+      "reason": "Parallel outbox probe exceeded 120 seconds."
+    }
+  ],
+  "cross_checks": {
+    "system_python_3_9": "LibreSSL rejected the pinned leaf",
+    "python_3_12": "OpenSSL accepted the pinned leaf",
+    "curl": "HTTPS ping pong",
+    "server_certificate_sha256": "fc099ccaa34403ef37d808600bd2a9c5f7f4c17a85808e3b56e5016ec1575628"
+  },
+  "recovery": {
+    "source": "saures-frappe-9e809797e2f3",
+    "target": "saures-frappe-6f2b27ed7ce1",
+    "image": "sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703",
+    "sizes": {
+      "files": 17689,
+      "rdb": 38944,
+      "dump": 395701,
+      "binlog": 1564
+    },
+    "loss_window_s": 8.391,
+    "corrupt_rejected": true,
+    "pitr_rows": [
+      1,
+      2
+    ],
+    "matched": {
+      "CRM Call Log": 1,
+      "CRM Deal": 4,
+      "CRM Lead": 1,
+      "CRM Task": 1,
+      "Comment": 43,
+      "Communication": 1,
+      "FCRM Note": 0,
+      "File": 4,
+      "Has Role": 60,
+      "Saures Counterparty": 4,
+      "Saures Messenger Account": 3,
+      "Saures Messenger Dialog": 3,
+      "Saures Messenger Message": 3,
+      "User": 5,
+      "Version": 30,
+      "decoded_audio": 1,
+      "private/files": 2,
+      "public/files": 0,
+      "qa_cards": 2,
+      "qa_events": 38
+    },
+    "recovery_login_s": 338.766,
+    "planned_unavailability_s": 464.086
+  },
+  "after_restart": {
+    "restoration_target_stopped": true,
+    "services": {
+      "frontend": {
+        "id": "c5e2602eb9e2",
+        "project_volumes": [
+          "logs",
+          "sites"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "ingress",
+          "local"
+        ],
+        "default_gateway": true,
+        "port_bindings": {
+          "8080/tcp": [
+            {
+              "HostIp": "127.0.0.1",
+              "HostPort": "18811"
+            }
+          ]
+        }
+      },
+      "backend": {
+        "id": "f6055307c6d3",
+        "project_volumes": [
+          "logs",
+          "sites"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "worker": {
+        "id": "4cb2ae6c388a",
+        "project_volumes": [
+          "logs",
+          "sites"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "scheduler": {
+        "id": "0c497b2c52ed",
+        "project_volumes": [
+          "logs",
+          "sites"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "websocket": {
+        "id": "f80e3fc285fd",
+        "project_volumes": [
+          "logs",
+          "sites"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "redis-queue": {
+        "id": "2b29aad6bfd1",
+        "project_volumes": [
+          "redis-queue"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "db": {
+        "id": "c314f3e5a9b6",
+        "project_volumes": [
+          "db-data",
+          "db-secret"
+        ],
+        "anonymous_cache_volume": false,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      },
+      "redis-cache": {
+        "id": "6128e954c1f3",
+        "project_volumes": [],
+        "anonymous_cache_volume": true,
+        "networks": [
+          "local"
+        ],
+        "default_gateway": false,
+        "port_bindings": {},
+        "ipv4_default_route": false
+      }
+    },
+    "observation": [
+      {
+        "tls": "TLSv1.3",
+        "expires": 1801081286,
+        "wrong_name": "rejected",
+        "untrusted": "rejected",
+        "plaintext": 400,
+        "websocket": 101
+      },
+      {
+        "project": "saures-frappe-9e809797e2f3",
+        "image": "sha256:871933742142a88b42439b6f3e8e5a615da2dd36feb4e7ce7a0846e84be50703",
+        "ping_status": 200,
+        "warmup_ms": 2182
+      },
+      {
+        "end": 1798496580,
+        "requests": 11,
+        "errors_5xx": 0,
+        "p95_ms": 4888
+      },
+      {
+        "end": 1798496640,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 588
+      },
+      {
+        "end": 1798496700,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 145
+      },
+      {
+        "end": 1798496760,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 139
+      },
+      {
+        "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+        "queue": "PONG",
+        "cache": "PONG",
+        "worker_jobs_ok": 64,
+        "scheduled_log_entries": 43
+      },
+      {
+        "end": 1798496820,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 144
+      },
+      {
+        "assessment": {
+          "live": true,
+          "readiness": "READY",
+          "operation": "read",
+          "alerts": [
+            "BACKUP_MISSING",
+            "BINLOG_MISSING"
+          ]
+        },
+        "messenger_outbox_age_s": 0,
+        "operator_notified": false,
+        "transport_errors": 0,
+        "health_epoch": 1798496761,
+        "window_epoch": 1798496820,
+        "scope": "ping, one worker, messenger outbox; no offsite evidence",
+        "latency_ms": {
+          "p50": 71,
+          "p95": 588,
+          "p99": 4888
+        },
+        "docker_stats_snapshot": [
+          "saures-frappe-9e809797e2f3-frontend-1 0.00% 60.9MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-backend-1 0.42% 407.5MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-worker-1 0.03% 75.95MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-scheduler-1 0.03% 80.48MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-websocket-1 0.02% 55.71MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-redis-queue-1 0.79% 21.76MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-db-1 0.17% 207.1MiB / 3.825GiB",
+          "saures-frappe-9e809797e2f3-redis-cache-1 0.68% 19MiB / 3.825GiB"
+        ]
+      }
+    ],
+    "aggregate": {
+      "ping_requests": 59,
+      "errors_5xx": 0,
+      "cpu_percent": 2.14,
+      "mem_MiB": 928.4
+    }
+  }
+}

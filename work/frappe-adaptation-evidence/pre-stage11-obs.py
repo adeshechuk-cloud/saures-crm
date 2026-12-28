@@ -1,0 +1,167 @@
+"""B01-only TLS, liveness, latency and internal service probes. No user traffic capture."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import base64
+import http.client
+import json
+import math
+import os
+from pathlib import Path
+import re
+import socket
+import ssl
+import sys
+import time
+
+sys.path[:0] = [str(Path("infra").resolve()), str(Path("gates").resolve())]
+import b01
+import local
+import monitoring
+
+
+def require(test, message):
+    if not test:
+        raise ValueError(message)
+
+
+def test_tls(directory):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_verify_locations(cafile=str(directory/"server.crt"))
+    for name, trust in ((b01.SITE, ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)), ("wrong.invalid", ctx)):
+        with socket.create_connection(("127.0.0.1", b01.PORT), timeout=30) as sock:
+            try:
+                trust.wrap_socket(sock,server_hostname=name)
+            except ssl.SSLCertVerificationError:
+                continue
+            raise ValueError("TLS negative check failed")
+    with socket.create_connection(("127.0.0.1", b01.PORT), timeout=30) as sock:
+        with ctx.wrap_socket(sock,server_hostname=b01.SITE) as tls:
+            expires = int(ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"]))
+            version = tls.version()
+    plain = http.client.HTTPConnection("127.0.0.1", b01.PORT, timeout=30)
+    plain.request("GET", "/api/method/ping")
+    response = plain.getresponse()
+    require(response.status == 400, "Unexpected plaintext response")
+    plain.close()
+    conn = http.client.HTTPSConnection("127.0.0.1", b01.PORT, context=ctx, timeout=30)
+    conn.request("GET", "/socket.io/?EIO=4&transport=websocket", headers={
+        "Connection":"Upgrade","Upgrade":"websocket","Origin":"https://127.0.0.1:18811",
+        "Sec-WebSocket-Version":"13","Sec-WebSocket-Key":base64.b64encode(os.urandom(16)).decode()})
+    require(conn.getresponse().status == 101, "WebSocket upgrade")
+    conn.close()
+    print(json.dumps(dict(tls=version, expires=expires, wrong_name="rejected", untrusted="rejected",
+                          plaintext=400, websocket=101)), flush=True)
+    return ctx, expires
+
+
+def ping(ctx):
+    conn = http.client.HTTPSConnection("127.0.0.1", b01.PORT, context=ctx, timeout=30)
+    try:
+        start = time.monotonic()
+        conn.request("GET", "/api/method/ping")
+        response = conn.getresponse()
+        data = response.read(1024)
+        elapsed = round(1000*(time.monotonic()-start))
+        require(response.status >= 500 or (response.status == 200 and json.loads(data) == {"message":"pong"}),
+                "Unexpected reply")
+        return response.status, elapsed
+    finally:
+        conn.close()
+
+
+def health(engine,ids):
+    db = engine.call("exec",ids["db"],"mariadb","--defaults-extra-file=/var/lib/mysql/.my-healthcheck.cnf",
+                     "-NB","-e","SELECT @@version,@@log_bin,@@sync_binlog,@@read_only")
+    queue = engine.call("exec",ids["redis-queue"],"redis-cli","ping")
+    cache = engine.call("exec",ids["redis-cache"],"redis-cli","ping")
+    worker_log = engine.call("logs", "--tail", "600", ids["worker"], raw=True)
+    worker = worker_log.count(b"Job OK")
+    scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
+    print(json.dumps(dict(mysql=db,queue=queue,cache=cache,worker_jobs_ok=worker,
+                          scheduled_log_entries=scheduled)), flush=True)
+
+    # Query only the aggregate in this synthetic database. Avoid a second
+    # Python/Frappe boot under load. A nonempty outbox needs a timezone-aware
+    # application probe, so never infer its age from the SQL server clock.
+    query = "SELECT COUNT(*) FROM `tabSaures Messenger Message` WHERE direction='out' AND status='Отправляется';"
+    script = r"""
+set -eu
+umask 077
+cnf=$(mktemp /dev/shm/obs.XXXXXX)
+trap 'rm -f "$cnf"' EXIT
+printf '[client]\nuser=root\npassword=%s\n' "$(cat /run/saures-secret/db-root)" >"$cnf"
+mariadb --defaults-extra-file="$cnf" --default-character-set=utf8mb4 -NB "saures_test_$(head -c 12 /run/saures-secret/owner)"
+"""
+    pending = int(engine.call("exec", "-i", ids["db"], "sh", "-c", script, payload=query.encode()))
+    require(pending==0, "Outbox not empty; require application probe")
+    age = 0
+    return db,queue,cache,worker,scheduled,age,int(time.time())
+
+
+def measure(engine, record, minutes):
+    ids = b01.verify_inventory(engine.ownership(record), record)
+    ctx, expires = test_tls(engine.directory)
+    status, warmup = ping(ctx)
+    print(json.dumps(dict(project=record["project"], image=record["image_id"], ping_status=status, warmup_ms=warmup)),
+          flush=True)
+    require(status == 200, "No HTTPS ping")
+    if not minutes:
+        return
+    first = int(time.time()//60)*60 + 60
+    samples = []
+    totals = []
+    errors = 0
+    for end in range(first+60, first+minutes*60+1, 60):
+        sleep = end-60-time.time()
+        if sleep>0:
+            time.sleep(sleep)
+        if end == first+minutes*60:
+            services = ThreadPoolExecutor(max_workers=1).submit(health,engine,ids)
+        values = []
+        while time.time() < end:
+            try:
+                code, latency = ping(ctx)
+                values.append((code, latency))
+            except (ConnectionError, TimeoutError, http.client.HTTPException):
+                errors += 1
+            time.sleep(min(5,max(0,end-time.time())))
+        times = sorted(t for _,t in values)
+        totals.extend(times)
+        p95 = times[math.ceil(0.95*len(times))-1] if times else 0
+        sample = monitoring.Minute(end,len(times),sum(code>=500 for code,_ in values),p95)
+        print(json.dumps(vars(sample)), flush=True)
+        samples.append(sample)
+    db, queue, cache, worker, scheduled, age, checked = services.result()
+    observed = int(time.time())
+    require(0 <= observed-checked <= 120,"Stale service probes")
+    deadlines = [int(p.stat().st_mtime)+900 for p in engine.directory.glob("restore-*/dump.sfrappe")]
+    journals = [int(p.stat().st_mtime)+900 for p in engine.directory.glob("restore-*/binlog.sfrappe")]
+    result = monitoring.evaluate(now=observed, live=bool(values and values[-1][0]==200), db=bool(db),
+            queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
+            outbox_seconds=age,backup_due=max(deadlines, default=0),binlog_due=max(journals, default=0), tls_expires=expires,
+            operation="read",minutes=samples)
+    # No archived binlog or backup before the first restoration exercise.
+    report = {"assessment":result,"messenger_outbox_age_s":age,"operator_notified":False,"transport_errors":errors,"health_epoch":checked,"window_epoch":observed,
+              "scope":"ping, one worker, messenger outbox; no offsite evidence"}
+    totals.sort()
+    if totals:
+        report["latency_ms"] = {"p"+str(p):totals[math.ceil(p/100*len(totals))-1] for p in (50,95,99)}
+    raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values())
+    report["docker_stats_snapshot"] = raw.splitlines()
+    path = engine.directory / ("obs-"+str(observed)+".json")
+    local.save_new(path,report)
+    require(local.read_json(path)==report,"Local receiver failed")
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--image", required=True)
+    parser.add_argument("--minutes", choices=(0,5), type=int, default=5)
+    args = parser.parse_args()
+    require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
+    d = b01.Docker(local.STATE/("b01-"+args.image[7:19]))
+    r = local.read_json(d.directory/"owner.json")
+    require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
+    measure(d,r,args.minutes)
