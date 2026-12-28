@@ -3,6 +3,7 @@ import hashlib
 import re
 from datetime import timezone
 from email import policy
+from email.errors import MessageError
 from email.parser import BytesParser
 from email.utils import getaddresses, parsedate_to_datetime
 
@@ -19,6 +20,10 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 MESSAGE_ID = r"<[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@[A-Za-z0-9.-]+>"
 
 
+class RejectedMessage(Exception):
+    """Permanent content rejection before any database or file writes."""
+
+
 def response(result):
     status, lines = result
     if status != "OK" or not lines or lines[0] is None:
@@ -29,8 +34,10 @@ def response(result):
 def fetch(client, uid):
     size = response(client.uid("FETCH", str(uid), "(RFC822.SIZE)"))[0]
     match = re.search(rb"RFC822.SIZE (\d+)", size)
-    if not match or int(match[1]) > MAX_RAW:
-        raise frappe.ValidationError("Слишком большое письмо")
+    if not match:
+        raise mail_transport.MailError("Ошибка IMAP")
+    if int(match[1]) > MAX_RAW:
+        raise RejectedMessage
     data = response(client.uid("FETCH", str(uid), "(BODY.PEEK[])"))[0]
     if not isinstance(data, tuple) or len(data[1]) != int(match[1]):
         raise mail_transport.MailError("Неполное письмо")
@@ -94,16 +101,12 @@ def store(box, validity, uid, raw):
     if frappe.db.exists(mail.COMM, {"email_account": box.name, "saures_digest": digest}):
         return 0
     key = hashlib.sha256(f"{box.name}\0INBOX\0{validity}\0{uid}".encode()).hexdigest()
-    msg = BytesParser(policy=policy.default).parsebytes(raw)
-    sender = getaddresses(msg.get_all("From", []))
-    if len(sender) != 1 or not sender[0][1]:
-        raise frappe.ValidationError("Не указан отправитель")
     doc = mail.new_mail(box, key, "Received")
-    doc.sender = mail.addresses(sender[0][1]).lower()
-    doc.recipients = mail.addresses(", ".join(e for _, e in getaddresses(msg.get_all("To", [])) if e))
-    doc.cc = mail.addresses(", ".join(e for _, e in getaddresses(msg.get_all("Cc", [])) if e))
-    msgid = str(msg.get("Message-ID", "")).strip()
-    doc.message_id = msgid if len(msgid) <= 250 and re.fullmatch(MESSAGE_ID, msgid) else None
+    try:
+        msg, attachments = prepare_message(doc, raw)
+    except (frappe.ValidationError, ValueError, LookupError, MessageError,
+            RecursionError, OverflowError) as exc:
+        raise RejectedMessage from exc
     doc.saures_digest = digest
     doc.saures_thread = key
     doc.saures_validity = validity
@@ -111,24 +114,44 @@ def store(box, validity, uid, raw):
     doc.uid = uid
     doc.owner = box.saures_responsible
     doc.user = box.saures_responsible
+    thread(doc, msg)
+    doc.flags.in_receive = True
+    with internal_write("saures_mail_write"):
+        doc.insert(ignore_permissions=True)
+        for filename, payload in attachments:
+            mail.save_attachment(doc, filename, payload)
+    return 1
+
+
+def prepare_message(doc, raw):
+    msg = BytesParser(policy=policy.default).parsebytes(raw)
+    sender = getaddresses(msg.get_all("From", []))
+    if len(sender) != 1 or not sender[0][1]:
+        raise frappe.ValidationError("Не указан отправитель")
+    doc.sender = mail.addresses(sender[0][1]).lower()
+    doc.recipients = mail.addresses(", ".join(e for _, e in getaddresses(msg.get_all("To", [])) if e))
+    doc.cc = mail.addresses(", ".join(e for _, e in getaddresses(msg.get_all("Cc", [])) if e))
+    msgid = str(msg.get("Message-ID", "")).strip()
+    doc.message_id = msgid if len(msgid) <= 250 and re.fullmatch(MESSAGE_ID, msgid) else None
     if msg.get("Date"):
         date = parsedate_to_datetime(str(msg["Date"]))
         doc.communication_date = (date.astimezone(timezone.utc).replace(tzinfo=None)
                                   if date.tzinfo else date)
     mail.content(doc, str(msg.get("Subject", ""))[:140], plain(msg))
-    thread(doc, msg)
-    doc.flags.in_receive = True
-    with internal_write("saures_mail_write"):
-        doc.insert(ignore_permissions=True)
-        for part in msg.iter_attachments():
-            filename = part.get_filename()
-            if filename:
-                mail.save_attachment(doc, filename, part.get_payload(decode=True))
-    return 1
+    attachments = []
+    size = 0
+    for part in msg.iter_attachments():
+        filename = part.get_filename()
+        if filename:
+            payload = part.get_payload(decode=True)
+            mail.validate_attachment(filename, payload, size)
+            size += len(payload)
+            attachments.append((filename, payload))
+    return msg, attachments
 
 
 def receive(box):
-    count = 0
+    count = skipped = 0
     with mail_transport.imap(box) as client:
         response(client.select("INBOX", readonly=True))
         validity = client.response("UIDVALIDITY")[1][0]
@@ -153,7 +176,11 @@ def receive(box):
         for uid in sorted({int(value) for value in hits.split() if int(value) > cursor})[:mail.BATCH]:
             if uid > 4294967295:
                 raise mail_transport.MailError("Неверный UID")
-            count += store(box, validity, uid, fetch(client, uid))
+            try:
+                count += store(box, validity, uid, fetch(client, uid))
+            except RejectedMessage:
+                skipped += 1
+                mail_accounts.log_error(box, "receive", "rejected", uid=uid, validity=validity)
             cursor = uid
         box.db_set({"saures_uid": cursor, "saures_validity": validity, "saures_last_sync": now_datetime()})
-    return dict(count=count)
+    return dict(count=count, skipped=skipped)
