@@ -15,6 +15,8 @@ def crm_assets(request, response):
     if b'<div id="app"' not in body or b"</body>" not in body:
         return
     assets = (b'<link rel="stylesheet" href="/assets/saures_crm/css/native.css">'
+              b'<link rel="stylesheet" href="/assets/saures_crm/css/timeline.css">'
+              b'<script src="/assets/saures_crm/js/messengers.js"></script><script src="/assets/saures_crm/js/timeline.js"></script>'
               b'<script defer src="/assets/saures_crm/js/pipelines.js"></script>'
               b'<script defer src="/assets/saures_crm/js/native.js"></script>')
     response.set_data(body.replace(b"</body>", assets + b"</body>", 1))

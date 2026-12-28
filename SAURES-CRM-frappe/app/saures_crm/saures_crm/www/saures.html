@@ -1,6 +1,7 @@
 {% extends "templates/web.html" %}
 {% block style %}
 <link rel="stylesheet" href="/assets/saures_crm/css/counterparties.css">
+<link rel="stylesheet" href="/assets/saures_crm/css/timeline.css">
 {% endblock %}
 {% block page_content %}
 <section id="saures-counterparties" class="sc" lang="ru" data-csrf="{{ csrf | e }}" data-create="{{ '1' if can_create else '0' }}" data-crm="{{ '1' if can_crm else '0' }}">
@@ -44,5 +45,6 @@
 {% block script %}
 <script src="/assets/saures_crm/js/pipelines.js" defer></script>
 <script src="/assets/saures_crm/js/messengers.js" defer></script>
+<script src="/assets/saures_crm/js/timeline.js" defer></script>
 <script src="/assets/saures_crm/js/counterparties.js" defer></script>
 {% endblock %}

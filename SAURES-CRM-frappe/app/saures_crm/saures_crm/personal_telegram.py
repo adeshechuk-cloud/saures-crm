@@ -392,7 +392,7 @@ def revoke_on_access_loss(doc, method=None):
     # Persist the existing revoke-only state. The encrypted session remains available
     # for explicit provider logout. Fresh login creates a state with no watched peers.
     filters = {"employee": doc.name, "channel": CHANNEL, "cursor": "ready"}
-    for name in frappe.get_all(m.ACCOUNT, filters=filters, pluck="name", for_update=True):
+    for (name,) in frappe.db.get_values(m.ACCOUNT, filters, ["name"], order_by="name asc", for_update=True):
         frappe.db.set_value(m.ACCOUNT, name, dict(enabled=0, verified=0, cursor="revoke",
                             error="Доступ отозван. Отзовите сессию и подключитесь заново."))
 

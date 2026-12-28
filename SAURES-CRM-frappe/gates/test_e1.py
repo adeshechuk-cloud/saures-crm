@@ -104,3 +104,29 @@ class MonitoringTests(unittest.TestCase):
         for replacement in ([], [samples[0]], [Minute(300, 1, 2, 50)], [Minute(300, True, 0, 0)]):
             with self.assertRaises(ValueError):
                 observe(samples[:-1] + replacement)
+
+
+class BundleTests(unittest.TestCase):
+    def test_pin_precedes_build_or_network(self):
+        import e1_review
+        with patch.dict("os.environ", {"SAURES_E1_TRUST_SHA256": ""}), patch("e1_review.collect") as collect:
+            with self.assertRaises(ValueError):
+                e1_review.verify("a" * 40, check.GATES)
+            collect.assert_not_called()
+
+    def test_postconditions_and_independent_review_required(self):
+        import e1_review
+        candidate = {check.E1: {"test_ids": ["AT-01-01"], "early_contracts": ["SUP-01"],
+                                "w1": [{"related": ["DD-44"]}]}}
+        row = dict(status="PASS", independent="PASS", implementation="test", test="unit",
+                   expected="refusal", actual="refusal", evidence="tests#unit")
+        reports = {"tests.md": b"## unit\nPASS"}
+        cases = dict.fromkeys(["AT-01-01", "SUP-01", "DD-44"], row)
+        e1_review.coverage(candidate, cases, reports)
+        for key in cases:
+            with self.assertRaises(ValueError):
+                e1_review.coverage(candidate, {k: v for k, v in cases.items() if k != key}, reports)
+            for override in (dict(status="PARTIAL"), dict(independent="REVIEW_PENDING"), dict(actual=" "),
+                             dict(evidence="tests#unknown"), dict(evidence="no-file#unit")):
+                with self.assertRaises(ValueError):
+                    e1_review.coverage(candidate, {**cases, key: dict(row, **override)}, reports)

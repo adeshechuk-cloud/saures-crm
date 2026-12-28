@@ -17,6 +17,8 @@ def _day(value):
 
 
 class Page:
+    size = PAGE_SIZE
+
     def __init__(self, channel="", event_type="", employee="", from_date="", to_date="", search="", cursor=""):
         self.channel = clean(channel or "", "channel")
         self.event_type = clean(event_type or "", "event_type")
@@ -36,7 +38,7 @@ class Page:
 
     def full_before(self, stamp):
         # MariaDB collation and integer task names may order ties differently.
-        return len(self.events) > PAGE_SIZE and stamp < self.events[-1]["stamp"]
+        return len(self.events) > self.size and stamp < self.events[-1]["stamp"]
 
     def add(self, event, *, external=False, upcoming=False):
         if external and (not self.last_contact or key(event) > key(self.last_contact)):
@@ -58,9 +60,9 @@ class Page:
                 return
         self.events.append(event)
         self.events.sort(key=key, reverse=True)
-        del self.events[PAGE_SIZE + 1:]
+        del self.events[self.size + 1:]
 
     def result(self):
-        events = self.events[:PAGE_SIZE]
-        cursor = "|".join(key(events[-1])) if len(self.events) > PAGE_SIZE else None
+        events = self.events[:self.size]
+        cursor = "|".join(key(events[-1])) if len(self.events) > self.size else None
         return dict(events=events, next_cursor=cursor, last_contact=self.last_contact, next_task=self.next_task)

@@ -265,7 +265,7 @@ class ConsentTests(TestCase):
               patch.object(personal, "frappe") as framework,
               patch.object(messenger, "_account", return_value=account),
               patch.object(personal, "_read") as read):
-            framework.get_all.return_value = ["personal"]
+            framework.db.get_values.return_value = [("personal",)]
             framework.db.set_value.side_effect = lambda dt, name, values: vars(account).update(values)
             personal.revoke_on_access_loss(user)
             user.roles = [role]

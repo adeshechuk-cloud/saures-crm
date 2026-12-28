@@ -130,7 +130,7 @@ def signature(key, data, sig):
         require(result.returncode == 0, "Invalid independent signature")
 
 
-def check_ci(candidate, run_id, hashes):
+def check_ci(candidate, run_id, hashes, *, plan_hash=None):
     run = github(f"actions/runs/{run_id}")
     revision = candidate["revision"]
     attempt = run["run_attempt"]
@@ -158,6 +158,9 @@ def check_ci(candidate, run_id, hashes):
     expected.extend(f"E0 SHA256 {v} {k}" for k, v in hashes.items())
     require([s for s in lines if s.startswith(("E0 revision ", "E0 SHA256 "))] == expected,
             "CI output mismatch")
+    if plan_hash:
+        require([s for s in lines if s.startswith("E1 inventory ")] ==
+                ["E1 inventory SHA256 " + plan_hash], "E1 plan mismatch")
     return {"attempt": attempt, "job_id": job["id"], "created_at": run["created_at"]}
 
 

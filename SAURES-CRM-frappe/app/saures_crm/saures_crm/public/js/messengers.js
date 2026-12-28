@@ -205,6 +205,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
   // Shared with CRM Activities. Only the server can resolve relationships and permissions.
   function historyPanel(doctype,name,users=[]){
     const section=panel('История взаимодействий');
+    section.classList.add('sc-timeline');
     const summary=el('dl',undefined,'sc-fields');
     const form=el('form',undefined,'sc-toolbar');
     const events=el('div');
@@ -265,8 +266,8 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
       const actions=el('div',undefined,'sc-actions');
       const id=encodeURIComponent(name);
       if(type==='mail')actions.append(link('/crm/mail?id='+id,'Открыть письмо'));
-      if(type==='call')actions.append(link('/crm/call-logs?open='+id,'Открыть звонок'));
-      if(dialog)actions.append(link(url(dialog),'Открыть переписку'));
+      if(type==='call')actions.append(link('/crm/call-logs/view/list?open='+id,'Открыть звонок'));
+      if(dialog)actions.append(link(url(dialog)+'&message='+id,'Открыть сообщение'),link(url(dialog),'Открыть переписку'));
       const task=event.task||(type==='task'&&name);
       if(task)actions.append(link(taskUrl(task),'Задача '+task));
       if(event.counterparty&&doctype!==cpType)actions.append(link(cpUrl(event.counterparty),'Контрагент'));
@@ -311,6 +312,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
               const data=await request('saures_crm.mail.download',{id:name,file:file.name},true);
               if(!item.isConnected||data.filename!==file.filename)throw new Error();
               const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0));
+              if(file.size&&file.size!==bytes.length)throw new Error();
               const target=link(URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),file.filename);
               target.download=file.filename;
               target.click();
@@ -433,7 +435,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     return box;
   }
 
-  async function open(selected){
+  async function open(selected,focusMessage){
     const sidebar=panel('Диалоги'),center=panel('Переписка'),side=panel('Связи');
     const info=el('p','Загрузка…');
     info.setAttribute('role','status');
@@ -855,7 +857,13 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
       }
       offset=0;
       messages.replaceChildren();
-      await load();
+      if(initial&&focusMessage){
+        more.hidden=true;
+        const row=await request('saures_crm.timeline.message',{dialog:name,name:focusMessage},true);
+        messages.append(render(row),link(url(name),'Открыть весь диалог'));
+      }else{
+        await load();
+      }
       composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false&&(dialog.channel!==personal||profiles.length));
       watch.hidden=dialog.channel!==personal||composer.hidden;
       watch.textContent=dialog.watching?'Остановить автосинхронизацию':'Включить автосинхронизацию новых сообщений';
@@ -864,7 +872,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
         ?'Telegram Business не разрешает этому боту отвечать.'
         :'Отправка недоступна. Проверьте состояние аккаунта.';
       unavailable.hidden=!composer.hidden;
-      if(!offset)messages.append(el('p','История пока пуста.'));
+      if(!messages.childElementCount)messages.append(el('p','История пока пуста.'));
       else messages.scrollTop=messages.scrollHeight;
       if(initial||!warning.hidden)await checkStatus();
     }

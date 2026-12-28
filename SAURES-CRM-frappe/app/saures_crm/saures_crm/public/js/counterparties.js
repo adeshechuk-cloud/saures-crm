@@ -671,7 +671,7 @@
   const params = new URLSearchParams(location.search);
   const messengers = messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canCreate});
   if(params.get('tab')==='messengers'){
-    void messengers.open(params.get('dialog'));
+    void messengers.open(params.get('dialog'),params.get('message'));
     return;
   }
   if(['pipelines','leads','deals','dashboard'].includes(params.get('tab'))){

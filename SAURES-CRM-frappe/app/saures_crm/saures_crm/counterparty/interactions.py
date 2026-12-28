@@ -143,7 +143,7 @@ def _native(refs, page):
                 page.add(_event("FCRM Note", row, "note", f"{row.title or ''} {text}", links))
         filters = {"attached_to_doctype": dt, "attached_to_name": name, "is_private": 1}
         for row in _rows("File", filters, ["owner"], page):
-            doc = frappe.get_doc("File", row.name)
+            doc = frappe.get_doc("File", row.name).copy_with_fieldlevel_read_permissions()
             if not (doc.is_downloadable() and (doc.file_url or "").startswith("/private/files/")):
                 continue
             doc.validate_file_path()
@@ -202,6 +202,7 @@ def _calls(cp, refs, cards, page):
         doc = _visible(telephony.call_doc, row.name)
         if not doc:
             continue
+        doc = doc.copy_with_fieldlevel_read_permissions()
         links = _links(cp, ((link.link_doctype, link.link_name) for link in doc.links), refs, cards)
         if not links:
             continue

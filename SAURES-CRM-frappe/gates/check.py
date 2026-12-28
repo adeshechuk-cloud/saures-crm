@@ -214,9 +214,21 @@ def main():
     parser.add_argument("--revision", required=True)
     parser.add_argument("--require-gate", choices=(E0, E1))
     parser.add_argument("--attest-run", type=int, help="Verify an external G-E0 review against GitHub")
+    parser.add_argument("--e1-bundle", type=Path, help="Externally approved E1 evidence directory")
     args = parser.parse_args()
+    if args.e1_bundle is not None and args.require_gate != E1:
+        parser.error("--e1-bundle requires --require-gate G-E1")
     if args.attest_run is not None and args.require_gate != E0:
         parser.error("--attest-run is restricted to --require-gate G-E0-FOUNDATION")
+    if args.e1_bundle is not None:
+        import e1_review
+        try:
+            outcome = e1_review.verify(args.revision, args.e1_bundle)
+        except (ValueError, KeyError, IndexError, TypeError, OSError, subprocess.SubprocessError) as error:
+            print(E1, "GATE_BLOCKED", type(error).__name__, file=sys.stderr)
+            return 2
+        print(json.dumps(outcome, indent=2))
+        return 0
     evidence = collect(args.revision)
     if args.attest_run is not None:
         import os
