@@ -339,11 +339,14 @@ def serve():
     # Trusted bootstrap only. No .pth hooks, CRM, user input or application environment.
     signal.alarm(180)
     sys.path.append(sys.argv[2])
-    import av
     import pypdf
     import wave
     from PIL import JpegImagePlugin, PngImagePlugin
 
+    # Importing PyAV alone leaves demuxer and codec initialization to each
+    # child. Decode three fixed silent MPEG-1 Layer III frames (128 kb/s,
+    # 44.1 kHz, no padding) once, before accepting any file descriptors.
+    media((b"\xff\xfb\x90\x00" + bytes(413)) * 3, "audio/mpeg")
     if len(os.listdir("/proc/self/task")) != 1:
         raise RuntimeError
     signal.alarm(0)

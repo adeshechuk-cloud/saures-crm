@@ -23,10 +23,11 @@ MIME = {
 }
 FALLBACK = {"photo": "photo.jpg", "image": "image.jpg", "audio": "audio.mp3",
             "voice": "voice.ogg", "video": "video.mp4", "document": "document.bin", "file": "file.bin"}
+_FILENAME = re.compile(r"[\w .()-]{1,120}")
 
 
 def _mime(filename):
-    if (not isinstance(filename, str) or not re.fullmatch(r"[\w .()-]{1,120}", filename)
+    if (not isinstance(filename, str) or not _FILENAME.fullmatch(filename)
             or filename.startswith((".", " ")) or filename.endswith((" ", "."))):
         raise frappe.ValidationError("Недопустимое имя вложения")
     ext = Path(filename).suffix.lower()

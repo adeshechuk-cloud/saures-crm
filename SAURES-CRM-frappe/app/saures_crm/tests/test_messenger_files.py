@@ -46,6 +46,21 @@ class AttachmentTests(TestCase):
         self.assertIsInstance(rejected.exception.__context__, subprocess.CalledProcessError)
         self.assertEqual(rejected.exception.__context__.returncode, 1)
 
+    def test_mp3_after_preparation(self):
+        # Different sample rate from the bootstrap. A truncated final packet
+        # must fail even if the preceding frames decode without errors.
+        raw = (b"\xff\xfb\x94\x00" + bytes(380)) * 5
+        pid = decoder._server.pid
+        for data in (raw, raw[:-1], raw):
+            if data == raw:
+                self.assertEqual(messenger_files.validate("audio.mp3", data)[1], data)
+            else:
+                with self.assertRaisesRegex(frappe.ValidationError, "Содержимое") as rejected:
+                    messenger_files.validate("audio.mp3", data)
+                self.assertIsInstance(rejected.exception.__context__, subprocess.CalledProcessError)
+                self.assertEqual(rejected.exception.__context__.returncode, 1)
+        self.assertEqual(decoder._server.pid, pid)
+
     def test_images(self):
         for format, extension in (("JPEG", ".jpg"), ("PNG", ".png")):
             image = BytesIO()
