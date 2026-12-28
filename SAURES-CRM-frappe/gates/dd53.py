@@ -24,7 +24,9 @@ def pairs(negatives):
                 # Ground truth and partition keys are metadata, never model features.
                 token = f"demo-{rng.getrandbits(64):016x}"
                 suffix, other = rng.sample(SUFFIXES, 2)
-                variant = (suffix if duplicate else other).casefold()
+                # Both matching and differing titles must occur in each class.
+                same_title = rng.random() < (0.8 if duplicate else 0.2)
+                variant = (suffix if same_title else other).casefold()
                 yield (split, kind, family, duplicate,
                        {signal: token, "title": token.upper() + " " + suffix},
                        {signal: token, "title": token + " " + variant})

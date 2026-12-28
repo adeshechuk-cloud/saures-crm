@@ -63,10 +63,11 @@ class BoundaryTest(TestCase):
             with self.assertRaises(PermissionError):
                 users.check_staff_roles(doc)
             doc.is_new.return_value = False
-            for prior in (None, Mock(roles=[Mock(role="Sales User")])):
-                doc.get_doc_before_save.return_value = prior
-                with self.assertRaises(PermissionError):
-                    users.check_staff_roles(doc)
+            for doc.name in ("staff", "Guest"):
+                for prior in (None, Mock(roles=[Mock(role="Sales User")])):
+                    doc.get_doc_before_save.return_value = prior
+                    with self.assertRaises(PermissionError):
+                        users.check_staff_roles(doc)
             doc.get_doc_before_save.return_value = Mock(roles=list(doc.roles))
             users.check_staff_roles(doc)
             doc.roles = []

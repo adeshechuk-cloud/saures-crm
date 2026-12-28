@@ -28,7 +28,7 @@ def check_staff_roles(doc, method=None):
     # Also cover role additions to existing accounts and outstanding invitations
     # that save a User without going through the new staff hook.
     if not synthetic_site(frappe.local.site, frappe.conf):
-        if doc.name not in ("Administrator", "Guest") and any(r.role == "System Manager" for r in doc.roles):
+        if doc.name != "Administrator" and any(r.role == "System Manager" for r in doc.roles):
             previous = None if doc.is_new() else doc.get_doc_before_save()
             if not previous or not any(r.role == "System Manager" for r in previous.roles):
                 frappe.throw("New administrator grants require the synthetic site", frappe.PermissionError)
