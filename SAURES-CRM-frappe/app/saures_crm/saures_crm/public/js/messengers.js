@@ -195,21 +195,6 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     return item;
   }
 
-  function historyPanel(name){
-    const section=panel('Мессенджеры');
-    const loading=el('p','Загрузка переписки…');
-    section.append(loading);
-    call('history',{doctype:cpType,name}).then(rows=>{
-      loading.remove();
-      for(const row of rows){
-        const title=[row.channel,row.account,row.title].filter(Boolean).join(' · ');
-        section.append(append(message(row),link(url(row.dialog),title)));
-      }
-      if(!rows.length)section.append(el('p','Связанных сообщений пока нет.'));
-    }).catch(e=>loading.replaceWith(errorNode(e.message)));
-    return section;
-  }
-
   const personal='Telegram · личный (имитатор)';
   const telegram=(method,args)=>request('saures_crm.personal_telegram.'+method,args,true);
 
@@ -281,7 +266,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     return box;
   }
 
-  async function open(selected){
+  async function open(selected,focusMessage){
     const sidebar=panel('Диалоги'),center=panel('Переписка'),side=panel('Связи');
     const info=el('p','Загрузка…');
     info.setAttribute('role','status');
@@ -703,7 +688,13 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       }
       offset=0;
       messages.replaceChildren();
-      await load();
+      if(initial&&focusMessage){
+        more.hidden=true;
+        const row=await request('saures_crm.timeline.message',{dialog:name,name:focusMessage},true);
+        messages.append(render(row),link(url(name),'Открыть весь диалог'));
+      }else{
+        await load();
+      }
       composer.hidden=!(active?.enabled&&active.verified&&active.business_reply!==false&&(dialog.channel!==personal||profiles.length));
       watch.hidden=dialog.channel!==personal||composer.hidden;
       watch.textContent=dialog.watching?'Остановить автосинхронизацию':'Включить автосинхронизацию новых сообщений';
@@ -712,7 +703,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
         ?'Telegram Business не разрешает этому боту отвечать.'
         :'Отправка недоступна. Проверьте состояние аккаунта.';
       unavailable.hidden=!composer.hidden;
-      if(!offset)messages.append(el('p','История пока пуста.'));
+      if(!messages.childElementCount)messages.append(el('p','История пока пуста.'));
       else messages.scrollTop=messages.scrollHeight;
       if(initial||!warning.hidden)await checkStatus();
     }
@@ -733,5 +724,5 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       },15000);
     }
   }
-  return {open,historyPanel};
+  return {open};
 }

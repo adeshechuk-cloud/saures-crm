@@ -1132,7 +1132,7 @@ index eeecd9a..36d4171 100644
    />
    <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
 -    <QuotationsList v-if="title == 'Quotations'" :deal="docname" />
-+    <MessengerHistory v-if="title === 'Activity' && ['CRM Lead', 'CRM Deal'].includes(doctype)"
++    <CommunicationHistory v-if="title === 'Activity' && ['CRM Lead', 'CRM Deal'].includes(doctype)"
 +      :key="doctype + docname" :doctype="doctype" :name="docname" />
 +    <Mail v-if="title == 'Emails'" :doctype="doctype" :name="docname" />
 +    <QuotationsList v-else-if="title == 'Quotations'" :deal="docname" />
@@ -1174,7 +1174,7 @@ index eeecd9a..36d4171 100644
  import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
 -import EmailArea from '@/components/Activities/EmailArea.vue'
 +import Mail from '@/pages/Mail.vue'
-+import MessengerHistory from '@/components/Activities/MessengerHistory.vue'
++import CommunicationHistory from '@/components/Activities/CommunicationHistory.vue'
  import CommentArea from '@/components/Activities/CommentArea.vue'
  import CallArea from '@/components/Activities/CallArea.vue'
  import NoteArea from '@/components/Activities/NoteArea.vue'
@@ -3743,45 +3743,24 @@ index 394dec1..f307c46 100644
 +  { label: 'Телефония', icon: PhoneIcon, route: 'Call Logs' },
 
  ]
-diff --git a/src/components/Activities/MessengerHistory.vue b/src/components/Activities/MessengerHistory.vue
+diff --git a/src/components/Activities/CommunicationHistory.vue b/src/components/Activities/CommunicationHistory.vue
 new file mode 100644
 --- /dev/null
-+++ b/src/components/Activities/MessengerHistory.vue
-@@ -0,0 +1,35 @@
++++ b/src/components/Activities/CommunicationHistory.vue
+@@ -0,0 +1,14 @@
 +<template>
-+  <details class="p-4 text-base text-ink-gray-8" @toggle="load">
-+    <summary class="cursor-pointer font-medium">Мессенджеры</summary>
-+    <p v-if="error" role="alert">{{ error }}</p>
-+    <p v-else-if="!rows">Загрузка…</p>
-+    <p v-else-if="!rows.length">Связанных сообщений пока нет.</p>
-+    <article v-for="row in rows" :key="row.name" class="space-y-2 break-words border-t py-3">
-+      <a class="text-ink-blue-5" :href="'/saures?tab=messengers&dialog=' + encodeURIComponent(row.dialog)">
-+        {{ row.channel }} · {{ row.account }} · {{ row.title }}
-+      </a>
-+      <p>{{ row.stamp }} · {{ row.direction === 'in' ? 'Входящее' : 'Исходящее' }} · {{ row.status }}</p>
-+      <p class="whitespace-pre-wrap">{{ row.body }}</p>
-+      <p v-if="row.attachment">Вложение · {{ row.attachment }}</p>
-+    </article>
-+  </details>
++  <div ref="host" class="shrink-0"></div>
 +</template>
 +
 +<script setup>
 +import { call } from 'frappe-ui'
-+import { ref } from 'vue'
++import { onMounted, ref } from 'vue'
 +
 +const props = defineProps({ doctype: String, name: String })
-+const rows = ref(null)
-+const error = ref('')
-+async function load(event) {
-+  if (!event.target.open) return
-+  error.value = ''
-+  rows.value = null
-+  try {
-+    rows.value = await call('saures_crm.messenger.history', { doctype: props.doctype, name: props.name })
-+  } catch {
-+    error.value = 'Переписка недоступна. Проверьте права доступа.'
-+  }
-+}
++const host = ref(null)
++onMounted(() => {
++  host.value.append(window.sauresTimeline(props.doctype, props.name, call))
++})
 +</script>
 diff --git a/src/components/Settings/MessengerSettings.vue b/src/components/Settings/MessengerSettings.vue
 new file mode 100644

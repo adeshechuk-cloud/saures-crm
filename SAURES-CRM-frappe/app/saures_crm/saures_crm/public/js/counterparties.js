@@ -137,7 +137,7 @@
   }
   function cardShell(cp){const header=el('header',undefined,'sc-card-head');const meta=append(el('div',undefined,'sc-meta'),el('span',kindLabel(cp.kind),'sc-pill'),el('small',cp.name));if(cp.category)meta.append(el('span',cp.category));append(header,append(el('div'),el('h1',cp.display_name),meta));return header;}
   function historyPanel(d){
-    const section=append(el('section',undefined,'sc-panel'),el('h2','История взаимодействий'));
+    const section=append(el('section',undefined,'sc-panel'),el('h2','Изменения карточки и комментарии'));
     const events=[
       ...d.comments.map(comment=>({...comment,text:comment.content})),
       ...d.history.map(event=>({...event,text:event.changes.map(change=>
@@ -218,7 +218,7 @@
         ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
         userName(d.users,r.assigned_to),r.due_date
       ].filter(Boolean).join(' · ')),
-      messengers.historyPanel(cp.name),
+      window.sauresTimeline('Saures Counterparty',cp.name,(method,args)=>request(method,args,true)),
       historyPanel(d)
     );
     append(card,head,append(el('div',undefined,'sc-columns'),left,right));
@@ -674,7 +674,7 @@
   const params = new URLSearchParams(location.search);
   const messengers = messengerUI({request,el,append,button,link,nativeLink,errorNode,requestId,input,list,api,canCreate});
   if(params.get('tab')==='messengers'){
-    void messengers.open(params.get('dialog'));
+    void messengers.open(params.get('dialog'),params.get('message'));
     return;
   }
   if(['pipelines','leads','deals','dashboard'].includes(params.get('tab'))){
