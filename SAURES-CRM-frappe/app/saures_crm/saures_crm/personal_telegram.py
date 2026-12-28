@@ -381,6 +381,22 @@ def _poll(name):
     _save(account, state)
 
 
+def revoke_on_access_loss(doc, method=None):
+    """Invalidate opt-ins in the User transaction, even if no worker ran during revocation."""
+    previous = doc.get_doc_before_save()
+    if not previous or not allowed_site() or doc.name in ("Guest", "Administrator"):
+        return
+    lost = {r.role for r in previous.roles} - {r.role for r in doc.roles}
+    if doc.enabled and doc.user_type == "System User" and not lost.intersection(m.api.STAFF):
+        return
+    # Persist the existing revoke-only state. The encrypted session remains available
+    # for explicit provider logout. Fresh login creates a state with no watched peers.
+    filters = {"employee": doc.name, "channel": CHANNEL, "cursor": "ready"}
+    for name in frappe.get_all(m.ACCOUNT, filters=filters, pluck="name", for_update=True):
+        frappe.db.set_value(m.ACCOUNT, name, dict(enabled=0, verified=0, cursor="revoke",
+                            error="Доступ отозван. Отзовите сессию и подключитесь заново."))
+
+
 def _worker_allowed():
     return (available() and frappe.session.user == "Administrator"
             and not frappe.conf.get("maintenance_mode") and frappe.conf.get("pause_scheduler") == 1

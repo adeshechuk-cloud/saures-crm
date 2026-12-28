@@ -1132,7 +1132,7 @@ index eeecd9a..36d4171 100644
    />
    <FadedScrollableDiv class="flex flex-col h-full overflow-y-auto">
 -    <QuotationsList v-if="title == 'Quotations'" :deal="docname" />
-+    <MessengerHistory v-if="title === 'Activity' && ['CRM Lead', 'CRM Deal'].includes(doctype)"
++    <InteractionHistory v-if="title === 'Activity' && ['CRM Lead', 'CRM Deal'].includes(doctype)"
 +      :key="doctype + docname" :doctype="doctype" :name="docname" />
 +    <Mail v-if="title == 'Emails'" :doctype="doctype" :name="docname" />
 +    <QuotationsList v-else-if="title == 'Quotations'" :deal="docname" />
@@ -1174,7 +1174,7 @@ index eeecd9a..36d4171 100644
  import ActivityHeader from '@/components/Activities/ActivityHeader.vue'
 -import EmailArea from '@/components/Activities/EmailArea.vue'
 +import Mail from '@/pages/Mail.vue'
-+import MessengerHistory from '@/components/Activities/MessengerHistory.vue'
++import InteractionHistory from '@/components/Activities/InteractionHistory.vue'
  import CommentArea from '@/components/Activities/CommentArea.vue'
  import CallArea from '@/components/Activities/CallArea.vue'
  import NoteArea from '@/components/Activities/NoteArea.vue'
@@ -3743,43 +3743,41 @@ index 394dec1..f307c46 100644
 +  { label: 'Телефония', icon: PhoneIcon, route: 'Call Logs' },
 
  ]
-diff --git a/src/components/Activities/MessengerHistory.vue b/src/components/Activities/MessengerHistory.vue
+diff --git a/src/components/Activities/InteractionHistory.vue b/src/components/Activities/InteractionHistory.vue
 new file mode 100644
 --- /dev/null
-+++ b/src/components/Activities/MessengerHistory.vue
-@@ -0,0 +1,35 @@
++++ b/src/components/Activities/InteractionHistory.vue
+@@ -0,0 +1,33 @@
 +<template>
-+  <details class="p-4 text-base text-ink-gray-8" @toggle="load">
-+    <summary class="cursor-pointer font-medium">Мессенджеры</summary>
-+    <p v-if="error" role="alert">{{ error }}</p>
-+    <p v-else-if="!rows">Загрузка…</p>
-+    <p v-else-if="!rows.length">Связанных сообщений пока нет.</p>
-+    <article v-for="row in rows" :key="row.name" class="space-y-2 break-words border-t py-3">
-+      <a class="text-ink-blue-5" :href="'/saures?tab=messengers&dialog=' + encodeURIComponent(row.dialog)">
-+        {{ row.channel }} · {{ row.account }} · {{ row.title }}
-+      </a>
-+      <p>{{ row.stamp }} · {{ row.direction === 'in' ? 'Входящее' : 'Исходящее' }} · {{ row.status }}</p>
-+      <p class="whitespace-pre-wrap">{{ row.body }}</p>
-+      <p v-if="row.attachment">Вложение · {{ row.attachment }}</p>
-+    </article>
++  <details class="shrink-0 p-4 text-base text-ink-gray-8" @toggle.self="load">
++    <summary class="cursor-pointer font-medium">История взаимодействий</summary>
++    <link rel="stylesheet" :href="stylesheet" />
++    <div ref="panel" class="sc" lang="ru"></div>
 +  </details>
 +</template>
 +
 +<script setup>
 +import { call } from 'frappe-ui'
++import { useScriptTag } from '@vueuse/core'
 +import { ref } from 'vue'
 +
 +const props = defineProps({ doctype: String, name: String })
-+const rows = ref(null)
-+const error = ref('')
++const panel = ref(null)
++const stylesheet = '/assets/saures_crm/css/counterparties.css'
++const script = useScriptTag('/assets/saures_crm/js/messengers.js', undefined, { manual: true })
++
 +async function load(event) {
-+  if (!event.target.open) return
-+  error.value = ''
-+  rows.value = null
++  const details = event.target
++  panel.value.replaceChildren()
++  if (!details.open) return
++  panel.value.textContent = 'Загрузка…'
 +  try {
-+    rows.value = await call('saures_crm.messenger.history', { doctype: props.doctype, name: props.name })
++    await script.load()
++    if (!details.open || !panel.value) return
++    const ui = window.messengerUI({ request: (method, args) => call(method, args) })
++    panel.value.replaceChildren(ui.historyPanel(props.doctype, props.name))
 +  } catch {
-+    error.value = 'Переписка недоступна. Проверьте права доступа.'
++    if (panel.value) panel.value.textContent = 'Не удалось загрузить историю.'
 +  }
 +}
 +</script>
@@ -3940,7 +3938,15 @@ new file mode 100644
        name="Users"
        :description="__('Add one to get started.')"
        icon="user"
-@@ -77,16 +77,6 @@
+@@ -60,7 +60,6 @@
+       class="flex flex-col overflow-hidden"
+     >
+       <div
+-        v-if="users.data?.crmUsers?.length > 10"
+         class="flex items-center gap-2 mb-4 px-2 pt-0.5"
+       >
+         <TextInput
+@@ -77,16 +76,6 @@
              />
            </template>
          </TextInput>
@@ -3957,6 +3963,14 @@ new file mode 100644
        </div>
        <ul class="divide-y divide-outline-elevation-2 overflow-y-auto px-2">
          <template v-for="user in usersList" :key="user.name">
+@@ -115,6 +104,7 @@
+             </div>
+             <div class="flex gap-2 items-center flex-row-reverse">
+               <Dropdown
++                v-if="user.name !== getUser().name && isManager() && (isAdmin() || user.role !== 'System Manager')"
+                 :options="getMoreOptions(user)"
+                 :button="{
+                   icon: 'lucide-more-horizontal',
 @@ -125,27 +115,6 @@
                  }"
                  align="end"
@@ -3996,7 +4010,7 @@ new file mode 100644
  import { ConfirmDelete } from '../../utils'
 
 -const { users, isAdmin, isManager } = usersStore()
-+const { users, isAdmin } = usersStore()
++const { users, isAdmin, isManager, getUser } = usersStore()
 
  const showAddExistingModal = ref(false)
  const searchRef = ref(null)
@@ -4012,9 +4026,14 @@ new file mode 100644
  const usersList = computed(() => {
    let filteredUsers =
      users.data?.crmUsers?.filter((user) => user.name !== 'Administrator') || []
-@@ -212,10 +171,6 @@
-         user.name?.includes(search.value) ||
-         user.full_name?.includes(search.value),
+@@ -209,13 +168,9 @@
+   return filteredUsers
+     .filter(
+       (user) =>
+-        user.name?.includes(search.value) ||
+-        user.full_name?.includes(search.value),
++        user.name?.toLowerCase().includes(search.value.trim().toLowerCase()) ||
++        user.full_name?.toLowerCase().includes(search.value.trim().toLowerCase()),
      )
 -    .filter((user) => {
 -      if (currentRole.value === 'All') return true

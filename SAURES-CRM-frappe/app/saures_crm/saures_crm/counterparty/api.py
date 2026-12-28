@@ -17,6 +17,7 @@ from frappe.desk.form.load import get_versions
 from frappe.query_builder.functions import Replace
 from frappe.utils import strip_html
 
+from ..integration_log import post
 from .install import LINK, QUALIFICATION_SITE, allowed_site, is_qualification
 from .archive import ensure_active
 from .validation import FIELDS, KINDS, clean, counterparty_data, multiline, request_key
@@ -349,6 +350,17 @@ def tasks(cp):
     for item in rows:
         item.name = str(item.name)
     return rows
+
+
+@post
+def interactions(doctype, name, channel="", event_type="", employee="", from_date="", to_date="", search="", cursor=""):
+    from .interactions import read
+    from .timeline import Page
+    from ..mail_accounts import _staff
+
+    _staff(site_gate(True))
+    page = parse(Page, channel, event_type, employee, from_date, to_date, search, cursor)
+    return read(doctype, parse(clean, name, "name", mandatory=True), page)
 
 
 @frappe.whitelist(methods=["GET", "POST"])

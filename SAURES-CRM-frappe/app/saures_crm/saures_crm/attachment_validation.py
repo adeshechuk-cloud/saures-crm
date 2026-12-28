@@ -339,7 +339,10 @@ def serve():
     # Trusted bootstrap only. No .pth hooks, CRM, user input or application environment.
     signal.alarm(180)
     sys.path.append(sys.argv[2])
+    sys.path.insert(0, "/home/frappe/decoder")
     import pypdf
+    if pypdf.__version__ != "7.4.2":
+        raise RuntimeError("Unexpected attachment reader")
     import wave
     from PIL import JpegImagePlugin, PngImagePlugin
 

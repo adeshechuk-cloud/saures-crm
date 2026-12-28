@@ -7,7 +7,7 @@ from pathlib import Path
 INFRA=Path(__file__).resolve().parent; APP=INFRA.parent/'app'/'saures_crm'; STATE=INFRA/'.runtime'; LOCK=STATE/'images.json'
 OWNER=STATE/'owner.json'; BACKUPS=INFRA/'backups'; PORT=18800
 TAGS={'crm':'ghcr.io/frappe/crm:v16.10.0','db':'mariadb:11.8','redis':'redis:7.2-alpine'}
-FILES=('messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
+FILES=('decoder.lock','messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
 LABEL='com.saures.frappetest.owner'; MAX_PAYLOAD=129*1024*1024; MAGIC=b'SAURES-FRAPPE-BACKUP\x01'
 class Blocked(RuntimeError):pass
 QUALIFICATION = 'saures-qualification.localhost'
@@ -122,7 +122,7 @@ def input_files():
     if not (APP/'pyproject.toml').is_file():refuse('app/saures_crm/pyproject.toml missing; await extension source')
     if APP.resolve()!=APP or not APP.resolve().is_relative_to(INFRA.parent.resolve()):refuse('redirected extension root')
     paths={f'infra/{n}':INFRA/n for n in FILES};paths['infra/empty.env']=INFRA/'empty.env'
-    for line in (INFRA/'messenger.lock').read_text().splitlines():
+    for line in ((INFRA/'messenger.lock').read_text()+(INFRA/'decoder.lock').read_text()).splitlines():
         package,checksum=line.split()
         name,version=package.split('==')
         wheel=name.replace('-','_')+'-'+version+'-py3-none-any.whl'

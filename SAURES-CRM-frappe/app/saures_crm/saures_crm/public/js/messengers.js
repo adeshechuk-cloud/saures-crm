@@ -1,4 +1,13 @@
-function messengerUI({request,el,append,button,link,nativeLink,errorNode,requestId,input,list,api,canCreate}){
+function sauresElements(){
+  const el = (tag, text, cls) => {const e=document.createElement(tag); if (text !== undefined) e.textContent=String(text); if(cls)e.className=cls; return e;};
+  const append = (parent, ...children) => {parent.append(...children);return parent;};
+  const button = (text, fn, cls) => {const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
+  const link = (href, text) => {const a=el('a',text);a.href=href;return a;};
+  return {el,append,button,link};
+}
+
+function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canCreate}){
+  const {el,append,button,link}=sauresElements();
   const call=(method,args)=>request('saures_crm.messenger.'+method,args,true);
   const url=name=>'/saures?tab=messengers&dialog='+encodeURIComponent(name);
   const cpUrl=name=>'/saures?counterparty='+encodeURIComponent(name);
@@ -14,7 +23,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
   const panel=title=>append(el('section',undefined,'sc-panel sc-stack'),el('h2',title));
 
   function attachmentInfo(row){
-    const type=row.attachment.split(', ').map(key=>attachmentLabels[key]||key).join(', ');
+    const type=(row.attachment||'file').split(', ').map(key=>attachmentLabels[key]||key).join(', ');
     return ['Вложение',type,row.filename,row.size&&row.size+' Б',row.mime,row.sha&&'SHA-256 '+row.sha]
       .filter(Boolean).join(' · ');
   }
@@ -36,7 +45,7 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     status.setAttribute('role','status');
     const view=el('div',undefined,'sc-preview sc-stack');
     const mime=previewTypes[row.filename?.split('.').pop().toLowerCase()];
-    let blob,loading=false,mediaUrl,observer,releaseImage;
+    let loading=false,mediaUrl,observer,releaseImage;
     const active=()=>view.isConnected&&!view.hidden;
     function close(){
       view.hidden=true;
@@ -65,14 +74,12 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
       metadata.textContent=attachmentInfo(row);
     }
     async function original(){
-      if(blob)return blob;
       const file=await call('download',{name:row.name});
       checkMetadata(file);
       const bytes=await checkedBytes(file.content,file.sha);
       if(bytes.length!==file.size)throw new Error();
       update(file);
-      blob=new Blob([bytes],{type:mime});
-      return blob;
+      return new Blob([bytes],{type:mime});
     }
     function showImage(data,alt){
       releaseImage?.();
@@ -195,18 +202,163 @@ function messengerUI({request,el,append,button,link,nativeLink,errorNode,request
     return item;
   }
 
-  function historyPanel(name){
-    const section=panel('Мессенджеры');
-    const loading=el('p','Загрузка переписки…');
-    section.append(loading);
-    call('history',{doctype:cpType,name}).then(rows=>{
-      loading.remove();
-      for(const row of rows){
-        const title=[row.channel,row.account,row.title].filter(Boolean).join(' · ');
-        section.append(append(message(row),link(url(row.dialog),title)));
+  // Shared with CRM Activities. Only the server can resolve relationships and permissions.
+  function historyPanel(doctype,name,users=[]){
+    const section=panel('История взаимодействий');
+    const summary=el('dl',undefined,'sc-fields');
+    const form=el('form',undefined,'sc-toolbar');
+    const events=el('div');
+    const feedback=el('div');
+    feedback.setAttribute('role','status');
+    const pages=el('div',undefined,'sc-pagination');
+    const channels={mail:'Почта',call:'Телефония','Telegram Bot':'Telegram Bot',
+      'Telegram Business':'Telegram Business','Telegram Personal':'Личный Telegram',MAX:'MAX',crm:'CRM'};
+    const types={mail:'Письмо',call:'Звонок',message:'Сообщение',task:'Задача',comment:'Комментарий',
+      note:'Заметка',change:'Изменение',conversion:'Преобразование лида',file:'Файл'};
+    const statuses={Received:'Получено',Sent:'Отправлено',Draft:'Черновик',Failed:'Ошибка',Queued:'В очереди',
+      Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено',missed:'Пропущенный',
+      in:'Входящий',out:'Исходящий',Completed:'Завершён'};
+    const staff=id=>users.find(user=>user.name===id)?.full_name||id;
+    const text=(...parts)=>parts.filter(Boolean).join(' · ');
+    const date=value=>value?.replace('T',' ').slice(0,16);
+    const taskUrl=id=>'/crm/tasks/view/list?open='+encodeURIComponent(id);
+    function field(label,name,type,choices){
+      const control=el(choices?'select':'input');
+      control.name=name;
+      if(choices){
+        control.append(new Option('Все',''));
+        for(const [value,title] of Object.entries(choices))control.append(new Option(title,value));
+      }else{
+        control.type=type;
+        control.maxLength=type==='search'?100:140;
       }
-      if(!rows.length)section.append(el('p','Связанных сообщений пока нет.'));
-    }).catch(e=>loading.replaceWith(errorNode(e.message)));
+      form.append(append(el('label',label),control));
+      return control;
+    }
+    field('Поиск по истории','search','search');
+    field('Канал','channel',null,channels);
+    field('Тип события','event_type',null,types);
+    field('Сотрудник','employee','text').placeholder='Email или ID';
+    const from=field('С даты','from_date','date');
+    const to=field('По дату','to_date','date');
+    from.onchange=()=>{to.min=from.value;};
+    const apply=el('button','Найти','sc-primary');
+    apply.type='submit';
+    form.append(apply,button('Сбросить',()=>{form.reset();to.min='';form.requestSubmit();}));
+    append(section,summary,form,feedback,events,pages);
+
+    function renderSummary({last_contact:last,next_task:next}){
+      const contact=last?text(date(last.stamp),channels[last.channel],staff(last.employee)):'Нет контактов';
+      const task=next?link(taskUrl(next.task||next.name),text(date(next.due_date),next.summary,staff(next.employee))):'Нет задач';
+      summary.replaceChildren(
+        append(el('div'),el('dt','Последний контакт'),el('dd',contact)),
+        append(el('div'),el('dt','Следующее действие'),append(el('dd'),task)));
+    }
+    function render(event){
+      const {name,event_type:type,channel,employee,status,dialog,lead,deal,contact}=event;
+      const direction=type==='call'?'':({in:'Входящее',out:'Исходящее'})[event.direction];
+      const title=text(types[type],channels[channel],direction);
+      const info=text(date(event.stamp),staff(employee),Object.hasOwn(statuses,status)?statuses[status]:status,event.due_date&&'Срок '+date(event.due_date));
+      const item=append(el('article',undefined,'sc-event'),el('strong',title),el('small',info,'sc-id'));
+      item.dataset.event=event.id;
+      if(event.summary)item.append(el('p',event.summary));
+      const actions=el('div',undefined,'sc-actions');
+      const id=encodeURIComponent(name);
+      if(type==='mail')actions.append(link('/crm/mail?id='+id,'Открыть письмо'));
+      if(type==='call')actions.append(link('/crm/call-logs?open='+id,'Открыть звонок'));
+      if(dialog)actions.append(link(url(dialog),'Открыть переписку'));
+      const task=event.task||(type==='task'&&name);
+      if(task)actions.append(link(taskUrl(task),'Задача '+task));
+      if(event.counterparty&&doctype!==cpType)actions.append(link(cpUrl(event.counterparty),'Контрагент'));
+      if(contact)actions.append(link('/crm/contacts/'+encodeURIComponent(contact),'Контакт '+contact));
+      if(lead&&doctype!=='CRM Lead')actions.append(link('/crm/leads/'+encodeURIComponent(lead),'Лид '+lead));
+      if(deal&&doctype!=='CRM Deal')actions.append(link('/crm/deals/'+encodeURIComponent(deal),'Сделка '+deal));
+      const desk={Comment:'comment','FCRM Note':'fcrm-note',Version:'version','Saures Lead Conversion':'saures-lead-conversion'};
+      if(Object.hasOwn(desk,event.source))actions.append(link('/desk/'+desk[event.source]+'/'+id,'Исходная запись'));
+      if(event.audio){
+        const player=el('audio');
+        player.controls=true;
+        player.preload='none';
+        player.src='/api/method/saures_crm.telephony.audio?name='+id;
+        player.setAttribute('aria-label','Запись звонка '+name);
+        player.onerror=()=>player.replaceWith(el('p','Запись недоступна.'));
+        item.append(append(el('div',undefined,'sc-preview'),player));
+      }
+      if(event.transcript){
+        const show=button('Расшифровка',async()=>{
+          show.disabled=true;
+          try{
+            const result=await request('saures_crm.telephony.detail',{name},true);
+            if(!result.call?.saures_transcript)throw new Error();
+            const block=append(el('details'),el('summary','Расшифровка'),el('p',result.call.saures_transcript));
+            block.open=true;
+            item.append(block);
+            show.remove();
+          }catch{show.replaceWith(el('span','Расшифровка недоступна.'));}
+        });
+        actions.append(show);
+      }
+      for(const file of event.files||[]){
+        if(type==='message'){
+          const row={...file,name};
+          const metadata=el('small',attachmentInfo(row));
+          item.append(metadata);
+          if(row.available)item.append(attachmentControls(row,metadata));
+        }else if(type==='mail'){
+          const download=button('Скачать '+file.filename,async()=>{
+            download.disabled=true;
+            try{
+              const data=await request('saures_crm.mail.download',{id:name,file:file.name},true);
+              if(!item.isConnected||data.filename!==file.filename)throw new Error();
+              const bytes=Uint8Array.from(atob(data.content),c=>c.charCodeAt(0));
+              const target=link(URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),file.filename);
+              target.download=file.filename;
+              target.click();
+              setTimeout(()=>URL.revokeObjectURL(target.href),30000);
+            }catch{download.replaceWith(el('span','Вложение недоступно.'));}
+            finally{download.disabled=false;}
+          });
+          actions.append(download);
+        }else if(file.url?.startsWith('/private/files/')){
+          const download=link(file.url,'Скачать '+file.filename);
+          download.download=file.filename;
+          actions.append(download);
+        }
+      }
+      if(actions.childElementCount)item.append(actions);
+      return item;
+    }
+    let revision=0;
+    async function load(filters,previous=[]){
+      const current=++revision;
+      summary.replaceChildren();
+      events.replaceChildren();
+      pages.replaceChildren();
+      feedback.textContent='Загрузка истории…';
+      try{
+        const result=await request('saures_crm.counterparty.api.interactions',
+          {doctype,name,...filters,cursor:previous.at(-1)||''},true);
+        if(current!==revision)return;
+        const items=result.events.map(render);
+        renderSummary(result);
+        events.replaceChildren(...items);
+        feedback.textContent=items.length?'':'По заданным условиям событий нет.';
+        const turn=stack=>{
+          load(filters,stack);
+          section.scrollIntoView({block:'start'});
+        };
+        if(previous.length)pages.append(button('Назад',()=>turn(previous.slice(0,-1))));
+        if(previous.length||result.next_cursor)pages.append(el('span','Страница '+(previous.length+1)));
+        if(result.next_cursor)pages.append(button('Далее',()=>turn([...previous,result.next_cursor])));
+      }catch{
+        if(current===revision)feedback.textContent='История недоступна. Проверьте права и параметры поиска.';
+      }
+    }
+    form.onsubmit=e=>{
+      e.preventDefault();
+      load(Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()])));
+    };
+    load({});
     return section;
   }
 

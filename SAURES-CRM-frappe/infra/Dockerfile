@@ -14,8 +14,11 @@ USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 crm-release-tree.json verify_upstream.py ops.py /opt/saures/
 RUN env/bin/python /opt/saures/verify_upstream.py
-COPY --chown=frappe:0 messenger.lock /opt/saures/
+COPY --chown=frappe:0 decoder.lock messenger.lock /opt/saures/
 COPY --chown=frappe:0 vendor/*.whl /opt/saures/vendor/
+# Keep Frappe's exact pypdf pin. Only the isolated attachment interpreter sees this target.
+RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
+    --target=/home/frappe/decoder --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock
 COPY media/av-*.whl /opt/saures/media/
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/saures/media/av-*.whl
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \

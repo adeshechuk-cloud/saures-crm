@@ -250,3 +250,27 @@ class ScheduledBotTests(TestCase):
             with self.assertRaises(bots.Failure):
                 bots.exchange("MAX", "synthetic", "/updates", {})
             https.assert_not_called()
+
+
+class ConsentTests(TestCase):
+    def test_user_revocation_survives_regrant_and_queued_poll(self):
+        from types import SimpleNamespace as Row
+        from saures_crm import personal_telegram as personal
+
+        role = Row(role="Sales User")
+        user = Row(name="staff@example.invalid", enabled=1, user_type="System User", roles=[],
+                   get_doc_before_save=lambda: Row(roles=[role]))
+        account = Row(channel=personal.CHANNEL, enabled=1, verified=1, cursor="ready", retry_at=None)
+        with (patch.object(personal, "allowed_site", return_value=True),
+              patch.object(personal, "frappe") as framework,
+              patch.object(messenger, "_account", return_value=account),
+              patch.object(personal, "_read") as read):
+            framework.get_all.return_value = ["personal"]
+            framework.db.set_value.side_effect = lambda dt, name, values: vars(account).update(values)
+            personal.revoke_on_access_loss(user)
+            user.roles = [role]
+            personal.revoke_on_access_loss(user)
+            personal._poll("personal")
+            self.assertEqual((account.enabled, account.verified, account.cursor), (0, 0, "revoke"))
+            framework.db.set_value.assert_called_once()
+            read.assert_not_called()

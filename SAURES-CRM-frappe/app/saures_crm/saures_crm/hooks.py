@@ -58,6 +58,7 @@ doc_events = {
     "User": {
         "before_insert": "saures_crm.users.set_staff_roles",
         "validate": "saures_crm.users.check_staff_roles",
+        "on_update": "saures_crm.personal_telegram.revoke_on_access_loss",
     },
     "CRM Task": {"before_validate": "saures_crm.counterparty.guards.guard_task",
                  "on_trash": "saures_crm.tasks.protect_request"},

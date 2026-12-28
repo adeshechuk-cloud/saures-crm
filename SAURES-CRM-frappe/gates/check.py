@@ -24,7 +24,7 @@ CONTROLS = [
     WORKFLOW, "docs/MVP-SCOPE-2026-12-18.md", "docs/gate-policy.md",
     "docs/spec/trace-222.tsv", "docs/spec/dependency-222.json", "next/tools/spec_trace.py", "next/tools/candidate_evidence.py", "next/tools/gate_policy.py",
     "SAURES-CRM-frappe/implementation.md", "SAURES-CRM-frappe/infra/crm-release-tree.json",
-    "SAURES-CRM-frappe/infra/media.lock", "SAURES-CRM-frappe/infra/messenger.lock",
+    "SAURES-CRM-frappe/infra/decoder.lock", "SAURES-CRM-frappe/infra/media.lock", "SAURES-CRM-frappe/infra/messenger.lock",
     "SAURES-CRM-frappe/infra/Dockerfile", "SAURES-CRM-frappe/infra/frontend.patch",
     "SAURES-CRM-frappe/infra/compose.yaml", "SAURES-CRM-frappe/infra/local.py",
 ]

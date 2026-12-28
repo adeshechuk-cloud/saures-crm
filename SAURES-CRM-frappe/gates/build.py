@@ -61,12 +61,15 @@ def stage(folder, expected):
             "Staged build input mismatch")
 
 
+    return actual
+
+
 def build(revision, *, stage_only=False):
     evidence = collect(revision)
     source = local.source_hash()
     with tempfile.TemporaryDirectory() as work:
         folder = Path(work) / "context"
-        stage(folder, source)
+        evidence["inputs_sha256"] = stage(folder, source)
         require(local.source_hash() == source, "Source drift during staging")
         if stage_only:
             require(checkout(revision) == evidence["tree"], "Checkout changed during staging")
@@ -85,10 +88,11 @@ def build(revision, *, stage_only=False):
     versions = json.loads(engine.call(*run, "/opt/saures/verify_upstream.py", timeout=600))
     require((versions["crm"], versions["frappe"], versions["verified_files"]) ==
             ("16.10.0", "16.67.1", 1264), "Unexpected upstream version")
+    engine.call(*run, "-m", "pip", "check", timeout=180)
     results = json.loads(engine.call(*run, "-c", TESTS, timeout=1200))
     require(checkout(revision) == evidence["tree"] and local.source_hash() == source, "Source drift")
     evidence["local_build"] = dict(image=image, base=BASE, source_sha256=source, versions=versions,
-                                   tests=results, site_started=False)
+                                   tests=results, pip_check=True, site_started=False, platform="linux/amd64", network="none")
     return evidence
 
 

@@ -30,10 +30,7 @@
     return {q:$('sc-q').value.trim(),kind:$('sc-kind').value,category:$('sc-category').value,sort,direction};
   };
   let active = filters();
-  const el = (tag, text, cls) => {const e=document.createElement(tag); if (text !== undefined) e.textContent=String(text); if(cls)e.className=cls; return e;};
-  const append = (parent, ...children) => {parent.append(...children);return parent;};
-  const button = (text, fn, cls) => {const b=el('button',text,cls);b.type='button';b.addEventListener('click',fn);return b;};
-  const link = (href, text) => {const a=el('a',text);a.href=href;return a;};
+  const {el,append,button,link}=sauresElements();
   const nativeLink = (type,id,text) => {
     const desk = {leads:'crm-lead',deals:'crm-deal',organizations:'crm-organization',contacts:'contact',tasks:'crm-task'};
     const base = canCRM && type!=='tasks' ? '/crm/'+type : '/desk/'+desk[type];
@@ -136,8 +133,8 @@
     return append(section,ul);
   }
   function cardShell(cp){const header=el('header',undefined,'sc-card-head');const meta=append(el('div',undefined,'sc-meta'),el('span',kindLabel(cp.kind),'sc-pill'),el('small',cp.name));if(cp.category)meta.append(el('span',cp.category));append(header,append(el('div'),el('h1',cp.display_name),meta));return header;}
-  function historyPanel(d){
-    const section=append(el('section',undefined,'sc-panel'),el('h2','История взаимодействий'));
+  function changeLog(d){
+    const section=append(el('details',undefined,'sc-panel'),el('summary','Журнал карточки и комментарии'));
     const events=[
       ...d.comments.map(comment=>({...comment,text:comment.content})),
       ...d.history.map(event=>({...event,text:event.changes.map(change=>
@@ -198,6 +195,7 @@
     left.append(relationPanel('Контактные лица',d.contacts,'contacts',contactName,r=>[
       r.name===(cp.primary_contact||cp.native_contact)?'Основной контакт':'',r.designation,r.mobile_no,r.phone,r.email_id
     ].filter(Boolean).join(' · ')));
+    right.append(messengers.historyPanel('Saures Counterparty',cp.name,d.users));
     if(d.calls?.length){
       const calls=append(el('section',undefined,'sc-panel'),el('h2','Телефония'));
       for(const row of d.calls){
@@ -218,8 +216,7 @@
         ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
         userName(d.users,r.assigned_to),r.due_date
       ].filter(Boolean).join(' · ')),
-      messengers.historyPanel(cp.name),
-      historyPanel(d)
+      changeLog(d)
     );
     append(card,head,append(el('div',undefined,'sc-columns'),left,right));
     if([d.contacts,d.leads,d.deals,d.tasks].some(items=>items.length===d.limit)){
@@ -672,7 +669,7 @@
   }
 
   const params = new URLSearchParams(location.search);
-  const messengers = messengerUI({request,el,append,button,link,nativeLink,errorNode,requestId,input,list,api,canCreate});
+  const messengers = messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canCreate});
   if(params.get('tab')==='messengers'){
     void messengers.open(params.get('dialog'));
     return;

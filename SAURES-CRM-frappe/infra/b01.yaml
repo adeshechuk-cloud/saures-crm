@@ -1,0 +1,45 @@
+# Overlay for the isolated B01 synthetic project only. Never use independently.
+services:
+  db:
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --innodb-snapshot-isolation=OFF
+      - --log-bin=b01-bin
+      - --binlog-format=ROW
+      - --sync-binlog=1
+      - --server-id=11
+  worker:
+    extends: {file: compose.yaml, service: backend}
+    init: true
+    command: [bench, worker, --queue, 'short,default,long,saures_messenger']
+  scheduler:
+    extends: {file: compose.yaml, service: backend}
+    init: true
+    command: [bench, schedule]
+  frontend:
+    entrypoint: [nginx-entrypoint.sh]
+    command: []
+    environment:
+      NGINX_LISTEN_PORT: 8080 ssl
+    ports: !override ['127.0.0.1:18811:8080']
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites:ro
+    configs:
+      - source: tls
+        target: /etc/nginx/conf.d/b01.conf
+    secrets:
+      - server.crt
+      - server.key
+
+configs:
+  tls:
+    content: |
+      ssl_certificate /run/secrets/server.crt;
+      ssl_certificate_key /run/secrets/server.key;
+secrets:
+  server.crt:
+    file: ${B01_DIRECTORY:?B01 state required}/server.crt
+  server.key:
+    file: ${B01_DIRECTORY:?B01 state required}/server.key

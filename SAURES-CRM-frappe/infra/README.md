@@ -5,10 +5,10 @@
 Для новой изолированной сборки в `SAURES-CRM-frappe/infra` подготовьте локальный кеш SDK. Используйте Python с pip, на Windows замените `python3` на `py -3`. Для повторной сборки достаточно готового кеша.
 
 ```sh
-python3 -m pip download --platform manylinux_2_28_x86_64 --python-version 3.14 --implementation cp --abi cp314 --only-binary=:all: --no-deps --require-hashes --dest .runtime/sdk -r messenger.lock
+python3 -m pip download --platform manylinux_2_28_x86_64 --python-version 3.14 --implementation cp --abi cp314 --only-binary=:all: --no-deps --require-hashes --dest .runtime/sdk -r messenger.lock -r decoder.lock
 ```
 
-В `messenger.lock` зафиксированы шесть универсальных пакетов. Для PDF используется pypdf из базового образа. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ.
+В `messenger.lock` зафиксированы шесть универсальных пакетов. Для проверки PDF в изолированном процессе используется pypdf из decoder.lock. Framework сохраняет свою версию. Сборка сверяет SHA-256 и устанавливает пакеты без сети. Зависимости httpx, httpcore, aiohttp и pydantic входят в базовый образ.
 
 ## Проверка аудио и видео
 
