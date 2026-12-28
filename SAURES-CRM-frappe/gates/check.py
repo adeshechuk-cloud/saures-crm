@@ -77,6 +77,67 @@ def trace(graph, scope, tests):
             for key in order]
 
 
+GATES = PROFILE / "gates"
+E0_BLOCKERS = {"E0-SCOPE", "E0-ACL", "E0-EXTERNAL", "E0-REVIEW"}
+SOURCES = {
+    "baseline": "docs/spec/source-222.sha256",
+    "W1/FR graph": "docs/spec/dependency-222.json",
+    "applicable ADR": "SAURES-CRM-frappe/gates/design.md",
+    "environment structure": "SAURES-CRM-frappe/infra/compose.yaml",
+    "Threat Model and ACL": "SAURES-CRM-frappe/gates/access.md",
+    "applicable E0 decisions": "SAURES-CRM-frappe/gates/foundation.md",
+    "blocker register": "SAURES-CRM-frappe/gates/blockers.json",
+}
+
+
+def inventory(graph):
+    packages = graph["package_membership"]
+    dependencies = graph["hard_prerequisites"]
+    order = list(TopologicalSorter(dependencies).static_order())
+    require(set(order) == set(dependencies) and len(packages) == 14 and set(packages) <= set(order),
+            "Unexpected WBS")
+    with (SPEC / "trace-222.tsv").open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream, delimiter="\t"))
+    by_id = {row["ID"]: row for row in rows}
+    require(len(rows) == len(by_id) == 410 and set(by_id) == set(graph["workbook_individual_declarations"]),
+            "Trace coverage mismatch")
+    members = [key for ids in packages.values() for key in ids]
+    option_a = {key for key, row in by_id.items() if row["MVP A"] == "Да"}
+    support = sorted(key for key in option_a if key.startswith("SUP-"))
+    require(len(members) == len(set(members)) == 215 and len(support) == 7
+            and option_a == set(members) | set(support)
+            and all(by_id[k]["Пакет"] == p for p, keys in packages.items() for k in keys),
+            "MVP A membership mismatch")
+    return {"packages": packages, "support": support, "prerequisites": dependencies,
+            "early": sorted(graph["early_capabilities"])}
+
+
+def decisions(journal, design, access, owner, scopes):
+    source = (SPEC / "2.2.2-tech/01_Описание_архитектура_испытания_E0.md").read_text(encoding="utf-8")
+    expected = dict(re.findall(r"^\| (E0-\d+) \| ([ВТФ]) \|", source, re.M))
+    adrs = re.findall(r"^\| (ADR-\d+) \|", source, re.M)
+    require(len(expected) == 33 and len(adrs) == 10 and adrs == re.findall(
+        r"^## (ADR-\d+) · .+$", design, re.M), "Incomplete architecture register")
+    require(all(title in access for title in ("## ADR-05 ·", "## Поля и производные данные",
+            "## Модель угроз и отрицательные испытания")), "Missing access controls")
+    result = {}
+    for line in journal.splitlines():
+        if not line.startswith("| E0-"):
+            continue
+        key, kind, status, scope, note = (col.strip() for col in line.strip("|").split("|"))
+        require(key not in result and expected.get(key) == kind, "Unknown, repeated or misclassified decision")
+        # This inventory deliberately cannot accept new approvals or verify suppliers.
+        allowed = {"В": {"OPEN", "PROPOSED"}, "Т": {"PROPOSED"}, "Ф": {"BLOCKED_EXTERNAL"}}
+        require(status in ({"ACCEPTED_OWNER"} if key == "E0-33" else allowed[kind]),
+                "Unsupported decision status")
+        require(scope and set(scope.split()) <= scopes and note, "Decision missing scope or evidence request")
+        if kind == "В":
+            require(key in owner, "Owner agenda incomplete")
+        result[key] = {"class": kind, "status": status, "scope": scope.split()}
+    require(set(result) == set(expected), "Incomplete decision register")
+    return result
+
+
 def collect(revision):
     tree = checkout(revision)
     baseline()
@@ -91,14 +152,21 @@ def collect(revision):
     for gate, entries in blockers.items():
         require(isinstance(entries, dict) and entries and all(isinstance(v, str) and v.strip()
                 for v in entries.values()), f"Unverified blocker register for {gate}")
+    require(set(blockers[E0]) == E0_BLOCKERS and set(foundation) == set(SOURCES), "Incomplete E0 controls")
+    wbs = inventory(graph)
+    register = decisions(*( (GATES / name).read_text(encoding="utf-8") for name in
+                            ("foundation.md", "design.md", "access.md", "owner.md")),
+                         set(wbs["packages"]) | set(wbs["support"]))
     files = CONTROLS + git("ls-files", "SAURES-CRM-frappe/gates").splitlines()
+    require(set(SOURCES.values()) <= set(files) | {"docs/spec/source-222.sha256"}, "Untracked control")
     result = {
         "profile": "Frappe CRM 16.10.0 / Framework 16.67.1 / MariaDB 11.8",
         "repository": REPO, "branch": BRANCH, "revision": revision, "tree": tree,
         "app_tree": git("rev-parse", "HEAD:SAURES-CRM-frappe/app/saures_crm"),
         "baseline_sha256": PINNED_BASELINE_HASH,
         "controls_sha256": {name: digest(ROOT / name) for name in sorted(files)},
-        E0: {"status": "OPEN", "conditions": foundation, "blockers": blockers[E0]},
+        E0: {"status": "OPEN", "conditions": foundation, "blockers": blockers[E0],
+             "sources": SOURCES, "decisions": register, "wbs": wbs},
         E1: {"status": "OPEN", "requires": E0, "w1": trace(graph, scope, tests),
              "test_ids": sorted(set(tests) | {"RES-02", "SEC-01", "OBS-01"}),
              "early_contracts": ["SUP-01", "SUP-02", "SUP-03", "SUP-04", "FR-11-10"],

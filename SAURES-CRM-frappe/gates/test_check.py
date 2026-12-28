@@ -69,3 +69,50 @@ class BuildBoundaryTests(unittest.TestCase):
                 with patch.object(build.shutil, "copyfile", side_effect=lambda src, dest: dest.write_bytes(b"wrong")):
                     with self.assertRaisesRegex(ValueError, "Staged build input mismatch"):
                         build.stage(folder, expected)
+
+
+class FoundationTests(unittest.TestCase):
+    def setUp(self):
+        self.graph = json.loads((check.SPEC / "dependency-222.json").read_text())
+        self.docs = [(check.GATES / name).read_text(encoding="utf-8") for name in
+                     ("foundation.md", "design.md", "access.md", "owner.md")]
+        wbs = check.inventory(self.graph)
+        self.scopes = set(wbs["packages"]) | set(wbs["support"])
+
+    def test_inventory(self):
+        self.assertEqual(set(check.SOURCES), set(check.required_gate_evidence(check.E0)[0]))
+        self.assertEqual(len(check.decisions(*self.docs, self.scopes)), 33)
+        self.graph["package_membership"]["W1.1"].pop()
+        with self.assertRaises(ValueError):
+            check.inventory(self.graph)
+
+    def test_no_missing_duplicate_reclassified_or_promoted_controls(self):
+        for i, original, replacement in [
+            (0, "| E0-01 |", "| E0-02 |"), (0, "| E0-06 |", "| removed |"),
+            (0, "E0-19 | Ф", "E0-19 | Т"), (0, "BLOCKED_EXTERNAL", "VERIFIED_EXTERNAL"),
+            (0, "PROPOSED", "ACCEPTED_OWNER"), (0, "ACCEPTED_OWNER", "OPEN"),
+            (0, "W1.1", "W9.9"), (1, "## ADR-03", "## ADR-02"),
+            (2, "## Поля", "## missing"), (3, "E0-17", "missing"),
+        ]:
+            docs = self.docs.copy()
+            docs[i] = docs[i].replace(original, replacement)
+            with self.subTest(original=original), self.assertRaises(ValueError):
+                check.decisions(*docs, self.scopes)
+
+    def test_dd53_design(self):
+        import dd53
+        for size in dd53.PROFILES:
+            plan = dd53.plan(size)
+            self.assertEqual(plan, dd53.plan(size))
+            self.assertLess(plan["zero_error_upper_95"], 0.005)
+            for kind in dd53.CLASSES:
+                self.assertEqual(plan["counts"]["holdout"][kind], {"true": 300, "hard": size})
+            seen = set()
+            for split, kind, family, label, a, b in dd53.pairs(size):
+                signal = next(k for k in a if k != "title")
+                self.assertEqual(a[signal], b[signal])
+                self.assertNotIn(a[signal], seen)
+                seen.add(a[signal])
+            self.assertEqual(len(seen), 10000 + 4 * (300 + size))
+        with self.assertRaises(ValueError):
+            dd53.plan(1)
