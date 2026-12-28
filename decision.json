@@ -1,0 +1,15 @@
+{
+  "source": "Копия из диалога с Андреем от 28.12.2026, записанная исполнителем. Не является подписью владельца.",
+  "question": "Для новой ревизии 37bc948 решение по 3efca22 уже не действует. Закрепить за отдельным агентом ключ SHA256:75G2rDxItvS8P1RQrzkev17ZU9Pe51L58zWqUm0ciG8 и разрешить ZIP из закрытого Git только для этой технической сверки при успешном CI, совпадении хешей и подписи? Среда и аккаунт общие. Допуска к данным это не даёт.",
+  "answer": "Утверждаю оба условия только для 37bc948",
+  "revision": "37bc948e56a485be47dc2ada1056f99db6ee9911",
+  "key_tag": "e8c145a02935e8b6b2bd1e0521ebc3423d4fa966",
+  "key_fingerprint": "SHA256:75G2rDxItvS8P1RQrzkev17ZU9Pe51L58zWqUm0ciG8",
+  "scope": "G-E0-FOUNDATION",
+  "signer_authority": "TECHNICAL_REVIEW_ONLY",
+  "archive_substitution": "PRIVATE_GIT_REPRODUCTION_ONLY",
+  "requires_ci_success_matching_digests_and_signature": true,
+  "transferable": false,
+  "promotion_allowed": false,
+  "import_allowed": false
+}
