@@ -1,0 +1,1532 @@
+{
+  "profile": "Frappe CRM 16.10.0 / Framework 16.67.1 / MariaDB 11.8",
+  "repository": "adeshechuk-cloud/saures-crm",
+  "branch": "dev/frappe-crm",
+  "revision": "4ffd0cd887500c2d6039633bb49f7760475f5a98",
+  "tree": "507bfbfde5e7491466d84d74a23897f7da1c9156",
+  "app_tree": "4238c4bb4df5eee4a175a3f6c3dbe723fd6ccb2c",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "controls_sha256": {
+    ".github/workflows/frappe-checks.yml": "308ab96dfd246db100db68e0d5acafe52bc164d827cd4d983e8de5c2ade450ae",
+    "SAURES-CRM-frappe/gates/blockers.json": "e176503b286bb907710eca179b5286f3a57a8112b614a3beda1f5b810c9316e6",
+    "SAURES-CRM-frappe/gates/build.py": "7b077211360fe07534cdf8e49342926cdf11aad3291b9e981e038c12143cf41a",
+    "SAURES-CRM-frappe/gates/check.py": "37ed787fcb07cc4ef9bab0498004129fc632fe93bbc8e6b40092fca1af2ee1c1",
+    "SAURES-CRM-frappe/gates/requirements.md": "0b6b410884e47a5616a4cb518389769d07f80e01961d84bdabb2da8af8ee6e90",
+    "SAURES-CRM-frappe/gates/test_check.py": "c7c6957b6fd6bf697f06e541eaca8c4e04cea02764b7f6bdbab7dd75a606b1aa",
+    "SAURES-CRM-frappe/implementation.md": "f44d5abded7a3fa53c4b62c1a4dfcdec9513ae4db2be01ed63b6d98c9e30297f",
+    "SAURES-CRM-frappe/infra/Dockerfile": "2c6effb5cb08880ed34a5080fc3c6d35747ef5aff90dee897c40a44afad8ae8b",
+    "SAURES-CRM-frappe/infra/compose.yaml": "46018f319053875ac821c990deaad1fa859f404098d1b9701143457cd13cd20a",
+    "SAURES-CRM-frappe/infra/crm-release-tree.json": "32e4e6373fbae048b51a06651533c558ee37cfd57688f6c0a99a9cbff847503b",
+    "SAURES-CRM-frappe/infra/frontend.patch": "9f9ec77beaffb1a64c7238ae334c85e94888ad9fe19fac7357b1365aba291477",
+    "SAURES-CRM-frappe/infra/local.py": "b01f1b7b5cac691ba6c11136e1fcd08b449d0f9ab8d88ec15fe53ee9fee145df",
+    "SAURES-CRM-frappe/infra/media.lock": "1247f4055a704a45cbf23626b4964dbaf0fb3fa0c5d63a87df83304257668c11",
+    "SAURES-CRM-frappe/infra/messenger.lock": "be16ccb6150cfaa5d63a3574729d96b96ce2cf40079b8b2575e44c90eac406fa",
+    "docs/MVP-SCOPE-2026-12-18.md": "429d27261b1a5bf53925473d5dcb8c96fbf74d0fa9cbb769e2b45f038500b907",
+    "docs/gate-policy.md": "d051f4f432cb2b46fd430345b37141f48ed950889b359ccb3a9384abc54edfac",
+    "docs/spec/dependency-222.json": "73428aaa6d6070be056c51dbb7d4531888c539cde4b0fedf735aa9f3bb788601",
+    "docs/spec/trace-222.tsv": "71f24d81beb8b7947a68515b054958e342471aa7e9250d072a029a36eec021b3",
+    "next/tools/candidate_evidence.py": "f736df8518849aa42d8b8e160449276ce576a211b000f3c734c60ee54d5c0828",
+    "next/tools/gate_policy.py": "89820d57707ac134dd6adf59323fa9a37b285032706a6bd99756037c963161ec",
+    "next/tools/spec_trace.py": "d572b77e0be3d22f1fd722a6a16b72befe65cf086524d2a8b00ece87101f7013"
+  },
+  "G-E0-FOUNDATION": {
+    "status": "OPEN",
+    "conditions": [
+      "baseline",
+      "W1/FR graph",
+      "applicable ADR",
+      "environment structure",
+      "Threat Model and ACL",
+      "applicable E0 decisions",
+      "blocker register"
+    ],
+    "blockers": {
+      "E0-SCOPE": "Архитектор и владелец сверяют границы MVP, решения E0 и расхождения с историческими контрактами, включая MariaDB и восстановление на момент времени.",
+      "E0-ACL": "Владелец и специалист по безопасности подтверждают права на поля, источники, сроки хранения и границы передачи данных.",
+      "E0-REVIEW": "Независимый рецензент подтверждает граф, ADR, модель угроз и открытые вопросы для одной ревизии. Требуется проверяемое происхождение заключения вне ветки кандидата."
+    }
+  },
+  "G-E1": {
+    "status": "OPEN",
+    "requires": "G-E0-FOUNDATION",
+    "w1": [
+      {
+        "id": "FR-01-02",
+        "requires": [],
+        "test": "AT-01-02",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-11",
+        "requires": [],
+        "test": "AT-32-11",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-03",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-03",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-05",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-05",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-07",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-07",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-11",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-11",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-06",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-32-06",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-07",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-32-07",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-01",
+        "requires": [
+          "FR-01-02",
+          "FR-01-03"
+        ],
+        "test": "AT-01-01",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-04",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-01-04",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-10",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-01-10",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-03",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-34-03",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-08",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-32-08",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-02",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-34-02",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-08",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-34-08",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-04",
+        "requires": [
+          "FR-01-01"
+        ],
+        "test": "AT-34-04",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-08",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-01-08",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-01",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-32-01",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-04",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-32-04",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-01",
+        "requires": [
+          "FR-01-10"
+        ],
+        "test": "AT-34-01",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-09",
+        "requires": [
+          "FR-01-08",
+          "FR-01-10",
+          "FR-01-11"
+        ],
+        "test": "AT-01-09",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-09",
+        "requires": [
+          "FR-01-08",
+          "FR-34-08"
+        ],
+        "test": "AT-34-09",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-04-01",
+        "requires": [
+          "FR-01-04",
+          "FR-32-01"
+        ],
+        "test": "AT-04-01",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-02",
+        "requires": [
+          "FR-32-01"
+        ],
+        "test": "AT-32-02",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-06",
+        "requires": [
+          "FR-01-05",
+          "FR-32-04"
+        ],
+        "test": "AT-01-06",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-03-01",
+        "requires": [
+          "FR-01-04",
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-03-01",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-03",
+        "requires": [
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-31-03",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-09",
+        "requires": [
+          "FR-32-04"
+        ],
+        "test": "AT-31-09",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-05",
+        "requires": [
+          "FR-32-01",
+          "FR-32-04",
+          "FR-32-06"
+        ],
+        "test": "AT-32-05",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-04-03",
+        "requires": [
+          "FR-04-01"
+        ],
+        "test": "AT-04-03",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-03",
+        "requires": [
+          "FR-32-02"
+        ],
+        "test": "AT-32-03",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-09",
+        "requires": [
+          "FR-32-02",
+          "FR-32-04",
+          "FR-32-08"
+        ],
+        "test": "AT-32-09",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-10",
+        "requires": [
+          "FR-32-02",
+          "FR-32-04"
+        ],
+        "test": "AT-32-10",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-05",
+        "requires": [
+          "FR-01-09",
+          "FR-32-02"
+        ],
+        "test": "AT-34-05",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-03-02",
+        "requires": [
+          "FR-03-01",
+          "FR-32-01"
+        ],
+        "test": "AT-03-02",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-04",
+        "requires": [
+          "FR-03-01",
+          "FR-32-08"
+        ],
+        "test": "AT-03-04",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-01",
+        "requires": [
+          "FR-03-01",
+          "FR-01-02"
+        ],
+        "test": "AT-31-01",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-04",
+        "requires": [
+          "FR-01-06",
+          "FR-31-09"
+        ],
+        "test": "AT-31-04",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-10",
+        "requires": [
+          "FR-01-11",
+          "FR-31-09"
+        ],
+        "test": "AT-31-10",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-01",
+        "requires": [
+          "FR-01-05",
+          "FR-32-05"
+        ],
+        "test": "AT-28-01",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-01",
+        "requires": [
+          "FR-32-06",
+          "FR-32-10"
+        ],
+        "test": "AT-33-01",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-03-03",
+        "requires": [
+          "FR-03-02"
+        ],
+        "test": "AT-03-03",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-04",
+        "requires": [
+          "FR-04-03",
+          "FR-03-02"
+        ],
+        "test": "AT-04-04",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-02-01",
+        "requires": [
+          "FR-03-04",
+          "FR-32-01"
+        ],
+        "test": "AT-02-01",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-03-05",
+        "requires": [
+          "FR-03-04",
+          "FR-32-06"
+        ],
+        "test": "AT-03-05",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-07",
+        "requires": [
+          "FR-03-04"
+        ],
+        "test": "AT-03-07",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-08",
+        "requires": [
+          "FR-03-04"
+        ],
+        "test": "AT-03-08",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-09",
+        "requires": [
+          "FR-03-04",
+          "FR-32-04"
+        ],
+        "test": "AT-03-09",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-10",
+        "requires": [
+          "FR-03-04",
+          "FR-32-04"
+        ],
+        "test": "AT-03-10",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-05",
+        "requires": [
+          "FR-31-01",
+          "FR-32-04"
+        ],
+        "test": "AT-31-05",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-02",
+        "requires": [
+          "FR-28-01",
+          "FR-32-06"
+        ],
+        "test": "AT-28-02",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-04",
+        "requires": [
+          "FR-28-01"
+        ],
+        "test": "AT-28-04",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-02",
+        "requires": [
+          "FR-33-01",
+          "FR-01-03"
+        ],
+        "test": "AT-33-02",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-04",
+        "requires": [
+          "FR-33-01",
+          "FR-32-09"
+        ],
+        "test": "AT-33-04",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-06",
+        "requires": [
+          "FR-33-01",
+          "FR-32-07"
+        ],
+        "test": "AT-33-06",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-04-05",
+        "requires": [
+          "FR-04-04",
+          "FR-32-02"
+        ],
+        "test": "AT-04-05",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-06",
+        "requires": [
+          "FR-04-04",
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-04-06",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-07",
+        "requires": [
+          "FR-04-04",
+          "FR-32-03"
+        ],
+        "test": "AT-04-07",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-09",
+        "requires": [
+          "FR-04-04",
+          "FR-32-02",
+          "FR-32-04"
+        ],
+        "test": "AT-04-09",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-02-03",
+        "requires": [
+          "FR-02-01"
+        ],
+        "test": "AT-02-03",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-04",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07",
+          "FR-32-03"
+        ],
+        "test": "AT-02-04",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-06",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07",
+          "FR-32-03"
+        ],
+        "test": "AT-02-06",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-10",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07"
+        ],
+        "test": "AT-02-10",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-11",
+        "requires": [
+          "FR-02-01"
+        ],
+        "test": "AT-02-11",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-03-06",
+        "requires": [
+          "FR-03-05"
+        ],
+        "test": "AT-03-06",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-11",
+        "requires": [
+          "FR-03-07",
+          "FR-03-08"
+        ],
+        "test": "AT-03-11",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-06",
+        "requires": [
+          "FR-31-05",
+          "FR-32-03"
+        ],
+        "test": "AT-31-06",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-07",
+        "requires": [
+          "FR-31-05"
+        ],
+        "test": "AT-31-07",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-03",
+        "requires": [
+          "FR-28-02",
+          "FR-32-07"
+        ],
+        "test": "AT-28-03",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-12",
+        "requires": [
+          "FR-28-02",
+          "FR-01-09"
+        ],
+        "test": "AT-28-12",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-14",
+        "requires": [
+          "FR-28-02",
+          "FR-01-09",
+          "FR-32-04"
+        ],
+        "test": "AT-28-14",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-03",
+        "requires": [
+          "FR-33-02"
+        ],
+        "test": "AT-33-03",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-10",
+        "requires": [
+          "FR-33-02",
+          "FR-34-08"
+        ],
+        "test": "AT-33-10",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-07",
+        "requires": [
+          "FR-33-02",
+          "FR-33-04",
+          "FR-33-06"
+        ],
+        "test": "AT-33-07",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-03-12",
+        "requires": [
+          "FR-03-11",
+          "FR-32-04"
+        ],
+        "test": "AT-03-12",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-13",
+        "requires": [
+          "FR-28-12",
+          "FR-32-04"
+        ],
+        "test": "AT-28-13",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-08",
+        "requires": [
+          "FR-33-03",
+          "FR-33-07"
+        ],
+        "test": "AT-33-08",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-34-07",
+        "requires": [
+          "FR-32-07",
+          "FR-33-07"
+        ],
+        "test": "AT-34-07",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-04-10",
+        "requires": [
+          "FR-04-09",
+          "FR-03-12"
+        ],
+        "test": "AT-04-10",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-02",
+        "requires": [
+          "FR-03-02",
+          "FR-03-12",
+          "FR-04-06"
+        ],
+        "test": "AT-31-02",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-01-12",
+        "requires": [
+          "FR-01-04",
+          "FR-01-10",
+          "FR-01-11",
+          "FR-33-08"
+        ],
+        "test": "AT-01-12",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-33-09",
+        "requires": [
+          "FR-33-08"
+        ],
+        "test": "AT-33-09",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-34-10",
+        "requires": [
+          "FR-34-01",
+          "FR-34-02",
+          "FR-34-05",
+          "FR-34-07"
+        ],
+        "test": "AT-34-10",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-31-11",
+        "requires": [
+          "FR-31-10",
+          "FR-01-12",
+          "FR-34-01"
+        ],
+        "test": "AT-31-11",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-12",
+        "requires": [
+          "FR-32-04",
+          "FR-34-10"
+        ],
+        "test": "AT-32-12",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      }
+    ],
+    "test_ids": [
+      "AT-01-01",
+      "AT-01-02",
+      "AT-01-03",
+      "AT-01-04",
+      "AT-01-05",
+      "AT-01-06",
+      "AT-01-07",
+      "AT-01-08",
+      "AT-01-09",
+      "AT-01-10",
+      "AT-01-11",
+      "AT-01-12",
+      "AT-02-01",
+      "AT-02-03",
+      "AT-02-04",
+      "AT-02-06",
+      "AT-02-10",
+      "AT-02-11",
+      "AT-03-01",
+      "AT-03-02",
+      "AT-03-03",
+      "AT-03-04",
+      "AT-03-05",
+      "AT-03-06",
+      "AT-03-07",
+      "AT-03-08",
+      "AT-03-09",
+      "AT-03-10",
+      "AT-03-11",
+      "AT-03-12",
+      "AT-04-01",
+      "AT-04-03",
+      "AT-04-04",
+      "AT-04-05",
+      "AT-04-06",
+      "AT-04-07",
+      "AT-04-09",
+      "AT-04-10",
+      "AT-28-01",
+      "AT-28-02",
+      "AT-28-03",
+      "AT-28-04",
+      "AT-28-12",
+      "AT-28-13",
+      "AT-28-14",
+      "AT-31-01",
+      "AT-31-02",
+      "AT-31-03",
+      "AT-31-04",
+      "AT-31-05",
+      "AT-31-06",
+      "AT-31-07",
+      "AT-31-09",
+      "AT-31-10",
+      "AT-31-11",
+      "AT-32-01",
+      "AT-32-02",
+      "AT-32-03",
+      "AT-32-04",
+      "AT-32-05",
+      "AT-32-06",
+      "AT-32-07",
+      "AT-32-08",
+      "AT-32-09",
+      "AT-32-10",
+      "AT-32-11",
+      "AT-32-12",
+      "AT-33-01",
+      "AT-33-02",
+      "AT-33-03",
+      "AT-33-04",
+      "AT-33-06",
+      "AT-33-07",
+      "AT-33-08",
+      "AT-33-09",
+      "AT-33-10",
+      "AT-34-01",
+      "AT-34-02",
+      "AT-34-03",
+      "AT-34-04",
+      "AT-34-05",
+      "AT-34-07",
+      "AT-34-08",
+      "AT-34-09",
+      "AT-34-10",
+      "B01",
+      "NFR-07",
+      "NFR-09",
+      "NFR-10",
+      "NFR-11",
+      "NFR-12",
+      "OBS-01",
+      "OWN-11",
+      "RES-02",
+      "SEC-01"
+    ],
+    "early_contracts": [
+      "SUP-01",
+      "SUP-02",
+      "SUP-03",
+      "SUP-04",
+      "FR-11-10"
+    ],
+    "blockers": {
+      "E1-PRIOR": "Ответственный за выпуск проверяет подтверждённое решение по G-E0-FOUNDATION.",
+      "E1-CI": "DevOps сверяет точный SHA, дерево, сборку, результаты CI, содержимое артефактов и проверку зависимостей с независимым источником.",
+      "E1-B01": "DevOps и QA проверяют на закрытом стенде MariaDB, TLS, роли и MFA, изоляцию транспорта, мониторинг и восстановление на отдельной копии.",
+      "E1-TEST": "QA подтверждает применимые FR, AT, DD, OWN, ранние SUP, NFR, RES-02, SEC-01 и OBS-01, включая отказ и восстановление зависимостей.",
+      "E1-REVIEW": "Независимый аудитор сверяет результаты на итоговой ревизии, закрытие обязательных дефектов и отсутствие открытых критических рисков."
+    }
+  },
+  "review": "REVIEW_PENDING",
+  "ci_attested": false,
+  "import_allowed": false,
+  "promotion_allowed": false
+}
