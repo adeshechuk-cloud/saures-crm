@@ -1,6 +1,7 @@
 from importlib.util import find_spec
 from io import BytesIO
 import logging
+import select
 import subprocess
 from unittest import SkipTest, TestCase
 from unittest.mock import patch
@@ -10,10 +11,41 @@ if not find_spec("frappe"):
 
 import frappe
 from PIL import Image
-from saures_crm import bots, messenger_files
+from saures_crm import attachment_decoder as decoder, attachment_validation, bots, messenger_files
 
 
 class AttachmentTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        decoder.prepare()
+        if not decoder._ready and not select.select([decoder._control], [], [], 185)[0]:
+            raise AssertionError("Decoder bootstrap failed")
+
+    def test_unavailable_decoder_blocks_files(self):
+        for error in (TimeoutError(), OSError(), MemoryError()):
+            with self.subTest(error=error), patch.object(decoder, "validate", side_effect=error):
+                with self.assertRaisesRegex(frappe.ValidationError, "Проверка вложения недоступна"):
+                    messenger_files.validate("test.pdf", b"%PDF-")
+
+    def test_decoder_failures_are_not_format_rejections(self):
+        for error in (MemoryError(), ImportError(), OSError(12, "memory")):
+            with self.subTest(error=error), patch.object(attachment_validation, "decode", side_effect=error):
+                self.assertEqual(attachment_validation.check_file(None, "image/png"), 2)
+
+    def test_pdf_and_truncation(self):
+        from pypdf import PdfWriter
+
+        output = BytesIO()
+        writer = PdfWriter()
+        writer.add_blank_page(width=72, height=72)
+        writer.write(output)
+        raw = output.getvalue()
+        self.assertEqual(messenger_files.validate("test.pdf", raw)[1], raw)
+        with self.assertRaisesRegex(frappe.ValidationError, "Содержимое") as rejected:
+            messenger_files.validate("test.pdf", raw[:-5])
+        self.assertIsInstance(rejected.exception.__context__, subprocess.CalledProcessError)
+        self.assertEqual(rejected.exception.__context__.returncode, 1)
+
     def test_images(self):
         for format, extension in (("JPEG", ".jpg"), ("PNG", ".png")):
             image = BytesIO()
@@ -39,7 +71,7 @@ class AttachmentTests(TestCase):
         samples = {"mp3": b"ID3", "pdf": b"%PDF-", "mp4": b"1234ftyp",
                    "webm": b"\x1a\x45\xdf\xa3", "wav": b"RIFF0000WAVE", "ogg": b"OggS"}
         for ext, raw in samples.items():
-            with self.assertRaises(frappe.ValidationError):
+            with self.subTest(ext=ext), self.assertRaisesRegex(frappe.ValidationError, "Содержимое"):
                 messenger_files.validate("test." + ext, raw)
 
     def test_no_debug_traffic(self):

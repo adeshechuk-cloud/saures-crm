@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet
 import frappe
 from frappe.utils.password import decrypt, encrypt, get_encryption_key
 
-from . import bots
+from . import attachment_decoder, bots
 from .telephony import writing
 
 MIME = {
@@ -39,13 +39,10 @@ _preview_slots = BoundedSemaphore(2)
 
 
 def _process(raw, mime, page=None):
-    # Pass only the bytes and format to the resource-limited decoder.
-    command = [sys.executable, "-I", str(Path(__file__).with_name("attachment_validation.py")), mime]
-    options = dict(input=raw, timeout=10, check=True, env={}, cwd="/", stderr=subprocess.DEVNULL)
     if page is None:
-        subprocess.run(command, stdout=subprocess.DEVNULL, **options)
-        return
-    command.append(str(page))
+        return attachment_decoder.validate(raw, mime)
+    command = [sys.executable, "-I", attachment_decoder.SCRIPT, mime, str(page)]
+    options = dict(input=raw, timeout=10, check=True, env={}, cwd="/", stderr=subprocess.DEVNULL)
     # A bounded, anonymous Linux file keeps the raster off disk and avoids an unbounded pipe.
     with os.fdopen(os.memfd_create("saures-preview"), "w+b") as output:
         subprocess.run(command, stdout=output, **options)
@@ -63,8 +60,10 @@ def validate(filename, raw):
                 raise ValueError
         else:
             _process(raw, mime)
-    except Exception:
+    except (ValueError, subprocess.CalledProcessError):
         raise frappe.ValidationError("Содержимое не соответствует формату файла") from None
+    except Exception:
+        raise frappe.ValidationError("Проверка вложения недоступна. Повторите попытку позже.") from None
     return filename, raw, mime
 
 

@@ -1,11 +1,13 @@
 """Validate untrusted binary content in a bounded subprocess, without a site or credentials."""
 from contextlib import closing
 from io import BytesIO
+import os
 import re
+import signal
+import socket
 import resource
 from struct import unpack_from
 import sys
-import wave
 
 FORMATS = {
     "audio/mpeg": ("mp3", "audio"),
@@ -16,6 +18,8 @@ FORMATS = {
 
 
 def wav(raw):
+    import wave
+
     # wave.open reads PCM but rounds down incomplete frames and ignores trailing chunks.
     if int.from_bytes(raw[4:8], "little") + 8 != len(raw):
         raise ValueError
@@ -74,8 +78,16 @@ def check_jpeg_end(raw, offset):
 def image(raw, mime):
     from PIL import Image
 
+    # Register only the expected decoder. Otherwise Image.open can import
+    # every available Pillow plugin to resolve an unregistered format.
+    if mime == "image/png":
+        from PIL import PngImagePlugin as plugin
+        expected = plugin.PngImageFile.format
+    else:
+        from PIL import JpegImagePlugin as plugin
+        expected = plugin.JpegImageFile.format
     stream = BytesIO(raw)
-    with Image.open(stream, formats=["JPEG", "PNG"]) as picture:
+    with Image.open(stream, formats=[expected]) as picture:
         if Image.MIME[picture.format] != mime or picture.width * picture.height > 16000000:
             raise ValueError
         if mime == "image/jpeg":
@@ -91,14 +103,14 @@ def image(raw, mime):
 
 
 def pdf(raw):
-    from pypdf import PdfReader
-
     footer = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*$", raw)
     if not raw.startswith(b"%PDF-") or not footer:
         raise ValueError
     offset = int(footer[1])
     if offset <= 0 or not re.match(rb"(?:xref\b|\d+\s+\d+\s+obj\b)", raw[offset:]):
         raise ValueError
+    from pypdf import PdfReader
+
     reader = PdfReader(BytesIO(raw), strict=True)
     if reader.is_encrypted or not 1 <= len(reader.pages) <= 500:
         raise ValueError
@@ -274,18 +286,23 @@ def video_clip(raw, mime):
     return 1, output.getvalue()
 
 
-def main():
+def limits():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
+
+
+def cpu_limit():
     resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
-    mime = sys.argv[1]
-    raw = sys.stdin.buffer.read(5 * 1024 * 1024 + 1)
+
+
+def decode(stream, mime, page=None):
+    raw = stream.read(5 * 1024 * 1024 + 1)
     if not raw or len(raw) > 5 * 1024 * 1024:
         raise ValueError
-    if len(sys.argv) == 3:
+    if page is not None:
         limit = 5 * 1024 * 1024 + 16
         resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
-        number = int(sys.argv[2])
+        number = int(page)
         if mime == "application/pdf":
             pages, data = pdf_page(raw, number)
         elif mime in ("video/mp4", "video/webm") and number == 1:
@@ -305,5 +322,58 @@ def main():
         media(raw, mime)
 
 
+def check_file(data, mime):
+    try:
+        decode(data, mime)
+    except (MemoryError, ImportError):
+        return 2
+    except OSError as exc:
+        # Pillow also raises OSError without errno for malformed images.
+        return 2 if exc.errno is not None else 1
+    except Exception:
+        return 1
+    return 0
+
+
+def serve():
+    # Trusted bootstrap only. No .pth hooks, CRM, user input or application environment.
+    signal.alarm(180)
+    sys.path.append(sys.argv[2])
+    import av
+    import pypdf
+    import wave
+    from PIL import JpegImagePlugin, PngImagePlugin
+
+    if len(os.listdir("/proc/self/task")) != 1:
+        raise RuntimeError
+    signal.alarm(0)
+    with socket.socket(fileno=0) as control:
+        control.send(b"R")
+        while True:
+            mime, descriptors, flags, _ = socket.recv_fds(control, 64, 1)
+            if not mime:
+                return
+            if flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC) or len(descriptors) != 1:
+                raise ValueError
+            with os.fdopen(descriptors[0], "rb") as data:
+                pid = os.fork()
+                if not pid:
+                    try:
+                        control.close()
+                        signal.alarm(10)
+                        cpu_limit()
+                        os._exit(check_file(data, mime.decode("ascii")))
+                    except BaseException:
+                        os._exit(2)
+            _, status = os.waitpid(pid, 0)
+            code = os.waitstatus_to_exitcode(status)
+            control.send({0: b"Y", 1: b"N"}.get(code, b"E"))
+
+
 if __name__ == "__main__":
-    main()
+    limits()
+    if sys.argv[1] == "--prepare":
+        serve()
+    else:
+        cpu_limit()
+        decode(sys.stdin.buffer, sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

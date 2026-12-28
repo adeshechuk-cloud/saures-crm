@@ -3,7 +3,10 @@ from base64 import b64decode, b64encode
 import json
 from io import BytesIO
 from itertools import combinations
+import select
+import subprocess
 import sys
+from time import monotonic
 import wave
 from zlib import crc32
 
@@ -30,15 +33,21 @@ MIME = {"pdf": "application/pdf", "mp3": "audio/mpeg", "ogg": "audio/ogg",
         "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "txt": "text/plain"}
 FAILURES = []
 SKIPPED = []
+TIMINGS = []
 
 
 def check(label, ext, raw, valid=False):
     name = "sample." + ext
     encoded = b64encode(raw).decode("ascii")
     for method, value in ((files.validate, raw), (files.outgoing, encoded)):
+        start = monotonic()
         try:
             result = method(name, value)
-        except frappe.ValidationError:
+        except frappe.ValidationError as exc:
+            cause = exc.__context__
+            if ext != "txt" and not (
+                    isinstance(cause, subprocess.CalledProcessError) and cause.returncode == 1):
+                FAILURES.append((label, method.__name__, "decoder failure", type(cause).__name__))
             if valid:
                 FAILURES.append((label, method.__name__, "rejected"))
         except Exception as exc:
@@ -48,6 +57,9 @@ def check(label, ext, raw, valid=False):
                 FAILURES.append((label, method.__name__, "accepted"))
             elif result != (name, raw, MIME[ext]):
                 FAILURES.append((label, method.__name__, "incorrect result"))
+        TIMINGS.append(monotonic() - start)
+        if len(TIMINGS) % 40 == 0:
+            print("Completed", len(TIMINGS), "failures", len(FAILURES), flush=True)
 
 
 def basic():
@@ -129,6 +141,12 @@ def fixtures(encoded=None):
 
 
 def main(encoded=None):
+    start = monotonic()
+    decoder = files.attachment_decoder
+    decoder.prepare()
+    if not select.select([decoder._control], [], [], 185)[0]:
+        raise RuntimeError("decoder preparation failed")
+    print("Preparation seconds", round(monotonic() - start, 3), flush=True)
     selected = set(sys.argv[1:])
     assert selected <= MIME.keys()
     cases = [(index, ext, raw) for index, (ext, raw) in enumerate(SAMPLES, 1)
@@ -170,6 +188,7 @@ def main(encoded=None):
         print("SKIP", reason)
     for failure in FAILURES:
         print("FAIL", *failure)
+    print("Checks", len(TIMINGS), "max seconds", round(max(TIMINGS), 3))
     print("Security samples", len(cases), "failures", len(FAILURES), "skipped", len(SKIPPED))
     raise SystemExit(1 if FAILURES else 2 if SKIPPED else 0)
 

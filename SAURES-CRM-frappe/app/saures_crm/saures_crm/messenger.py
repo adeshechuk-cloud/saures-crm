@@ -11,7 +11,7 @@ from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password, remove_encrypted_password
 
 from .integration_log import post
-from . import bots, tasks, messenger_files, personal_telegram as personal
+from . import attachment_decoder, bots, tasks, messenger_files, personal_telegram as personal
 from .counterparty import api
 from .counterparty.archive import ensure_active
 from .mail_accounts import _admin, _staff, _text, _flag
@@ -104,6 +104,7 @@ def _public(doc):
 @post
 def accounts():
     user = _user()
+    attachment_decoder.prepare()
     filters = {} if user == "Administrator" else {"employee": user}
     return [_public(doc) for name in
             frappe.get_all(ACCOUNT, filters=filters, pluck="name", order_by="title")
@@ -458,6 +459,7 @@ def thread(name, offset=0):
     account, dialog = _dialog(name, True)
     if not str(offset).isdigit() or int(offset) > 100000:
         raise frappe.ValidationError("Неверная страница")
+    attachment_decoder.prepare()
     if account.channel == personal.CHANNEL:
         stale = frappe.db.get_value(MESSAGE, {"dialog": name, "account": account.name,
             "direction": "out", "actor": frappe.session.user, "status": PENDING,
