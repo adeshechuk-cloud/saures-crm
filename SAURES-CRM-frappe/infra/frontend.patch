@@ -6232,17 +6232,14 @@ index baa80c0..7d023d4 100644
                    <!-- clicks fall through to the card link; only tooltip triggers take hover -->
                    <div
 diff --git a/src/components/ViewControls.vue b/src/components/ViewControls.vue
-index 3d0d7af..ebbc975 100644
+index 3d0d7af..a3135dc 100644
 --- a/src/components/ViewControls.vue
 +++ b/src/components/ViewControls.vue
-@@ -591,7 +591,16 @@ function getParams() {
-   const columns = _view?.columns || ''
+@@ -592,6 +592,14 @@ function getParams() {
    const rows = _view?.rows || ''
    const column_field = _view?.column_field || 'status'
--  const title_field = _view?.title_field || ''
+   const title_field = _view?.title_field || ''
 +  const dealKanban = props.doctype === 'CRM Deal' && view_type === 'kanban'
-+  const legacyTitle = dealKanban && _view?.is_standard && _view.title_field === 'organization'
-+  const title_field = legacyTitle ? 'custom_saures_project' : _view?.title_field || ''
 +  let requestRows = rows
 +  if (dealKanban && rows) {
 +    const savedRows = typeof rows === 'string' ? JSON.parse(rows) : rows
@@ -6253,7 +6250,7 @@ index 3d0d7af..ebbc975 100644
    const kanban_columns = _view?.kanban_columns || ''
    const kanban_fields = _view?.kanban_fields || ''
  
-@@ -631,7 +640,7 @@ function getParams() {
+@@ -631,7 +639,7 @@ function getParams() {
      kanban_columns: kanban_columns,
      kanban_fields: kanban_fields,
      columns: columns,
