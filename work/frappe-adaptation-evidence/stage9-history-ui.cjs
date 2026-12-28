@@ -30,7 +30,7 @@ async function run() {
       const req = route.request(), url = new URL(req.url()), p = url.pathname
       if (url.origin !== 'http://127.0.0.1') return route.abort()
       if (p === '/saures') return route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' })
-      if (/^\/assets\/saures_crm\/(js\/(pipelines|messengers|counterparties)\.js|css\/counterparties\.css)$/.test(p))
+      if (/^\/assets\/saures_crm\/(js\/(timeline|pipelines|messengers|counterparties)\.js|css\/(timeline|counterparties)\.css)$/.test(p))
         return route.fulfill({ path: root + '/public/' + p.slice('/assets/saures_crm/'.length) })
       if (!p.startsWith('/api/method/')) return route.abort()
       const rpc = p.split('.').at(-1)
@@ -62,7 +62,7 @@ async function run() {
     assert.equal(new URL(page.url()).searchParams.get('counterparty'), cp.name)
     assert.equal(await page.locator('article img').count(), 0)
     assert.equal(await page.locator('article p').first().innerText(), max.summary)
-    assert.equal(await page.locator('article a').last().getAttribute('href'), '/crm/call-logs?open=c')
+    assert.equal(await page.locator('article a').last().getAttribute('href'), '/crm/call-logs/view/list?open=c')
     assert.equal(await page.getByText('Сделка D+1').getAttribute('href'), '/crm/deals/D%2B1')
     assert.equal(await page.locator('audio').getAttribute('preload'), 'none')
     assert.ok(!requests.includes('detail') && !requests.includes('audio'))

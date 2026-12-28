@@ -47,4 +47,4 @@
 }
 .sc-timeline button:disabled { opacity: .55; }
 .sc-timeline button:hover, .sc-timeline a:hover, .sc-timeline summary:hover { text-decoration: underline; }
-.sc-timeline [hidden], .sc-timeline :empty:not(audio) { display: none; }
+.sc-timeline [hidden] { display: none; }
