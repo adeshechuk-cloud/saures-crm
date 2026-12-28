@@ -122,3 +122,14 @@ class PriceMergeTest(unittest.TestCase):
                 self.plan(dealer([101]+[None]*6))
             with self.assertRaises(CatalogValidationError):
                 check_price({TYPE: "D", "rate": 0, p.PRICE_HASH: self.initial.sha256}, None, self.row, "RUB")
+
+    def test_preview_identifies_retained_retail_and_hides_missing_retail(self):
+        patch = dealer([None, 42] + [None]*5)
+        self.row.update(self.plan(patch).fields)
+        preview = self.plan(patch).public()
+        self.assertEqual(preview["current_rate"], "100")
+        self.assertEqual(preview["current_price_snapshot"], self.initial.sha256)
+        self.row.update({p.MASK: "0111111", "standard_rate": 0, p.ORIGINS: ""})
+        preview = self.plan(patch).public()
+        self.assertIsNone(preview["current_rate"])
+        self.assertIsNone(preview["current_price_snapshot"])

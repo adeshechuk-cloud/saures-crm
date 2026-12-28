@@ -1,6 +1,6 @@
 """Pure policy: disabled catalog items may remain only as unchanged historical lines."""
 from decimal import Decimal, InvalidOperation
-from .planner import MASK, RATES, PRICE_HASH, PRICE_CURRENCY, price_origins
+from .planner import MASK, RATES, PRICE_HASH, PRICE_CURRENCY, price_snapshot
 from .tables import LABELS
 
 TYPE = "custom_saures_price_type"
@@ -48,7 +48,7 @@ def check_price(item, previous, product, currency):
     if kind not in LABELS or not mask or len(mask) != 7 or currency != product.get(PRICE_CURRENCY):
         raise ValueError("Select an available price type")
     i = LABELS.index(kind)
-    digest = price_origins(product).get(str(i), {}).get("sha256", product.get(PRICE_HASH))
+    digest = price_snapshot(product, i)
     if (mask[i] != "1" or not product.get(PRICE_HASH) or item.get(PRICE_HASH) != digest
             or Decimal(str(item.get("rate"))) != Decimal(str(product.get(RATES[i])))):
         raise ValueError("Price missing or changed; select it again")

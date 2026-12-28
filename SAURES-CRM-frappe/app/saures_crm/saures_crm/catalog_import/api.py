@@ -25,6 +25,8 @@ def _gate(write: bool = False) -> str:
     for permission in (("read", "create", "write") if write else ("read",)):
         if not frappe.has_permission("CRM Product", permission, user=user):
             frappe.throw("CRM Product permission required", frappe.PermissionError)
+    if write and not frappe.get_meta("CRM Product").has_field(ORIGINS):
+        frappe.throw("Migrate the catalog schema before writing prices", frappe.ValidationError)
     return user
 
 
@@ -130,7 +132,10 @@ def apply_import(source: str, content_base64: str, preview_sha256: str, price_co
                     doc.update(fields)
                     doc.save()
                 doc.reload()
-                snapshots.append({"before": change.before, "after": snapshot(doc)})
+                after = snapshot(doc)
+                if ORIGINS in fields and after[ORIGINS] != fields[ORIGINS]:
+                    raise CatalogValidationError("Price origins were not persisted")
+                snapshots.append({"before": change.before, "after": after})
         finally:
             frappe.flags.saures_catalog_import = old_context
         # No manual commits: the Frappe POST transaction owns commit/rollback.

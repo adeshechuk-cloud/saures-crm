@@ -87,9 +87,11 @@ class Change:
         return "create" if self.before is None else "update" if self.fields else "unchanged"
 
     def public(self) -> dict:
+        retail = self.before and self.before[PRICE_HASH] and (
+            not self.before[MASK] or self.before[MASK].startswith("1"))
         return {**self.offer.data(), "action": self.action, "native_name": self.before["name"] if self.before else None,
-                "current_rate": self.before["standard_rate"] if self.before else None,
-                "current_price_snapshot": self.before[PRICE_HASH] if self.before else None,
+                "current_rate": self.before["standard_rate"] if retail else None,
+                "current_price_snapshot": price_snapshot(self.before, 0) if retail else None,
                 "will_write_price": self.write_price, "will_enable_product": False,
                 "price_status": "explicitly_confirmed_snapshot" if self.write_price else "proposal_only"}
 
@@ -131,6 +133,10 @@ def price_origins(product):
         and isinstance(origin.get("sha256"), str) and _SHA.fullmatch(origin["sha256"])
         for key, origin in origins.items()), "Invalid price origins")
     return origins
+
+
+def price_snapshot(product, index):
+    return price_origins(product).get(str(index), {}).get("sha256", product.get(PRICE_HASH))
 
 
 def price_fields(offer, catalog, actor, before):
