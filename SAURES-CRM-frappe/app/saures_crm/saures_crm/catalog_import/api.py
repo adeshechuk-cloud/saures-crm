@@ -11,7 +11,7 @@ import re
 import frappe
 from frappe.utils import now_datetime
 from .parser import CatalogValidationError, MAX_BYTES, parse_catalog
-from .planner import FIELDS, PRICE_AT, SKU, build_plan, normalize
+from .planner import FIELDS, ORIGINS, PRICE_AT, SKU, build_plan, normalize
 
 SITE = "saures-test.localhost"
 
@@ -173,7 +173,8 @@ def rollback_import(operation_id: str):
         after = row["after"]
         doc = frappe.get_doc("CRM Product", after["name"], for_update=True)
         doc.check_permission("write")
-        if snapshot(doc) != after or frappe.db.get_value("CRM Products", {"product_code": doc.name}, "name", for_update=True):
+        # Receipts created before per-column origins have no overrides.
+        if snapshot(doc) != {ORIGINS: "", **after} or frappe.db.get_value("CRM Products", {"product_code": doc.name}, "name", for_update=True):
             conflicts.append(doc.name)
         records.append((doc, row["before"]))
     if conflicts:

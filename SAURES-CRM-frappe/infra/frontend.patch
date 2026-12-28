@@ -898,7 +898,7 @@
      return task
 --- a/src/data/document.js
 +++ b/src/data/document.js
-@@ -417,7 +417,58 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
+@@ -417,7 +417,60 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
      setFetchedValues(target, pending, linkValues)
    }
 
@@ -943,8 +943,10 @@
 +      row.product_name = product.product_name
 +      toast.info('Выберите тип цены')
 +    } else if (available.includes(value)) {
-+      row.custom_saures_price_snapshot = product.custom_saures_price_snapshot
-+      const rate = product['custom_saures_price_' + priceTypes.indexOf(value)]
++      const index = priceTypes.indexOf(value)
++      const origins = JSON.parse(product.custom_saures_price_origins || '{}')
++      row.custom_saures_price_snapshot = origins[index]?.sha256 ?? product.custom_saures_price_snapshot
++      const rate = product['custom_saures_price_' + index]
 +      await triggerOnChange('rate', rate, row, true)
 +    } else {
 +      row.custom_saures_price_type = ''
@@ -958,7 +960,7 @@
      const value = sanitizeText(_value)
      let oldValue = null
      if (row) {
-@@ -429,6 +480,10 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
+@@ -429,6 +482,10 @@ export function useDocument(doctype, docname, resourceOverrides = {}) {
        trackOldFile(oldValue, value)
      }
 

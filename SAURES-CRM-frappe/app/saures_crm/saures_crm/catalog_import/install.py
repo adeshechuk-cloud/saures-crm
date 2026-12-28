@@ -1,7 +1,7 @@
 """Idempotent custom field installer; no product data seeding."""
 from .planner import SOURCE_ID, SKU, CATEGORY_ID, CATEGORY, SOURCE, REVISION, SNAPSHOT, SOURCE_DATE, PRICE_HASH, PRICE_CURRENCY, PRICE_ACTOR, PRICE_AT
 
-from .planner import DISCONTINUED, RATES, MASK, PRICE_DATE, PRICE_SOURCE, PRICE_LABELS, VAT, MANUFACTURER, PICTURE, PARAMETERS
+from .planner import DISCONTINUED, RATES, MASK, ORIGINS, PRICE_DATE, PRICE_SOURCE, PRICE_LABELS, VAT, MANUFACTURER, PICTURE, PARAMETERS
 from .tables import LABELS
 
 PRODUCT = "CRM Product"
@@ -34,6 +34,8 @@ def price_fields():
             field.update(precision="2", depends_on=f"eval:doc.{MASK} && doc.{MASK}[{RATES.index(key)}]=='1'")
         fields.append(field)
         after = key
+    fields.append(dict(fieldname=ORIGINS, label="Источники сохранённых цен", fieldtype="Long Text",
+                       insert_after=after, no_copy=1, read_only=1, hidden=1))
     return fields
 
 

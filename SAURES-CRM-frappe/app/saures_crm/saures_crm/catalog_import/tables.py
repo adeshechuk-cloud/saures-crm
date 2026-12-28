@@ -44,16 +44,20 @@ def workbook(raw):
     book = load_workbook(BytesIO(raw), read_only=True, keep_links=False)
     try:
         sheet, = book.worksheets
-        require(sheet.max_row and sheet.max_row <= 503 and sheet.max_column == len(HEADER), "Workbook dimensions")
+        require(sheet.max_row and sheet.max_row <= 503 and sheet.max_column in (len(HEADER) - 1, len(HEADER)), "Workbook dimensions")
+        width = sheet.max_column
         sheet.reset_dimensions()
         rows = iter(sheet.iter_rows(min_col=1, max_col=len(HEADER), values_only=True))
         meta = next(rows)
         require(meta[0] == "SAURES" and meta[2] == "RUB" and not any(meta[4:]), "Workbook metadata")
         day = meta[1].date().isoformat() if isinstance(meta[1], datetime) else meta[1]
-        require(next(rows) == HEADER, "Workbook columns")
-        return day, "SAURES", meta[3] or "", LABELS, [
-            dict(zip(("sku", "name", "category", "source_status", "prices"), (*row[:4], row[4:])))
-            for row in rows]
+        header = next(rows)
+        require(header == HEADER[:width] + (None,) * (len(HEADER) - width), "Workbook columns")
+        items = []
+        for row in rows:
+            require(width == len(HEADER) or row[-1] is None, "Price without D header")
+            items.append(dict(sku=row[0], name=row[1], category=row[2], source_status=row[3], prices=row[4:width]))
+        return day, "SAURES", meta[3] or "", LABELS[:width - 4], items
     finally:
         book.close()
 
@@ -68,7 +72,7 @@ def normalized(raw):
     require(obj["source_mode"] in ("synthetic", "real_preflight"), "Source mode")
     columns = obj["proposed_columns"]
     labels = tuple(clean_text(c["source_column"], "price column", limit=200) for c in columns)
-    require(len(labels) == len(set(labels)) == 7 and labels[1:] == LABELS[1:]
+    require(len(labels) in (6, 7) and labels[1:] == LABELS[1:len(labels)]
             and "рознич" in labels[0].lower(), "Check column mapping")
     require(all(c["currency"] == "RUB" and c["vat_mode"] == "included" and c["vat_rate"] == "22"
                 and c["column_id"] is None and c["column_revision"] is None for c in columns), "Price metadata")
@@ -91,6 +95,9 @@ def parse_table(raw, source):
             day, label, vat, labels, rows, *mode = workbook(raw) if source == "xlsx" else normalized(raw)
             preview = bool(mode and mode[0])
             require(date.fromisoformat(day).isoformat() == day and 0 < len(rows) <= 500, "Date or row count")
+            width = len(labels)
+            if width == 6:
+                labels += ("D",)
             label = clean_text(label, "price source")
             vat = clean_text(vat, "VAT", optional=True)
         require(rows and all(isinstance(r, dict) and isinstance(r["sku"], str) for r in rows), "Invalid rows")
@@ -111,8 +118,10 @@ def parse_table(raw, source):
                     category = ""
                 else:
                     require(status in ("LISTED", "DISCONTINUED") and isinstance(row["prices"], (list, tuple))
-                            and len(row["prices"]) == 7, "Status or price count")
+                            and len(row["prices"]) == width, "Status or price count")
                     prices = tuple(None if v is None or v == "" else money(str(v)) for v in row["prices"])
+                    if width == 6:
+                        prices += (None,)
                     price = prices[0]
                 key = "sku-" + sha256(sku.casefold().encode()).hexdigest()
                 offers.append(Offer(key, name, sku, "", category, price, "RUB", prices, status == "DISCONTINUED"))

@@ -22,8 +22,9 @@
       row.custom_saures_price_type = '';
       frappe.show_alert({message: 'Цена отсутствует. Выберите другой тип цены.', indicator: 'orange'});
     }
+    const origins = JSON.parse(product.custom_saures_price_origins || '{}');
     row.custom_saures_price_snapshot = !changedProduct && available
-      ? product.custom_saures_price_snapshot : '';
+      ? (origins[index]?.sha256 ?? product.custom_saures_price_snapshot) : '';
     const rate = changedProduct && !product.custom_saures_price_mask
       ? product.standard_rate : !changedProduct && available
         ? product['custom_saures_price_' + index] : null;

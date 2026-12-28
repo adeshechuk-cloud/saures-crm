@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+import json
 import re
 from typing import Mapping
 from .parser import CSV_SOURCE, XML_SOURCE, Catalog, Offer, CatalogValidationError, digest_json, require
@@ -19,6 +20,7 @@ PRICE_HASH = "custom_saures_price_snapshot"
 PRICE_CURRENCY = "custom_saures_price_currency"
 PRICE_ACTOR = "custom_saures_price_actor"
 PRICE_AT = "custom_saures_price_at"
+ORIGINS = "custom_saures_price_origins"
 MASK = "custom_saures_price_mask"
 RATES = tuple(f"custom_saures_price_{i}" for i in range(7))
 PRICE_DATE = "custom_saures_price_date"
@@ -29,7 +31,7 @@ MANUFACTURER = "custom_saures_manufacturer"
 PICTURE = "custom_saures_picture"
 PARAMETERS = "custom_saures_parameters"
 DISCONTINUED = "custom_saures_discontinued"
-EXTRA = (DISCONTINUED, MASK, PRICE_DATE, PRICE_SOURCE, PRICE_LABELS, VAT, MANUFACTURER, PICTURE, PARAMETERS, *RATES)
+EXTRA = (DISCONTINUED, MASK, ORIGINS, PRICE_DATE, PRICE_SOURCE, PRICE_LABELS, VAT, MANUFACTURER, PICTURE, PARAMETERS, *RATES)
 FIELDS = (*EXTRA, "name", "modified", "product_code", "product_name", "disabled", "standard_rate", SOURCE_ID, SKU, CATEGORY_ID, CATEGORY, SOURCE, REVISION, SNAPSHOT, SOURCE_DATE, PRICE_HASH, PRICE_CURRENCY, PRICE_ACTOR, PRICE_AT)
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 
@@ -115,16 +117,55 @@ class Plan:
                 "source_verified_by_importer": False, "counts": counts, "rows": [change.public() for change in self.changes]}
 
 
-def price_fields(offer, catalog, actor):
+def price_origins(product):
+    """Only exceptions to the latest file are stored, bounded by the seven slots."""
+    raw = product.get(ORIGINS)
+    if not raw:
+        return {}
+    try:
+        origins = json.loads(raw)
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise CatalogValidationError("Invalid price origins") from exc
+    require(isinstance(origins, dict) and all(
+        key in "0123456" and len(key) == 1 and isinstance(origin, dict)
+        and isinstance(origin.get("sha256"), str) and _SHA.fullmatch(origin["sha256"])
+        for key, origin in origins.items()), "Invalid price origins")
+    return origins
+
+
+def price_fields(offer, catalog, actor, before):
+    if offer.prices and all(v is None for v in offer.prices):
+        return {}
     values = {PRICE_HASH: catalog.sha256, PRICE_CURRENCY: offer.currency, PRICE_ACTOR: actor,
               PRICE_DATE: catalog.source_date, PRICE_SOURCE: catalog.price_source or catalog.source,
               PRICE_LABELS: " | ".join(catalog.labels), VAT: catalog.vat}
     if offer.prices:
-        values[DISCONTINUED] = int(offer.inactive)
-        values[MASK] = "".join("1" if v is not None else "0" for v in offer.prices)
-        values.update({key: str(v) if v is not None else None for key, v in zip(RATES, offer.prices)})
-    if offer.prices or offer.price is not None:
-        values["standard_rate"] = str(offer.price) if offer.price is not None else None
+        mask = before[MASK] if before else ""
+        require(not mask or re.fullmatch(r"[01]{7}", mask), "Invalid stored price mask")
+        # A legacy confirmed standard_rate predates the seven price slots.
+        legacy = before and not mask and before[PRICE_HASH] and before["standard_rate"] is not None
+        mask = mask or ("1000000" if legacy else "0000000")
+        previous = price_origins(before) if before else {}
+        origins = {}
+        for i, (key, price) in enumerate(zip(RATES, offer.prices)):
+            if price is not None:
+                values[key] = str(price)
+            elif not before:
+                values[key] = None
+            elif mask[i] == "1":
+                if legacy:
+                    values[key] = before["standard_rate"]
+                require(_SHA.fullmatch(before[PRICE_HASH]) and before[PRICE_CURRENCY] == offer.currency
+                        and (legacy or before[key] is not None), "Invalid retained price")
+                origin = previous.get(str(i)) or {
+                    "sha256": before[PRICE_HASH], "date": before[PRICE_DATE], "source": before[PRICE_SOURCE],
+                    "vat": before[VAT], "actor": before[PRICE_ACTOR], "at": before[PRICE_AT]}
+                if origin["sha256"] != catalog.sha256:
+                    origins[str(i)] = origin
+        values[ORIGINS] = json.dumps(origins, ensure_ascii=False, sort_keys=True) if origins else ""
+        values[MASK] = "".join("1" if v is not None else mask[i] for i, v in enumerate(offer.prices))
+    if offer.price is not None:
+        values["standard_rate"] = str(offer.price)
     return values
 
 
@@ -178,14 +219,17 @@ def build_plan(catalog: Catalog, existing: Mapping[str, Mapping], actor: str, pr
                 fields.update({SNAPSHOT: catalog.sha256, SOURCE_DATE: catalog.source_date})
         write_price = False
         if prices:
-            rates = price_fields(offer, catalog, actor)
-            write_price = not before or any(differs(k, v, before) for k, v in rates.items() if k != PRICE_ACTOR)
+            rates = price_fields(offer, catalog, actor, before)
+            write_price = bool(rates) and (not before or any(
+                differs(k, v, before) for k, v in rates.items() if k != PRICE_ACTOR))
             if write_price:
                 fields.update(rates)
-            if (offer.inactive or offer.prices and all(v is None for v in offer.prices)) and before and not before["disabled"]:
+            if offer.prices and (offer.inactive or rates) and (not before or before[DISCONTINUED] != int(offer.inactive)):
+                fields[DISCONTINUED] = int(offer.inactive)
+            if offer.inactive and before and not before["disabled"]:
                 fields["disabled"] = 1
         changes.append(Change(offer, before, fields, write_price))
-    identity = {"version": 2, "actor": actor, "source": catalog.source, "source_sha256": catalog.sha256,
+    identity = {"version": 3, "actor": actor, "source": catalog.source, "source_sha256": catalog.sha256,
                 "prices": prices, "issues": issues,
                 "changes": [{"offer": c.offer.data(), "before": c.before, "fields": c.fields,
                              "write_price": c.write_price} for c in changes]}
