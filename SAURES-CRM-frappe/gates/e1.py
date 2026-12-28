@@ -76,6 +76,14 @@ def plan(candidate):
     }
 
 
+def clear_config_overrides(environ):
+    # A parent process can inject URL-specific helpers or arbitrary -c settings.
+    # Ignore those settings in this CLI, but never accept a redirected checkout.
+    for key in list(environ):
+        if key.upper().startswith("GIT_CONFIG_") or key.upper() == "GIT_CONFIG":
+            del environ[key]
+
+
 def inspect(revision, verify_prior):
     require(not any(k.upper().startswith(("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                                           "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -99,6 +107,7 @@ if __name__ == "__main__":
     parser.add_argument("--revision", required=True)
     parser.add_argument("--verify-prior", action="store_true")
     args = parser.parse_args()
+    clear_config_overrides(os.environ)
     try:
         print(json.dumps(inspect(args.revision, args.verify_prior), indent=2, ensure_ascii=False))
     except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError) as error:

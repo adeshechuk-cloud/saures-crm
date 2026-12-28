@@ -1,5 +1,6 @@
 """NFR-10 evaluation of aggregate local observations. No request payloads or delivery."""
 from dataclasses import dataclass
+from itertools import islice
 
 # NFR-03, server-side latency per operation, excluding third-party calls.
 SLO_MS = {"read": 500, "write": 800, "dedup": 800, "search": 1000}
@@ -22,6 +23,7 @@ def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binl
         raise ValueError("Missing or invalid deadline")
     if operation not in SLO_MS:
         raise ValueError("Unknown operation class")
+    minutes = tuple(islice(minutes, 6))  # Bound iterators and retain one extra row to reject oversized windows.
     end = now - now % 60
     if [m.end for m in minutes] != list(range(end - 240, end + 1, 60)):
         raise ValueError("Incomplete, repeated or stale window")

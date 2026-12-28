@@ -38,6 +38,9 @@ class FoundationTests(unittest.TestCase):
     def test_isolation(self):
         overrides = {"GIT_DIR": "/other", "GIT_CONFIG_COUNT": "1", "GIT_WORK_TREE": "/other",
                      "GIT_CONFIG_KEY_0": "other", "PYTHONPATH": "other", "PYTHONHOME": "other"}
+        cleaned = overrides.copy()
+        e1.clear_config_overrides(cleaned)
+        self.assertEqual(set(cleaned), {"GIT_DIR", "GIT_WORK_TREE", "PYTHONPATH", "PYTHONHOME"})
         with patch.dict("os.environ", overrides), patch.object(e1, "collect") as inventory:
             self.assertFalse(set(e1.replay_env()) & set(overrides))
             with self.assertRaisesRegex(ValueError, "overrides"):
@@ -91,6 +94,11 @@ class MonitoringTests(unittest.TestCase):
             return evaluate(now=300, live=True, db=True, queue=True, optional=True, outbox_seconds=300,
                             backup_due=300, binlog_due=300, tls_expires=300+14*86400, operation="write", minutes=rows)
         self.assertEqual(observe(samples)["alerts"], [])
+        self.assertEqual(observe(iter(samples)), observe(samples))
+        with self.assertRaises(ValueError):
+            observe(iter(samples + samples))
+        with self.assertRaises(ValueError):
+            observe(iter(samples[:-1]+[Minute(300, 1, 2, 10)]))
         self.assertEqual(observe(samples[:-1]+[Minute(300, 100, 99, 10000)])["alerts"], [])
         self.assertEqual(observe(samples[:-1]+[Minute(300, 0, 0, 0)])["alerts"], ["NO_TRAFFIC"])
         for replacement in ([], [samples[0]], [Minute(300, 1, 2, 50)], [Minute(300, True, 0, 0)]):
