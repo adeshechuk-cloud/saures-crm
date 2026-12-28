@@ -6120,21 +6120,30 @@ new file mode 100644
  </style>
 --- a/src/pages/MobileLead.vue
 +++ b/src/pages/MobileLead.vue
-@@ -2,5 +2,5 @@
+@@ -1,7 +1,5 @@
+ <template>
    <LayoutHeader>
-     <header
+-    <header
 -      class="relative flex h-10.5 items-center justify-between gap-2 py-2.5 pl-2"
-+      class="mobile-record-header flex min-h-10.5 flex-wrap items-center justify-between gap-2 py-2 pl-2"
-     >
+-    >
++    <header class="mobile-record-title flex min-h-9 items-center pl-2">
        <Breadcrumbs :items="breadcrumbs">
-@@ -9,5 +9,5 @@
+         <template #prefix="{ item }">
+@@ -9,5 +7,12 @@
          </template>
        </Breadcrumbs>
 -      <div class="shrink-0">
++    </header>
++  </LayoutHeader>
++  <div
++    v-if="doc.name"
++    class="mobile-record-header flex shrink-0 flex-wrap items-center gap-1 border-b px-2 pb-1"
++  >
++    <div class="flex max-w-full grow flex-wrap items-center justify-between gap-1">
 +      <div class="min-w-0 max-w-full">
          <Dropdown
            v-if="doc"
-@@ -22,7 +22,11 @@
+@@ -22,7 +27,11 @@
            "
          >
 +          <template #item-label="{ item }">
@@ -6146,14 +6155,25 @@ new file mode 100644
 +              class="status-button"
                :label="statusLabel(doc.status)"
                :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-@@ -39,5 +43,5 @@
-   <div
-     v-if="doc.name"
+@@ -35,12 +44,9 @@
+         </Dropdown>
+       </div>
+-    </header>
+-  </LayoutHeader>
+-  <div
+-    v-if="doc.name"
 -    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
-+    class="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5"
-   >
-     <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
-@@ -66,10 +70,10 @@
+-  >
+-    <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
+-    <div class="flex items-center gap-2">
++      <div class="mobile-assignee min-w-0 max-w-full">
++        <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
++      </div>
++    </div>
++    <div class="flex max-w-full flex-wrap items-center gap-1 empty:hidden">
+       <CustomActions
+         v-if="document._actions?.length"
+@@ -66,10 +72,10 @@
      </div>
    </div>
 -  <div v-if="doc.name" class="flex h-full overflow-hidden">
@@ -6168,21 +6188,30 @@ new file mode 100644
        <template #tab-panel="{ tab }">
 --- a/src/pages/MobileDeal.vue
 +++ b/src/pages/MobileDeal.vue
-@@ -2,5 +2,5 @@
+@@ -1,7 +1,5 @@
+ <template>
    <LayoutHeader>
-     <header
+-    <header
 -      class="relative flex h-10.5 items-center justify-between gap-2 py-2.5 pl-2"
-+      class="mobile-record-header flex min-h-10.5 flex-wrap items-center justify-between gap-2 py-2 pl-2"
-     >
+-    >
++    <header class="mobile-record-title flex min-h-9 items-center pl-2">
        <Breadcrumbs :items="breadcrumbs">
-@@ -9,5 +9,5 @@
+         <template #prefix="{ item }">
+@@ -9,5 +7,12 @@
          </template>
        </Breadcrumbs>
 -      <div class="shrink-0">
++    </header>
++  </LayoutHeader>
++  <div
++    v-if="doc.name"
++    class="mobile-record-header flex shrink-0 flex-wrap items-center gap-1 border-b px-2 pb-1"
++  >
++    <div class="flex max-w-full grow flex-wrap items-center justify-between gap-1">
 +      <div class="min-w-0 max-w-full">
          <Dropdown
            v-if="doc"
-@@ -22,7 +22,11 @@
+@@ -22,7 +27,11 @@
            "
          >
 +          <template #item-label="{ item }">
@@ -6194,14 +6223,25 @@ new file mode 100644
 +              class="status-button"
                :label="statusLabel(doc.status)"
                :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
-@@ -39,5 +43,5 @@
-   <div
-     v-if="doc.name"
+@@ -35,12 +44,9 @@
+         </Dropdown>
+       </div>
+-    </header>
+-  </LayoutHeader>
+-  <div
+-    v-if="doc.name"
 -    class="flex h-12 items-center justify-between gap-2 border-b px-3 py-2.5"
-+    class="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5"
-   >
-     <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
-@@ -53,10 +57,10 @@
+-  >
+-    <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
+-    <div class="flex items-center gap-2">
++      <div class="mobile-assignee min-w-0 max-w-full">
++        <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
++      </div>
++    </div>
++    <div class="flex max-w-full flex-wrap items-center gap-1 empty:hidden">
+       <CustomActions
+         v-if="document._actions?.length"
+@@ -53,10 +59,10 @@
      </div>
    </div>
 -  <div v-if="doc.name" class="flex h-full overflow-hidden">
@@ -6232,22 +6272,25 @@ new file mode 100644
    <CallUI class="mr-3 mt-2" />
 --- a/src/components/Layouts/MobileLayout.vue
 +++ b/src/components/Layouts/MobileLayout.vue
-@@ -18,2 +18,77 @@
+@@ -18,2 +18,80 @@
  availabilityStore()
  </script>
 +
 +<style scoped>
++:deep(.mobile-record-title .truncate),
 +:deep(.mobile-record-header .truncate) {
 +  white-space: normal;
 +  overflow-wrap: anywhere;
 +  text-overflow: clip;
 +}
 +
++:deep(.mobile-assignee button),
 +:deep(.mobile-record-header .status-button) {
 +  max-width: 100%;
 +  height: auto;
 +  min-height: 32px;
-+  padding-block: 5px;
++  padding: 4px 5px;
++  gap: 4px;
 +  text-align: left;
 +}
 +
