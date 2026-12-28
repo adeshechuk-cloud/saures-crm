@@ -37,7 +37,8 @@ jobs:
           python-version: '3.12'
       - name: Install workbook reader
         if: runner.environment == 'github-hosted'
-        run: python -I -m pip install --only-binary=:all: --no-deps openpyxl==3.1.5 et-xmlfile==2.0.0
+        run: |
+          python -I -m pip install --only-binary=:all: --no-deps openpyxl==3.1.5 et-xmlfile==2.0.0
       - name: Check trace, Compose, regressions and gate refusals
         run: |
           python -I -c "import sys, openpyxl, et_xmlfile; assert sys.version_info[:2] == (3, 12) and openpyxl.__version__ == '3.1.5' and et_xmlfile.__version__ == '2.0.0'"
