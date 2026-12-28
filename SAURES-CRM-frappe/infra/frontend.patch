@@ -2986,7 +2986,7 @@ new file mode 100644
 index 0000000..9859c61
 --- /dev/null
 +++ b/src/components/Modals/ManagedCall.vue
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,241 @@
 +<template>
 +  <Dialog v-model:open="show" title="Телефония" size="2xl">
 +    <template #default>
@@ -3045,6 +3045,8 @@ index 0000000..9859c61
 +              <br />Подтверждено · {{ speech.usage.confirmed == null ? 'Нет данных' : rubles(speech.usage.confirmed) }}
 +            </p>
 +            <div class="flex gap-2">
++              <FormControl v-if="speech.can_request" type="select" label="Язык распознавания"
++                :options="speech.languages" v-model="language" />
 +              <Button v-if="speech.can_request && speech.estimate != null" variant="solid" label="Расшифровать разговор"
 +                @click="recognize" />
 +              <Button label="Обновить" @click="load" />
@@ -3058,7 +3060,7 @@ index 0000000..9859c61
 +            </div>
 +            <details v-for="(operation, index) in speech.history" :key="index">
 +              <summary class="cursor-pointer">{{ operation.finished || operation.created }} · {{ states[operation.status] }} <span v-if="operation.estimate != null"> · {{ rubles(operation.estimate) }}</span></summary>
-+              <p class="break-all">{{ operation.operation_id }} {{ operation.error }}</p>
++              <p class="break-all">{{ operation.profile }} · {{ operation.operation_id }} {{ operation.error }}</p>
 +              <p v-if="operation.text !== item.saures_transcript" class="whitespace-pre-wrap break-words">{{ operation.text }}</p>
 +              <div v-for="(segment, i) in operation.segments" :key="i" class="py-1 break-words">
 +                <button v-if="segment.start_ms != null && item.saures_audio" type="button" class="text-ink-blue-5"
@@ -3106,6 +3108,7 @@ index 0000000..9859c61
 +const detail = ref(null)
 +const item = computed(() => detail.value?.call)
 +const speech = computed(() => detail.value?.speech)
++const language = ref('ru-RU')
 +const missed = computed(() => item.value?.saures_result === 'missed')
 +const duration = computed(() => item.value?.saures_duration != null && item.value.saures_duration !== ''
 +  ? item.value.saures_duration + ' с' : 'Нет данных о длительности')
@@ -3178,6 +3181,7 @@ index 0000000..9859c61
 +
 +async function reload() {
 +  detail.value = await call('saures_crm.telephony.detail', { name: props.name })
++  language.value = speech.value.languages[0] || 'ru-RU'
 +}
 +
 +function load() {
@@ -3213,8 +3217,8 @@ index 0000000..9859c61
 +}
 +
 +function recognize() {
-+  if (window.confirm('Передать запись в Yandex SpeechKit? Оценка расходов · ' + rubles(speech.value.estimate))) {
-+    action('request', { confirm: 1 })
++  if (window.confirm('Передать запись в Yandex SpeechKit? Язык · ' + language.value + ' · Оценка расходов · ' + rubles(speech.value.estimate))) {
++    action('request', { confirm: 1, language: language.value })
 +  }
 +}
 +

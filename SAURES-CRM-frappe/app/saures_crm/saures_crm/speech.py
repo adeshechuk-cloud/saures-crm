@@ -17,6 +17,8 @@ from .mail_accounts import _admin
 
 OP = "Saures Speech Operation"
 PROFILE = "v3/async/general/ru-RU/WAV"
+PROFILES = {"ru-RU": PROFILE, "en-US": "v3/async/general/en-US/WAV"}
+ACTIVE = ("queued", "sending", "processing", "unknown")
 STT = "stt.api.cloud.yandex.net"
 OPERATIONS = "operation.api.cloud.yandex.net"
 RATE = 101  # RUB × 10000 per second per pair of channels (0.1515 RUB / 15s).
@@ -84,9 +86,9 @@ def _usage(today, lock=False):
     # Locking reads see the latest committed reservations after a concurrent request.
     # Unknown and unfinished operations remain reserved even across calendar boundaries.
     rows = frappe.db.sql("""
-        SELECT creation, status, seconds, estimate
+        SELECT COALESCE(queued_at, creation) AS creation, status, seconds, estimate
         FROM `tabSaures Speech Operation`
-        WHERE status != 'cancelled' AND (creation >= %s
+        WHERE status != 'cancelled' AND (COALESCE(queued_at, creation) >= %s
             OR status IN ('queued', 'sending', 'processing', 'unknown'))
     """ + (" FOR UPDATE" if lock else ""), today.replace(day=1), as_dict=True)
     usage = dict(daily=0, monthly=0, count=0, seconds=0, confirmed=None)
@@ -106,44 +108,65 @@ def _fits(cfg, usage, seconds, cost):
             and usage["seconds"] + seconds <= cfg.daily_seconds)
 
 
-def _identity(doc):
-    return sha256(f"{doc.saures_sha}:{PROFILE}".encode()).hexdigest()
+def _identity(doc, profile=PROFILE):
+    return sha256(f"{doc.saures_sha}:{profile}".encode()).hexdigest()
+
+
+def _text_hash(doc):
+    return sha256(doc.saures_transcript.encode()).hexdigest() if doc.saures_transcript else None
+
+
+def _reusable(row):
+    return row.status == "cancelled" and not row.attempts and not row.operation_id and not row.started
 
 
 def detail(doc):
     """Only called after checking permission to the call and recording."""
     admin = frappe.session.user == "Administrator"
     history = []
-    for op in frappe.get_all(OP, filters={"call_log": doc.name}, order_by="creation desc",
-                             fields=["status", "creation", "started", "finished", "operation_id",
+    for op in frappe.get_all(OP, filters={"call_log": doc.name}, order_by="queued_at desc, creation desc",
+                             fields=["status", "creation", "queued_at", "started", "finished", "operation_id",
                                      "estimate", "error", "transcript", "segments", "profile"]):
-        history.append(dict(status=op.status, created=op.creation, started=op.started,
+        history.append(dict(status=op.status, created=op.queued_at or op.creation, started=op.started,
                             finished=op.finished, operation_id=op.operation_id if admin else None,
                             estimate=op.estimate if admin else None, error=op.error, text=op.transcript,
                             profile=op.profile, segments=json.loads(op.segments or "[]")))
+    current = next((row for row in history if row["status"] == "completed"), None)
     result = dict(status=doc.saures_speech_status or "none", estimate=None, history=history,
-                  usage=None, can_request=False, model="general", language="ru-RU", mode="async")
+                  usage=None, can_request=False, languages=[], model="general",
+                  language=current["profile"].split("/")[3] if current else "ru-RU", mode="async")
     if admin:
         result["usage"] = _usage(now_datetime().date())
     if admin and doc.saures_audio:
         cfg = telephony.settings()
         if _configured(cfg, doc):
             result["estimate"] = _cost(doc.saures_seconds, doc.saures_channels)
-            result["can_request"] = bool(_network() and not history and _fits(
-                cfg, result["usage"], doc.saures_seconds, result["estimate"]))
+            if _network() and _fits(cfg, result["usage"], doc.saures_seconds, result["estimate"]):
+                prior = frappe.get_all(OP, filters={"audio_sha": doc.saures_sha},
+                                       fields=["profile", "status", "attempts", "operation_id", "started", "call_log"])
+                if not any(row.status in ACTIVE or row.call_log != doc.name for row in prior):
+                    used = {row.profile for row in prior if not _reusable(row)}
+                    result["languages"] = [k for k, value in PROFILES.items() if value not in used]
+                    result["can_request"] = bool(result["languages"])
     return result
 
 
-def _reserve(cfg, doc, automatic):
+def _reserve(cfg, doc, automatic, profile=PROFILE):
     if not doc.saures_audio or not _configured(cfg, doc, automatic) or not _network():
         if automatic:
             return
         raise frappe.ValidationError("Проверьте разрешение, запись, тариф и доступ к SpeechKit")
-    key = _identity(doc)
-    previous = frappe.db.get_value(OP, key, "call_log", for_update=True)
-    if previous:
-        if previous != doc.name and not automatic:
-            raise frappe.ValidationError("Эта запись уже зарегистрирована для распознавания")
+    key = _identity(doc, profile)
+    # The settings lock serializes reservations across calls and profiles.
+    prior = frappe.db.sql("""SELECT name, call_log, status, attempts, operation_id, started
+        FROM `tabSaures Speech Operation` WHERE audio_sha = %s FOR UPDATE""",
+        doc.saures_sha, as_dict=True)
+    if automatic and prior:
+        return
+    if any(row.call_log != doc.name or (row.name != key and row.status in ACTIVE) for row in prior):
+        raise frappe.ValidationError("Сначала проверьте предыдущую операцию распознавания")
+    previous = next((row for row in prior if row.name == key), None)
+    if previous and not _reusable(previous):
         return
     _validate_wav(telephony.audio_bytes(doc), doc)
     cost = _cost(doc.saures_seconds, doc.saures_channels)
@@ -152,9 +175,10 @@ def _reserve(cfg, doc, automatic):
         doc.saures_speech_status = "blocked"
         telephony.save_call(doc)
         return
-    op = frappe.new_doc(OP)
+    op = frappe.get_doc(OP, key, for_update=True) if previous else frappe.new_doc(OP)
     op.update(dict(request_key=key, call_log=doc.name, audio=doc.saures_audio,
-                   audio_sha=doc.saures_sha, profile=PROFILE, status="queued", automatic=int(automatic),
+                   audio_sha=doc.saures_sha, profile=profile, status="queued", automatic=int(automatic),
+                   previous_hash=_text_hash(doc), finished=None, error=None, queued_at=now_datetime(),
                    seconds=doc.saures_seconds, channels=doc.saures_channels, estimate=cost,
                    settings_revision=str(cfg.speech_checked)))
     _save(op)
@@ -164,13 +188,15 @@ def _reserve(cfg, doc, automatic):
 
 
 @post
-def request(name: str, confirm=0):
+def request(name: str, confirm=0, language: str = "ru-RU"):
     _admin()
     if str(confirm) != "1":
         raise frappe.ValidationError("Подтвердите платную обработку")
     cfg = telephony.settings(lock=True)
     doc = telephony.call_doc(name, lock=True)
-    _reserve(cfg, doc, False)
+    if language not in PROFILES:
+        raise frappe.ValidationError("Язык распознавания не поддерживается")
+    _reserve(cfg, doc, False, PROFILES[language])
     return detail(doc)
 
 
@@ -179,13 +205,13 @@ def automatic(doc):
     _reserve(telephony.settings(lock=True), doc, True)
 
 
-def _payload(data):
+def _payload(data, profile=PROFILE):
     return json.dumps({
         "content": b64encode(data).decode("ascii"),
         "recognitionModel": {
             "model": "general",
             "audioFormat": {"containerAudio": {"containerAudioType": "WAV"}},
-            "languageRestriction": {"restrictionType": "WHITELIST", "languageCode": ["ru-RU"]},
+            "languageRestriction": {"restrictionType": "WHITELIST", "languageCode": [profile.split("/")[3]]},
         },
     }).encode()
 
@@ -289,8 +315,8 @@ def _finish(op, doc, status, error=None):
 
 def _current(op, doc):
     return (op.audio == doc.saures_audio and op.audio_sha == doc.saures_sha
-            and op.profile == PROFILE and op.seconds == doc.saures_seconds
-            and op.channels == doc.saures_channels and not doc.saures_transcript)
+            and op.profile in PROFILES.values() and op.seconds == doc.saures_seconds
+            and op.channels == doc.saures_channels and (op.previous_hash or None) == _text_hash(doc))
 
 
 def _intact(doc):
@@ -312,14 +338,17 @@ def _step(name):
     if op.status not in ("queued", "processing"):
         return
     if op.status == "queued":
-        if (op.attempts or not _current(op, doc) or str(cfg.speech_checked) != op.settings_revision
-                or getdate(op.creation) != now_datetime().date()
+        if op.attempts or op.operation_id or op.started:
+            _finish(op, doc, "unknown", "Проверьте операцию в Yandex Cloud")
+            return
+        if (not _current(op, doc) or str(cfg.speech_checked) != op.settings_revision
+                or getdate(op.queued_at or op.creation) != now_datetime().date()
                 or not _configured(cfg, doc, op.automatic)):
             _finish(op, doc, "cancelled", "Изменились настройки, запись или период")
             return
         data = telephony.audio_bytes(doc)
         _validate_wav(data, doc)
-        body = _payload(data)
+        body = _payload(data, op.profile)
         headers = _headers(cfg)
         op.started = now_datetime()
         op.attempts = 1

@@ -552,7 +552,7 @@ def _callback(doc):
         frappe.get_doc("CRM Task", doc.saures_task).check_permission("read")
         return str(doc.saures_task)
     key = str(uuid5(NAMESPACE_URL, "saures:callback:" + doc.name))
-    title = "Обратный звонок · " + doc.get("to" if doc.type == "Outgoing" else "from")
+    title = "Обратный звонок"
     if doc.saures_counterparty:
         task = api.create_task(doc.saures_counterparty, title, assigned_to=doc.saures_employee or "",
                                request_id=key)
@@ -735,7 +735,7 @@ def get_call_log(name: str):
 
 @frappe.whitelist()
 def activities(name: str):
-    from crm.api.activities import get_activities
+    from crm.api.activities import get_activities, group_note_activities, ungroup_note_activities
     activities, calls, notes, tasks, attachments = get_activities(name)
     doctype = "CRM Deal" if frappe.db.exists("CRM Deal", name) else "CRM Lead"
     visible = {}
@@ -747,4 +747,35 @@ def activities(name: str):
     for row in history(doctype, name):
         row["activity_type"] = "incoming_call" if row.type == "Incoming" else "outgoing_call"
         visible[row.name] = row
-    return activities, list(visible.values()), notes, tasks, attachments
+    # Native activity queries also return indirect children of unreadable calls
+    # and references sharing a name across different DocTypes.
+    targets = {(doctype, name)}
+    if doctype == "CRM Deal":
+        lead = frappe.db.get_value(doctype, name, "lead")
+        if lead and frappe.has_permission("CRM Lead", "read", lead):
+            targets.add(("CRM Lead", lead))
+    indirect = set()
+    for call_name in visible:
+        call = frappe.get_doc(CALL, call_name)
+        if not call.has_permission("read"):
+            continue
+        indirect.update((row.link_doctype, str(row.link_name)) for row in call.links)
+        if call.note:
+            indirect.add(("FCRM Note", str(call.note)))
+
+    def permitted(dt, rows):
+        result = {}
+        for row in rows:
+            key = str(row["name"])
+            if key in result or not frappe.has_permission(dt, "read", key):
+                continue
+            reference = frappe.db.get_value(dt, key, ["reference_doctype", "reference_docname"])
+            if (dt, key) in indirect or (reference and tuple(reference) in targets):
+                result[key] = row
+        return result
+
+    notes = permitted("FCRM Note", notes)
+    tasks = permitted("CRM Task", tasks)
+    events = [event for event in ungroup_note_activities(activities)
+              if event["activity_type"] != "note" or str(event["data"]["note"]) in notes]
+    return group_note_activities(events), list(visible.values()), list(notes.values()), list(tasks.values()), attachments
