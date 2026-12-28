@@ -102,8 +102,9 @@ def validate(client, seen, lock, schema):
                 "description", "tasks", "products", "extra_values"}, "Invalid deal")
         extra(DEAL, deal, schema)
         project = identifier(deal.get("id"))
-        source = identifier(deal.get("source"))
-        require(("source", source) not in seen and seen.get(("existing_source", source), ref) == ref,
+        # Normalize the comparison key only. Receipts and exact replay hash the original input.
+        source = identifier(deal.get("source")).casefold()
+        require(("source", source) not in seen and ref in seen.get(("existing_source", source), {ref}),
                 "Duplicate project source")
         seen["source", source] = ref
         require((ref, project) not in seen and field(deal, "project").startswith("DEMO-"), "Duplicate project")
@@ -173,26 +174,33 @@ def plan(content, lock=False):
                         value = "7" + value[1:]
                 seen["existing", "phone" if fieldname == "phone" else "email", value.casefold()] = True
 
-    for existing in frappe.get_list(api.CREATION_RECEIPT, filters={"target_doctype": api.CP, BATCH: ["is", "set"]},
-                                    fields=[BATCH], limit_page_length=0):
+    # A consistent read may predate the wait on the DocType lock. Apply must read
+    # the latest committed receipts, including the originals of rolled-back batches.
+    filters = {"target_doctype": api.CP, BATCH: ["is", "set"]}
+    if lock:
+        receipts = frappe.db.get_values(api.CREATION_RECEIPT, filters, [BATCH], as_dict=True,
+                                        order_by="name asc", for_update=True)
+    else:
+        receipts = frappe.get_list(api.CREATION_RECEIPT, filters=filters, fields=[BATCH], limit_page_length=0)
+    for existing in receipts:
         batch = json.loads(existing[BATCH])
         if "rollback" in batch:
             continue
         for _, source in batch["projects"]:
-            seen["existing_source", source] = batch["source"]
+            seen.setdefault(("existing_source", source.casefold()), set()).add(batch["source"])
     for client in clients:
         state = list(validate(client, seen, lock, schema))
         ref = client["id"]
         digest = sha256(json.dumps(client, sort_keys=True).encode()).hexdigest()
         receipt = frappe.db.get_value(api.CREATION_RECEIPT, key(ref), "name", for_update=lock)
         if receipt:
-            doc = frappe.get_doc(api.CREATION_RECEIPT, receipt)
+            doc = frappe.get_doc(api.CREATION_RECEIPT, receipt, for_update=lock)
             doc.check_permission("read")
             require(doc.intent_hash == digest and doc.target_doctype == api.CP, "Changed source")
             if archive.archived(api.CP, doc.target_name, lock=lock):
                 action = "rolled_back"
             else:
-                api.get_cp(doc.target_name)
+                api.get_cp(doc.target_name, lock=lock)
                 action = "unchanged"
         else:
             duplicate = any(owner == ref and isinstance(k, tuple) and ("existing", *k) in seen
