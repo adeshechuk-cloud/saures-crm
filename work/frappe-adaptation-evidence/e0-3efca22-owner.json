@@ -1,0 +1,21 @@
+{
+  "source": "Заявление Андрея в диалоге проекта 28.12.2026. Копия для сверки, без цифровой подписи владельца.",
+  "statement": "Утверждаю оба пункта листа e0-trust-3efca22 в предложенной редакции для текущего пакета G-E0. Продолжай закрытие G-E0, проверь актуальную ревизию и сохрани результаты в GitHub. До допуска данные не загружай.",
+  "proposal": "b338b29ede707023c991f03eae1237044b29092f:work/frappe-adaptation-evidence/e0-trust-3efca22.md",
+  "scope": "G-E0-FOUNDATION",
+  "revision": "3efca220527c63e387cc50002995f35acb4ea526",
+  "run_id": 52346276167,
+  "job_id": 161902094151,
+  "evidence_commit": "a561725b1f0acb934ab5293f35787d6383fdf67f",
+  "manifest_sha256": "ad5a9865e45e961174d128dd4087c3ab42ccda8ee6075e2e6e807b05ddd1a910",
+  "key_fingerprint": "SHA256:vdufDLRYe9ecbWYZpj5JPui3liU38J2++y/d9H4tm6c",
+  "report_sha256": "98a73a102ad405d62a510312dad29fb392a3b1719b6a661f54ec7ac824bf8b34",
+  "archive_sha256": "bccc9a56f372150d96ef2a11155c9969198005e0466fc80305b8c302e89da453",
+  "signer_authority": "TECHNICAL_REPLAY_ONLY",
+  "shared_environment_risk_accepted_for_this_report": true,
+  "archive_substitution": "PRIVATE_GIT_REPRODUCTION_ONLY",
+  "transferable": false,
+  "review": "REVIEW_PENDING",
+  "promotion_allowed": false,
+  "import_allowed": false
+}

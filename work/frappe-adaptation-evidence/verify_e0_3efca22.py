@@ -15,6 +15,8 @@ PROOF = "a561725b1f0acb934ab5293f35787d6383fdf67f"
 FINGERPRINT = "SHA256:vdufDLRYe9ecbWYZpj5JPui3liU38J2++y/d9H4tm6c"
 REPORT = "98a73a102ad405d62a510312dad29fb392a3b1719b6a661f54ec7ac824bf8b34"
 ZIP = "bccc9a56f372150d96ef2a11155c9969198005e0466fc80305b8c302e89da453"
+DECISION_TAG = "d30b8eb9437661eb97aecd590643884d1e50e8ba"
+RUN_RECORD = "898ffd11873903c40596f36240c88bda4705057abd5081973442425287a017dc"
 FILES = ("frappe-candidate.json", "frappe-environment.json")
 
 
@@ -48,6 +50,15 @@ def signature(key, report, sig):
                                  "-n", "saures-e0-review", "-s", "review.sig"],
                                 cwd=path, input=report, capture_output=True, timeout=15)
         require(result.returncode == 0, "Invalid SSH signature")
+
+
+def decision_copy():
+    # Compare the transcript with the detached record. Neither authenticates the owner.
+    require(resolve("refs/tags/audit/e0-decision-3efca22") == DECISION_TAG, "Changed decision tag")
+    message = git("cat-file", "tag", DECISION_TAG).split(b"\n\n", 1)[1]
+    require(Path(__file__).with_name("e0-3efca22-owner.json").read_bytes() == message,
+            "Decision copy mismatch")
+    return json.loads(message)
 
 
 def verify():
@@ -86,9 +97,26 @@ def verify():
                 candidate[gate]["blockers"] == json.loads(blockers)[gate], "Unexpected gate state")
     require(candidate["promotion_allowed"] is False and candidate["import_allowed"] is False,
             "Unexpected authorization")
-    return {"revision": REV, "report_sha256": REPORT, "archive_sha256": ZIP,
+    record = blob(PROOF, "github-run.json")
+    require(digest(record) == RUN_RECORD, "Changed run record")
+    run = json.loads(record)
+    decision = decision_copy()
+    manifest = digest(files[FILES[0]])
+    require(run["head_sha"] == REV and run["tree"] == tree and run["conclusion"] == "success"
+            and run["checksums"] == [digest(data) + " " + name for name, data in
+                                    {**files, "frappe-offline.zip": archive}.items()], "Run mismatch")
+    require(decision["revision"] == REV and decision["evidence_commit"] == PROOF
+            and decision["run_id"] == run["id"] and decision["job_id"] == run["job_id"]
+            and decision["manifest_sha256"] == manifest and decision["key_fingerprint"] == FINGERPRINT
+            and decision["report_sha256"] == REPORT and decision["archive_sha256"] == ZIP
+            and decision["scope"] == "G-E0-FOUNDATION" and decision["transferable"] is False
+            and decision["promotion_allowed"] is False and decision["import_allowed"] is False
+            and decision["review"] == "REVIEW_PENDING", "Decision scope mismatch")
+    return {"revision": REV, "manifest_sha256": manifest, "report_sha256": REPORT, "archive_sha256": ZIP,
             "controls_checked": len(controls), "integrity_verified": True,
-            "signer_authority": "UNCONFIRMED", "archive_substitution": "PROPOSED",
+            "owner_record": "APPROVED_ONCE_TRANSCRIPT", "owner_signature_verified": False,
+            "signer_authority": decision["signer_authority"],
+            "archive_substitution": decision["archive_substitution"], "review": decision["review"],
             "promotion_allowed": False, "import_allowed": False}
 
 
