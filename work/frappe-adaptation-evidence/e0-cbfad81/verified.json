@@ -1,0 +1,41 @@
+{
+  "id": 52361828640,
+  "html_url": "https://github.com/adeshechuk-cloud/saures-crm/actions/runs/52361828640",
+  "head_sha": "cbfad811067dc4364cf16269276fb6e874148e7e",
+  "head_branch": "dev/frappe-crm",
+  "event": "push",
+  "path": ".github/workflows/frappe-checks.yml",
+  "status": "completed",
+  "conclusion": "success",
+  "run_attempt": 1,
+  "created_at": "2026-12-28T18:48:54Z",
+  "updated_at": "2026-12-28T18:49:50Z",
+  "job_id": 161955478003,
+  "job_url": "https://github.com/adeshechuk-cloud/saures-crm/actions/runs/52361828640/job/161955478003",
+  "steps": {
+    "Set up job": "success",
+    "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683": "success",
+    "Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065": "skipped",
+    "Install workbook reader": "skipped",
+    "Check trace, Compose, regressions and gate refusals": "success",
+    "Save inventory on hosted runners": "skipped",
+    "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683": "success",
+    "Complete job": "success"
+  },
+  "runner": "saures-e0-a2c427969e",
+  "labels": [
+    "saures-e0-cbfad811067dc4364cf16269276fb6e874148e7e"
+  ],
+  "tests": [
+    18,
+    10,
+    9
+  ],
+  "checksums": [
+    "a34b0d3856275e9e4bf3ab51b61bb7d38edc7fd5c25992b632fe196ba357d044 frappe-candidate.json",
+    "ee8a54db13bba694d869811316ee71e05fad2ee022737a51bb0049e0733a358b frappe-environment.json",
+    "be4273c9a0aad2f19110af44d6f90e3942b12cf59e16270ec4b513cae1dfe987 frappe-offline.zip"
+  ],
+  "tree": "b310469091131e1fe33cac30e7e1371d2545f35d",
+  "log_sha256": "faef66d2b29dbddb7a6961bf29d98e57f99fab45eefeeaf43d6482bae5c26398"
+}

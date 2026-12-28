@@ -1,0 +1,22 @@
+{
+  "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+  "tree": "b310469091131e1fe33cac30e7e1371d2545f35d",
+  "proof": "14c529b5ff04660ef4af55add28b2bc84d4cf73e",
+  "trust_sha256": "b9e4fcb72a11db521f6d74710011e8c1090277dabe35021f635108390d5e4dba",
+  "statement_sha256": "17aca5294fb2be04558d417de4fd9cf3649f87e2033829e3413130ab06ef3892",
+  "manifest_sha256": "a34b0d3856275e9e4bf3ab51b61bb7d38edc7fd5c25992b632fe196ba357d044",
+  "ci": {
+    "attempt": 1,
+    "job_id": 161955478003,
+    "created_at": "2026-12-28T18:48:54Z"
+  },
+  "run_id": 52361828640,
+  "review": "REVIEW_PASS",
+  "profile": "frappe-e0-synthetic-design-v1",
+  "G-E0-FOUNDATION": "GATE_PASS_TECH",
+  "G-E1": "OPEN",
+  "dependent_operations_blocked": true,
+  "promotion_allowed": false,
+  "import_allowed": false,
+  "deployment_allowed": false
+}
