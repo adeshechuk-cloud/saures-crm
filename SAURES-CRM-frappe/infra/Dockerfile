@@ -30,7 +30,7 @@ RUN --mount=type=bind,source=os-patches,target=/patches,ro \
     && chown frappe /etc/nginx/conf.d /var/cache/nginx \
     && ln -sf /dev/stdout /var/log/nginx/access.log && ln -sf /dev/stderr /var/log/nginx/error.log \
     && dpkg --purge postgresql-client postgresql-client-17 postgresql-client-common libpq-dev libpq5 \
-        iproute2 libtirpc3t64 libtirpc-common libgssapi-krb5-2 libkrb5-3 libk5crypto3 libkrb5support0 \
+        iproute2 libtirpc3t64 libtirpc-common \
     && apt-get check && test -z "$(dpkg --audit)"
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 framework_json.py apps/frappe/frappe/saures_json.py
@@ -94,7 +94,7 @@ RUN --mount=type=bind,source=xml-patches,target=/xml,ro \
     cd /xml && sha256sum -c /xml.lock \
     && dpkg -i /xml/*.deb \
     && dpkg --purge vim vim-runtime vim-common git git-man libcurl3t64-gnutls curl gpg gpgconf \
-    && dpkg --purge libcurl4t64 mount \
+    && dpkg --purge libcurl4t64 mount libgssapi-krb5-2 libkrb5-3 libk5crypto3 libkrb5support0 \
     && apt-get check && test -z "$(dpkg --audit)" \
     && test "$(dpkg-query -W -f='${Version}' libxml2)" = '2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1'
 USER frappe
