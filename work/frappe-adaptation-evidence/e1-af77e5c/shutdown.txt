@@ -1,0 +1,8 @@
+saures-frappe-76c9caf52ace-frontend-1 Exited (0) 7 seconds ago
+saures-frappe-76c9caf52ace-backend-1 Exited (0) 5 seconds ago
+saures-frappe-76c9caf52ace-worker-1 Exited (0) 3 seconds ago
+saures-frappe-76c9caf52ace-websocket-1 Exited (143) 7 seconds ago
+saures-frappe-76c9caf52ace-scheduler-1 Exited (143) 7 seconds ago
+saures-frappe-76c9caf52ace-redis-cache-1 Exited (0) Less than a second ago
+saures-frappe-76c9caf52ace-redis-queue-1 Exited (0) Less than a second ago
+saures-frappe-76c9caf52ace-db-1 Exited (0) Less than a second ago

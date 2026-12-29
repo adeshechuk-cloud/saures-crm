@@ -118,6 +118,14 @@ def containers(engine, record):
             for row in engine.ownership(record)["container"]}
 
 
+def pending_probe(engine, redis, job):
+    def cli(*args):
+        return engine.call("exec", redis, "redis-cli", "--raw", *args)
+    queue = cli("HGET", "rq:job:" + job, "origin")
+    require(queue and cli("HGET", "rq:job:" + job, "status") == "queued", "Missing pending job")
+    require(cli("LRANGE", "rq:queue:" + queue, "0", "-1") == job, "Unexpected pending queue")
+
+
 def get_login(directory, admin):
     # The macOS Python 3.9 LibreSSL does not accept this exact leaf as a trust
     # anchor. Use curl's local trust file and prohibit proxies and redirects.
@@ -151,19 +159,35 @@ def drill(source, record, lock, qa=False):
     dbname = "saures_test_" + record["token"][:12]
     try:
         pause = monotonic()
-        source.call("stop", "-t", "45", *[ids[s] for s in ("frontend","backend","scheduler","websocket")])
+        source.call("stop", "-t", "180", *[ids[s] for s in ("frontend","backend","scheduler","websocket")],
+                    timeout=240)
         for _ in range(45):
             if not source.call("exec",cache,"redis-cli","--scan","--pattern","rq:queue:*"):
                 break
             sleep(2)
-        source.call("stop", "-t", "60", ids["worker"])
+        source.call("stop", "-t", "180", ids["worker"], timeout=240)
         require(not source.call("exec", cache, "redis-cli", "--scan", "--pattern", "rq:queue:*"),
                 "Queue must be drained before recovery")
+        op(source, record, lock, b01.CHECK)
+        # No workers on either site. Back up exactly one harmless read-only job.
+        probe = "restore-" + secrets.token_hex(10)
+        job = b01.SITE + "||" + probe
+        op(source, record, lock, f"""
+import sys
+sys.path.insert(0, "/opt/saures")
+import ops
+frappe = ops.connect()
+try:
+    assert frappe.conf.saures_b01 and frappe.local.site == "saures-test.localhost"
+    frappe.enqueue("frappe.ping", queue="short", job_id={probe!r})
+finally:
+    frappe.destroy()
+""")
+        pending_probe(source, cache, job)
         snapshot = int(time())
         source.call("exec", cache, "redis-cli", "SAVE")
         rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
         require(rdb.startswith(b"REDIS"), "Missing queue data")
-        op(source, record, lock, b01.CHECK)
         before = json.loads(op(source, record, lock, INVENTORY))
         print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
         files = op(source, record, lock, SNAPSHOT)
@@ -186,8 +210,10 @@ def drill(source, record, lock, qa=False):
         phrase = b01_archive.write_parts(target_path, lock, parts, snapshot, cutoff)
         result["sizes"] = {name:len(block) for name, block in parts.items()}
         outage = monotonic()
-        source.call("stop", "-t", "45", ids["db"], ids["redis-queue"], ids["redis-cache"])
+        source.call("stop", "-t", "180", ids["db"], ids["redis-queue"], ids["redis-cache"], timeout=240)
         local.stopped(source, record)
+        require(all(source.inspect("container", ids[name])["State"]["ExitCode"] == 0
+                    for name in ("db","redis-queue","redis-cache")), "Unclean source shutdown")
         result["loss_window_s"] = round(outage-cut, 3)
         print("Source fenced. Restoring", flush=True)
         def read(key):
@@ -223,19 +249,28 @@ def drill(source, record, lock, qa=False):
         sql(target, db, f"CREATE USER '{user}'@'%' IDENTIFIED BY '{cfg['db_password']}';"
                         f"GRANT ALL ON `{dbname}`.* TO '{user}'@'%';")
         queue = hosts["redis-queue"]
-        target.call("stop", queue)
+        target.call("stop", "-t", "180", queue, timeout=240)
+        require(target.inspect("container", queue)["State"]["ExitCode"] == 0, "Unclean Redis stop")
         target.call("run","--rm","-i","--pull","never","--network","none","--platform","linux/amd64",
                     "--mount",f"type=volume,src={dst['project']}_redis-queue,dst=/data",
                     "--entrypoint","sh",b01.REDIS,"-c","cat >/data/dump.rdb && chown redis:redis /data/dump.rdb",
                     payload=restored["rdb"])
         target.call("start",queue)
         op(target, dst, lock, b01.CHECK)
+        pending_probe(target, queue, job)
         after = json.loads(op(target, dst, lock, INVENTORY))
         require(after == before, "Restored inventory mismatch: " + ",".join(k for k in before if before[k]!=after.get(k)))
         result["matched"] = {k:v[0] for k,v in before.items()}
         local.stopped(source, record)
         target.compose(dst, lock, "up","-d","--no-build","--no-recreate","--pull","never","backend","websocket","frontend")
         get_login(target_path, (source.directory/"admin").read_text())
+        live = containers(target, dst)
+        require(set(live) == {"db", "redis-cache", "redis-queue", "backend", "websocket", "frontend"},
+                "Unexpected recovery services")
+        for service in ("backend", "websocket", "frontend"):
+            b01.verify_restrictions(target.inspect("container", live[service]))
+        pending_probe(target, queue, job)
+        result["restored_queue"] = {"method": "frappe.ping", "pending": 1, "consumers": 0}
         result["recovery_login_s"] = round(monotonic()-outage, 3)
         result["planned_unavailability_s"] = round(monotonic()-pause, 3)
         print(json.dumps(result), flush=True)
@@ -254,8 +289,27 @@ def drill(source, record, lock, qa=False):
         local.stop(target, dst)
         local.stopped(target, dst)
         local.stop(source, record)
+        # A closed Docker Desktop listener can still be in TIME_WAIT.
+        # Keep the exclusive bind check, never reclaim a port from another process.
+        for attempt in range(46):
+            try:
+                local.port_free(b01.PORT)
+                break
+            except local.Blocked:
+                if attempt == 45:
+                    raise
+                sleep(2)
+        print("Source port available after", attempt, "retries", flush=True)
         b01.start(source, record, lock)
         print("Source services restarted", flush=True)
+    for _ in range(45):
+        state = source.call("exec", cache, "redis-cli", "--raw", "HGET", "rq:job:" + job, "status")
+        if state == "finished":
+            print("Original queue drained the pending probe after target shutdown", flush=True)
+            break
+        sleep(2)
+    else:
+        raise ValueError("Pending probe did not finish on the original site")
 
 
 if __name__ == "__main__":

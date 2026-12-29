@@ -61,7 +61,7 @@ function probe() {
 
 let browser, data
 const cpScope = () => ({doctype: 'Saures Counterparty', name:data.cp})
-async function signIn(employee=false) {
+async function signIn(employee=false, revoked=false) {
   const context = await browser.newContext({locale:'ru-RU', viewport:{width:1460,height:960},
                                              serviceWorkers:'block'})
   await context.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort())
@@ -77,10 +77,16 @@ async function signIn(employee=false) {
   await page.goto(base + '/api/method/ping')
   const ok = await page.evaluate(async ([usr,pwd]) => {
     const r = await fetch('/api/method/login', {method:'POST',body:new URLSearchParams({usr,pwd})})
-    return r.ok && (await r.json()).message === 'Logged In'
+    return r.ok && (await r.json()).message
   },employee ? [data.employee, data.password] : [admin, read('admin')])
-  assert.ok(ok, 'login')
-  await page.goto(base + '/saures', {waitUntil:'domcontentloaded'})
+  assert.equal(ok, revoked ? 'No App' : 'Logged In', 'login')
+  const entry = await page.goto(base + '/saures', {waitUntil:'domcontentloaded'})
+  if (revoked) {
+    assert.equal(entry.status(),403,'Registry after CRM role removal')
+    const identity = await page.evaluate(async () =>
+      (await (await fetch('/api/method/frappe.auth.get_logged_user')).json()).message)
+    assert.equal(identity,data.employee)
+  }
   return page
 }
 
@@ -106,6 +112,24 @@ const feed = (page, filters={}) => call(page,history,{...cpScope(),...filters})
 const text = (page, name) => page.getByText(name,{exact:true}).first()
 const button = (page, name) => page.getByRole('button',{name, exact:true}).first()
 
+// Mixed timestamp precision means a newly added event can sort onto page two.
+async function locateEvent(page, target) {
+  const card = page.locator('#sc-card .sc-timeline')
+  await text(card,'Страница 1').waitFor()
+  if (!await target.count()) {
+    await button(card,'Далее').click()
+    await text(card,'Страница 2').waitFor()
+  }
+  await target.waitFor()
+}
+
+function verifyHistory(all) {
+  assert.equal(all.length,37)
+  assert.equal(new Set(all.map(e=>e.id)).size,all.length)
+  assert.ok(all.every((e,i)=>e.counterparty===data.cp && (i===0 ||
+    e.stamp+'|'+e.id < all[i-1].stamp+'|'+all[i-1].id)))
+}
+
 async function max(page) {
   await page.goto(base + '/saures?tab=messengers')
   const panel = page.locator('.sc-messengers')
@@ -126,7 +150,7 @@ async function max(page) {
   }
   await link.click()
   const row = page.locator('article[data-event]').filter({hasText:'QA-MAX'})
-  await row.waitFor()
+  await locateEvent(page,row)
   assert.equal(new URL(page.url()).searchParams.get('counterparty'),data.cp)
   assert.equal(await row.count(),1)
   const form = page.locator('#sc-card form').filter({has:page.locator('[name=channel]')})
@@ -156,10 +180,10 @@ async function records(page) {
   } while (pages.at(-1).next_cursor)
   const all = pages.flatMap(p=>p.events)
   console.log('rows, pages, ms (including CSRF lookup)', all.length, pages.length, times)
-  assert.equal(new Set(all.map(e=>e.id)).size,all.length)
-  assert.ok(all.every((e,i)=>e.counterparty===data.cp && (i===0 ||
-    e.stamp+'|'+e.id < all[i-1].stamp+'|'+all[i-1].id)))
+  assert.equal(pages.length,2)
+  verifyHistory(all)
   assert.equal(all.filter(e=>e.summary.startsWith('page-check-')).length,27)
+  assert.ok(all.some(e=>e.summary==='page-check-00'))
   assert.deepEqual(new Set(all.map(e=>e.channel)), new Set(['crm','MAX','Telegram Bot','call','mail']))
   assert.ok(!JSON.stringify(all).match(/other-person|QA text synthetic/))
   assert.ok(all.some(e=>e.audio&&e.transcript))
@@ -185,7 +209,16 @@ async function records(page) {
   const logs=[]
   page.on('request',r=>logs.push(new URL(r.url()).pathname))
   await page.goto(base+'/saures?counterparty='+encodeURIComponent(data.cp))
-  const audio = page.locator('article[data-event] audio')
+  const card=page.locator('#sc-card .sc-timeline')
+  const audio=card.locator('article[data-event] audio')
+  for(const [i,items] of pages.entries()){
+    if(i)await button(card,'Далее').click()
+    await text(card,'Страница '+(i+1)).waitFor()
+    const ids=await card.locator('article[data-event]').evaluateAll(nodes=>nodes.map(n=>n.dataset.event))
+    assert.deepEqual(ids,items.events.map(e=>e.id))
+    if(items.events.some(e=>e.summary==='page-check-00'))await text(card,'page-check-00').waitFor()
+  }
+  if(!await audio.count())await button(card,'Назад').click()
   await audio.waitFor()
   assert.equal(await audio.getAttribute('preload'),'none')
   assert.ok(!logs.some(p=>p.match(/telephony\.(audio|detail)$/)))
@@ -193,10 +226,8 @@ async function records(page) {
   await text(page,'QA text synthetic').waitFor()
   await audio.evaluate(el=>el.play())
   await page.waitForFunction(()=>document.querySelector('article[data-event] audio')?.duration===1)
-  await button(page.locator('#sc-card .sc-timeline'),'Далее').click()
-  await text(page,'page-check-00').waitFor()
 }
-async function files(page) {
+async function downloadProof(page) {
   const mail = (await feed(page,{channel:'mail'})).events
   assert.equal(mail.length,1)
   assert.equal(mail[0].files.length,1)
@@ -204,6 +235,16 @@ async function files(page) {
   const [file] = await Promise.all([page.waitForEvent('download'), button(page,'Скачать qa-proof.txt').click()])
   assert.equal(fs.readFileSync(await file.path(),'utf8'),data.tag)
   await file.delete()
+  return mail
+}
+// Use only after acl has removed the staff member's CRM roles.
+async function restoredFiles(page) {
+  await downloadProof(page)
+  const revoked = await signIn(true,true)
+  await revoked.context().close()
+}
+async function files(page) {
+  const mail = await downloadProof(page)
   const staff = await signIn(true)
   try {
     const denied = await rpc(staff,'saures_crm.mail.download',{id:mail[0].name,file:mail[0].files[0].name})
@@ -334,8 +375,7 @@ async function restart(page) {
   const next=await feed(page,{cursor:one.next_cursor})
   assert.ok(one.next_cursor && !next.next_cursor)
   const all=one.events.concat(next.events)
-  assert.equal(all.length,37)
-  assert.equal(new Set(all.map(e=>e.id)).size,all.length)
+  verifyHistory(all)
   const max=all.find(e=>e.channel==='MAX')
   assert.ok(max && max.dialog===data.dialog && max.summary==='QA-MAX')
   assert.ok(all.some(e=>e.channel==='Telegram Bot' && e.summary==='QA-TG' && e.deal===data.deal))
@@ -358,7 +398,7 @@ async function restart(page) {
   await page.getByRole('link',{name:data.tag,exact:true}).click()
   const card=page.locator('#sc-card .sc-timeline')
   const row=card.locator('article[data-event]').filter({hasText:'QA-MAX'})
-  await row.waitFor()
+  await locateEvent(page,row)
   const date=max.stamp.slice(0,10)
   await card.locator('[name=from_date]').fill(date)
   await card.locator('[name=to_date]').fill(date)
@@ -373,7 +413,7 @@ async function restart(page) {
   await button(card,'Найти').click()
   await text(card,'По заданным условиям событий нет.').waitFor()
   await button(card,'Сбросить').click()
-  await row.waitFor()
+  await locateEvent(page,row)
   assert.ok(await card.locator('article[data-event]').count()>1)
 }
 async function run(){
@@ -388,6 +428,10 @@ async function run(){
     console.log('PASS TLS ping + login')
     const scenarios = [max,records,files,create,invite,existing,remove,deals,acl]
     if(tests.includes('restart'))scenarios.push(restart)
+    if(tests.includes('restoredFiles'))scenarios.push(restoredFiles)
+    if(tests.includes('usability'))scenarios.push(async function usability(page){
+      return require('./e1-security2-ui.cjs')(page, base, data.tag, users)
+    })
     assert.ok(tests.every(test=>scenarios.some(fn=>fn.name===test)),'Unknown scenario')
     for(const fn of scenarios){
       if(tests.length && !tests.includes(fn.name))continue

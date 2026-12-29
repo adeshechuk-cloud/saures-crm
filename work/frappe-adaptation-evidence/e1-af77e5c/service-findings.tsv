@@ -1,0 +1,46 @@
+Role	Severity	ID	Package	Installed	Fixed	Type
+cache	HIGH	CVE-2026-107494	libcrypto3	3.5.9-r0	3.5.10-r0	alpine
+cache	HIGH	CVE-2026-107494	libssl3	3.5.9-r0	3.5.10-r0	alpine
+cache	HIGH	CVE-2026-124709	libcrypto3	3.5.9-r0	3.5.9-r2	alpine
+cache	HIGH	CVE-2026-124709	libssl3	3.5.9-r0	3.5.9-r2	alpine
+cache	HIGH	CVE-2026-124747	busybox	1.37.0-r20	1.37.0-r24	alpine
+cache	HIGH	CVE-2026-124747	busybox-binsh	1.37.0-r20	1.37.0-r24	alpine
+cache	HIGH	CVE-2026-124747	ssl_client	1.37.0-r20	1.37.0-r24	alpine
+cache	HIGH	CVE-2026-140044	busybox	1.37.0-r20	1.37.0-r21	alpine
+cache	HIGH	CVE-2026-140044	busybox-binsh	1.37.0-r20	1.37.0-r21	alpine
+cache	HIGH	CVE-2026-140044	ssl_client	1.37.0-r20	1.37.0-r21	alpine
+cache	HIGH	CVE-2026-38754	busybox	1.37.0-r20	1.37.0-r22	alpine
+cache	HIGH	CVE-2026-38754	busybox-binsh	1.37.0-r20	1.37.0-r22	alpine
+cache	HIGH	CVE-2026-38754	ssl_client	1.37.0-r20	1.37.0-r22	alpine
+db	CRITICAL	CVE-2025-68121	stdlib	v1.24.6	1.24.13, 1.25.7, 1.26.0-rc.3	gobinary
+db	HIGH	CVE-2025-61726	stdlib	v1.24.6	1.24.12, 1.25.6	gobinary
+db	HIGH	CVE-2025-61729	stdlib	v1.24.6	1.24.11, 1.25.5	gobinary
+db	HIGH	CVE-2026-111943	stdlib	v1.24.6	1.26.10, 1.27.3	gobinary
+db	HIGH	CVE-2026-150246	login	1:4.13+dfsg1-4ubuntu3.2	1:4.13+dfsg1-4ubuntu3.4	ubuntu
+db	HIGH	CVE-2026-150246	passwd	1:4.13+dfsg1-4ubuntu3.2	1:4.13+dfsg1-4ubuntu3.4	ubuntu
+db	HIGH	CVE-2026-25679	stdlib	v1.24.6	1.25.8, 1.26.1	gobinary
+db	HIGH	CVE-2026-27145	stdlib	v1.24.6	1.25.11, 1.26.4	gobinary
+db	HIGH	CVE-2026-32280	stdlib	v1.24.6	1.25.9, 1.26.2	gobinary
+db	HIGH	CVE-2026-32281	stdlib	v1.24.6	1.25.9, 1.26.2	gobinary
+db	HIGH	CVE-2026-32283	stdlib	v1.24.6	1.25.9, 1.26.2	gobinary
+db	HIGH	CVE-2026-33811	stdlib	v1.24.6	1.25.10, 1.26.3	gobinary
+db	HIGH	CVE-2026-33814	stdlib	v1.24.6	1.25.10, 1.26.3	gobinary
+db	HIGH	CVE-2026-33818	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-39820	stdlib	v1.24.6	1.25.10, 1.26.3	gobinary
+db	HIGH	CVE-2026-39821	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-39822	stdlib	v1.24.6	1.25.12, 1.26.5, 1.27.0-rc.2	gobinary
+db	HIGH	CVE-2026-39836	stdlib	v1.24.6	1.25.10, 1.26.3	gobinary
+db	HIGH	CVE-2026-42499	stdlib	v1.24.6	1.25.10, 1.26.3	gobinary
+db	HIGH	CVE-2026-42504	stdlib	v1.24.6	1.25.11, 1.26.4	gobinary
+db	HIGH	CVE-2026-56853	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-56858	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-56859	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-56860	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-56862	stdlib	v1.24.6	1.25.13, 1.26.6, 1.27.0-rc.3	gobinary
+db	HIGH	CVE-2026-78667	stdlib	v1.24.6	1.26.9, 1.27.2	gobinary
+db	HIGH	CVE-2026-78669	stdlib	v1.24.6	1.26.9, 1.27.2	gobinary
+db	HIGH	CVE-2026-97031	stdlib	v1.24.6	1.26.9, 1.27.2	gobinary
+db	HIGH	CVE-2026-97044	stdlib	v1.24.6	1.26.12, 1.27.5	gobinary
+db	HIGH	CVE-2026-97048	stdlib	v1.24.6	1.26.12, 1.27.5	gobinary
+db	HIGH	CVE-2026-97049	stdlib	v1.24.6	1.26.12, 1.27.5	gobinary
+db	HIGH	CVE-2026-97053	stdlib	v1.24.6	1.26.12, 1.27.5	gobinary

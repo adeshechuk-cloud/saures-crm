@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:80e30606f3b71dd33a2bd4c915ad9af30882ed738815829b35a19b111a0f923d",
+    "size": 5533
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:710f3da1112f360bed5d2908205aeee86b9d04ecd471354cf7049a2f0bdb5c72",
+      "size": 3794375
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:9ebcd7b2727eb659734f7db468525af26d97aec57b7d66e4fc90e4bfc5ec6384",
+      "size": 948
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7c0ab5b58d6ee66a4e2c7bab34c3b0610142b8a6bf46491670b85e428b75e3fe",
+      "size": 200309
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:4bda9ae471e2c8263cdf38914d9354fe314b8798bf41120850babe9df9c5cd57",
+      "size": 12022855
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:72763e7e2d5b79721ca8e6ad0de043a4b6e5a39a16d9548a59a14d12eb0ce770",
+      "size": 99
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:4f4fb700ef54461cfa02571ae0db9a0dc1e0cdb5577484a6d75e68dc38e8acc1",
+      "size": 32
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d1851ff947aff8e3bd66325edde3ccaf16af504993b1111a1068026139a162b3",
+      "size": 599
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.digest": "sha256:9db2934886712d877c932e07249c75a59e6ca27adfbccc05261987a17bef2d63",
+    "org.opencontainers.image.base.name": "alpine:3.22",
+    "org.opencontainers.image.created": "2026-11-09T20:09:05Z",
+    "org.opencontainers.image.revision": "f40d1b25dbd4ab13868e764644d5e7298b3440c8",
+    "org.opencontainers.image.source": "https://github.com/redis/docker-library-redis.git#f40d1b25dbd4ab13868e764644d5e7298b3440c8:alpine",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/redis",
+    "org.opencontainers.image.version": "7.2.17-alpine"
+  }
+}

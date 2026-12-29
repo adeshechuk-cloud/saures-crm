@@ -1,0 +1,83 @@
+{
+  "candidate": "af77e5cb3574cb1899a4696c358f8b0d2522eb10",
+  "platform": "linux/amd64",
+  "trivy": "0.77.0",
+  "db_updated": "2026-12-29T01:15:59.26942473Z",
+  "active_changed": false,
+  "files": {
+    "Dockerfile": "75b5fe5289a1884cec40ac827ba19502fe799669c8c0eca11f8fcfd578ae80e4",
+    "check-cache.sh": "aaa6fb1a08885dce0f3714277b54a2a442b4a1c29db4377f25a626253fbccb6a",
+    "check-db.sh": "4a845c4e222d528778566841e0feae042e17f347d9510c40e6a2f4346f2ec73d",
+    "packages.lock": "582c202beb01331878d70536f1f8b2088f5d883d13edcfaf299a2c1ce4ba3271",
+    "rebuild.py": "0c914c4f3555a9520973c797fa7a39f7e665411badd5f2fce867ed6f9f6d60c6"
+  },
+  "db": {
+    "original": {
+      "ref": "mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+      "config": "sha256:d62ac7fc00f251800b5db06b14e87357495302561e45ab2b8f737484900a4550",
+      "layers": 8,
+      "os": {
+        "Family": "ubuntu",
+        "Name": "24.04"
+      },
+      "scan": "2026-12-29T10:45:45.842705+03:00",
+      "sha256": "57ea6d499f7bd45c37f3c71c1e524a5546e99518f6fd384f5beba16795ce2767",
+      "counts": {
+        "HIGH": 31,
+        "CRITICAL": 1
+      },
+      "unique": 31
+    },
+    "derived": {
+      "ref": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+      "config": "sha256:af0e55df5e5c0fd33c0f32df2aa4debf4e79c17bb95d9e99f1275a3c17092cc2",
+      "layers": 10,
+      "os": {
+        "Family": "ubuntu",
+        "Name": "24.04"
+      },
+      "scan": "2026-12-29T10:49:04.287348+03:00",
+      "sha256": "ee91653de856dd3c2dc3c648e768a5beb14f55e9d1301fdf29ec6319123be65b",
+      "counts": {},
+      "unique": 0
+    },
+    "checks": [
+      "MariaDB first health, committed row, binlog and clean shutdown OK",
+      "MariaDB second health, committed row, binlog and clean shutdown OK"
+    ]
+  },
+  "cache": {
+    "original": {
+      "ref": "redis@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335",
+      "config": "sha256:80e30606f3b71dd33a2bd4c915ad9af30882ed738815829b35a19b111a0f923d",
+      "layers": 7,
+      "os": {
+        "Family": "alpine",
+        "Name": "3.22.8"
+      },
+      "scan": "2026-12-29T10:45:47.17834+03:00",
+      "sha256": "beee8a76e9e80d0fe5b1a1f258aeb9a0c33760a497d5f9f434d9b541b54b8943",
+      "counts": {
+        "HIGH": 13
+      },
+      "unique": 5
+    },
+    "derived": {
+      "ref": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "config": "sha256:e27fc350176ddcc50e96da1e7a06f5ad0b7a64df60388f718e8360b8cd594409",
+      "layers": 8,
+      "os": {
+        "Family": "alpine",
+        "Name": "3.22.8"
+      },
+      "scan": "2026-12-29T10:49:04.755594+03:00",
+      "sha256": "2c0d732db24a99c6be60456cf6b86349b84423e5a727112bbe4406cc7a65a50e",
+      "counts": {},
+      "unique": 0
+    },
+    "checks": [
+      "Redis first ping, pending item, RDB and clean shutdown OK",
+      "Redis second ping, pending item, RDB and clean shutdown OK"
+    ]
+  }
+}

@@ -1,0 +1,3 @@
+previous B01 saures-frappe-27759994db29 exit 137 OOM False
+SQL OK, log_bin 1, sync_binlog 1, read_only 0
+stopped 0 OOM False

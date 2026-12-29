@@ -1,0 +1,82 @@
+{
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801121452,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "project": "saures-frappe-bc7c325bd11d",
+  "image": "sha256:ff53a0a59e695280b93ae7b7d546cd2f1e7688663858e9d04370a89718563a40",
+  "ping_status": 200,
+  "warmup_ms": 641,
+  "minutes": [
+    {
+      "end": 1798530480,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 279
+    },
+    {
+      "end": 1798530540,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 80
+    },
+    {
+      "end": 1798530600,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 104
+    },
+    {
+      "end": 1798530660,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 111
+    },
+    {
+      "end": 1798530720,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 641
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 11,
+    "scheduled_log_entries": 10
+  },
+  "report": {
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [],
+      "operation": "read"
+    },
+    "messenger_outbox_age_s": 0,
+    "operator_notified": false,
+    "transport_errors": 0,
+    "health_epoch": 1798530661,
+    "window_epoch": 1798530720,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "latency_ms": {
+      "p50": 58,
+      "p95": 115,
+      "p99": 641
+    },
+    "docker_stats_snapshot": [
+      "saures-frappe-bc7c325bd11d-frontend-1 0.00% 60.07MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-websocket-1 0.00% 52.46MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-scheduler-1 0.01% 70.11MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-backend-1 0.06% 165.3MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-worker-1 0.01% 82.4MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-redis-queue-1 0.37% 17.76MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-db-1 0.02% 170.5MiB / 3.825GiB",
+      "saures-frappe-bc7c325bd11d-redis-cache-1 0.26% 17.46MiB / 3.825GiB"
+    ]
+  }
+}

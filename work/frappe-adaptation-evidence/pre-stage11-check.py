@@ -11,10 +11,14 @@ import sys
 if not __debug__:
     raise SystemExit("Enable assertions")
 root = Path(__file__).resolve().parent
-if sys.argv[1:] not in ([], ["--remediation"]):
-    raise SystemExit("Expected --remediation or no argument")
+if sys.argv[1:] not in ([], ["--remediation"], ["--security2"], ["--security3"]):
+    raise SystemExit("Expected --remediation, --security2, --security3 or no argument")
 current = bool(sys.argv[1:])
+final = sys.argv[1:] == ["--security3"]
+security2 = final or sys.argv[1:] == ["--security2"]
 base = root / ('e1-c6ed018' if current else 'e1-8478ddd')
+if security2:
+    base = root / ('e1-af77e5c' if final else 'e1-eb268f1')
 def read(name):
     return json.loads((base / name).read_bytes())
 
@@ -40,8 +44,17 @@ for line in (base / "checksums.sha256").read_text().splitlines():
 assert set(files) == {p.name for p in base.iterdir() if p.name != 'checksums.sha256' and not p.name.startswith('.')}
 ci = read('github.json')
 revision = "c6ed0189585bcf7cb626612a251f726399029e7a" if current else "8478ddd53b781b75c9901411693ab2ad41afa349"
+expected_run = 52460050428 if current else 52389026664
+if final:
+    revision = "af77e5cb3574cb1899a4696c358f8b0d2522eb10"
+    expected_run = 52473426117
+    assert ci["job_id"] == 162330320844
+elif security2:
+    revision = "eb268f1cb0815d12defc8687d7cb0da1fa925f3c"
+    expected_run = 52470049994
+    assert ci["job_id"] == 162319251726
 assert ci["revision"] == revision and git('rev-parse',revision+'^{tree}') == ci['tree']
-assert ci['run_id'] == (52460050428 if current else 52389026664) and ci['attempt'] == 1
+assert ci['run_id'] == expected_run and ci['attempt'] == 1
 assert set(ci["sha256"]) == {"frappe-candidate.json", "frappe-e1-plan.json", "frappe-environment.json", "frappe-offline.zip"}
 for name, digest in ci['sha256'].items():
     assert files[name] == digest
@@ -62,7 +75,7 @@ for key, digest in build['controls_sha256'].items():
     assert hashlib.sha256(blob(key)).hexdigest() == digest, key
 prefix = 'SAURES-CRM-frappe/'
 inputs = build['inputs_sha256']
-assert len(inputs) == (183 if current else 163)
+assert len(inputs) == ((183 if current else 163) + 2 * security2)
 locked = {}
 for name in ['messenger','decoder']:
     for line in blob(prefix+'infra/'+name+'.lock').decode().splitlines():
@@ -73,17 +86,124 @@ for line in blob(prefix+'infra/media.lock').decode().splitlines():
     digest, name = line.split()
     locked['infra/media/'+name] = digest
 if current:
-    for group in ('os-patches', 'js-patches', 'runtime-patches'):
+    groups = ['os-patches', 'js-patches', 'runtime-patches']
+    if security2:
+        groups.append('xml-patches')
+    for group in groups:
         for line in blob(prefix + 'infra/' + group + '.lock').decode().splitlines():
             digest, name = line.split()
             locked['infra/' + group + '/' + name] = digest
-assert len(locked) == (32 if current else 17) and locked.items() <= inputs.items()
+assert len(locked) == ((32 if current else 17) + security2) and locked.items() <= inputs.items()
 for name, digest in inputs.items():
     if name not in locked:
         path = name.replace('app/', 'app/saures_crm/', 1) if name.startswith('app/') else name
         assert hashlib.sha256(blob(prefix + path)).hexdigest() == digest, name
 assert hashlib.sha256(json.dumps(build['inputs_sha256'], sort_keys=True).encode()).hexdigest() == build['local_build']['source_sha256']
 assert build['local_build']['tests'] == dict(passed=109,skipped=0)
+if security2:
+    image = build["local_build"]["image"]
+    assert image == ("sha256:ff53a0a59e695280b93ae7b7d546cd2f1e7688663858e9d04370a89718563a40" if final
+                     else "sha256:d16d05e5b087452689060bf8ead92ff8976bcf664909df52b6d250d91f0eadb4")
+    assert build["local_build"]["pip_check"] and build["local_build"]["versions"]["verified_files"] == 1264
+    plan = read("plan.json")
+    assert plan["foundation"]["G-E0-FOUNDATION"] == "GATE_PASS_TECH"
+    assert plan["G-E1"] == "OPEN" and plan["review"] == "REVIEW_PENDING"
+    assert not any(plan[k] for k in ("deployment_allowed","promotion_allowed","import_allowed"))
+    trace = rows("trace.tsv")
+    assert len(trace) == len({r[2] for r in trace}) == 100 and all(r[0] == revision for r in trace)
+    scans_meta = read("scans.json")["scans"]
+    assert len(scans_meta) == (4 if final else 3) and scans_meta[-1]["image"] == image
+    with (root / "e1-c6ed018/trivy.tsv").open() as f:
+        previous = list(csv.reader(f, delimiter="\t"))[1:]
+    def findings(table):
+        assert all(r[-1] == "REVIEW_PENDING" for r in table)
+        result = {(s, kind, pkg, cve): version for s, cve, kind, pkg, version, *_ in table}
+        assert len(result) == len(table)
+        return result
+    old = findings(previous)
+    scans = []
+    for suffix, n in ((("",95),) if final else (("",107), ("-20261229",95))):
+        table = rows("trivy" + suffix + ".tsv")
+        assert Counter(r[0] for r in table) == dict(CRITICAL=1, HIGH=n)
+        assert [r[1] for r in table if r[0] == "CRITICAL"] == ["CVE-2026-6653"]
+        assert all(r[3] != "orjson" for r in table)
+        assert Counter((r[0],r[2]) for r in table) == {
+            (s,t):int(count) for img,s,t,count in rows("counts"+suffix+".tsv") if img == image}
+        scans.append(findings(table))
+    initial, latest = scans[0], scans[-1]
+    review = rows('review.tsv')
+    assert len(old) == len(review) == 129
+    assert old.keys() > initial.keys()
+    assert {tuple(r[:4]): r[4] for r in review} == old
+    assert {tuple(r[:4]): r[5] for r in review if r[5] != "-"} == initial
+    if final:
+        with (root / "e1-eb268f1/trivy-20261229.tsv").open() as f:
+            assert latest == findings(list(csv.reader(f, delimiter="\t"))[1:])
+    else:
+        assert initial.keys() - latest.keys() == {
+            tuple(r[:4]) for r in review if r[6] == "mariadb" and r[7] == "resolved" and r[5] == r[8]}
+        assert set(latest.items()) < set(initial.items())
+    service = read("services.json")
+    assert service["image"] == image and service["operator_notified"] is False
+    assert [(p["step"],p["readiness"]) for p in service["probes"]] == [
+        ("before","READY"), ("scheduler","DEGRADED"), ("worker","DEGRADED"),
+        ("database","NOT_READY"), ("queue","NOT_READY"), ("after","READY")]
+    assert all(flag in p["alerts"] for p,flag in zip(service["probes"][1:5],
+               ("BACKGROUND","BACKGROUND","DATABASE","QUEUE")))
+    assert service["rq"]["finished"] and service["rq"]["queued_seconds_min"] >= 5
+    assert len({k[3] for k in latest}) == 44
+    if final:
+        rec, age, obs = read("recovery.json"), read("age.json"), read("obs.json")
+        assert image == rec["image"] == age["image"] == obs["image"] == read("runtime.json")["image"]
+        assert service["project"] == obs["project"] == rec["source"] != rec["target"]
+        assert rec["corrupt_rejected"] and rec["pitr_rows"] == [1, 2] and rec["source_probe_finished"]
+        assert rec["restored_queue"] == {"method":"frappe.ping", "pending":1, "consumers":0}
+        assert len(rec["matched"]) == 23 and rec["matched"]["qa_events"] == 38
+        assert rec["snapshot"] <= rec["cutoff"] <= age["now"] < age["backup_due"] == rec["snapshot"] + 900
+        assert age["binlog_due"] == rec["cutoff"] + 900
+        assert "Native TOTP login and session identity OK" in (base/"mfa-login.txt").read_text()
+        assert {"PASS restart", "PASS restoredFiles", "HTTP 403 /saures"} <= set((base/"target-browser.txt").read_text().splitlines())
+        assert obs["tls"]["websocket"] == 101 and obs["ping_status"] == 200
+        end = obs["report"]["window_epoch"] // 60 * 60
+        assert [m["end"] for m in obs["minutes"]] == list(range(end-240, end+1, 60))
+        assert sum(m["requests"] for m in obs["minutes"]) == 60
+        assert not any(m["errors_5xx"] for m in obs["minutes"]) and not obs["report"]["transport_errors"]
+        assert obs["report"]["assessment"]["readiness"] == "READY"
+        logs = read("logs.json")
+        assert len(logs) == 9 and all(all(r[k] == 0 for k in ("bot","authorization","session","private_key"))
+                                      for r in logs.values())
+        evidence = rows("observations.tsv")
+        assert [r[:8] for r in evidence] == [r[:8] for r in trace]
+        assert Counter(r[9] for r in evidence) == dict(FAIL=3, PARTIAL=69, NOT_TESTED=28)
+        assert {r[2] for r in evidence if r[9]=="FAIL"} == {"SEC-01", "FR-32-11", "NFR-11"}
+        assert all(r[-1] == "REVIEW_PENDING" for r in evidence)
+        stages = rows("matrix.tsv")
+        with (root/"e1-c6ed018/matrix.tsv").open() as src:
+            assert [r[:10] for r in stages] == list(csv.reader(src, delimiter="\t"))[1:]
+        assert {r[0]:r[10] for r in stages if r[10]!="NOT_TESTED"} == {
+            "MAX-12":"PASS", "TG-03":"PASS", "REC-04":"PASS", "ACL-06":"PARTIAL"}
+        pair = read("service-images.json")
+        assert pair["candidate"] == revision and pair["active_changed"] is False
+        assert pair["db_updated"] == scans_meta[-1]["db_updated"]
+        for name, digest in pair["files"].items():
+            assert Path(name).name == name
+            assert hashlib.sha256((root/"e1-service-images"/name).read_bytes()).hexdigest() == digest
+        service_rows = rows("service-findings.tsv")
+        assert len(service_rows) == 45 and len({r[2] for r in service_rows}) == 36
+        for key in ("db", "cache"):
+            original, derived = pair[key]["original"], pair[key]["derived"]
+            assert original["counts"] == Counter(r[1] for r in service_rows if r[0] == key)
+            assert not derived["counts"] and len(pair[key]["checks"]) == 2
+            index = key+"-index.json"
+            assert original["ref"].split("@")[1] == "sha256:"+files[index]
+            item, = [m for m in read(index)["manifests"] if m["platform"]["os"] == "linux"
+                     and m["platform"]["architecture"] == "amd64"]
+            for suffix, ref, info in (("original",item["digest"],original),("derived",derived["ref"],derived)):
+                name = key+"-"+suffix+".json"
+                assert ref == "sha256:"+files[name] and read(name)["config"]["digest"] == info["config"]
+                assert len(read(name)["layers"]) == info["layers"]
+    print("CI copies, build inputs, inventory and both SEC-01 scans consistent. G-E1 OPEN.")
+    sys.exit(0)
 if current:
     image = build['local_build']['image']
     assert read('plan.json')['foundation']['G-E0-FOUNDATION'] == 'GATE_PASS_TECH'

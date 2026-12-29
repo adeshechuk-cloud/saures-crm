@@ -1,0 +1,11 @@
+https://security.ubuntu.com/ubuntu/dists/noble-security/InRelease
+https://security.ubuntu.com/ubuntu/dists/noble-security/main/source/Sources.xz
+https://security.ubuntu.com/ubuntu/pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3ubuntu3.10.debian.tar.xz
+https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xF6ECB3762474EDA9D21B7022871920D1991BC93C
+
+Verified in short-lived container without network using gpg --batch --dearmor and --no-default-keyring --keyring /tmp/pub.gpg --status-fd 1 --verify InRelease (see verify.txt).
+Trusted key pinned by primary fingerprint F6ECB3762474EDA9D21B7022871920D1991BC93C, Ubuntu Archive Automatic Signing Key (2018).
+Verified SHA-256 and size for compressed main/source/Sources.xz against signed InRelease, then extracted source stanza for libxml2 (libxml2.src).
+Verified SHA-256 and size of Ubuntu packaging archive against source stanza. Extracted debian/patches/CVE-2026-6653.patch, debian/changelog and debian/patches/series as files by basename. The patch first appears in changelog 2.9.14+dfsg-1.3ubuntu3.8. Latest signed index identifies 2.9.14+dfsg-1.3ubuntu3.10, not a snapshot of 3.8. No Ubuntu packages installed.
+
+Additional historical verification preserved in snapshot/. Signed index and packaging archive obtained from https://snapshot.ubuntu.com/ubuntu/20260831T000000Z/ using the same paths with version 2.9.14+dfsg-1.3ubuntu3.8. The separately verified original 3.8 patch matches 3.10 byte for byte (cmp exit 0). See snapshot/SHA256SUMS.

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:d62ac7fc00f251800b5db06b14e87357495302561e45ab2b8f737484900a4550",
+    "size": 8746
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:973cd1c1109b3f09e66de7df94ff94586a69c1363c6fa3ceee2dc99f975cdd55",
+      "size": 29795825
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:b686b43e7f2a83207d3ff928f7d7bc356338b39e1afb90a2fe9d38739ee238ce",
+      "size": 1338
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7bf89b66d1267eba445dd3240ced2d20dbb2d3ae1423102229f9c16f7e8bac36",
+      "size": 5232678
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:127a832af67f0c5e716e10c97d67137d995e37b3e6c07d1a2a7da30679cd3873",
+      "size": 116
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:9ba0f81391045e631e455d4a6ee32cb307168f258d74b5c23e034f14d2c7a1ad",
+      "size": 333
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:7e9622735ad3f2cf6b88b4dafa0893479f57dacf27d59cef2dbed252fa98e336",
+      "size": 69175336
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:d8188d58f580096362f0e116e25cdf7b54cb0ff99cdc5a753c21f58fe01147ba",
+      "size": 4217
+    },
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+      "digest": "sha256:5cab4543461456d8d116862714988e347e501cf67aaa59ab1b22385a2e5cf36a",
+      "size": 8494
+    }
+  ],
+  "annotations": {
+    "com.docker.official-images.bashbrew.arch": "amd64",
+    "org.opencontainers.image.base.digest": "sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a",
+    "org.opencontainers.image.base.name": "ubuntu:noble",
+    "org.opencontainers.image.created": "2026-12-16T02:44:52Z",
+    "org.opencontainers.image.revision": "611d3f9542fb72c990ade3d07117053a021f6f34",
+    "org.opencontainers.image.source": "https://github.com/MariaDB/mariadb-docker.git#611d3f9542fb72c990ade3d07117053a021f6f34:11.8",
+    "org.opencontainers.image.url": "https://hub.docker.com/_/mariadb",
+    "org.opencontainers.image.version": "11.8.10-noble"
+  }
+}

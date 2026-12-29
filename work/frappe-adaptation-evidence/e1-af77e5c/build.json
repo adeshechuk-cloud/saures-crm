@@ -1,0 +1,2392 @@
+{
+  "profile": "Frappe CRM 16.10.0 / Framework 16.67.1+saures.1 / MariaDB 11.8",
+  "repository": "adeshechuk-cloud/saures-crm",
+  "branch": "dev/frappe-crm",
+  "revision": "af77e5cb3574cb1899a4696c358f8b0d2522eb10",
+  "tree": "03d7a29a3e809368890eb65337cc1554743b97fb",
+  "app_tree": "65ded25173ed3e6c23389c935660fa462b4c0f27",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "controls_sha256": {
+    ".github/workflows/frappe-checks.yml": "b684b527ae4e8f6b87ac49c584c2a4b0df5e0bc74312df49ad5b75563b443dc9",
+    "SAURES-CRM-frappe/gates/access.md": "db84f9d16ec80d367b4589a23e19a6418736647c0b80eeb6abb0f6d1eccd3909",
+    "SAURES-CRM-frappe/gates/attestation.py": "648f51ac1e903d03183a2e4cc660f98252b9c63ccfd72b773d6144da65319ad8",
+    "SAURES-CRM-frappe/gates/blockers.json": "9c92c496070218d79a595f21a7374e3319e7e06f5044d2d191079e79d6707454",
+    "SAURES-CRM-frappe/gates/build.py": "9e2a3607ce929c37b8f3bddac9f225d084d59a3b9bd7b99675da3b1c3269565e",
+    "SAURES-CRM-frappe/gates/check.py": "528ca000b30c6a361c3c5e2e362fc8a0b65e67139f7626d672e42ae92018524e",
+    "SAURES-CRM-frappe/gates/ci.sh": "339b375ded4548c334ac2c3dfcb1447dfc16e3bbb39870e22c0f4407c905cfb3",
+    "SAURES-CRM-frappe/gates/dd53.py": "ef3a97c6179b238d1b3e4c701bd20ace4b82fd6ba966d4d7ae4c80d006486fce",
+    "SAURES-CRM-frappe/gates/design.md": "012293c620f956552c3a2c5f848708bcbec36fefdfb0147872d5e3f814bc9bfb",
+    "SAURES-CRM-frappe/gates/e1.py": "8daa105e2bde42e2d7279a90aba0d34bd141eeada8776bd5dcc1b4286e82f6ca",
+    "SAURES-CRM-frappe/gates/e1_review.py": "7d75467165dbae7f4e939d7292e05319c0b51b23230693cb5dabfb5a4395972c",
+    "SAURES-CRM-frappe/gates/environment.py": "9893b54c06f9ec6734512f6c55ef1450ac3d7115778b577538813b5a75b50807",
+    "SAURES-CRM-frappe/gates/foundation.md": "b1df409faa06038f2be7fc080d30a91a645e171b7e7cbb45e0f364cf9334fc2d",
+    "SAURES-CRM-frappe/gates/monitoring.py": "04f8623d455e8756322b096977c5ceba66a71d9e32b75a824c42c8ee443f7282",
+    "SAURES-CRM-frappe/gates/owner.md": "3fba9b64709fd99725f4c6399bbde4260f436bfc8df841f0b655570029e5652a",
+    "SAURES-CRM-frappe/gates/recovery.py": "3041066a74463d54ed7f8b42368ca1253ef95539012c72160f30752f422d981f",
+    "SAURES-CRM-frappe/gates/requirements.md": "0ca79d0b2f353ff36de09b39075a221f39de630057737ca3cf27331975a8b091",
+    "SAURES-CRM-frappe/gates/test_attestation.py": "cfddcbed675eccf4b233fe2716f0d3757283d8272ca9e793cab6b8c630e4faa6",
+    "SAURES-CRM-frappe/gates/test_check.py": "5b4d7c79b80f7c7ad5b8928987bed8f1fce6d3f0eddf287e1fdcb8aad3f9c580",
+    "SAURES-CRM-frappe/gates/test_e1.py": "93552d3219d9b04f700ac36a4d3328d7acd8cc1e539beb0791f5c15838f163f5",
+    "SAURES-CRM-frappe/gates/test_environment.py": "3c1b4509ac6392181ca77fe08fd27c93b626aed7294dc11a9b36614c2e93bdc6",
+    "SAURES-CRM-frappe/gates/test_tls_probe.py": "66f3daaa94f0b5e6d3588832dc6db4015d4d2880837ba33d4bc40cf4f7522eac",
+    "SAURES-CRM-frappe/gates/tls_probe.py": "2cead4ea047ee260b20b79e783c388b5e568d57cb05970e8cc6f85758d9cf8f7",
+    "SAURES-CRM-frappe/implementation.md": "f44d5abded7a3fa53c4b62c1a4dfcdec9513ae4db2be01ed63b6d98c9e30297f",
+    "SAURES-CRM-frappe/infra/Dockerfile": "d187aabad8bca7ce91751ec7bf107587c1b9029df835d8ddf538da31f98ade57",
+    "SAURES-CRM-frappe/infra/b01.py": "2352423723ab4b7ab3bef4188847294f56a73fda7e3fe9c2f6dd55c467f969d0",
+    "SAURES-CRM-frappe/infra/b01.yaml": "ac09d9a0b08076a0f1a38fc9bedd554f365011e3b9a15e7c48654785960430c9",
+    "SAURES-CRM-frappe/infra/compose.yaml": "46018f319053875ac821c990deaad1fa859f404098d1b9701143457cd13cd20a",
+    "SAURES-CRM-frappe/infra/crm-release-tree.json": "32e4e6373fbae048b51a06651533c558ee37cfd57688f6c0a99a9cbff847503b",
+    "SAURES-CRM-frappe/infra/decoder.lock": "c5f3b27397dacee00c02c29562db76af16b2c46239313e6465231562e78ed006",
+    "SAURES-CRM-frappe/infra/framework_json.py": "1bb8256d8d39eec65c54f032d4e8aa44798be743bcb0ede38fc0608753ce58d6",
+    "SAURES-CRM-frappe/infra/frontend.patch": "979412de60ecfa6e1e38f7aff9b236cc12093570342627759dd97c15942f3d81",
+    "SAURES-CRM-frappe/infra/js-patches.lock": "dd1d9d8a7ecfe308ac4ae3bbc42f848a8996fbf6affc6c0681ae94e7d7b10410",
+    "SAURES-CRM-frappe/infra/js-patches.sh": "e9007bc142c6955d4b46ac5bec4722d1c44b3c8b3e034b6bfa376cafd6511893",
+    "SAURES-CRM-frappe/infra/libxml2-inputs.sha256": "ae50971d0b999fb6adeb62f6da046d2b635d20279767911d57b6e2da4d8525cd",
+    "SAURES-CRM-frappe/infra/libxml2-prepare.sh": "d33ba2ad7690787a5b52ed2fbd6bfc09808447093144d3b38cf44e807c64657c",
+    "SAURES-CRM-frappe/infra/libxml2-rebuild.sh": "74b272d1d2ff0306428a3107734f443b468ef3dda6097da4c09c4d8cae3750db",
+    "SAURES-CRM-frappe/infra/local.py": "bcef70b0e775dcec877a839eb3c5cb77285bf294924c08bbaae78c86cde9c423",
+    "SAURES-CRM-frappe/infra/media.lock": "1247f4055a704a45cbf23626b4964dbaf0fb3fa0c5d63a87df83304257668c11",
+    "SAURES-CRM-frappe/infra/messenger.lock": "be16ccb6150cfaa5d63a3574729d96b96ce2cf40079b8b2575e44c90eac406fa",
+    "SAURES-CRM-frappe/infra/os-patches.lock": "e0ed8b16f928dbf2d4311e6ee13f583280bc42b54e3af0ece211d96394fa9faf",
+    "SAURES-CRM-frappe/infra/os-patches.sh": "1ca00bdd239c5974871d1aec8eaed43c192be03a3fd9972d9bc7a5d1044a8184",
+    "SAURES-CRM-frappe/infra/runtime-patches.lock": "87e77ea0735f795053c1549f3caf09583c223c73f92afd6c5537d91dd8d1ec88",
+    "SAURES-CRM-frappe/infra/runtime.py": "f6f93384d5f83edd4f53585fd1cdf066e88949fe806bba1acac90f39d68d5686",
+    "SAURES-CRM-frappe/infra/test_b01.py": "07b42ee10a2f09a7f823d1882b97980eec634d31da6463c1ecc0fac0ffb2cb81",
+    "SAURES-CRM-frappe/infra/test_runtime.py": "0b71d761d72e9ec0e61e1fe28bf7fe245a4597e9f3eefac0283c0b507972f685",
+    "SAURES-CRM-frappe/infra/verify_upstream.py": "7009f7f2b647f375e3307d343d3520f927b8aa1f363c777d746822f0cfe08300",
+    "SAURES-CRM-frappe/infra/xml-patches.lock": "d156a4606877535e67459c266a19adca927b5afa49a23726a32dae18f3d3fbd0",
+    "docs/MVP-SCOPE-2026-12-18.md": "429d27261b1a5bf53925473d5dcb8c96fbf74d0fa9cbb769e2b45f038500b907",
+    "docs/gate-policy.md": "d051f4f432cb2b46fd430345b37141f48ed950889b359ccb3a9384abc54edfac",
+    "docs/spec/dependency-222.json": "73428aaa6d6070be056c51dbb7d4531888c539cde4b0fedf735aa9f3bb788601",
+    "docs/spec/trace-222.tsv": "71f24d81beb8b7947a68515b054958e342471aa7e9250d072a029a36eec021b3",
+    "next/tools/candidate_evidence.py": "f736df8518849aa42d8b8e160449276ce576a211b000f3c734c60ee54d5c0828",
+    "next/tools/gate_policy.py": "89820d57707ac134dd6adf59323fa9a37b285032706a6bd99756037c963161ec",
+    "next/tools/spec_trace.py": "d572b77e0be3d22f1fd722a6a16b72befe65cf086524d2a8b00ece87101f7013"
+  },
+  "G-E0-FOUNDATION": {
+    "status": "OPEN",
+    "conditions": [
+      "baseline",
+      "W1/FR graph",
+      "applicable ADR",
+      "environment structure",
+      "Threat Model and ACL",
+      "applicable E0 decisions",
+      "blocker register"
+    ],
+    "blockers": {
+      "E0-SCOPE": "Платформа и цели утверждены. Архитектор и QA проверяют соответствие ADR и исходных требований. До доказательства эквивалентности не фиксировать необратимые схемы. Нагрузка и восстановление проверяются на G-E1.",
+      "E0-ACL": "Андрей сохранил System Manager для всех сотрудников локальной CRM. Безопасность проверяет границы профиля. Рабочие права, доступ к полям и обработка реальных данных остаются заблокированы до отдельного решения и испытаний.",
+      "E0-REVIEW": "Аудитор проверяет граф, ADR, угрозы, ACL и журнал блокеров на точном SHA. Для допуска нужны проверяемые результаты CI и независимая аттестация вне ветки кандидата.",
+      "E0-EXTERNAL": "Ответственные за E0-19/20/21/23/24/27/29 документируют проверку до зависимой операции. Без подтверждения сохраняются запреты на реальные данные, внешние обмены и непроверенные компоненты. Условия и ответственные в foundation.md."
+    },
+    "sources": {
+      "baseline": "docs/spec/source-222.sha256",
+      "W1/FR graph": "docs/spec/dependency-222.json",
+      "applicable ADR": "SAURES-CRM-frappe/gates/design.md",
+      "environment structure": "SAURES-CRM-frappe/infra/compose.yaml",
+      "Threat Model and ACL": "SAURES-CRM-frappe/gates/access.md",
+      "applicable E0 decisions": "SAURES-CRM-frappe/gates/foundation.md",
+      "blocker register": "SAURES-CRM-frappe/gates/blockers.json"
+    },
+    "decisions": {
+      "E0-01": {
+        "class": "В",
+        "status": "ACCEPTED_OWNER",
+        "scope": [
+          "W1.1"
+        ],
+        "owner_record": {
+          "scope": "Проектная база",
+          "decision": "Вариант A, Frappe CRM, Frappe ORM, MariaDB, штатный UI, saures_crm, Docker, REST и OpenAPI/Swagger",
+          "date": "2026-12-28"
+        }
+      },
+      "E0-02": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1"
+        ]
+      },
+      "E0-03": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1"
+        ]
+      },
+      "E0-04": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W2.1"
+        ]
+      },
+      "E0-05": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W2.1",
+          "W2.2"
+        ]
+      },
+      "E0-06": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W2.1"
+        ]
+      },
+      "E0-07": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W2.1"
+        ]
+      },
+      "E0-08": {
+        "class": "В",
+        "status": "OPEN",
+        "scope": [
+          "W2.1"
+        ]
+      },
+      "E0-09": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W2.1"
+        ]
+      },
+      "E0-10": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1",
+          "W2.1"
+        ]
+      },
+      "E0-11": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1",
+          "W1.5"
+        ]
+      },
+      "E0-12": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.5",
+          "SUP-07"
+        ]
+      },
+      "E0-13": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1",
+          "W1.5"
+        ]
+      },
+      "E0-14": {
+        "class": "В",
+        "status": "OPEN",
+        "scope": [
+          "W3.1",
+          "W3.2"
+        ]
+      },
+      "E0-15": {
+        "class": "В",
+        "status": "PROPOSED",
+        "scope": [
+          "W3.2",
+          "SUP-06"
+        ]
+      },
+      "E0-16": {
+        "class": "В",
+        "status": "PROPOSED",
+        "scope": [
+          "W3.1",
+          "W3.2"
+        ]
+      },
+      "E0-17": {
+        "class": "В",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.2",
+          "W1.3"
+        ],
+        "owner_record": {
+          "scope": "Только текущий локальный контур",
+          "decision": "System Manager для всех сотрудников до отдельного решения",
+          "date": "2026-12-28"
+        }
+      },
+      "E0-18": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.2",
+          "W1.3"
+        ]
+      },
+      "E0-19": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W1.5",
+          "W3.2",
+          "SUP-06"
+        ]
+      },
+      "E0-20": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W2.3",
+          "SUP-07"
+        ]
+      },
+      "E0-21": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W2.3",
+          "W2.4"
+        ]
+      },
+      "E0-22": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.5",
+          "SUP-07"
+        ]
+      },
+      "E0-23": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W1.4"
+        ]
+      },
+      "E0-24": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W3.4"
+        ]
+      },
+      "E0-25": {
+        "class": "В",
+        "status": "ACCEPTED_OWNER",
+        "scope": [
+          "W1.1",
+          "W1.4"
+        ],
+        "owner_record": {
+          "scope": "Цели основного контура",
+          "decision": "50 пользователей, 25 одновременно, доступность 99,5% в месяц, RPO ≤ 15 мин, RTO ≤ 2 ч",
+          "date": "2026-12-28"
+        }
+      },
+      "E0-26": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.4",
+          "SUP-04"
+        ]
+      },
+      "E0-27": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W1.2",
+          "SUP-01"
+        ]
+      },
+      "E0-28": {
+        "class": "В",
+        "status": "OPEN",
+        "scope": [
+          "W1.2",
+          "SUP-01",
+          "SUP-03"
+        ]
+      },
+      "E0-29": {
+        "class": "Ф",
+        "status": "BLOCKED_EXTERNAL",
+        "scope": [
+          "W2.4",
+          "W3.5",
+          "SUP-05"
+        ]
+      },
+      "E0-30": {
+        "class": "В",
+        "status": "PROPOSED",
+        "scope": [
+          "W3.5"
+        ]
+      },
+      "E0-31": {
+        "class": "Т",
+        "status": "PROPOSED",
+        "scope": [
+          "W1.1",
+          "W3.5"
+        ]
+      },
+      "E0-32": {
+        "class": "В",
+        "status": "OPEN",
+        "scope": [
+          "W1.1",
+          "W3.5"
+        ]
+      },
+      "E0-33": {
+        "class": "В",
+        "status": "ACCEPTED_OWNER",
+        "scope": [
+          "W1.5"
+        ]
+      }
+    },
+    "wbs": {
+      "packages": {
+        "W1.1": [
+          "FR-01-01",
+          "FR-01-02",
+          "FR-01-03",
+          "FR-01-04",
+          "FR-01-05",
+          "FR-01-06",
+          "FR-01-07",
+          "FR-01-08",
+          "FR-01-09",
+          "FR-01-10",
+          "FR-01-11",
+          "FR-01-12",
+          "FR-34-01",
+          "FR-34-02",
+          "FR-34-03",
+          "FR-34-04",
+          "FR-34-05",
+          "FR-34-07",
+          "FR-34-08",
+          "FR-34-09",
+          "FR-34-10"
+        ],
+        "W1.2": [
+          "FR-03-01",
+          "FR-03-02",
+          "FR-03-03",
+          "FR-03-04",
+          "FR-03-05",
+          "FR-03-06",
+          "FR-03-07",
+          "FR-03-08",
+          "FR-03-09",
+          "FR-03-10",
+          "FR-03-11",
+          "FR-03-12",
+          "FR-32-01",
+          "FR-32-02",
+          "FR-32-03",
+          "FR-32-04",
+          "FR-32-05",
+          "FR-32-06",
+          "FR-32-07",
+          "FR-32-08",
+          "FR-32-09",
+          "FR-32-10",
+          "FR-32-11",
+          "FR-32-12"
+        ],
+        "W1.3": [
+          "FR-04-01",
+          "FR-04-03",
+          "FR-04-04",
+          "FR-04-05",
+          "FR-04-06",
+          "FR-04-07",
+          "FR-04-09",
+          "FR-04-10",
+          "FR-31-01",
+          "FR-31-02",
+          "FR-31-03",
+          "FR-31-04",
+          "FR-31-05",
+          "FR-31-06",
+          "FR-31-07",
+          "FR-31-09",
+          "FR-31-10",
+          "FR-31-11"
+        ],
+        "W1.4": [
+          "FR-02-01",
+          "FR-02-03",
+          "FR-02-04",
+          "FR-02-06",
+          "FR-02-10",
+          "FR-02-11",
+          "FR-33-01",
+          "FR-33-02",
+          "FR-33-03",
+          "FR-33-04",
+          "FR-33-06",
+          "FR-33-07",
+          "FR-33-08",
+          "FR-33-09",
+          "FR-33-10"
+        ],
+        "W1.5": [
+          "FR-28-01",
+          "FR-28-02",
+          "FR-28-03",
+          "FR-28-04",
+          "FR-28-12",
+          "FR-28-13",
+          "FR-28-14"
+        ],
+        "W2.1": [
+          "FR-06-01",
+          "FR-06-02",
+          "FR-06-03",
+          "FR-06-04",
+          "FR-06-05",
+          "FR-06-06",
+          "FR-06-07",
+          "FR-06-08",
+          "FR-06-09",
+          "FR-06-10",
+          "FR-06-11",
+          "FR-06-12",
+          "FR-06-13"
+        ],
+        "W2.2": [
+          "FR-02-07",
+          "FR-02-09",
+          "FR-07-01",
+          "FR-07-02",
+          "FR-07-03",
+          "FR-07-04",
+          "FR-07-06",
+          "FR-07-07",
+          "FR-07-09",
+          "FR-07-11",
+          "FR-08-01",
+          "FR-08-02",
+          "FR-08-04",
+          "FR-08-05",
+          "FR-08-06",
+          "FR-08-07",
+          "FR-08-09",
+          "FR-08-11"
+        ],
+        "W2.3": [
+          "FR-02-08",
+          "FR-05-01",
+          "FR-05-02",
+          "FR-05-03",
+          "FR-05-04",
+          "FR-05-06",
+          "FR-05-10",
+          "FR-14-01",
+          "FR-14-02",
+          "FR-14-03",
+          "FR-14-06",
+          "FR-14-07",
+          "FR-14-10",
+          "FR-14-11",
+          "FR-14-12",
+          "FR-19-01",
+          "FR-19-04",
+          "FR-19-06",
+          "FR-19-13",
+          "FR-28-09"
+        ],
+        "W2.4": [
+          "FR-28-06",
+          "FR-35-01",
+          "FR-35-02",
+          "FR-35-03",
+          "FR-35-04",
+          "FR-35-05"
+        ],
+        "W3.1": [
+          "FR-07-05",
+          "FR-09-01",
+          "FR-09-02",
+          "FR-09-03",
+          "FR-09-04",
+          "FR-09-05",
+          "FR-09-06",
+          "FR-09-07",
+          "FR-09-08",
+          "FR-09-09",
+          "FR-09-10",
+          "FR-10-01",
+          "FR-10-02",
+          "FR-10-03",
+          "FR-12-01",
+          "FR-12-02",
+          "FR-12-03",
+          "FR-12-04"
+        ],
+        "W3.2": [
+          "FR-07-08",
+          "FR-10-04",
+          "FR-10-05",
+          "FR-10-06",
+          "FR-10-07",
+          "FR-10-08",
+          "FR-10-09",
+          "FR-10-10",
+          "FR-10-11",
+          "FR-10-12",
+          "FR-11-01",
+          "FR-11-02",
+          "FR-11-03",
+          "FR-11-04",
+          "FR-11-05",
+          "FR-11-06",
+          "FR-11-07",
+          "FR-11-08",
+          "FR-11-09",
+          "FR-11-10",
+          "FR-11-11",
+          "FR-11-12",
+          "FR-15-06",
+          "FR-15-11",
+          "FR-28-05"
+        ],
+        "W3.3": [
+          "FR-05-05",
+          "FR-07-12",
+          "FR-19-02",
+          "FR-19-03",
+          "FR-19-05",
+          "FR-19-11",
+          "FR-24-01",
+          "FR-24-02",
+          "FR-24-05",
+          "FR-24-06",
+          "FR-24-07",
+          "FR-24-09",
+          "FR-24-10"
+        ],
+        "W3.4": [
+          "FR-16-01",
+          "FR-16-02",
+          "FR-16-03",
+          "FR-16-05",
+          "FR-16-06",
+          "FR-16-07",
+          "FR-16-08",
+          "FR-16-09",
+          "FR-31-08",
+          "FR-33-05",
+          "FR-34-06"
+        ],
+        "W3.5": [
+          "FR-06-14",
+          "FR-35-06",
+          "FR-35-07",
+          "FR-35-08",
+          "FR-35-09",
+          "FR-35-10"
+        ]
+      },
+      "support": [
+        "SUP-01",
+        "SUP-02",
+        "SUP-03",
+        "SUP-04",
+        "SUP-05",
+        "SUP-06",
+        "SUP-07"
+      ],
+      "prerequisites": {
+        "G-E0-FOUNDATION": [],
+        "W1.1": [
+          "G-E0-FOUNDATION"
+        ],
+        "W1.2": [
+          "G-E0-FOUNDATION"
+        ],
+        "W1.3": [
+          "G-E0-FOUNDATION"
+        ],
+        "W1.4": [
+          "G-E0-FOUNDATION"
+        ],
+        "W1.5": [
+          "G-E0-FOUNDATION"
+        ],
+        "G-E1": [
+          "W1.1",
+          "W1.2",
+          "W1.3",
+          "W1.4",
+          "W1.5"
+        ],
+        "W2.1": [
+          "G-E1"
+        ],
+        "W2.2": [
+          "G-E1"
+        ],
+        "W2.3": [
+          "G-E1"
+        ],
+        "W2.4": [
+          "G-E1"
+        ],
+        "G-E2": [
+          "W2.1",
+          "W2.2",
+          "W2.3",
+          "W2.4"
+        ],
+        "W3.1": [
+          "G-E2"
+        ],
+        "W3.2": [
+          "G-E2"
+        ],
+        "W3.3": [
+          "G-E2"
+        ],
+        "W3.4": [
+          "G-E2"
+        ],
+        "W3.5": [
+          "G-E2"
+        ],
+        "G-E3": [
+          "W3.1",
+          "W3.2",
+          "W3.3",
+          "W3.4",
+          "W3.5"
+        ],
+        "G-MVP-ACCEPT": [
+          "G-E3"
+        ],
+        "G-E4": [
+          "G-MVP-ACCEPT"
+        ],
+        "G-E5": [
+          "G-E4"
+        ],
+        "G-E6": [
+          "G-E5"
+        ]
+      },
+      "early": [
+        "FR-11-10",
+        "FR-22-04"
+      ]
+    }
+  },
+  "G-E1": {
+    "status": "OPEN",
+    "requires": "G-E0-FOUNDATION",
+    "w1": [
+      {
+        "id": "FR-01-02",
+        "requires": [],
+        "test": "AT-01-02",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-11",
+        "requires": [],
+        "test": "AT-32-11",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-03",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-03",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-05",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-05",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-07",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-07",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-11",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-01-11",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-06",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-32-06",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-07",
+        "requires": [
+          "FR-01-02"
+        ],
+        "test": "AT-32-07",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-01",
+        "requires": [
+          "FR-01-02",
+          "FR-01-03"
+        ],
+        "test": "AT-01-01",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-04",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-01-04",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-10",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-01-10",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-03",
+        "requires": [
+          "FR-01-03"
+        ],
+        "test": "AT-34-03",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-08",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-32-08",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-02",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-34-02",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-08",
+        "requires": [
+          "FR-01-07"
+        ],
+        "test": "AT-34-08",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-04",
+        "requires": [
+          "FR-01-01"
+        ],
+        "test": "AT-34-04",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-08",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-01-08",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-32-01",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-32-01",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-04",
+        "requires": [
+          "FR-01-04"
+        ],
+        "test": "AT-32-04",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-01",
+        "requires": [
+          "FR-01-10"
+        ],
+        "test": "AT-34-01",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-01-09",
+        "requires": [
+          "FR-01-08",
+          "FR-01-10",
+          "FR-01-11"
+        ],
+        "test": "AT-01-09",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-34-09",
+        "requires": [
+          "FR-01-08",
+          "FR-34-08"
+        ],
+        "test": "AT-34-09",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-04-01",
+        "requires": [
+          "FR-01-04",
+          "FR-32-01"
+        ],
+        "test": "AT-04-01",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-02",
+        "requires": [
+          "FR-32-01"
+        ],
+        "test": "AT-32-02",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-01-06",
+        "requires": [
+          "FR-01-05",
+          "FR-32-04"
+        ],
+        "test": "AT-01-06",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-03-01",
+        "requires": [
+          "FR-01-04",
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-03-01",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-03",
+        "requires": [
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-31-03",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-09",
+        "requires": [
+          "FR-32-04"
+        ],
+        "test": "AT-31-09",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-05",
+        "requires": [
+          "FR-32-01",
+          "FR-32-04",
+          "FR-32-06"
+        ],
+        "test": "AT-32-05",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-04-03",
+        "requires": [
+          "FR-04-01"
+        ],
+        "test": "AT-04-03",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-03",
+        "requires": [
+          "FR-32-02"
+        ],
+        "test": "AT-32-03",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-09",
+        "requires": [
+          "FR-32-02",
+          "FR-32-04",
+          "FR-32-08"
+        ],
+        "test": "AT-32-09",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-32-10",
+        "requires": [
+          "FR-32-02",
+          "FR-32-04"
+        ],
+        "test": "AT-32-10",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-34-05",
+        "requires": [
+          "FR-01-09",
+          "FR-32-02"
+        ],
+        "test": "AT-34-05",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-03-02",
+        "requires": [
+          "FR-03-01",
+          "FR-32-01"
+        ],
+        "test": "AT-03-02",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-04",
+        "requires": [
+          "FR-03-01",
+          "FR-32-08"
+        ],
+        "test": "AT-03-04",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-01",
+        "requires": [
+          "FR-03-01",
+          "FR-01-02"
+        ],
+        "test": "AT-31-01",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-04",
+        "requires": [
+          "FR-01-06",
+          "FR-31-09"
+        ],
+        "test": "AT-31-04",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-10",
+        "requires": [
+          "FR-01-11",
+          "FR-31-09"
+        ],
+        "test": "AT-31-10",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-01",
+        "requires": [
+          "FR-01-05",
+          "FR-32-05"
+        ],
+        "test": "AT-28-01",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-01",
+        "requires": [
+          "FR-32-06",
+          "FR-32-10"
+        ],
+        "test": "AT-33-01",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-03-03",
+        "requires": [
+          "FR-03-02"
+        ],
+        "test": "AT-03-03",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-04",
+        "requires": [
+          "FR-04-03",
+          "FR-03-02"
+        ],
+        "test": "AT-04-04",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-02-01",
+        "requires": [
+          "FR-03-04",
+          "FR-32-01"
+        ],
+        "test": "AT-02-01",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-03-05",
+        "requires": [
+          "FR-03-04",
+          "FR-32-06"
+        ],
+        "test": "AT-03-05",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-07",
+        "requires": [
+          "FR-03-04"
+        ],
+        "test": "AT-03-07",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-08",
+        "requires": [
+          "FR-03-04"
+        ],
+        "test": "AT-03-08",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-09",
+        "requires": [
+          "FR-03-04",
+          "FR-32-04"
+        ],
+        "test": "AT-03-09",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-10",
+        "requires": [
+          "FR-03-04",
+          "FR-32-04"
+        ],
+        "test": "AT-03-10",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-05",
+        "requires": [
+          "FR-31-01",
+          "FR-32-04"
+        ],
+        "test": "AT-31-05",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-02",
+        "requires": [
+          "FR-28-01",
+          "FR-32-06"
+        ],
+        "test": "AT-28-02",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-04",
+        "requires": [
+          "FR-28-01"
+        ],
+        "test": "AT-28-04",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-02",
+        "requires": [
+          "FR-33-01",
+          "FR-01-03"
+        ],
+        "test": "AT-33-02",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-04",
+        "requires": [
+          "FR-33-01",
+          "FR-32-09"
+        ],
+        "test": "AT-33-04",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-06",
+        "requires": [
+          "FR-33-01",
+          "FR-32-07"
+        ],
+        "test": "AT-33-06",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-04-05",
+        "requires": [
+          "FR-04-04",
+          "FR-32-02"
+        ],
+        "test": "AT-04-05",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-06",
+        "requires": [
+          "FR-04-04",
+          "FR-32-01",
+          "FR-32-04"
+        ],
+        "test": "AT-04-06",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-07",
+        "requires": [
+          "FR-04-04",
+          "FR-32-03"
+        ],
+        "test": "AT-04-07",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-04-09",
+        "requires": [
+          "FR-04-04",
+          "FR-32-02",
+          "FR-32-04"
+        ],
+        "test": "AT-04-09",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-02-03",
+        "requires": [
+          "FR-02-01"
+        ],
+        "test": "AT-02-03",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-04",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07",
+          "FR-32-03"
+        ],
+        "test": "AT-02-04",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-06",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07",
+          "FR-32-03"
+        ],
+        "test": "AT-02-06",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-10",
+        "requires": [
+          "FR-02-01",
+          "FR-01-07"
+        ],
+        "test": "AT-02-10",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-02-11",
+        "requires": [
+          "FR-02-01"
+        ],
+        "test": "AT-02-11",
+        "package": "W1.4",
+        "related": [
+          "OWN-07",
+          "OWN-09"
+        ]
+      },
+      {
+        "id": "FR-03-06",
+        "requires": [
+          "FR-03-05"
+        ],
+        "test": "AT-03-06",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-03-11",
+        "requires": [
+          "FR-03-07",
+          "FR-03-08"
+        ],
+        "test": "AT-03-11",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-06",
+        "requires": [
+          "FR-31-05",
+          "FR-32-03"
+        ],
+        "test": "AT-31-06",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-07",
+        "requires": [
+          "FR-31-05"
+        ],
+        "test": "AT-31-07",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-03",
+        "requires": [
+          "FR-28-02",
+          "FR-32-07"
+        ],
+        "test": "AT-28-03",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-12",
+        "requires": [
+          "FR-28-02",
+          "FR-01-09"
+        ],
+        "test": "AT-28-12",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-28-14",
+        "requires": [
+          "FR-28-02",
+          "FR-01-09",
+          "FR-32-04"
+        ],
+        "test": "AT-28-14",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-03",
+        "requires": [
+          "FR-33-02"
+        ],
+        "test": "AT-33-03",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-10",
+        "requires": [
+          "FR-33-02",
+          "FR-34-08"
+        ],
+        "test": "AT-33-10",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-33-07",
+        "requires": [
+          "FR-33-02",
+          "FR-33-04",
+          "FR-33-06"
+        ],
+        "test": "AT-33-07",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-03-12",
+        "requires": [
+          "FR-03-11",
+          "FR-32-04"
+        ],
+        "test": "AT-03-12",
+        "package": "W1.2",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-28-13",
+        "requires": [
+          "FR-28-12",
+          "FR-32-04"
+        ],
+        "test": "AT-28-13",
+        "package": "W1.5",
+        "related": [
+          "DD-05",
+          "DD-06",
+          "DD-07",
+          "DD-14",
+          "DD-20",
+          "DD-22",
+          "DD-25",
+          "DD-27",
+          "DD-28",
+          "DD-31",
+          "DD-32",
+          "DD-35",
+          "DD-37",
+          "DD-38",
+          "DD-44",
+          "DD-46",
+          "DD-47",
+          "DD-49",
+          "DD-52",
+          "OWN-01",
+          "OWN-08",
+          "OWN-14",
+          "OWN-16",
+          "OWN-18",
+          "OWN-19",
+          "OWN-20"
+        ]
+      },
+      {
+        "id": "FR-33-08",
+        "requires": [
+          "FR-33-03",
+          "FR-33-07"
+        ],
+        "test": "AT-33-08",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-34-07",
+        "requires": [
+          "FR-32-07",
+          "FR-33-07"
+        ],
+        "test": "AT-34-07",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-04-10",
+        "requires": [
+          "FR-04-09",
+          "FR-03-12"
+        ],
+        "test": "AT-04-10",
+        "package": "W1.3",
+        "related": [
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-31-02",
+        "requires": [
+          "FR-03-02",
+          "FR-03-12",
+          "FR-04-06"
+        ],
+        "test": "AT-31-02",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-01-12",
+        "requires": [
+          "FR-01-04",
+          "FR-01-10",
+          "FR-01-11",
+          "FR-33-08"
+        ],
+        "test": "AT-01-12",
+        "package": "W1.1",
+        "related": [
+          "OWN-01",
+          "OWN-03",
+          "OWN-14",
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-33-09",
+        "requires": [
+          "FR-33-08"
+        ],
+        "test": "AT-33-09",
+        "package": "W1.4",
+        "related": [
+          "DD-47",
+          "DD-52",
+          "OWN-10",
+          "OWN-18",
+          "OWN-19"
+        ]
+      },
+      {
+        "id": "FR-34-10",
+        "requires": [
+          "FR-34-01",
+          "FR-34-02",
+          "FR-34-05",
+          "FR-34-07"
+        ],
+        "test": "AT-34-10",
+        "package": "W1.1",
+        "related": [
+          "OWN-18"
+        ]
+      },
+      {
+        "id": "FR-31-11",
+        "requires": [
+          "FR-31-10",
+          "FR-01-12",
+          "FR-34-01"
+        ],
+        "test": "AT-31-11",
+        "package": "W1.3",
+        "related": [
+          "OWN-01",
+          "OWN-02",
+          "OWN-07",
+          "OWN-11"
+        ]
+      },
+      {
+        "id": "FR-32-12",
+        "requires": [
+          "FR-32-04",
+          "FR-34-10"
+        ],
+        "test": "AT-32-12",
+        "package": "W1.2",
+        "related": [
+          "DD-44",
+          "DD-45",
+          "OWN-07",
+          "OWN-11",
+          "OWN-15",
+          "OWN-20"
+        ]
+      }
+    ],
+    "test_ids": [
+      "AT-01-01",
+      "AT-01-02",
+      "AT-01-03",
+      "AT-01-04",
+      "AT-01-05",
+      "AT-01-06",
+      "AT-01-07",
+      "AT-01-08",
+      "AT-01-09",
+      "AT-01-10",
+      "AT-01-11",
+      "AT-01-12",
+      "AT-02-01",
+      "AT-02-03",
+      "AT-02-04",
+      "AT-02-06",
+      "AT-02-10",
+      "AT-02-11",
+      "AT-03-01",
+      "AT-03-02",
+      "AT-03-03",
+      "AT-03-04",
+      "AT-03-05",
+      "AT-03-06",
+      "AT-03-07",
+      "AT-03-08",
+      "AT-03-09",
+      "AT-03-10",
+      "AT-03-11",
+      "AT-03-12",
+      "AT-04-01",
+      "AT-04-03",
+      "AT-04-04",
+      "AT-04-05",
+      "AT-04-06",
+      "AT-04-07",
+      "AT-04-09",
+      "AT-04-10",
+      "AT-28-01",
+      "AT-28-02",
+      "AT-28-03",
+      "AT-28-04",
+      "AT-28-12",
+      "AT-28-13",
+      "AT-28-14",
+      "AT-31-01",
+      "AT-31-02",
+      "AT-31-03",
+      "AT-31-04",
+      "AT-31-05",
+      "AT-31-06",
+      "AT-31-07",
+      "AT-31-09",
+      "AT-31-10",
+      "AT-31-11",
+      "AT-32-01",
+      "AT-32-02",
+      "AT-32-03",
+      "AT-32-04",
+      "AT-32-05",
+      "AT-32-06",
+      "AT-32-07",
+      "AT-32-08",
+      "AT-32-09",
+      "AT-32-10",
+      "AT-32-11",
+      "AT-32-12",
+      "AT-33-01",
+      "AT-33-02",
+      "AT-33-03",
+      "AT-33-04",
+      "AT-33-06",
+      "AT-33-07",
+      "AT-33-08",
+      "AT-33-09",
+      "AT-33-10",
+      "AT-34-01",
+      "AT-34-02",
+      "AT-34-03",
+      "AT-34-04",
+      "AT-34-05",
+      "AT-34-07",
+      "AT-34-08",
+      "AT-34-09",
+      "AT-34-10",
+      "B01",
+      "NFR-07",
+      "NFR-09",
+      "NFR-10",
+      "NFR-11",
+      "NFR-12",
+      "OBS-01",
+      "OWN-11",
+      "RES-02",
+      "SEC-01"
+    ],
+    "early_contracts": [
+      "SUP-01",
+      "SUP-02",
+      "SUP-03",
+      "SUP-04",
+      "FR-11-10"
+    ],
+    "blockers": {
+      "E1-PRIOR": "Ответственный за выпуск проверяет подтверждённое решение по G-E0-FOUNDATION.",
+      "E1-CI": "DevOps сверяет точный SHA, дерево, сборку, результаты CI, содержимое артефактов и проверку зависимостей с независимым источником.",
+      "E1-B01": "DevOps и QA проверяют на закрытом стенде MariaDB, TLS, роли и MFA, изоляцию транспорта, мониторинг и восстановление на отдельной копии.",
+      "E1-TEST": "QA подтверждает применимые FR, AT, DD, OWN, ранние SUP, NFR, RES-02, SEC-01 и OBS-01, включая отказ и восстановление зависимостей.",
+      "E1-REVIEW": "Независимый аудитор сверяет результаты на итоговой ревизии, закрытие обязательных дефектов и отсутствие открытых критических рисков."
+    }
+  },
+  "review": "REVIEW_PENDING",
+  "ci_attested": false,
+  "import_allowed": false,
+  "promotion_allowed": false,
+  "inputs_sha256": {
+    "infra/framework_json.py": "1bb8256d8d39eec65c54f032d4e8aa44798be743bcb0ede38fc0608753ce58d6",
+    "infra/runtime.py": "f6f93384d5f83edd4f53585fd1cdf066e88949fe806bba1acac90f39d68d5686",
+    "infra/js-patches.lock": "dd1d9d8a7ecfe308ac4ae3bbc42f848a8996fbf6affc6c0681ae94e7d7b10410",
+    "infra/runtime-patches.lock": "87e77ea0735f795053c1549f3caf09583c223c73f92afd6c5537d91dd8d1ec88",
+    "infra/os-patches.lock": "e0ed8b16f928dbf2d4311e6ee13f583280bc42b54e3af0ece211d96394fa9faf",
+    "infra/xml-patches.lock": "d156a4606877535e67459c266a19adca927b5afa49a23726a32dae18f3d3fbd0",
+    "infra/decoder.lock": "c5f3b27397dacee00c02c29562db76af16b2c46239313e6465231562e78ed006",
+    "infra/messenger.lock": "be16ccb6150cfaa5d63a3574729d96b96ce2cf40079b8b2575e44c90eac406fa",
+    "infra/media.lock": "1247f4055a704a45cbf23626b4964dbaf0fb3fa0c5d63a87df83304257668c11",
+    "infra/media.Dockerfile": "afa65ca36aeada8869c9b1ecc2482667e6758f508c21e9d00adff2bd47bf5567",
+    "infra/Dockerfile": "d187aabad8bca7ce91751ec7bf107587c1b9029df835d8ddf538da31f98ade57",
+    "infra/frontend.patch": "979412de60ecfa6e1e38f7aff9b236cc12093570342627759dd97c15942f3d81",
+    "infra/ops.py": "e34bd2cf74a10fd8b7592ae6dcb1422d31b55a2188bd69e124d0e3025f0e4c6d",
+    "infra/verify_upstream.py": "7009f7f2b647f375e3307d343d3520f927b8aa1f363c777d746822f0cfe08300",
+    "infra/crm-release-tree.json": "32e4e6373fbae048b51a06651533c558ee37cfd57688f6c0a99a9cbff847503b",
+    "infra/compose.yaml": "46018f319053875ac821c990deaad1fa859f404098d1b9701143457cd13cd20a",
+    "infra/local.py": "bcef70b0e775dcec877a839eb3c5cb77285bf294924c08bbaae78c86cde9c423",
+    "infra/vendor/flit_core-3.12.0-py3-none-any.whl": "e7a0304069ea895172e3c7bb703292e992c5d1555dd1233ab7b5621b5b69e62c",
+    "infra/empty.env": "f19f7f21515abb93e04a0afa6b69eac40e4ef4f2da5aab75b1fc913be1d29799",
+    "infra/vendor/python_telegram_bot-22.8-py3-none-any.whl": "42373918097f1b837cc4e717d588c19ea79651497ec712bb5b0c76e5e63c50e1",
+    "infra/vendor/maxapi-1.2.5-py3-none-any.whl": "19ce670cf62d48336fda5480815de5e71963ff07d14fd5bdc8526375e5ec41a4",
+    "infra/vendor/backoff-2.2.1-py3-none-any.whl": "63579f9a0628e06278f7e47b7d7d5b6ce20dc65c5e96a6f3ca99a6adca0396e8",
+    "infra/vendor/magic_filter-1.0.12-py3-none-any.whl": "e5929e544f310c2b1f154318db8c5cdf544dd658efa998172acd2e4ba0f6c6a6",
+    "infra/vendor/aiofiles-25.1.0-py3-none-any.whl": "abe311e527c862958650f9438e859c1fa7568a141b22abcd015e120e86a85695",
+    "infra/vendor/puremagic-1.30-py3-none-any.whl": "5eeeb2dd86f335b9cfe8e205346612197af3500c6872dffebf26929f56e9d3c1",
+    "infra/vendor/pypdf-7.4.2-py3-none-any.whl": "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7",
+    "infra/media/licenses/COPYING.LGPLv2.1": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+    "infra/media/lib/libavdevice.so.63": "4e92f2e023492357e08c2ff4c1c76600c208f9bc5d74032ff0c1e51e51c76481",
+    "infra/media/av-19.1.0-cp314-cp314-linux_x86_64.whl": "517919fa609f98a09c47e500212e9dedefaa591f95bfe3df557a19cd362e105e",
+    "infra/media/lib/libavformat.so.63": "9e0c12e7b4c4794bfa4c0596e8313ba1217de18cf32c6adb7ebf738b3f3bbbcb",
+    "infra/media/lib/libavutil.so.61": "c7ae51f6d46e0be465e678dd4ea3fec836a015a29acbf928322122f9bc736fab",
+    "infra/media/lib/libavcodec.so.63": "cb60cb4d20a7c298aca77fa0366235e994f4bfaf3bd91cc10e669b5f785845ca",
+    "infra/media/lib/libswscale.so.10": "d2b5d6625aa0ac14bfb3a56266b595033c7bfd3dfd25d8a582c1ea494bbf77b9",
+    "infra/media/lib/libswresample.so.7": "d308613038700be566ec64539c28035248d7524c9e93e4e6b40db659b1bf815c",
+    "infra/media/licenses/LICENSE.md": "e6dc72d5665a1ebd6dcc841de59278dad4ca77ecc47b03f1064a55c3e9ea8bb8",
+    "infra/media/lib/libavfilter.so.12": "eb2916bd71ff84727a2c07c1264e8865562d9ee41e2fb7ec7302bbb7affd7739",
+    "infra/os-patches/chromium-common_156.0.8078.159-1~deb13u1_amd64.deb": "7264f9917907ecb3494f75d4a1b854afe53e5c2727c39dcab7aefa1c8ab6e780",
+    "infra/os-patches/chromium-headless-shell_156.0.8078.159-1~deb13u1_amd64.deb": "496deb568e17afb86ffa43f3e248c8f8cd9dc36fad20a48d47a3c520e0d78733",
+    "infra/os-patches/libmariadb3_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "3b369e2ccfcf7477021874d8ef25816ec2685a99994e4b1041f67934bfc95d80",
+    "infra/os-patches/login.defs_1%3a4.17.5-0+deb13u1_all.deb": "3fb067d6e9491eb88024ed12f2356394c1ae60e6da50291830ec9bccb28bd798",
+    "infra/os-patches/mariadb-client-core_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "b087bf394719b1eda4c3171aa53c359b91acc4d1dfbad03814df0abf69b8aec5",
+    "infra/os-patches/mariadb-client_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "087231f324ace049a269ba7681911b3d9fcd7fd026b70fd6ac0fdff1c237ba9b",
+    "infra/os-patches/mariadb-common_1%3a11.8.10+ds-0+deb13u1_all.deb": "f4a2e66456dbc983f7c26514896e656e11f61a2e25bf5eca56d06700b26c5644",
+    "infra/os-patches/passwd_1%3a4.17.5-0+deb13u1_amd64.deb": "35deae8ce611c865bc9fc88120d9e4eaa93e001324a1db8403adfec280ce693b",
+    "infra/xml-patches/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "infra/js-patches/dompurify-3.5.0.tgz": "faa5f2bfe2814384b83d6edb4ed66812fbfdb2a654b4d59edd4b12304058ec20",
+    "infra/js-patches/prosemirror-view-1.42.3.tgz": "527bbdb05b7696ae119291aaab25783c0870a59e7a6e8c4b21a2456eb902fbf7",
+    "infra/js-patches/socket.io-parser-4.2.7.tgz": "9efbb5f34afcec1430e7e93e16ced958c15377793d37ab69835f8d987a2b1fe9",
+    "infra/js-patches/cross-spawn-7.1.1.tgz": "362828f7bf26b4140738209c146c9ba65aa9e1ffa9005a289ac9e24b26fc7c05",
+    "infra/runtime-patches/lodash-4.18.0.tgz": "aef19210308907f32d1b1d54f40e3cf461dbddae5605efe4027d6646c6967fb0",
+    "infra/runtime-patches/lodash-es-4.18.0.tgz": "a7edcb985e9b9ac8f8814d282e79553822d65ed8dba9a8be98fff301eec7ce5b",
+    "infra/runtime-patches/nanoid-3.3.18.tgz": "b9dc81cb403ea2510314dd2d1ad8d71934f325db90c1b43805e781b87e3fb009",
+    "app/LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "app/pyproject.toml": "93ad026c4876be17785808aa55310063212ab893b5e1c9ec652f1de7199550ff",
+    "app/README.md": "f73e853608a7e6646063f02efd14016a23e2cab3988de3475e76c712ce981365",
+    "app/tests/b01_history.py": "dcf4a6004d063be7301fdfc93b6487205f38901e4dd70cbd29d2d36a8964f555",
+    "app/tests/test_qualification_limits.py": "2187aceea16b572a22907d2e536c78a1cdc7c74564c30b17358f03ce01744963",
+    "app/tests/test_interactions.py": "1526f6a2faa16f50a42f7fe9fc0b8f4df27a78238f67d2f6410550cba7d5bee1",
+    "app/tests/test_catalog.py": "2a707bb731b413870be4cb8410915d3e19cd8731a2c362ad2a1981aaa47c83e9",
+    "app/tests/test_ui_setup.py": "6d0bed6b678327df6ea68bbd6b74e3b8f0e041e5aeb4c47e1b897eb4f4820a9e",
+    "app/tests/test_site_boundary.py": "37d3c4aca9e71c1075b4eec85286fa6dfe437d71b29df1d0ffb1892e03d6d9a4",
+    "app/tests/test_dashboard.py": "3494a19662c6444181636a671e3da1cd82a36eda5896b3429ae7f01b21148a6f",
+    "app/tests/test_speech.py": "97a6996b34f7844527d071e75d6ed1d856c393f8cae0e26884a2d9e45dd83e58",
+    "app/tests/test_price_merge.py": "21980522c4c096870b49232c476565b178a064c99be3c2dd533aac94f68ec071",
+    "app/tests/test_bots.py": "d232dbd58adac2c29e4a1630d84534be90d335a56ab98ac5e7703639fd246d05",
+    "app/tests/test_price_rollback.py": "ddedc20344a4ad5226b8a1102da37859a1dc962bb28f8db8d18ee93e31b6c6bb",
+    "app/tests/test_tasks.py": "cb3aaa2e092d3d8dd3990835ca017b3e81858160918365acfaec0a68594b68e3",
+    "app/tests/test_conversion_retry.py": "c42e9578df3cd99f8898c9163d59a254d44ce7aab4be9da32694c67121d31f3f",
+    "app/tests/test_mail_background.py": "72468564a13794e09e6446963bf9d6dc84380a2298824c01dca4d59315a3501f",
+    "app/tests/test_fields.py": "abe472826e887350884e1e5dceb9ffdc32c0dc4cd800d9bb776f2bbd2cde5b66",
+    "app/tests/test_client_sources.py": "f347d7f0c22868866164145c6214f33e5238b5bbe3607d56da3f3b490af9a20d",
+    "app/tests/test_counterparty_contract.py": "f2aba131c5fa52a53474acd9c1c8cad1133a22f422db097aa1b3074a09a17489",
+    "app/tests/test_messenger_files.py": "efa88c92cb80ec010f045b5dfca8ca44511a9ecea5d6caae449f42062246cf64",
+    "app/saures_crm/mail.py": "bf776ff1c7c249fdb484060c82add255c96f22c8eb8eb3038a6e4814f9b064ac",
+    "app/saures_crm/hooks.py": "e5c682030d593e96dbb5da5e9172e54a562510a63d21d7f4defd2318e116ebeb",
+    "app/saures_crm/timeline.py": "250a3153e1dfba316535810014a8155c00e10e46d07568998eb98ae150cf4fa4",
+    "app/saures_crm/patches.txt": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6",
+    "app/saures_crm/tasks.py": "cb2293428e8e246c3b4a1fc1b506ef7291bb117cacdafd88236528377050cf3e",
+    "app/saures_crm/qualification_journal.py": "d6cb7dcb03f4a83d5f194f64dfba938274dbc99d3a08ca5d0ce0cd8ca13e9e4c",
+    "app/saures_crm/fields.py": "5bdc0874c076b59f0240e7a0f4b4be42d03cb14ccaceba88215cc86c6032c3be",
+    "app/saures_crm/telephony.py": "ecd22a56694d0a586f491827367cac9075d1f04f6591c9d7a4b3e33758d04af4",
+    "app/saures_crm/attachment_validation.py": "9e066a40a49c2eebaad8fadffa973fc9a25c8fc7299e61894575a4de6d137970",
+    "app/saures_crm/users.py": "c94dd8b0d5a3f385b519b8b4fd54d8d69dd8ad7bd5da289be3483a331cf98416",
+    "app/saures_crm/bots.py": "f9ceadaee1db818e7b326d6400b68877756a11c176c15fc5d70eb858b9bc0e16",
+    "app/saures_crm/qualification_wire.py": "7e32c0f3f6b336921938bd00665e2503c1541b225e61d30ec481de6674d4407f",
+    "app/saures_crm/integration_log.py": "d8397e39a1c56a5ab9479184d2f5edf6e850f0672bd3891df3eb43425717744e",
+    "app/saures_crm/messenger_files.py": "b7886358eee8b3704a6365a9eceb5a0893731a8850f529f00b38ae4a061813fa",
+    "app/saures_crm/personal_telegram.py": "19ce7c9ddb2a66a1f0129c200561989de344fcc62170406f8d1afd4c74f40fb8",
+    "app/saures_crm/native_ui.py": "8dd3d3aa432ea7db782b8c823f5d1d4202386c34fd35938b068de886b8c00934",
+    "app/saures_crm/ui_setup.py": "c79b28dc7ffc4b5e198427e6c2aca3a5727d0160c8f67480c84d8b3dce5839ba",
+    "app/saures_crm/__init__.py": "81ad25d8cb15b63afd2c33efc839f1e4f724a4f04d6fe70d251e5336684b9392",
+    "app/saures_crm/attachment_decoder.py": "7ee381605ba53993859771d62eb1fe156137adf2bbe22714aea02509b016e451",
+    "app/saures_crm/mail_receive.py": "750dcf2f6bf1b577b0221503a9d7a50717ca02805aeb49595a31ff857ab3f432",
+    "app/saures_crm/dashboard.py": "06905f9da2f96532000a90d180996ad0b5caa7c4dfdf67020ee298d979957c15",
+    "app/saures_crm/westcall.py": "dfdd2359a3def418cf766529511f061ea3740e7d229f02430e5efd75a3d8090a",
+    "app/saures_crm/sales_views.py": "8ddbe8a9f8740f4bede46e2afad169320b4a1b5622f128300437db704ccf1621",
+    "app/saures_crm/client_import.py": "b7689c015ca04074ff02ac5f2cb92ab31a68f62ab41230c25411b78d8969e5e8",
+    "app/saures_crm/messenger.py": "cbfe3e8b7346d6a7c120321ef9f8eafa418f109b227a8eda923c21511f058715",
+    "app/saures_crm/qualification_limits.py": "37eeabe7ecde12be1a1e5f7d7b631db232e1d870f1e2eae67d37cc1406684713",
+    "app/saures_crm/install.py": "8f54fdf236f74467569cacc72374604da658e3b4d5fdf83408225f17fe9998ca",
+    "app/saures_crm/speech.py": "fa15396727ee40ab176d67b15c0f907e5af8aa67ab4bea18d2baf5b199889703",
+    "app/saures_crm/modules.txt": "514601074a5d34dae1c1b714a05db3a66ee91289826a9b943fdcb9629908ea43",
+    "app/saures_crm/mail_accounts.py": "3f4976aa3eb5b88c037921608e291aa3ea59efbbcde97b817fe57bcf1404fa8e",
+    "app/saures_crm/pipelines.py": "774c6127f8ee03c4b279c72f3b6cf2e21f27e339bcfedecafb0006aa2cdec606",
+    "app/saures_crm/qualification_https.py": "d36d5e89dd464a3bf130ef13ff6d2c439d80de4f79ec3741cd36bf9843f807d2",
+    "app/saures_crm/mail_transport.py": "f018d9b58e3974e81800ba477c7ebfb6c29db3e7a2d639395e20733a5bdf5caa",
+    "app/saures_crm/catalog_import/planner.py": "56a059785028eedff085a216e9b5b106344bf5f8c7da47190ca6891463ccd6f5",
+    "app/saures_crm/catalog_import/guards.py": "3e44e63b90ae3f6bfc02b79d2c5f8675ae7676338b2768db59659c99771a6287",
+    "app/saures_crm/catalog_import/__init__.py": "57ce59177353950aa0200bcbe2bce8d651fc89a7e6c14454d2d4e1bbd476a204",
+    "app/saures_crm/catalog_import/parser.py": "e4e361aa0bc1229be4158dfe721b05d01c6567ea277142ab45bad6699323457f",
+    "app/saures_crm/catalog_import/api.py": "7eca7f04ee5dc55358e98dd247ebd6d29313b80e560410f5a74d36d30a24ebb8",
+    "app/saures_crm/catalog_import/line_policy.py": "c3b16799bd58861d0b7ce8633aab3163a1ed8c7a456cb15c667b49228a971981",
+    "app/saures_crm/catalog_import/tables.py": "4d938bb67fbd87ece2e1b6ad1dd18d167d3965b2de1ac04962931901add65f3e",
+    "app/saures_crm/catalog_import/install.py": "47a479da67359d6151807c2a99c90dccb80e8a60743855955457a3d099df3649",
+    "app/saures_crm/locale/ru.po": "3267471ab2936e182c69fddf635a75de081a3e09a5386f832e1cce07892a9146",
+    "app/saures_crm/www/saures.py": "10b54c8ac4e684930d44db4bb0331049c28eb580a0c38a722158e6185261e319",
+    "app/saures_crm/www/saures.html": "f3a9612552097120ca2fb08a445bdab4365fd502998548c354d7b9aa8d9a7f26",
+    "app/saures_crm/counterparty/timeline.py": "b908d7f60deb5f1b754d54ad17679785e4e554bb0f0a9e441ee77bfc53515f51",
+    "app/saures_crm/counterparty/guards.py": "255179e895b1a59016b3fffc3da42aacd6408437892273ef437b72c2fd4bdc2f",
+    "app/saures_crm/counterparty/conversion.py": "d06077b06a1f294631053ca44b03c6c2d6328e0b6bd39f7379e4e88a1e461bb1",
+    "app/saures_crm/counterparty/__init__.py": "a34e50fc8548fa4a2e6f5f56420e164c9d2f7b919e0f0605a2bec056b4c8e3c8",
+    "app/saures_crm/counterparty/api.py": "f4b8056ce5e209302d2f52500455d1e4de747a8f479055f746323f7b5b298c1c",
+    "app/saures_crm/counterparty/archive.py": "0f537015ce7150b10fdb43632e594bcb63c93223e24591c15f25f4b2344b2b9a",
+    "app/saures_crm/counterparty/install.py": "052c4f7e1ee99eed79fd34981550ddb69855722b10762d33a6d8e520f949f8c8",
+    "app/saures_crm/counterparty/interactions.py": "27432122dcd0a4945aa4904c36cb37716321ed0f0b6cebdc1ead877a7f747be0",
+    "app/saures_crm/counterparty/identity.py": "4d0cd1da84d2c240b5887c170bc5d32edd6b2fdb8f1751797fda24759e3df767",
+    "app/saures_crm/counterparty/validation.py": "5316ff4b2f7acc43fe354db274d900271a05cfe53529230fd0ae715a2e74440e",
+    "app/saures_crm/saures_crm/__init__.py": "7b138a9ae9be080b773cf8694b57b0d6ff4c63ce4c2dcc4dbf23c4bf468eb675",
+    "app/saures_crm/translations/ru.csv": "3071d4c32768c54fa564feaf2b442582a217312777591dfcbd887f5a175c7860",
+    "app/saures_crm/public/css/native.css": "1e7e99150e4f746c4807e628c81e4e33583941243866e9b29913defd42417579",
+    "app/saures_crm/public/css/counterparties.css": "8d224cec90d059e06539b6def17f4d40d533e8b56a906fca23c87d816fd6808c",
+    "app/saures_crm/public/css/brand.css": "af3dfee3be922a350bfe1ddf371c9c30b32133f817a500f6392e38da7d61efff",
+    "app/saures_crm/public/css/timeline.css": "42ce4b83cb55ac20002ab7e33abef4560cec5a02ea9f9e72753bc3497727242f",
+    "app/saures_crm/public/images/saures.svg": "fc5c328150cbe4df48c8bfa4e1ae999fb75b2b6a478604ef9135c10a4c7a9594",
+    "app/saures_crm/public/images/saures-mark.webp": "5009942a789532ccb53387efbd09c178ab3d5e3a191eae256ff6f175df7655bf",
+    "app/saures_crm/public/images/saures-square.webp": "6d028219392e1a00e8f23f095f8284c513c2d0dc0f888de63221918022b7bf57",
+    "app/saures_crm/public/js/product_lines.js": "75ac2f6fb767e455032ca8ed054b87aa0ab97142355d6a331e033c2f3b49c087",
+    "app/saures_crm/public/js/counterparties.js": "ee75ccda6002e76fb7c02e0c827a724917fb3feda336741680e8c16156240d90",
+    "app/saures_crm/public/js/native.js": "cbcb55522eec0874f18f98d12c5b56ca354f2e9cf6c2c6a8cd26b5e91c8b9a30",
+    "app/saures_crm/public/js/task.js": "b39398ebce9b4fba634906158ec8fdc1d1363b65949949b3f9940d26625cb67e",
+    "app/saures_crm/public/js/timeline.js": "7fdf9a6ce8cb3100cd4bfd92988093411c6e205fd9774cb94824ae46a11ba646",
+    "app/saures_crm/public/js/login.js": "85723b8a60c6d366a27df66b106871354738714a79d715db08681f705d8fa33a",
+    "app/saures_crm/public/js/messengers.js": "198ef5b76a691ff9b546469864bd4f6d4d7bbcecdc9a1e2cedadc196fa1e9483",
+    "app/saures_crm/public/js/pipelines.js": "9aa9a9c8e189521c7a0f63baa3f95ec8fc6c845a3a1004ca43eb63afb101afe8",
+    "app/saures_crm/public/js/product_list.js": "f586068eadadebe06091e3f271d436e7445cca454a061593e8891ee877e7e311",
+    "app/saures_crm/public/js/product.js": "7835a4fda3c1b73d52a0d3ab32be0d25db6b5b351d35326b3ba02e8997fc02a2",
+    "app/saures_crm/public/fonts/montserrat-500.woff2": "3915f6a095f5f7f51d80fb35ef6eee1ff0e89543de8737002fbaf0ac1b210800",
+    "app/saures_crm/public/fonts/montserrat-400.woff2": "d9d423a798d52869058f8d0c6af32f8e6574ea4c94b477332f04abcd95996adf",
+    "app/saures_crm/public/fonts/montserrat-600.woff2": "13302301cde98911829b309e4ac9d295a0af5a52240fe5de51ce98466f1271fc",
+    "app/saures_crm/public/fonts/montserrat-700.woff2": "e4e38d68fe9b8e59cda42be12d9a45285cc89d9eaff8bbb6c1b45f28bc3c135c",
+    "app/saures_crm/public/fonts/OFL.txt": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+    "app/saures_crm/saures_crm/doctype/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_message/saures_messenger_message.py": "155e71ea86b7c71c26a01890ff12e8025ed8c8d9e0d1f63b8099d4d68d8c7fe6",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_message/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_message/saures_messenger_message.json": "1673159d79f09f6ab670e53d96a96b9d3851d2cbf03d2729bd65effadfd47131",
+    "app/saures_crm/saures_crm/doctype/saures_creation_receipt/saures_creation_receipt.py": "46d86ce607993cd0602950cf48217dd699d48a1543d734c8fe79391c83db0bde",
+    "app/saures_crm/saures_crm/doctype/saures_creation_receipt/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_creation_receipt/saures_creation_receipt.json": "74d662a6cbc55945e2c60bbb0b0b12525eabd03c5b58c9e361982e1f82c88a1f",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_dialog/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_dialog/saures_messenger_dialog.py": "984a77b274ffa6b9bc02be20851addf1860b8390f913516b72bf73b6a73b4a47",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_dialog/saures_messenger_dialog.json": "c765216a1ce523cf91095d69d7863f104f2296339465d65682ca7c5f20a53736",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty/saures_counterparty.py": "4b7ffd3e0590f360dc58f9c7e511d889a36fb99281acfdaa7abf998396d0ee62",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty/saures_counterparty.json": "702fa5831bb19099c56bcf91a56208048323655324a63e9b03e6f5df44eeb00a",
+    "app/saures_crm/saures_crm/doctype/saures_qualification_request/saures_qualification_request.py": "5b328ecee784039a482a37b8e22a9aea522b5cc496030bc4f6b618cc18900be5",
+    "app/saures_crm/saures_crm/doctype/saures_qualification_request/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_qualification_request/saures_qualification_request.json": "35693bd5323899a2ffe996dfe46fd05d7fdfde77d53c706a278f54ef99b38086",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_account/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_account/saures_messenger_account.py": "81bd272665543bdcb10f45812787e16078b1c4fa51e82fce3e7fdd09fa9269ff",
+    "app/saures_crm/saures_crm/doctype/saures_messenger_account/saures_messenger_account.json": "27ad9ebf989014a40e44f0c9b923f3d44589d1d1073692a7cbf694acc8985e86",
+    "app/saures_crm/saures_crm/doctype/saures_pipeline/saures_pipeline.py": "fbafe0731779f1d9a5bd2edebaf35f17ccda5cf1e7665573e790d6442d20909e",
+    "app/saures_crm/saures_crm/doctype/saures_pipeline/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_pipeline/saures_pipeline.json": "d52d4a5b9727660cb4c94b1b5d6cb00d1f3fc2eb1572ba2235066e18ef4b20fa",
+    "app/saures_crm/saures_crm/doctype/saures_lead_conversion/saures_lead_conversion.json": "f015a28784878a4cbaf51c49b90347c31f061b00399231945d826c4eaa558ade",
+    "app/saures_crm/saures_crm/doctype/saures_lead_conversion/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_lead_conversion/saures_lead_conversion.py": "ef8e0d1ec35b5ded6382af65436ba14818d8571c559b57f403f515723a8fab6e",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty_category/saures_counterparty_category.py": "4519b1fe4bdca1db1f71a5955f80b859e70ac30ec28c6969569f46a05685b44e",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty_category/saures_counterparty_category.json": "506fc9739b05093e6add9c39f12c28408a16be97e72cf57de02fd9376fd44eb6",
+    "app/saures_crm/saures_crm/doctype/saures_counterparty_category/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "app/saures_crm/saures_crm/doctype/saures_speech_operation/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "app/saures_crm/saures_crm/doctype/saures_speech_operation/saures_speech_operation.json": "92eed959a8081d6a79944b628815655f8fd2af4ed99b9a3c28adc9748a788cf8",
+    "app/saures_crm/saures_crm/doctype/saures_speech_operation/saures_speech_operation.py": "08f54e7e11b616b610d4663999f294ab042877bbef28db76ce0ae65017088386",
+    "app/saures_crm/saures_crm/doctype/saures_telephony_settings/saures_telephony_settings.py": "2a2448d1e86d15202437c49f535bf412007b963cff877724726ff3da215f421a",
+    "app/saures_crm/saures_crm/doctype/saures_telephony_settings/__init__.py": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "app/saures_crm/saures_crm/doctype/saures_telephony_settings/saures_telephony_settings.json": "38b580aa202e09a97e858465edc4356f596df9d053185fc96be705b49687f234"
+  },
+  "local_build": {
+    "image": "sha256:ff53a0a59e695280b93ae7b7d546cd2f1e7688663858e9d04370a89718563a40",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "c68fc3f71578690ee0c4434bd225566210938a8a26e6ef6c0b699e491c0a30d2",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.1",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 109,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  }
+}
