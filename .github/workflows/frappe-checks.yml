@@ -5,6 +5,9 @@ on:
     branches: [dev/frappe-crm]
     paths:
       - 'SAURES-CRM-frappe/**'
+      - 'work/frappe-adaptation-evidence/e1-service-images/**'
+      - 'work/frappe-adaptation-evidence/e1-af77e5c/*-derived.json'
+      - 'work/frappe-adaptation-evidence/e1-af77e5c/service-images.json'
       - '.github/workflows/frappe-checks.yml'
       - 'docs/spec/**'
       - 'docs/MVP-SCOPE-2026-12-18.md'

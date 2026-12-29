@@ -30,7 +30,10 @@ class B01(unittest.TestCase):
             self.assertEqual(set(item["networks"]), {"local", "ingress"} if front else {"local"})
             self.assertEqual(item["pull_policy"], "never")
             self.assertFalse(item.get("privileged") or item.get("build"))
-            if name in b01.SERVICES or name == "ops":
+            if name in b01.STORAGE:
+                self.assertEqual((item["image"], item["user"]), b01.STORAGE[name])
+                self.assertIsNone(item.get("entrypoint"))
+            if name in b01.SERVICES or name == "ops" or name in b01.STORAGE:
                 self.assertEqual(item["cap_drop"], ["ALL"])
                 self.assertEqual(item["security_opt"], ["no-new-privileges:true"])
                 self.assertFalse(item.get("cap_add"))
@@ -45,6 +48,44 @@ class B01(unittest.TestCase):
                 self.assertEqual(item["environment"]["SAURES_SITE"], b01.SITE)
                 self.assertTrue(item["init"])
                 self.assertEqual(item["command"][:2], ["bench", "worker" if name == "worker" else "schedule"])
+
+    def test_storage_pins_match_qualified_pair(self):
+        evidence = local.INFRA.parents[1] / "work/frappe-adaptation-evidence"
+        pair = json.loads((evidence/"e1-af77e5c/service-images.json").read_bytes())
+        for name, digest in pair["files"].items():
+            self.assertEqual(local.digest(evidence/"e1-service-images"/name), digest)
+        for name, ref in (("db", b01.DB), ("cache", b01.REDIS)):
+            self.assertEqual(ref, pair[name]["derived"]["ref"])
+            self.assertEqual(pair[name]["derived"]["counts"], {})
+            self.assertEqual(ref, "sha256:" + local.digest(evidence/"e1-af77e5c"/(name+"-derived.json")))
+
+    def test_reject_storage_drift_before_compose(self):
+        rows = []
+        for name, (image, user) in b01.STORAGE.items():
+            config = dict(Labels={"com.docker.compose.service": name}, User=user,
+                          Entrypoint=["docker-entrypoint.sh"])
+            sample = dict(Id=name+"-id", Image=image, Config=config, HostConfig=dict(CapDrop=["ALL"],
+                          SecurityOpt=["no-new-privileges:true"]))
+            rows.append(sample)
+            b01.verify_storage({"container": [sample]}, {"stage":"provisioning"})
+            for change in (dict(Image="sha256:"+"0"*64), dict(Config=dict(config, User="root")),
+                           dict(Config=dict(config, Entrypoint=["sh"])),
+                           dict(HostConfig=dict(sample["HostConfig"], CapDrop=[]))):
+                engine = Mock()
+                engine.ownership.return_value = {"container": [{**sample, **change}]}
+                with self.subTest(name=name, change=change), self.assertRaises(local.Blocked):
+                    b01.Docker.compose(engine, dict(kind="b01", image_id="x"), dict(app_id="x"), "up")
+                engine.call.assert_not_called()
+        record = dict(kind="b01", stage="ready", image_id="x")
+        pinned = dict(record, storage_ids={name:name+"-id" for name in b01.STORAGE})
+        b01.verify_storage({"container": rows}, pinned)
+        for owner, containers in ((record, rows), (record, []), (pinned, rows[:-1]),
+                                  (pinned, [dict(rows[0], Id="other"), *rows[1:]])):
+            engine = Mock()
+            engine.ownership.return_value = {"container": containers}
+            with self.assertRaises(local.Blocked):
+                b01.Docker.compose(engine, owner, dict(app_id="x"), "up")
+            engine.call.assert_not_called()
 
     def test_live_privileges(self):
         host = dict(CapDrop=["ALL"], SecurityOpt=["no-new-privileges:true"])

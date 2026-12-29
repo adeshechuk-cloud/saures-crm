@@ -34,6 +34,14 @@ CONTROLS = [
     "SAURES-CRM-frappe/infra/Dockerfile", "SAURES-CRM-frappe/infra/frontend.patch",
     "SAURES-CRM-frappe/infra/compose.yaml", "SAURES-CRM-frappe/infra/local.py",
     "SAURES-CRM-frappe/infra/b01.yaml", "SAURES-CRM-frappe/infra/b01.py", "SAURES-CRM-frappe/infra/test_b01.py",
+    "work/frappe-adaptation-evidence/e1-service-images/Dockerfile",
+    "work/frappe-adaptation-evidence/e1-service-images/packages.lock",
+    "work/frappe-adaptation-evidence/e1-service-images/rebuild.py",
+    "work/frappe-adaptation-evidence/e1-service-images/check-cache.sh",
+    "work/frappe-adaptation-evidence/e1-service-images/check-db.sh",
+    "work/frappe-adaptation-evidence/e1-af77e5c/service-images.json",
+    "work/frappe-adaptation-evidence/e1-af77e5c/db-derived.json",
+    "work/frappe-adaptation-evidence/e1-af77e5c/cache-derived.json",
 ]
 
 

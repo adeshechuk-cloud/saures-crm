@@ -83,10 +83,12 @@ RUN --mount=type=bind,source=xml-patches,target=/xml,ro \
     cd /xml && sha256sum -c /xml.lock \
     && dpkg -i /xml/*.deb \
     && dpkg --purge vim vim-runtime vim-common git git-man libcurl3t64-gnutls curl gpg gpgconf \
+    && dpkg --purge libcurl4t64 mount login \
     && apt-get check && test -z "$(dpkg --audit)" \
     && test "$(dpkg-query -W -f='${Version}' libxml2)" = '2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1'
 USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
 # repositories. Defer executable lookup until an actual Git operation.
 ENV GIT_PYTHON_REFRESH=quiet
-RUN ! command -v git && bench --version && wkhtmltopdf --version && chromium-headless-shell --version
+RUN for command in git mount login; do if command -v "$command"; then exit 1; fi; done \
+    && bench --version && wkhtmltopdf --version && chromium-headless-shell --version

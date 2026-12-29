@@ -6,7 +6,15 @@ services:
   backend: *restricted
   websocket: *restricted
   ops: *restricted
+  redis-cache:
+    <<: *restricted
+    user: redis
+  redis-queue:
+    <<: *restricted
+    user: redis
   db:
+    <<: *restricted
+    user: mysql
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci

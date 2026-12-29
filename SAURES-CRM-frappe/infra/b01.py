@@ -9,8 +9,11 @@ import local
 
 PORT = 18811
 SITE = "saures-test.localhost"
-DB = "mariadb@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8"
-REDIS = "redis@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335"
+# Local linux/amd64 manifests checked in e1-af77e5c/service-images.json.
+# A different build needs its own scan, qualification and reviewed pins.
+DB = "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7"
+REDIS = "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+STORAGE = {"db": (DB, "mysql"), "redis-cache": (REDIS, "redis"), "redis-queue": (REDIS, "redis")}
 SERVICES = ["backend", "websocket", "frontend", "worker", "scheduler"]
 
 
@@ -22,7 +25,7 @@ class Docker(local.Docker):
     def compose(self, record, lock, *args, **kwargs):
         if record.get("kind") != "b01" or record.get("image_id") != lock["app_id"]:
             local.refuse("Not this B01")
-        self.ownership(record)
+        verify_storage(self.ownership(record), record)
         env = dict(local.safe_env(), SAURES_OWNER=record["token"], SAURES_SUBNET=record["subnet"],
                    SAURES_INGRESS_SUBNET=record["ingress_subnet"], SAURES_APP_IMAGE=lock["app_id"],
                    SAURES_DB_IMAGE=DB, SAURES_REDIS_IMAGE=REDIS, SAURES_SITE=SITE,
@@ -108,28 +111,47 @@ frappe.destroy()
 """
 
 
-def verify_restrictions(container):
+def verify_restrictions(container, user="frappe"):
     host = container["HostConfig"]
     nnp = {"no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"}
-    if (container["Config"]["User"].split(":")[0] != "frappe"
+    if (container["Config"]["User"].split(":")[0] != user
             or host.get("Privileged") or host.get("CapAdd")
             or host.get("CapDrop") != ["ALL"]
             or not nnp.intersection(host.get("SecurityOpt") or [])):
-        local.refuse("B01 application privileges changed")
+        local.refuse("B01 service privileges changed")
+
+
+def verify_storage(resources, record):
+    # Check existing containers before Compose can start an older site with
+    # --no-recreate. During bootstrap only a subset of services exists.
+    found = {}
+    for container in resources["container"]:
+        name = container["Config"]["Labels"]["com.docker.compose.service"]
+        if name in STORAGE:
+            image, user = STORAGE[name]
+            if (name in found or container["Image"] != image
+                    or container["Config"].get("Entrypoint") != ["docker-entrypoint.sh"]):
+                local.refuse("B01 storage image or entrypoint changed")
+            verify_restrictions(container, user)
+            found[name] = container["Id"]
+    if record.get("stage") == "ready" and (found.keys() != STORAGE.keys()
+                                           or record.get("storage_ids") != found):
+        local.refuse("B01 storage containers missing or changed")
+    return found
 
 
 def verify_inventory(resources, record):
+    verify_storage(resources, record)
     project = record["project"]
     required = set(SERVICES) | {"db", "redis-cache", "redis-queue"}
     instances = {}
     for container in resources["container"]:
         name = container["Config"]["Labels"]["com.docker.compose.service"]
         front = name == "frontend"
-        expected = DB if name == "db" else REDIS if name.startswith("redis-") else record["image_id"]
         networks = {project+"_local"} | ({project+"_ingress"} if front else set())
         ports = {"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": str(PORT)}]} if front else {}
         if (name not in required or name in instances or not container["State"]["Running"]
-                or container["Image"] != expected.split("@")[-1]
+                or (name in SERVICES and container["Image"] != record["image_id"])
                 or (container["HostConfig"]["PortBindings"] or {}) != ports
                 or set(container["NetworkSettings"]["Networks"]) != networks
                 or (name in ("worker", "scheduler", "websocket") and not container["HostConfig"]["Init"])):
@@ -152,6 +174,9 @@ def start(d, record, lock, *, fresh=False):
                   "/home/frappe/frappe-bench/env/bin/python", "ops", "-",
                   payload=script.encode(), timeout=180)
     if fresh:
+        record["storage_ids"] = verify_storage(d.ownership(record), record)
+        if record["storage_ids"].keys() != STORAGE.keys():
+            local.refuse("Incomplete B01 storage")
         record["restricted"] = True
         local.mark_ready(d.directory/"owner.json", record)
     d.compose(record, lock, "up", "-d", "--no-build", "--no-recreate", "--pull", "never", *SERVICES)
