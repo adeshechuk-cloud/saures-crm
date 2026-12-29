@@ -57,6 +57,28 @@ class B01(unittest.TestCase):
         with self.assertRaises(local.Blocked):
             b01.verify_restrictions(dict(sample, Config={"User": "0:0"}))
 
+    def test_stop_drains_worker_before_database(self):
+        engine = Mock()
+        names = ["frontend", "scheduler", "worker", "db", "redis-queue"]
+        ids = [f"{i:064x}" for i in range(1, len(names)+1)]
+        items = [dict(Id=key, State=dict(Running=True),
+                      Config=dict(Labels={"com.docker.compose.service": name}))
+                 for name, key in zip(names, ids)]
+        engine.ownership.return_value = {"container": items}
+
+        def stop(*args, timeout):
+            self.assertEqual(args[:4], ("container", "stop", "-t", "180"))
+            self.assertGreater(timeout, 180)
+            for item in items:
+                if item["Id"] in args[4:]:
+                    item["State"]["Running"] = False
+
+        engine.call.side_effect = stop
+        local.stop(engine, {"kind": "b01"})
+        self.assertEqual([list(c.args[4:]) for c in engine.call.call_args_list],
+                         [ids[:2], ids[2:3], ids[3:]])
+        self.assertTrue(all(not item["State"]["Running"] for item in items))
+
     def test_foreign_profile_refused_before_compose(self):
         for kind in ("owner", "qualification", "rehearsal"):
             engine = Mock()

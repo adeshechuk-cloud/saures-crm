@@ -209,15 +209,24 @@ def db_start(d,r,l):d.compose(r,l,'up','-d','--no-build','--pull','never','--no-
 def stop(d,r,l=None):
     # Exact container IDs from verified owned project labels; no compose file
     # or image mutation, and stop still works if app source has since changed.
-    for front in (True,False):
+    # B01 runs RQ. Stop producers before the worker, leaving Redis and SQL
+    # available until the worker has finished shutting down.
+    b01 = r.get("kind") == "b01"
+    producers = {"frontend", "backend", "websocket", "reminders"}
+    if b01:
+        producers.add("scheduler")
+    phases = (producers, {"worker"}, None) if b01 else (producers, None)
+    for phase in phases:
         items=d.ownership(r)['container'];ids=[]
         for item in items:
             service=item.get('Config',{}).get('Labels',{}).get('com.docker.compose.service')
-            if bool(service in ('frontend','backend','websocket','reminders'))==front and item.get('State',{}).get('Running'):
+            selected = service in phase if phase is not None else (b01 or service not in producers)
+            if selected and item.get('State',{}).get('Running'):
                 ident=item.get('Id','')
                 if not re.fullmatch('[a-f0-9]{64}',ident):refuse('invalid container identity')
                 ids.append(ident)
-        if ids:d.call('container','stop','-t','30',*ids,timeout=120)
+        if ids:
+            d.call('container','stop','-t','180' if b01 else '30',*ids,timeout=240 if b01 else 120)
 def stopped(d,r):
     if any(x.get('State',{}).get('Running') for x in d.ownership(r)['container']):refuse('stop this isolated contour first')
 def bootstrap_db(d,r,l):

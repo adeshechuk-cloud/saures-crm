@@ -24,11 +24,14 @@ from io import BytesIO
 import frappe
 from frappe import app, saures_json
 from frappe.utils import pdf
+import pdfkit
 from pypdf import PdfReader, PdfWriter
 assert frappe.__version__ == version("frappe") == "16.67.1+saures.1"
 assert find_spec("orjson") is None
 assert not any(dep.lower().startswith("orjson") for dep in requires("frappe"))
 assert version("pypdf") == "7.4.2"
+assert pdfkit.api.PDFKit is pdfkit.pdfkit.PDFKit is pdfkit.PDFKit is pdf.FrappePDFKit
+assert pdf.FrappePDFKit._find_options_in_meta(None, '<meta name="pdfkit-page-size" content="A5">') == {}
 stream = BytesIO()
 writer = PdfWriter()
 writer.add_blank_page(width=100, height=150)
