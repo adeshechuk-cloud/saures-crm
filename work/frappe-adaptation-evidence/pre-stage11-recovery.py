@@ -12,6 +12,7 @@ import urllib.parse
 
 sys.path.insert(0, str(Path("infra").resolve()))
 import b01
+import b01_archive
 import local
 
 
@@ -66,7 +67,7 @@ sys.path.insert(0, "/opt/saures")
 import ops
 db = ops.connect().db
 rows = {}
-for table in ("User", "Has Role", "CRM Deal", "CRM Lead", "CRM Call Log", "Communication",
+for table in ("User", "Has Role", "Saures Creation Receipt", "Saures Lead Conversion", "Contact", "CRM Deal", "CRM Lead", "CRM Call Log", "Communication",
               "Saures Messenger Message", "Saures Messenger Dialog", "CRM Task", "File", "Saures Counterparty",
               "Comment", "Version", "FCRM Note", "Saures Messenger Account"):
     values = db.sql("SELECT * FROM `tab" + table + "` ORDER BY name")
@@ -179,10 +180,8 @@ def drill(source, record, lock, qa=False):
         replay = sql(source, database, b"", "cd /var/lib/mysql; mariadb-binlog --no-defaults --verify-binlog-checksum "
                      f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
         require(b"BINLOG" in replay, "Empty binlog replay")
-        phrase = secrets.token_urlsafe(32)
         parts = {"files": files, "rdb": rdb, "dump": gzip.compress(data), "binlog": gzip.compress(replay)}
-        for name, block in parts.items():
-            (target_path/(name+".sfrappe")).write_bytes(local.seal(block, phrase, dict(lock, part=name)))
+        phrase = b01_archive.write_parts(target_path, lock, parts)
         result["sizes"] = {name:len(block) for name, block in parts.items()}
         outage = monotonic()
         source.call("stop", "-t", "45", ids["db"], ids["redis-queue"], ids["redis-cache"])
@@ -194,12 +193,13 @@ def drill(source, record, lock, qa=False):
         altered = bytearray(read("binlog"))
         altered[-1] ^= 1
         try:
-            local.unseal(bytes(altered), phrase, dict(lock, part="binlog"))
+            local.unseal(bytes(altered), phrase, dict(lock, part="binlog", archive=target_path.name))
         except local.Blocked:
             result["corrupt_rejected"] = True
         else:
             raise ValueError("Corruption accepted")
-        restored = {k:local.unseal(read(k), phrase, dict(lock, part=k)) for k in parts}
+        del phrase
+        restored = b01_archive.read_parts(target_path, lock)
         require(restored == parts, "Backup payload mismatch")
         print("Sealed backup round trip and corruption refusal OK", flush=True)
         local.bootstrap_db(target, dst, lock)

@@ -55,3 +55,15 @@ RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/sa
 # Keep the original upstream source and only copy the built assets and entry point.
 COPY --from=ui --chown=frappe:0 /home/frappe/frappe-bench/apps/crm/crm/public/frontend/ apps/crm/crm/public/frontend/
 COPY --from=ui --chown=frappe:0 /home/frappe/frappe-bench/apps/crm/crm/www/crm.html apps/crm/crm/www/crm.html
+# Patch the installed Framework packages after the frontend build. Do not
+# remove metadata or assume this also updates precompiled upstream bundles.
+RUN --mount=type=bind,source=runtime-patches,target=/patches,ro \
+    --mount=type=bind,source=runtime-patches.lock,target=/patches.lock,ro \
+    set -eu; (cd /patches && sha256sum -c /patches.lock); \
+    cd apps/frappe/node_modules; \
+    for pkg in lodash lodash-es nanoid; do \
+        test -d "$pkg"; mv "$pkg" "/tmp/old-$pkg"; \
+        mkdir "$pkg"; tar -xzf /patches/"$pkg"-[0-9]*.tgz --strip-components=1 -C "$pkg"; \
+        find "/tmp/old-$pkg" -depth -delete; \
+    done; \
+    node -e 'const a=require("node:assert/strict"); for (const p of ["lodash","lodash-es"]) a.equal(require("./"+p+"/package.json").version,"4.18.0"); a.equal(require("./nanoid/package.json").version,"3.3.18"); a.equal(require("lodash").sum([1,2]),3); a.equal(require("nanoid").nanoid().length,21); require("socket.io")'

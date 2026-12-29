@@ -15,6 +15,7 @@ import time
 
 sys.path[:0] = [str(Path("infra").resolve()), str(Path("gates").resolve())]
 import b01
+import b01_archive
 import local
 import monitoring
 
@@ -135,11 +136,10 @@ def measure(engine, record, minutes):
     db, queue, cache, worker, scheduled, age, checked = services.result()
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
-    deadlines = [int(p.stat().st_mtime)+900 for p in engine.directory.glob("restore-*/dump.sfrappe")]
-    journals = [int(p.stat().st_mtime)+900 for p in engine.directory.glob("restore-*/binlog.sfrappe")]
+    backup_due, binlog_due = b01_archive.deadlines(engine.directory, record["image_id"])
     result = monitoring.evaluate(now=observed, live=bool(values and values[-1][0]==200), db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
-            outbox_seconds=age,backup_due=max(deadlines, default=0),binlog_due=max(journals, default=0), tls_expires=expires,
+            outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires,
             operation="read",minutes=samples)
     # No archived binlog or backup before the first restoration exercise.
     report = {"assessment":result,"messenger_outbox_age_s":age,"operator_notified":False,"transport_errors":errors,"health_epoch":checked,"window_epoch":observed,

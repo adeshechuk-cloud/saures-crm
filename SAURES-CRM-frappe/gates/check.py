@@ -27,6 +27,7 @@ CONTROLS = [
     "SAURES-CRM-frappe/infra/decoder.lock", "SAURES-CRM-frappe/infra/media.lock", "SAURES-CRM-frappe/infra/messenger.lock",
     "SAURES-CRM-frappe/infra/test_runtime.py", "SAURES-CRM-frappe/infra/framework_json.py", "SAURES-CRM-frappe/infra/runtime.py",
     "SAURES-CRM-frappe/infra/os-patches.lock", "SAURES-CRM-frappe/infra/js-patches.lock",
+    "SAURES-CRM-frappe/infra/runtime-patches.lock",
     "SAURES-CRM-frappe/infra/Dockerfile", "SAURES-CRM-frappe/infra/frontend.patch",
     "SAURES-CRM-frappe/infra/compose.yaml", "SAURES-CRM-frappe/infra/local.py",
 ]
