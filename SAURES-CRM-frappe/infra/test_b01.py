@@ -27,6 +27,15 @@ class B01(unittest.TestCase):
             self.assertEqual(arch, "amd64.deb")
         self.assertFalse(packages)
 
+    def test_expat_package_matches_b01(self):
+        self.assertIn("expat-patches.lock", local.FILES)
+        [entry] = (local.INFRA / "expat-patches.lock").read_text().splitlines()
+        checksum, name = entry.split()
+        self.assertRegex(checksum, r"^[a-f0-9]{64}$")
+        self.assertEqual(name, "libexpat1_2.11.0-2~bpo13+saures1_amd64.deb")
+        evidence = local.INFRA.parents[1] / "work/frappe-adaptation-evidence/e1-588e22e/expat-scan.json"
+        self.assertEqual(checksum, json.loads(evidence.read_text())["candidate_deb"])
+
     def test_render(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"],

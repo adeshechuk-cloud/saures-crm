@@ -103,15 +103,20 @@ RUN template=/templates/nginx/frappe.conf.template \
     && echo "a0e128df26fc31181ad779369cf558cbf0f4872b6b1c55283a01a97038fb81ee  $template" | sha256sum -c - \
     && sed -i '/location @webserver {/a\        proxy_set_header Connection "close";' "$template" \
     && test "$(grep -Fc 'proxy_set_header Connection "close";' "$template")" = 1
-# Upgrade the eight installed binaries from one util-linux source in a single
+# Upgrade the eight util-linux packages and libexpat1 in a single
 # transaction. APT must configure library pre-dependencies before unpacking.
 RUN --mount=type=bind,source=util-patches,target=/util,ro \
     --mount=type=bind,source=util-patches.lock,target=/util.lock,ro \
+    --mount=type=bind,source=expat-patches,target=/expat,ro \
+    --mount=type=bind,source=expat-patches.lock,target=/expat.lock,ro \
     set -eu; cd /util; sha256sum -c /util.lock; \
     set -- ./*.deb; test "$#" = 8; \
+    cd /expat; sha256sum -c /expat.lock; \
+    set -- /util/*.deb /expat/*.deb; test "$#" = 9; \
+    test "$(dpkg-deb -f /expat/*.deb Package)" = libexpat1; \
     before=$(dpkg-query -W -f='${binary:Package}\n' | sha256sum); \
     DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends --no-remove \
-        -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=- install /util/*.deb; \
+        -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=- install "$@"; \
     apt-get check; test -z "$(dpkg --audit)"; \
     test "$(dpkg-query -W -f='${binary:Package}\n' | sha256sum)" = "$before"; \
     for package in bsdutils util-linux; do \
@@ -122,6 +127,7 @@ RUN --mount=type=bind,source=util-patches,target=/util,ro \
         test "$(dpkg-query -W -f='${Version}' "$package")" = "$(dpkg-deb -f "$deb" Version)"; \
     done; \
     test "$(dpkg-query -W -f='${Protected}' login)" = yes; \
+    test "$(dpkg-query -W -f='${Version}' libexpat1)" = '2.11.0-2~bpo13+saures1'; \
     test ! -e /usr/bin/lsfd
 USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
@@ -131,4 +137,5 @@ RUN nginx -t && test "$(nginx -v 2>&1)" = "nginx version: nginx/1.30.9" \
     && test -w /etc/nginx/conf.d && test -r /etc/nginx/snippets/security_headers.conf \
     && test ! -e /etc/nginx/conf.d/default.conf && test ! -e /usr/lib/x86_64-linux-gnu/libkrb5.so.3
 RUN for command in git mount psql; do if command -v "$command"; then exit 1; fi; done \
+    && env/bin/python -B -c 'import ctypes; f = ctypes.CDLL("libexpat.so.1").XML_ExpatVersion; f.restype = ctypes.c_char_p; assert f() == b"expat_2.11.0"' \
     && bench --version && wkhtmltopdf --version && chromium-headless-shell --version

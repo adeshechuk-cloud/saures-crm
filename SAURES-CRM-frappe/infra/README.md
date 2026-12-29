@@ -20,6 +20,21 @@ sh js-patches.sh
 sh libxml2-prepare.sh
 ```
 
+Для libexpat1 используется отдельный [рецепт Expat](../../work/frappe-adaptation-evidence/e1-lsfd.md#дополнительное-исправление-в-пробной-копии--expat) и [список входов](../../work/frappe-adaptation-evidence/e1-588e22e/expat-inputs.sha256). Для B01 берётся только библиотека amd64. Из каталога infra установите EXPAT_DEBS в путь к результату проверенной сборки.
+
+```sh
+set -eu
+deb=libexpat1_2.11.0-2~bpo13+saures1_amd64.deb
+lock="$PWD/expat-patches.lock"
+test ! -L .runtime && test ! -L .runtime/expat-patches || exit 1
+test -f "${EXPAT_DEBS:?}/$deb" && test ! -L "$EXPAT_DEBS/$deb" || exit 1
+(cd "$EXPAT_DEBS" && shasum -a 256 -c "$lock")
+mkdir -p .runtime/expat-patches
+test ! -e ".runtime/expat-patches/$deb" && test ! -L ".runtime/expat-patches/$deb" || exit 1
+cp "$EXPAT_DEBS/$deb" ".runtime/expat-patches/$deb"
+(cd .runtime/expat-patches && shasum -a 256 -c "$lock")
+```
+
 Восемь пакетов util-linux для B01 собираются отдельно из [закреплённых исходников и инструментов](../../work/frappe-adaptation-evidence/e1-continuation/util-inputs.sha256). [Автономный рецепт](../../work/frappe-adaptation-evidence/e1-continuation/util-build.sh) запускается в изолированном контейнере по [инструкции](../../work/frappe-adaptation-evidence/e1-continuation.md). Папка с результатами сборки содержит и другие пакеты. Для импорта проверенного комплекта задайте `UTIL_DEBS` как абсолютный путь к папке с результатами и из `infra` выполните
 
 ```sh
