@@ -11,7 +11,7 @@ mkdir -p "$out"
 python -m unittest discover -s "$gates"
 python -m unittest discover -s SAURES-CRM-frappe/infra -p test_runtime.py
 python -m unittest discover -s SAURES-CRM-frappe/infra -p test_b01.py
-for file in test_catalog.py test_price_merge.py test_interactions.py; do
+for file in test_catalog.py test_price_merge.py test_interactions.py test_gateway.py; do
     python -m unittest discover -s "$PYTHONPATH/tests" -p "$file"
 done
 python "$gates/check.py" --revision "$rev" > "$out/frappe-candidate.json"

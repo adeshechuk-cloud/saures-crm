@@ -61,6 +61,53 @@ def connect():
 def configure_site():
     conf=site_config();conf.update(SAFETY,saures_local_owner=owner(),db_host='db',db_port=3306)
     write_json(SITE_DIR/'site_config.json',conf)
+
+def require_no_gateway(frappe):
+    """E0-33. Inspect only local OAuth metadata, without fetching credentials or changing rows."""
+    if frappe.local.site != SITE or 'mcp_gateway_url' in frappe.conf:
+        fail('unexpected connector configuration')
+    gateway = '%mcp.bom.frappe.cloud%'
+    rows = frappe.db.sql("""SELECT 1 FROM `tabOAuth Client`
+                            WHERE name=%s OR app_name=%s OR default_redirect_uri LIKE %s
+                               OR redirect_uris LIKE %s LIMIT 1""",
+                         ('mcp-gateway', 'ChatGPT and Claude', gateway, gateway))
+    if rows not in ([], ()):
+        fail('forbidden CRM gateway registration')
+
+@contextlib.contextmanager
+def fresh_crm_install(frappe):
+    """Only the single-site ops init process may intercept this CRM install hook."""
+    import crm
+    from crm import hooks
+    from crm.api import connector
+    target = 'crm.api.connector.ensure_gateway_client'
+    if (frappe.local.site != SITE or frappe.__version__ != '16.67.1+saures.2'
+            or crm.__version__ != '16.10.0' or connector.CLIENT_ID != 'mcp-gateway'
+            or 'mcp_gateway_url' in frappe.conf or frappe.conf.get('install_apps')
+            or hooks.after_install != ['crm.install.after_install', target,
+                                      'frappe.search.sqlite_search.build_index_in_background']
+            or hooks.after_migrate.count(target) != 1 or not callable(connector.ensure_gateway_client)):
+        fail('unexpected CRM gateway contract')
+    original = connector.ensure_gateway_client
+    calls = 0
+
+    def skip_registration():
+        nonlocal calls
+        calls += 1
+        if calls != 1 or frappe.local.site != SITE or frappe.flags.in_install != 'crm':
+            fail('unexpected CRM gateway hook invocation')
+
+    # Frappe resolves each dotted name at call time. Keep every other hook and
+    # the cached hook lists intact, including when an installation aborts.
+    connector.ensure_gateway_client = skip_registration
+    try:
+        yield
+        if calls != 1:
+            fail('missing CRM gateway hook')
+        require_no_gateway(frappe)
+    finally:
+        connector.ensure_gateway_client = original
+
 def init_site(admin):
     if SITE_DIR.exists() or SITE_DIR.is_symlink():fail('site exists; no reset/adoption')
     if not isinstance(admin,str) or not 16<=len(admin)<=128 or any(c in admin for c in '\x00\r\n'):fail('invalid fresh test admin password')
@@ -68,10 +115,13 @@ def init_site(admin):
     import frappe
     from frappe.installer import _new_site,install_app
     os.chdir(SITES);frappe.init(SITE,new_site=True)
-    _new_site('saures_test_'+owner()[:12],SITE,db_root_username='root',db_root_password=root,
-              admin_password=admin,install_apps=['crm'],db_type='mariadb',db_host='db',db_port=3306,
-              force=False,mariadb_user_host_login_scope='%')
-    frappe.destroy();configure_site();frappe=connect()
+    try:
+        with fresh_crm_install(frappe):
+            _new_site('saures_test_'+owner()[:12],SITE,db_root_username='root',db_root_password=root,
+                      admin_password=admin,install_apps=['crm'],db_type='mariadb',db_host='db',db_port=3306,
+                      force=False,mariadb_user_host_login_scope='%')
+    finally:frappe.destroy()
+    configure_site();frappe=connect()
     try:
         install_app('saures_crm',verbose=False,force=False)
         from frappe.utils.scheduler import toggle_scheduler
@@ -82,6 +132,7 @@ def verify():
     verify_marker();frappe=connect()
     try:
         import crm
+        require_no_gateway(frappe)
         if SITE == 'saures-qualification.localhost':
             from saures_crm.counterparty.install import is_qualification
             if not is_qualification() or frappe.db.get_single_value('System Settings','enable_scheduler'):
@@ -174,6 +225,7 @@ def restore():
         write_json(SITE_DIR/'site_config.json',conf)
         frappe=connect()
         try:
+            require_no_gateway(frappe)
             from frappe.utils.scheduler import toggle_scheduler
             from saures_crm import messenger
             toggle_scheduler(False)

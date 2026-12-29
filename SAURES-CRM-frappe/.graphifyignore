@@ -32,6 +32,7 @@
 !/app/saures_crm/saures_crm/dashboard.py
 !/app/saures_crm/saures_crm/fields.py
 !/app/saures_crm/saures_crm/hooks.py
+!/app/saures_crm/saures_crm/gateway.py
 !/app/saures_crm/saures_crm/install.py
 !/app/saures_crm/saures_crm/native_ui.py
 !/app/saures_crm/saures_crm/pipelines.py
@@ -57,6 +58,7 @@
 !/app/saures_crm/tests/test_counterparty_contract.py
 !/app/saures_crm/tests/test_dashboard.py
 !/app/saures_crm/tests/test_fields.py
+!/app/saures_crm/tests/test_gateway.py
 !/app/saures_crm/tests/test_ui_setup.py
 !/infra/compose.yaml
 !/infra/local.py

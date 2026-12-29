@@ -5,6 +5,7 @@ app_description = "SAURES CRM extension for pinned Frappe CRM"
 app_email = ""
 app_license = "AGPL-3.0-or-later"
 required_apps = ["crm"]
+before_request = ["saures_crm.gateway.guard"]
 auth_hooks = ["saures_crm.counterparty.api.guard_qualification_request"]
 after_request = ["saures_crm.native_ui.crm_assets"]
 app_include_js = ["/assets/saures_crm/js/native.js"]
@@ -13,6 +14,7 @@ web_include_css = ["/assets/saures_crm/css/brand.css"]
 web_include_js = ["/assets/saures_crm/js/login.js"]
 before_install = "saures_crm.counterparty.install.before_install"
 after_install = "saures_crm.install.after_install"
+before_migrate = "saures_crm.gateway.protect_migration"
 after_migrate = "saures_crm.install.after_migrate"
 
 extend_doctype_class = {
@@ -27,6 +29,14 @@ extend_doctype_class = {
 }
 
 override_whitelisted_methods = {
+    "crm.api.connector.return_to_connector": "saures_crm.gateway.deny",
+    "crm.api.connector.continue_to_connector": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.authorize": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.approve": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.get_token": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.register_client": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.openid_profile": "saures_crm.gateway.deny",
+    "frappe.integrations.oauth2.introspect_token": "saures_crm.gateway.deny",
     "crm.api.activities.get_activities": "saures_crm.telephony.activities",
     "crm.fcrm.doctype.crm_call_log.crm_call_log.get_call_log": "saures_crm.telephony.get_call_log",
     "frappe.client.insert": "saures_crm.tasks.insert",
@@ -53,6 +63,7 @@ override_whitelisted_methods = {
 }
 
 doc_events = {
+    "OAuth Client": {"validate": "saures_crm.gateway.reject_gateway_client"},
     "Version": {"before_insert": "saures_crm.integration_log.redact_version"},
     "CRM Invitation": {"before_insert": "saures_crm.users.set_invitation_role"},
     "User": {

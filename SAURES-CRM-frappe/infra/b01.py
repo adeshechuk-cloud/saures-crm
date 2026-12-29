@@ -105,6 +105,7 @@ sys.path.insert(0, "/opt/saures")
 import ops
 ops.dbroot()
 frappe = ops.connect()
+ops.require_no_gateway(frappe)
 from frappe.utils.scheduler import is_scheduler_inactive
 expected = dict(ops.SAFETY, saures_b01=1, pause_scheduler=0, disable_scheduler=0,
                 saures_telephony_network=0, saures_local_owner=ops.owner(), db_host="db",

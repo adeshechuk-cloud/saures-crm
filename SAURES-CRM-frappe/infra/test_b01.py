@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -12,6 +13,15 @@ import local
 
 
 class B01(unittest.TestCase):
+    def test_restart_rejects_registered_gateway_before_enabling_services(self):
+        # CHECK also runs on a restored database and when SETUP is skipped.
+        ops = Mock()
+        ops.require_no_gateway.side_effect = RuntimeError("forbidden CRM gateway registration")
+        with patch.dict(sys.modules, {"ops": ops}), patch.object(sys, "path", list(sys.path)):
+            with self.assertRaisesRegex(RuntimeError, "forbidden CRM gateway registration"):
+                exec(b01.CHECK, {})
+        ops.require_no_gateway.assert_called_once_with(ops.connect.return_value)
+
     @patch("builtins.print")
     def test_provision_stops_only_after_ownership_and_preserves_partial_site(self, _print):
         for step in ("new_record", "bootstrap_db", "ops", "after_init", "success"):
