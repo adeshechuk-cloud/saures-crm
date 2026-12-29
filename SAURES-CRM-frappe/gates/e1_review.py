@@ -23,7 +23,9 @@ def inventory(candidate, run_id):
 def report_lines(raw):
     """Only unquoted headings in the report body can be evidence targets."""
     fence = None
-    for line in raw.decode().splitlines():
+    text = raw.decode()
+    require("<!--" not in text, "HTML comments not allowed in evidence reports")
+    for line in text.splitlines():
         if fence:
             if re.fullmatch(fence, line.strip()):
                 fence = None
@@ -34,7 +36,7 @@ def report_lines(raw):
             fence = token[0] + "{" + str(len(token)) + ",}"
             yield "# code"
         elif line.strip():
-            yield line.strip()
+            yield "# indented code" if line.expandtabs().startswith("    ") else line.strip()
 
 
 def coverage(candidate, cases, reports):

@@ -135,7 +135,8 @@ class BundleTests(unittest.TestCase):
                              dict(evidence="tests#unit\r"), dict(evidence="tests# unit")):
                 with self.assertRaises(ValueError):
                     e1_review.coverage(candidate, {**cases, key: dict(row, **override)}, reports)
-        for section in (b"```md\n## unit\nPASS\n```", b"~~~~\n## unit\nPASS\n~~~~",
+        for section in (b"<!--\n## unit\nPASS\n-->", b"    ## unit\n    PASS", b"## unit\n\tPASS",
+                        b"```md\n## unit\nPASS\n```", b"~~~~\n## unit\nPASS\n~~~~",
                         b"## unit\n  ### next\nPASS", b"## unit\n   ## next\nPASS",
                         b"## unit\n<!-- empty -->", b"## unit", b"## unit\n \n## other\nPASS", b"## unit\nPASS\n## unit\nPASS"):
             with self.subTest(section=section), self.assertRaises(ValueError):
