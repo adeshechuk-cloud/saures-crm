@@ -1,0 +1,60 @@
+{
+  "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "project": "saures-frappe-876196190930",
+  "storage": {
+    "db": {
+      "data": "saures-frappe-876196190930_db-data",
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "healthy": true,
+      "id": "5580e8e2c752e67d64cfeabdaf2c06b61e40cc1a16236392871e83e589199eb4",
+      "image": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+      "pid1": {
+        "CapBnd": "0000000000000000",
+        "CapEff": "0000000000000000",
+        "Name": "mariadbd",
+        "NoNewPrivs": "1",
+        "Seccomp": "2",
+        "Uid": "999\t999\t999\t999"
+      },
+      "user": "mysql"
+    },
+    "redis-cache": {
+      "data": "8ce78d082f3746aef101994875c4eb8fe325579512aed1ada8cc1d5b1e9508f7",
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "healthy": true,
+      "id": "f3e6231d84a0cecef4fc96524c49bfdcaaff3bd8b489cc13fa80cc267da8bab0",
+      "image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "pid1": {
+        "CapBnd": "0000000000000000",
+        "CapEff": "0000000000000000",
+        "Name": "redis-server",
+        "NoNewPrivs": "1",
+        "Seccomp": "2",
+        "Uid": "999\t999\t999\t999"
+      },
+      "user": "redis"
+    },
+    "redis-queue": {
+      "data": "saures-frappe-876196190930_redis-queue",
+      "entrypoint": [
+        "docker-entrypoint.sh"
+      ],
+      "healthy": true,
+      "id": "8ceec4263302da114dad17a1db318942dba67b52c802e65379133414f001d3c2",
+      "image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "pid1": {
+        "CapBnd": "0000000000000000",
+        "CapEff": "0000000000000000",
+        "Name": "redis-server",
+        "NoNewPrivs": "1",
+        "Seccomp": "2",
+        "Uid": "999\t999\t999\t999"
+      },
+      "user": "redis"
+    }
+  }
+}

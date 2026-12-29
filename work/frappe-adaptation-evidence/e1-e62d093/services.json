@@ -1,0 +1,10 @@
+{
+  "frontend": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "backend": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "websocket": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "scheduler": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "worker": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "redis-queue": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+  "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+  "redis-cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+}

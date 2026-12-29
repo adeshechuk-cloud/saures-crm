@@ -1,0 +1,43 @@
+{
+  "version": "2.42.4-1~bpo13+saures1",
+  "platform": "linux/amd64",
+  "host": "arm64",
+  "network": "none",
+  "user": "nobody",
+  "shell": "/bin/sh",
+  "full_tests": 368,
+  "failed": [
+    "lsfd/mkfds-directory",
+    "lsfd/mkfds-multiplexing",
+    "lsfd/mkfds-symlink"
+  ],
+  "known_failed_reports": [
+    "chrt/chrt-non-root-batch-vs-nice",
+    "script/replay-live",
+    "ul/basic-filter-input",
+    "ul/basic-indicated",
+    "ul/basic-printable-characters"
+  ],
+  "skipped_reports": 184,
+  "repeat_tests": 5,
+  "repeat_failed": [
+    "lsfd/mkfds-directory",
+    "lsfd/mkfds-multiplexing",
+    "lsfd/mkfds-symlink"
+  ],
+  "lsfd_package": "util-linux-extra",
+  "lsfd_installed": false,
+  "invalidated_runs": [
+    "suite.log",
+    "script-suite.log"
+  ],
+  "hashes": {
+    "inventory.txt": "42a7b73b75b8dd334563f450a102fc05fdd11632dc6e883bf15fe69fa0b2de7d",
+    "full-suite.log": "9f5544217b5e5e2f66403eec2cb6ec3858e1f8a9c72321fb5658d2cdc43020a5",
+    "subsuite.log": "418e93f25ef1cb756a266bbe465fd610030156f0220330ccf40457f99422feab",
+    "pack9.log": "aa0c6402291951e325fb30f292a5d03f26ed7176d4758953191a27c37d16e4d5",
+    "plan.log": "73daf5e601be2809b4e738290e5f16625165d7cfa4ee58e833055f0847200c35",
+    "trial.log": "e0abc360d1a15f718f3fc415a0911fd0bb3e0d2d317c533299352b7e26eedab1",
+    "ci.log": "cb616222b903339341195b3fd74951f679d6a2a9486ca4af96755fffc3305cfa"
+  }
+}

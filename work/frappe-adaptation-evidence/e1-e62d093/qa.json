@@ -1,0 +1,55 @@
+{
+  "browser.txt": {
+    "sha256": "98e1ce9b9eb7b028f27e7acfe8727220da770333a3d2f5586fce3b73402fc0d7",
+    "passed": [
+      "TLS ping + login",
+      "max",
+      "records",
+      "files",
+      "create",
+      "invite",
+      "existing",
+      "remove",
+      "deals",
+      "acl"
+    ]
+  },
+  "target-browser.txt": {
+    "sha256": "6712a03c582125a689287ea264065a4a1d4f9ac4f5ca2acd5c457288bb2fcf32",
+    "passed": [
+      "TLS ping + login",
+      "concurrent reads and preserved relationships",
+      "restart",
+      "restoredFiles"
+    ]
+  },
+  "usability.txt": {
+    "sha256": "c60de3a29150892207ad3bf0f2f5d31a87f64e3392766c38948d2ab955877516",
+    "passed": [
+      "TLS ping + login",
+      "usability"
+    ]
+  },
+  "bootstrap.txt": {
+    "sha256": "505e074886e801f19a8dd742d302f2a7b5f2f31dda99c6bbd83b3b23b2ace663",
+    "passed": [
+      "existing B01 site refused before DB setup, configuration unchanged"
+    ]
+  },
+  "initial_failure": "axe-core missing for usability",
+  "restored_mfa": [
+    "Password only: OTP App challenge without authenticated session",
+    "Native TOTP login and session identity OK",
+    "Logout invalidated session, repeat logout 200 subsequent identity 401"
+  ],
+  "graph_scope": 76,
+  "inventory_counts": [
+    38,
+    5,
+    7,
+    10,
+    9,
+    4
+  ],
+  "prior": "GATE_PASS_TECH"
+}

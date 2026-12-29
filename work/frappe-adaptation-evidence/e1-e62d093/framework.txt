@@ -1,0 +1,5 @@
+pip vendor /usr/local/lib/python3.14/site-packages 275 Python files, no PackageIndex
+pip vendor env/lib/python3.14/site-packages 277 Python files, no PackageIndex
+lxml linked libxml2 (2, 14, 6) compiled (2, 14, 6)
+get_pdf command disables JavaScript and local file access
+Framework PDFKit ignores HTML option, get_pdf rendered one readable page

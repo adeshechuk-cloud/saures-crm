@@ -1,0 +1,9 @@
+{
+  "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "files": {
+    "e1-util-files.py": "a4f6aa24431ab02b63c054b27a4999e0cc9df5aabe29d2090547c3571fc07bc8",
+    "e1-framework-smoke.py": "622c0846931b7eab0efa93b64b59220a7bf107100ef09254b43f99f91990df4c",
+    "e1-e62d093/installed.json": "1d7300fdbaeffa3c3e00d3b3c11d19279d0ee6ad867ee363e5c5d9695cfcd4a8",
+    "e1-e62d093/framework.txt": "315dd7688d0e607fb2cfd6bdad75b707f7ac16b8367dafa6d0da9e85ee009857"
+  }
+}

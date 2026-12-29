@@ -1,0 +1,26 @@
+{
+  "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "snapshot": 1798548987,
+  "cutoff": 1798549016,
+  "rejected": {
+    "missing_second_segment": true,
+    "missing_transaction": true,
+    "missing_binlog": true,
+    "damaged_binlog": true
+  },
+  "sizes": {
+    "files": 17647,
+    "rdb": 47665,
+    "dump": 389761,
+    "binlog": 1559
+  },
+  "segments": 2,
+  "transactions": 3,
+  "checked": 1798549635,
+  "deadlines_after_copy": [
+    1798549887,
+    1798549916
+  ],
+  "original_unchanged": true,
+  "copy_removed": true
+}
