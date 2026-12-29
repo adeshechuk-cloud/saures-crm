@@ -118,6 +118,27 @@ def read_parts(archive, lock):
     return result, lock["snapshot"], lock["cutoff"]
 
 
+def read_snapshot(folder, image, snapshot):
+    """Require exactly one authentic capture, even if neighbours are incomplete."""
+    lock = dict(app_id=image, app_tag=image)
+    match = None
+    for archive in folder.glob("restore-*"):
+        try:
+            if archive.is_symlink() or not archive.is_dir() or capture_lock(archive, lock)["snapshot"] != snapshot:
+                continue
+            parts, start, cutoff = read_parts(archive, lock)
+        except (OSError, ValueError, local.Blocked):
+            continue
+        if start != snapshot:
+            raise ValueError("Snapshot changed during selection")
+        if match is not None:
+            raise ValueError("Ambiguous B01 snapshot")
+        match = archive, parts, start, cutoff
+    if match is None:
+        raise ValueError("No valid B01 snapshot")
+    return match
+
+
 def deadlines(folder, image):
     # Rank by capture time, never by the order directories were copied.
     # Only a fully authenticated generation can supply either deadline.

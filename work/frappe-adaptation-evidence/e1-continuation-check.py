@@ -46,6 +46,14 @@ assert files["xml-reproduction.buildinfo"] == xml["buildinfo_rebuild_sha256"]
 info = (run / "xml-reproduction.buildinfo").read_text().splitlines()
 assert len(xml["package_hashes_sha256"]) == 5
 assert all(" "+h.strip() in info for h in xml["package_hashes_sha256"])
+signed = (run / "debian-sources.txt").read_text().splitlines()
+for fingerprint in ("469CBAA776FDB1FCD475B304D39A499C3C21A552","8069606DEB246B28B2B8F9B4478B634428A36B72"):
+    assert sum(line.startswith("[GNUPG:] VALIDSIG "+fingerprint+" ") for line in signed) == 1
+inputs = (root.parents[1] / "SAURES-CRM-frappe/infra/libxml2-inputs.sha256").read_text()
+assert all(line.split()[0]+"  "+line.split()[-1] in inputs for line in signed if " libxml2_" in line)
+assert len([line for line in signed if " libxml2_" in line]) == 3
+assert any(line.startswith("23501bc9fe62d130aaebc7d75eb9c3c8d0f7284075d1dae743a2889d15d8b692  ")
+           and line.endswith("/util-linux_2.42.4-1.dsc") for line in signed)
 
 queue = read("res-queue.json")
 assert all(queue[k] == rec[k] for k in ("image","snapshot","cutoff"))
@@ -53,6 +61,11 @@ assert queue["redis_image"] == read("storage-before.json", prior)["storage"]["re
 assert queue["network"] == "none" and queue["method"] == rec["restored_queue"]["method"] == "frappe.ping"
 assert queue["redis_restarted"] and queue["temporary_redis_removed"] and queue["original_rdb_unchanged"]
 assert queue["first"]["response"] == "pong"
+copy = read("res-current.json")
+assert all(copy[k] == rec[k] for k in ("image","snapshot","cutoff","sizes"))
+assert copy["checked"] > rec["cutoff"] + 900 and copy["deadlines_after_copy"] == [0,0]
+assert copy["rejected"] == read("res-current.json", prior)["rejected"]
+assert copy["original_unchanged"] and copy["copy_removed"]
 assert set(queue["first"]["rejected"]) == {"trailing_data","method","site","duplicate"}
 for stage, count in (("first",1), ("restart",0)):
     sample = queue[stage]
@@ -67,6 +80,9 @@ cases = read("obs-fast-cases.json")
 assert cases["probe_sha256"] == digest(root/"e1-outbox.py") and not cases["network"]
 assert len(set(cases["passed"])) == 12
 last = failure["failed_epoch"]
+measured_archive = subprocess.check_output(
+    ["git","show","40e9473b79e34951a09ee0fb2d1524ee69147c4b:work/frappe-adaptation-evidence/b01_archive.py"],
+    cwd=root)
 for name in ("expiry", "fast", "quiet"):
     data = read("obs-"+name+".json")
     assert data["image"] == image and data["project"] == rec["source"]
@@ -75,7 +91,7 @@ for name in ("expiry", "fast", "quiet"):
     assert data["deadlines_before_and_after"] == [0, 0]
     probes = data["probes_sha256"]
     assert probes["e1-outbox.py"] == (old["e1-outbox.py"] if name=="expiry" else cases["probe_sha256"])
-    assert probes["b01_archive.py"] == (digest(root/"b01_archive.py") if name=="quiet" else old["b01_archive.py"])
+    assert probes["b01_archive.py"] == (sha256(measured_archive).hexdigest() if name=="quiet" else old["b01_archive.py"])
     assert probes["monitoring.py"] == build["controls_sha256"]["SAURES-CRM-frappe/gates/monitoring.py"]
     assert data["outbox_read_timeout_s"] == (90 if name=="expiry" else 45)
     assert 0 < data["outbox_read_ms"] < data["outbox_read_timeout_s"]*1000
@@ -90,7 +106,7 @@ for name in ("expiry", "fast", "quiet"):
     if all(m["p95_ms"] > 1000 for m in minutes):
         alerts.append("LATENCY")
     assert report["assessment"] == dict(live=True, readiness="READY", operation="read", alerts=alerts)
-    assert "LATENCY" in read("obs-fast.json")["report"]["assessment"]["alerts"]
+    assert ("LATENCY" in alerts) == (name == "fast")
     assert receiver["disconnected"]["detected"] and receiver["replay"]
     for key in ("first","new_pair"):
         event = receiver[key]

@@ -86,6 +86,27 @@ class ArchiveTest(unittest.TestCase):
                 self.assertEqual(archive.deadlines(root, "image"), latest)
                 self.assertEqual(archive.read_parts(new, lock), (parts, now-120, now-110))
 
+    def test_snapshot_ignores_broken_neighbours_and_rejects_ambiguity(self):
+        with TemporaryDirectory(dir=local.INFRA, prefix=".test-b01-") as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            root = Path(tmp) / "synthetic"
+            first, second, broken = (root / ("restore-%010d" % i) for i in range(3))
+            for path in (first, second, broken):
+                path.mkdir(parents=True)
+            (broken / "capture.bin").write_bytes(b"short")
+            lock = dict(app_id="image", app_tag="image")
+            parts = dict(files=b"files", rdb=b"rdb", dump=gzip.compress(DUMP), binlog=gzip.compress(REPLAY))
+            now = int(time.time())
+            with self.assertRaisesRegex(ValueError, "No valid"):
+                archive.read_snapshot(root, "image", now)
+            archive.write_parts(first, lock, parts, now, now)
+            (root / "restore-1111111111").symlink_to(first, target_is_directory=True)
+            self.assertEqual(archive.read_snapshot(root, "image", now), (first, parts, now, now))
+            archive.write_parts(second, lock, parts, now, now)
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                archive.read_snapshot(root, "image", now)
+            (first / "dump.sfrappe").unlink()
+            self.assertEqual(archive.read_snapshot(root, "image", now), (second, parts, now, now))
+
     def test_complete_generation_only(self):
         with TemporaryDirectory(dir=local.INFRA, prefix=".test-b01-") as tmp, patch.object(Path, "home", return_value=Path(tmp)):
             root = Path(tmp) / "synthetic"

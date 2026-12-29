@@ -102,11 +102,9 @@ def drill(image, snapshot):
     folder = local.checked(local.STATE / ("b01-" + image[7:19]))
     owner = local.read_json(folder / "owner.json")
     assert owner["kind"] == "b01" and owner["stage"] == "ready" and owner["image_id"] == image
-    source, = [p for p in folder.glob("restore-*") if (p / "capture.bin").is_file()
-               and b01_archive.capture_lock(p, {})["snapshot"] == snapshot]
+    source, parts, start, cutoff = b01_archive.read_snapshot(folder, image, snapshot)
     path = local.checked(source / "rdb.sfrappe")
     before = local.digest(path)
-    parts, start, cutoff = b01_archive.read_parts(source, dict(app_id=image, app_tag=image))
     assert start == snapshot and parts["rdb"].startswith(b"REDIS")
     engine = local.Docker()
     common = ("run", "--rm", "--platform", "linux/amd64", "--pull", "never", "--read-only",

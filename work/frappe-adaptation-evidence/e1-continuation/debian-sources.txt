@@ -1,0 +1,12 @@
+70e0713d8d03aab0c0c75bb4d28b5fd19591c0abbb3a95d8b7f50273dd8154d8  /var/lib/apt/lists/deb.debian.org_debian_dists_sid_InRelease
+bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870  /var/lib/apt/lists/deb.debian.org_debian_dists_trixie_InRelease
+b201fc5165cb91c0a8712c9a0fa8dded15729cb25cbe9d5e743986ec9b1256fb  debian-keyring_2025.07.26_all.deb
+ 3b6d265f482d6a8fbe3c056d2006fb3b563b4a838f7258b388ac5f0b29206921 58040 libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3.debian.tar.xz
+ 04b1da890535b11e3db231f39114ee09e643badceff79441d749d0ca78efaaa5 3085 libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3.dsc
+ 4fe913dec8b1ab89d13b489b419a8203176ea39e931eaa0d25b17eafb9c279e9 2351200 libxml2_2.12.7+dfsg+really2.9.14.orig.tar.xz
+[GNUPG:] VALIDSIG 469CBAA776FDB1FCD475B304D39A499C3C21A552 2026-06-08 1780948499 0 4 0 1 10 01 7420DF86BCE15A458DCE997639278DA8109E6244
+[GNUPG:] VALIDSIG 8069606DEB246B28B2B8F9B4478B634428A36B72 2026-09-25 1790380742 0 4 0 22 10 01 CE0D46629AB0ABEA0B62F6F1757E6A301FE47299
+1e50471dfc58d1c141a22a8820fcadf670b91bd120f9bb185f1bf9de2de5ff76  /inputs/maintainer.asc
+a00f3ceaff58a4e2d1591c620ee5d7c8bcd435fd2cbd86db604d7b6c8e19b8c9  /inputs/util-linux_2.42.4-1.debian.tar.xz
+23501bc9fe62d130aaebc7d75eb9c3c8d0f7284075d1dae743a2889d15d8b692  /inputs/util-linux_2.42.4-1.dsc
+fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec  /inputs/util-linux_2.42.4.orig.tar.xz

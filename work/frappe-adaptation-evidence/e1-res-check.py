@@ -30,9 +30,7 @@ def check(image, snapshot):
     if owner["kind"] != "b01" or owner["stage"] != "ready" or owner["image_id"] != image:
         raise ValueError("Wrong B01")
     lock = dict(app_id=image, app_tag=image)
-    source, = [p for p in folder.glob("restore-*") if (p / "capture.bin").is_file()
-               and archive.capture_lock(p, lock)["snapshot"] == snapshot]
-    parts, start, cutoff = archive.read_parts(source, lock)
+    source, parts, start, cutoff = archive.read_snapshot(folder, image, snapshot)
     replay = archive.unpack(parts["binlog"])
     # Deliberately remove a whole segment or a transaction in memory only.
     split = replay.index(b"\tRotate to ")

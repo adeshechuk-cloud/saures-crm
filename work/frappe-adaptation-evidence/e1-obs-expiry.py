@@ -121,7 +121,8 @@ def redeliver(saved, reference):
     assert saved["revision"] == REVISION and saved["image"] == IMAGE and saved["project"] == PROJECT
     checks = saved["probes_sha256"]
     assert checks["b01_archive.py"] in (
-        reference["probes_sha256"]["b01_archive.py"], sha256((HERE / "b01_archive.py").read_bytes()).hexdigest())
+        reference["probes_sha256"]["b01_archive.py"], sha256((HERE / "b01_archive.py").read_bytes()).hexdigest(),
+        "1af48e76baf302c0140cf1d03d3960c5187fc7f6d03ee396ad4171e71cc3604a")  # 40e9473, quiet window
     assert checks["e1-obs-check.py"] == sha256((HERE / "e1-obs-check.py").read_bytes()).hexdigest()
     event = saved["report"]["assessment"]
     assert event == dict(live=True, readiness="READY", alerts=expected_alerts(saved["minutes"]), operation="read")
