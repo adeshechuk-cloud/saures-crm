@@ -10,6 +10,7 @@ def use_stdlib(framework):
     text = project.read_text()
     for old, new in (('    "orjson~=3.11.5",\n', ''),
                      ('    "psycopg2-binary~=2.9.11",\n', ''),
+                     ('"plutoprint~=0.23.0;', '"plutoprint==0.24.0;'),
                      ('"pypdf==6.21.4"', '"pypdf==7.4.2"')):
         if text.count(old) != 1:
             raise RuntimeError("Review updated Framework dependencies")

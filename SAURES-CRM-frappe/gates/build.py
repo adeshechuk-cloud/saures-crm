@@ -33,6 +33,16 @@ assert find_spec("orjson") is find_spec("psycopg2") is None
 assert not any(dep.lower().startswith(("orjson", "psycopg2")) for dep in requires("frappe"))
 assert not any(Path(sys.prefix).rglob("libkrb5*.so*"))
 assert version("pypdf") == "7.4.2"
+import plutoprint
+from frappe.utils.pdf_generator import pluto
+assert version("plutoprint") == "0.24.0"
+html = "<p>SAURES CRM 42</p>"
+assert pluto.plutoprint_can_render(html)
+book = plutoprint.Book()
+book.load_html(html)
+rendered = BytesIO()
+book.write_to_pdf_stream(rendered)
+assert len(PdfReader(rendered).pages) == 1
 assert pdfkit.api.PDFKit is pdfkit.pdfkit.PDFKit is pdfkit.PDFKit is pdf.FrappePDFKit
 assert pdf.FrappePDFKit._find_options_in_meta(None, '<meta name="pdfkit-page-size" content="A5">') == {}
 stream = BytesIO()

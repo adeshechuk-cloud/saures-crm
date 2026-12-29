@@ -43,7 +43,7 @@ USER frappe
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 crm-release-tree.json verify_upstream.py ops.py /opt/saures/
 RUN env/bin/python /opt/saures/verify_upstream.py
-COPY --chown=frappe:0 decoder.lock messenger.lock /opt/saures/
+COPY --chown=frappe:0 decoder.lock renderer.lock messenger.lock /opt/saures/
 COPY --chown=frappe:0 vendor/*.whl /opt/saures/vendor/
 # Use the same pinned wheel in the isolated decoder and Framework.
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
@@ -52,7 +52,7 @@ RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --requi
 # distribution, orjson extension and old pypdf must all be uninstalled.
 RUN export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_INDEX=1 PIP_NO_CACHE_DIR=1 \
     && env/bin/python -m pip install --no-deps --no-compile /opt/saures/vendor/flit_core-3.12.0-py3-none-any.whl \
-    && env/bin/python -m pip install --no-deps --no-compile --require-hashes --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock \
+    && env/bin/python -m pip install --no-deps --no-compile --require-hashes --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock -r /opt/saures/renderer.lock \
     && env/bin/python -m pip install --no-deps --no-compile --no-build-isolation -e apps/frappe \
     && env/bin/python -m pip uninstall -y orjson psycopg2-binary \
     && env/bin/python -m pip check

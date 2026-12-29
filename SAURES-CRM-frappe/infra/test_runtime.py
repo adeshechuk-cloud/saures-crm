@@ -46,9 +46,9 @@ class FrameworkPatch(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             project = root / "pyproject.toml"
-            pins = '    "orjson~=3.11.5",\n    "psycopg2-binary~=2.9.11",\n    "pypdf==6.21.4",\n'
+            pins = '    "orjson~=3.11.5",\n    "psycopg2-binary~=2.9.11",\n    "plutoprint~=0.23.0; linux",\n    "pypdf==6.21.4",\n'
             for entries in ("", pins.replace("6.21.4", "7.0.0"), pins.replace("3.11.5", "3.12.0"),
-                            pins.replace("2.9.11", "2.9.12"), pins + pins):
+                            pins.replace("2.9.11", "2.9.12"), pins.replace("0.23.0", "0.23.1"), pins + pins):
                 project.write_text(entries)
                 with self.assertRaisesRegex(RuntimeError, "Framework dependencies"):
                     runtime.use_stdlib(root / "frappe")
