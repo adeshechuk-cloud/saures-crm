@@ -97,6 +97,12 @@ RUN --mount=type=bind,source=xml-patches,target=/xml,ro \
     && dpkg --purge libcurl4t64 mount libgssapi-krb5-2 libkrb5-3 libk5crypto3 libkrb5support0 \
     && apt-get check && test -z "$(dpkg --audit)" \
     && test "$(dpkg-query -W -f='${Version}' libxml2)" = '2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1'
+# NGINX now caches upstream sockets by default. Keep the original one-request
+# lifetime for Gunicorn, whose idle timeout is 2s. Do not retry POST or change Socket.IO.
+RUN template=/templates/nginx/frappe.conf.template \
+    && echo "a0e128df26fc31181ad779369cf558cbf0f4872b6b1c55283a01a97038fb81ee  $template" | sha256sum -c - \
+    && sed -i '/location @webserver {/a\        proxy_set_header Connection "close";' "$template" \
+    && test "$(grep -Fc 'proxy_set_header Connection "close";' "$template")" = 1
 USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
 # repositories. Defer executable lookup until an actual Git operation.
