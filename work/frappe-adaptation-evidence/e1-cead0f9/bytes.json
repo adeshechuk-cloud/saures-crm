@@ -1,0 +1,70 @@
+{
+  "image": "sha256:41b1096168cee882bcc7993f177308f92ee38291555f79a7ae2468b5bd7cf8b2",
+  "libraries": {
+    "libfontenc.so.1": {
+      "deb": "libfontenc1_1.1.10-1_amd64.deb",
+      "library": "libfontenc.so.1.0.0",
+      "sha256": "fe36608397b6a3d4ea837683e7be0851806bc3513e705437ab619921c9dd142a"
+    },
+    "libX11.so.6": {
+      "deb": "libx11-6_1.8.14-1_amd64.deb",
+      "library": "libX11.so.6.4.0",
+      "sha256": "a0844adfb4e4c8be328c53e63078f5ad51aa7400d9e7795047134c6c6fd990b5"
+    },
+    "libX11-xcb.so.1": {
+      "deb": "libx11-xcb1_1.8.14-1_amd64.deb",
+      "library": "libX11-xcb.so.1.0.0",
+      "sha256": "71955a5bdce27735da6e4c4be38d342128c2bfd3bef11bce8d8afe6a56da3e65"
+    },
+    "libXi.so.6": {
+      "deb": "libxi6_1.8.4-1_amd64.deb",
+      "library": "libXi.so.6.1.0",
+      "sha256": "377b4e10b50815e6b2cc1119114776aa8d6138a8479fd57219c82c22813244f5"
+    },
+    "libXrender.so.1": {
+      "deb": "libxrender1_0.9.13-1_amd64.deb",
+      "library": "libXrender.so.1.3.0",
+      "sha256": "a547689f484b8b902e65c26d39fd167f9a50ae130d226a95a45e01eb975610c3"
+    },
+    "libXtst.so.6": {
+      "deb": "libxtst6_1.2.6-1_amd64.deb",
+      "library": "libXtst.so.6.1.0",
+      "sha256": "edc22f62e67979bbb12ec2073ca178bd8a8ff50f4773506343c1a3c3785fd5e4"
+    },
+    "libblkid.so.1": {
+      "deb": "libblkid1_2.42.4-1~bpo13+saures1_amd64.deb",
+      "library": "libblkid.so.1.1.0",
+      "sha256": "f0746ee622913d43f3db7225bb0107111f085d887fd9e7bcddb933400203270d"
+    },
+    "liblastlog2.so.2": {
+      "deb": "liblastlog2-2_2.42.4-1~bpo13+saures1_amd64.deb",
+      "library": "liblastlog2.so.2.0.0",
+      "sha256": "cf1f7ad786930aca67692d74b8f100ca3f581ead2d57b41242202032b94a585d"
+    },
+    "libmount.so.1": {
+      "deb": "libmount1_2.42.4-1~bpo13+saures1_amd64.deb",
+      "library": "libmount.so.1.1.0",
+      "sha256": "f679139189a7a4d3a8a568a04e49063d0d7c50ce589fc416c280ffdf080f4dfb"
+    },
+    "libsmartcols.so.1": {
+      "deb": "libsmartcols1_2.42.4-1~bpo13+saures1_amd64.deb",
+      "library": "libsmartcols.so.1.1.0",
+      "sha256": "a32587ebc6f438b9c555682af89e25b5dc7078bee10b010ca023b4ae4761c6bc"
+    },
+    "libuuid.so.1": {
+      "deb": "libuuid1_2.42.4-1~bpo13+saures1_amd64.deb",
+      "library": "libuuid.so.1.3.0",
+      "sha256": "e6503d7f3b5a39693a3cd255334ea30eb6c06e6b4f4bf9c9207778e7d372d73d"
+    },
+    "libexpat.so.1": {
+      "deb": "libexpat1_2.11.0-2~bpo13+saures2_amd64.deb",
+      "library": "libexpat.so.1.14.0",
+      "sha256": "757f2e9d06ca0ac57a3287267822c48b5de2e815d2a027e533af71fa29cecb14"
+    },
+    "libxml-candidate": {
+      "deb": "libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+      "library": "libxml2.so.2.9.14",
+      "sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603"
+    }
+  }
+}

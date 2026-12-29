@@ -99,7 +99,19 @@ class Fence(unittest.TestCase):
             with self.subTest(fault=fault), TemporaryDirectory() as folder:
                 self.exercise_drill(Path(folder), fault, error)
 
-    def exercise_drill(self, folder, fault, error):
+    def test_queue_poll_with_stopped_or_returning_copy(self):
+        for fault, error in (("probe_error", "HGET failed"), ("probe_interrupt", "interrupted"),
+                             ("probe_timeout", "Pending probe did not finish"), ("probe_retry", None)):
+            for returning in (False, True):
+                with self.subTest(fault=fault, returning=returning), TemporaryDirectory() as folder:
+                    self.exercise_drill(Path(folder), fault, "not safely stopped" if returning else error,
+                                        returning=returning)
+
+    def test_queue_poll_loses_copy_visibility(self):
+        with TemporaryDirectory() as folder:
+            self.exercise_drill(Path(folder), "probe_inspection", "Inspection failed")
+
+    def exercise_drill(self, folder, fault, error, *, returning=False):
         # Exercise the actual try/finally in drill, simulating only the services and archive.
         source, target = Mock(directory=folder), Mock(spec=local.Docker)
         source.ownership.return_value = {"container": deepcopy(self.rows)}
@@ -108,10 +120,33 @@ class Fence(unittest.TestCase):
         target.ownership.return_value = {"container": rows}
         target.inspect.return_value = {"State": {"ExitCode": 0}}
 
+        polls = 0
+
+        def resume_copy():
+            rows[0]["State"].update(Status="running", Running=True, StartedAt=RESTARTED)
+
+        def wait(seconds):
+            if not polls:
+                return
+            if returning and (fault != "probe_timeout" or polls == 45):
+                resume_copy()
+            if fault == "probe_interrupt":
+                raise KeyboardInterrupt("interrupted")
+
         def source_call(*args, **kwargs):
+            nonlocal polls
             if "HGET" in args:
+                polls += 1
                 if fault == "target_during_probe":
-                    rows[0]["State"].update(Status="running", Running=True, StartedAt=RESTARTED)
+                    resume_copy()
+                if fault == "probe_inspection":
+                    target.ownership.side_effect = local.Blocked("Inspection failed")
+                if fault == "probe_error":
+                    if returning:
+                        resume_copy()
+                    raise ValueError("HGET failed")
+                if fault in ("probe_timeout", "probe_interrupt") or (fault == "probe_retry" and polls == 1):
+                    return "queued"
                 return "finished"
             return b"REDIS" if kwargs.get("raw") else ""
 
@@ -182,15 +217,25 @@ class Fence(unittest.TestCase):
             return files.getvalue() if script == recovery["SNAPSHOT"] else b"{}"
 
         mocks = dict(b01=profile, local=lifecycle, b01_archive=store, sql=sql, op=service_op,
-                     pending_probe=Mock(), get_login=Mock())
+                     pending_probe=Mock(), get_login=Mock(), sleep=wait)
+        expected = ValueError
+        if fault == "probe_interrupt" and not returning:
+            expected = KeyboardInterrupt
+        if fault == "probe_inspection":
+            expected = local.Blocked
         with patch.dict(drill.__globals__, mocks), redirect_stdout(io.StringIO()):
-            with self.assertRaisesRegex(ValueError, error) if error else nullcontext():
+            with self.assertRaisesRegex(expected, error) if error else nullcontext():
                 drill(source, dict(self.record, token="a"*64), {"app_id": "fixture"})
-        abort_start = fault in ("target_during_start", "target_live", "target_during_probe",
-                                "worker_replaced", "start_error")
-        self.assertEqual(profile.start.call_count, int(abort_start or fault in ("normal", "sql")))
+        abort_start = returning or fault in ("target_during_start", "target_live", "target_during_probe",
+                                             "worker_replaced", "start_error", "probe_inspection")
+        started = abort_start or fault in ("normal", "sql") or fault.startswith("probe_")
+        self.assertEqual(profile.start.call_count, int(started))
         self.assertEqual(sum(call.args[0] is source for call in lifecycle.stop.call_args_list),
                          1 + int(abort_start))
+        if fault == "probe_retry":
+            self.assertEqual(polls, 1 if returning else 2)
+        if fault == "probe_timeout":
+            self.assertEqual(polls, 45)
         if fault == "source_during_restore":
             target.compose.assert_not_called()
         if fault in ("partial_up", "replaced_redis"):

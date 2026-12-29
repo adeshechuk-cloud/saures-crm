@@ -1,0 +1,16 @@
+{
+  "offline": {
+    "e1-res-guard": 8,
+    "e1-obs-window-test": 10,
+    "e1-res-stale": 2,
+    "test_b01_archive": 4,
+    "e1-obs-gap": 8
+  },
+  "files": {
+    "pre-stage11-recovery.py": "a27342cbcc0904c5cdbd0eefefdf04b30840608ea869d35157a09ede8059de9d",
+    "pre-stage11-obs.py": "8b8b5aeac4d1accb86c2ceabee1aa51bb288084cb41df73ed6e856dc591e8f32",
+    "e1-res-guard.py": "8c5a04c86ca1aba1f27dc8098337f55af7d7e61311d0389c3a9b31fe778a024d",
+    "e1-obs-window-test.py": "c7073621a0598f92d554740988732c9887c61caed0f413b2a99010408f7b2baf"
+  },
+  "release_approved": false
+}

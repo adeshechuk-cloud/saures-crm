@@ -1,0 +1,8 @@
+{
+  "log_sha256": "c758924f1e6ebdb75dae08e2e9e27bc72eb323996867e073e5c0e74ac5f82830",
+  "timeout_s": 9600,
+  "complete": false,
+  "reason": "QEMU timeout, VM was paused during the run",
+  "distinct_script_paths_started": 177,
+  "failed_lines": 0
+}

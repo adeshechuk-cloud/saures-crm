@@ -174,13 +174,41 @@ def measure(engine, record, minutes):
     print(json.dumps(report))
 
 
+def observe(directory, record, minutes):
+    # A failed preflight or a lost service probe must not leave the last READY
+    # window as the only local signal. Never log response bodies or CLI output.
+    try:
+        measure(b01.Docker(directory), record, minutes)
+        return
+    except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
+        failure = {
+            "project": record["project"], "image": record["image_id"],
+            "observed": int(time.time()), "operator_notified": False,
+            "failure": type(error).__name__, "complete_window": False,
+            "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]},
+        }
+    # Persist first even when stdout is already closed. Keep receiver errors
+    # out of the original exception context, which may contain command output.
+    path = directory / f"obs-failed-{time.time_ns()}.json"
+    try:
+        local.save_new(path, failure)
+        require(local.read_json(path) == failure, "Local failure receiver failed")
+    except (OSError, local.Blocked, ValueError):
+        failure["receiver_failed"] = True
+    try:
+        print(json.dumps(failure), flush=True)
+    except (OSError, ValueError):  # Broken pipe or a stream already closed by the caller.
+        pass
+    raise SystemExit(1) from None
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
     parser.add_argument("--minutes", choices=(0,5), type=int, default=5)
     args = parser.parse_args()
     require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
-    d = b01.Docker(local.STATE/("b01-"+args.image[7:19]))
-    r = local.read_json(d.directory/"owner.json")
+    directory = local.checked(local.STATE/("b01-"+args.image[7:19]))
+    r = local.read_json(directory/"owner.json")
     require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
-    measure(d,r,args.minutes)
+    observe(directory,r,args.minutes)

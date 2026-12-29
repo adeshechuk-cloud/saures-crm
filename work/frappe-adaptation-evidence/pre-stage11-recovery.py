@@ -356,19 +356,23 @@ finally:
             local.stop(source, record)
             raise
         print("Source services restarted", flush=True)
+    # The restart check covers the first poll. Recheck before every retry
+    # and on every exit, including Redis errors, timeout and interruption.
     for _ in range(45):
-        state = source.call("exec", cache, "redis-cli", "--raw", "HGET", "rq:job:" + job, "status")
-        if state == "finished":
+        try:
+            state = source.call("exec", cache, "redis-cli", "--raw", "HGET", "rq:job:" + job, "status")
+            if state == "finished":
+                break
+            sleep(2)
+        finally:
             try:
                 target_stopped(target_starts)
             except BaseException:
                 local.stop(source, record)
                 raise
-            print("Original queue drained the pending probe after target shutdown", flush=True)
-            break
-        sleep(2)
     else:
         raise ValueError("Pending probe did not finish on the original site")
+    print("Original queue drained the pending probe after target shutdown", flush=True)
 
 
 if __name__ == "__main__":

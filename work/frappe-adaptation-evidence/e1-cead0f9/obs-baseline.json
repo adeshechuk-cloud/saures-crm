@@ -1,0 +1,102 @@
+{
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801149024,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "ping": {
+    "project": "saures-frappe-4772770ca510",
+    "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "ping_status": 200,
+    "warmup_ms": 10741
+  },
+  "minutes": [
+    {
+      "end": 1798568880,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 6160
+    },
+    {
+      "end": 1798568940,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 2822
+    },
+    {
+      "end": 1798569000,
+      "requests": 11,
+      "errors_5xx": 0,
+      "p95_ms": 2481
+    },
+    {
+      "end": 1798569060,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 3414
+    },
+    {
+      "end": 1798569120,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 846
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 47,
+    "scheduled_log_entries": 46,
+    "worker_running": true,
+    "scheduler_running": true
+  },
+  "report": {
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "operation": "read"
+    },
+    "messenger_outbox_age_s": 0,
+    "operator_notified": false,
+    "transport_errors": 0,
+    "health_epoch": 1798569067,
+    "window_epoch": 1798569120,
+    "invalid_replies": 0,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "latency_ms": {
+      "p50": 761,
+      "p95": 2942,
+      "p99": 6160
+    },
+    "docker_stats_snapshot": [
+      "saures-frappe-4772770ca510-frontend-1 0.00% 32.91MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-backend-1 0.30% 59.59MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-websocket-1 2.76% 77.54MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-worker-1 0.01% 71.82MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-scheduler-1 0.01% 25.74MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-redis-queue-1 0.55% 32.06MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-db-1 0.06% 45.69MiB / 3.825GiB",
+      "saures-frappe-4772770ca510-redis-cache-1 0.56% 14.42MiB / 3.825GiB"
+    ]
+  },
+  "qa": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 1,
+    "alert_frames": 1,
+    "operator_notified": false,
+    "received": {
+      "live_window": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ]
+    }
+  }
+}

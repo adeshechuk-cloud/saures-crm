@@ -1,0 +1,82 @@
+{
+  "trivy": "0.77.0",
+  "images": {
+    "app": "sha256:41b1096168cee882bcc7993f177308f92ee38291555f79a7ae2468b5bd7cf8b2",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "image": {
+    "app": {
+      "sha256": "292a4f5a68ddce07228aed205a6219cfd208de5cae9dd93ba278c8bd6a48fcd0",
+      "high": 77,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "bf9808ff130b2ef85a22dd1dbe6c17579e9e46b4b896e933d48bfad51c8b20c6",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "832e5468040e2b62d7055e3c3b1d8a5179ccaa4016f14b88f787477637a1e5c2",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "db_updated_at": "2026-12-29T01:15:59.26942473Z",
+  "scope": "HIGH,CRITICAL; vuln; offline; exclude *.jar, *.war",
+  "dpkg_status": "c796bb176c4396f68706abb84ddac90a9bdf5fea58d39a61ac83bf09780353f7",
+  "changes_from_392cc37": [
+    {
+      "pkg": "libfontenc1",
+      "id": "CVE-2026-109908",
+      "before": "1:1.1.8-1+b2",
+      "after": "1:1.1.10-1"
+    },
+    {
+      "pkg": "libx11-6",
+      "id": "CVE-2026-88806",
+      "before": "2:1.8.12-1",
+      "after": "2:1.8.14-1"
+    },
+    {
+      "pkg": "libx11-data",
+      "id": "CVE-2026-88806",
+      "before": "2:1.8.12-1",
+      "after": "2:1.8.14-1"
+    },
+    {
+      "pkg": "libx11-xcb1",
+      "id": "CVE-2026-88806",
+      "before": "2:1.8.12-1",
+      "after": "2:1.8.14-1"
+    },
+    {
+      "pkg": "libxi6",
+      "id": "CVE-2026-109089",
+      "before": "2:1.8.2-1",
+      "after": "2:1.8.4-1"
+    },
+    {
+      "pkg": "libxi6",
+      "id": "CVE-2026-109090",
+      "before": "2:1.8.2-1",
+      "after": "2:1.8.4-1"
+    },
+    {
+      "pkg": "libxrender1",
+      "id": "CVE-2026-88807",
+      "before": "1:0.9.12-1",
+      "after": "1:0.9.13-1"
+    },
+    {
+      "pkg": "libxtst6",
+      "id": "CVE-2026-94286",
+      "before": "2:1.2.5-1",
+      "after": "2:1.2.6-1"
+    }
+  ],
+  "tsv_sha256": "d6fb91949e5f7330d049d1b260c9046cb339141665b27ba15004f2e625255290"
+}

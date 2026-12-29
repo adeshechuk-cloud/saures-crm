@@ -1,0 +1,18 @@
+{
+  "image": "sha256:41b1096168cee882bcc7993f177308f92ee38291555f79a7ae2468b5bd7cf8b2",
+  "package": "libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+  "sha256": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+  "libxml2_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+  "extracted_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+  "consumer": "libLLVM.so.19.1",
+  "mount": false,
+  "system_curl": false,
+  "protected_login": true,
+  "python_imports": [
+    "curses",
+    "sqlite3",
+    "xml.parsers.expat",
+    "frappe",
+    "crm"
+  ]
+}

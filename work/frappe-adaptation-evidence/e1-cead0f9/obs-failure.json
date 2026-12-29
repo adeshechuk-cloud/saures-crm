@@ -1,0 +1,27 @@
+{
+  "report": {
+    "project": "saures-frappe-4772770ca510",
+    "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "observed": 1798568352,
+    "operator_notified": false,
+    "failure": "TimeoutError",
+    "complete_window": false,
+    "assessment": {
+      "readiness": "NOT_READY",
+      "alerts": [
+        "PROBE_FAILED"
+      ]
+    }
+  },
+  "qa": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 1,
+    "alert_frames": 1,
+    "operator_notified": false,
+    "received": {
+      "failed_preflight": [
+        "PROBE_FAILED"
+      ]
+    }
+  }
+}
