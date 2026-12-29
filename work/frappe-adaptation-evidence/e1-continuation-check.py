@@ -112,4 +112,25 @@ for name in ("expiry", "fast", "quiet"):
         event = receiver[key]
         assert event["received"]["expired"] == alerts and event["acknowledged"] == 1 and not event["operator_notified"]
     print(name, sum(m["requests"] for m in minutes), report["latency_ms"], alerts)
+inputs = (run / "util-inputs.sha256").read_text().splitlines()
+assert len(inputs) == 153 and len({row.split("  ")[1] for row in inputs}) == 153
+for row in inputs[:3]:
+    checksum, name = row.split("  ")
+    assert name.startswith("util-linux_2.42.4") and checksum+"  /inputs/"+name in signed
+for row in inputs[3:]:
+    checksum, name = row.split("  ")
+    assert len(bytes.fromhex(checksum)) == 32 and Path(name).parent == Path("tools") and name.endswith(".deb")
+
+tls = read("obs-tls.json")
+assert tls["revision"] == "31c5e5cfc178a7584e7bb5778028a86996329465"
+assert tls["monitoring_sha256"] == build["controls_sha256"]["SAURES-CRM-frappe/gates/monitoring.py"]
+for name, days, alerts in (("expiring", 1, ["TLS_EXPIRING"]),
+                           ("expired", -1, ["LIVENESS", "TLS_EXPIRING"]), ("renewed", 30, [])):
+    trial = tls[name]
+    delta = trial["not_after"] - trial["observed"]
+    assert abs(delta - days*86400) < 60 and trial["verified"] is (days > 0)
+    if days < 0:
+        assert trial["verify_code"] == 10
+    assert trial["assessment"] == dict(live=days > 0, readiness="READY" if days > 0 else "NOT_READY",
+                                       operation="read", alerts=alerts)
 print("Reproduction, recovery probe and monitoring evidence consistent. G-E1 OPEN.")

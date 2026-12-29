@@ -1,0 +1,49 @@
+{
+  "revision": "31c5e5cfc178a7584e7bb5778028a86996329465",
+  "monitoring_sha256": "04f8623d455e8756322b096977c5ceba66a71d9e32b75a824c42c8ee443f7282",
+  "scope": "Unix socketpair, temporary CA, strict chain and SAN verification, no B01 or operator",
+  "measured": "live = verified TLS handshake, tls_expires = signed leaf notAfter, now = wall clock",
+  "synthetic": "database, queue, background services, backup, binlog, outbox, HTTP traffic and latency",
+  "expiring": {
+    "verified": true,
+    "tls": "TLSv1.3",
+    "not_after": 1798627640,
+    "observed": 1798541240,
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [
+        "TLS_EXPIRING"
+      ],
+      "operation": "read"
+    }
+  },
+  "expired": {
+    "verified": false,
+    "verify_code": 10,
+    "reason": "certificate has expired",
+    "not_after": 1798454840,
+    "observed": 1798541240,
+    "assessment": {
+      "live": false,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "LIVENESS",
+        "TLS_EXPIRING"
+      ],
+      "operation": "read"
+    }
+  },
+  "renewed": {
+    "verified": true,
+    "tls": "TLSv1.3",
+    "not_after": 1801133240,
+    "observed": 1798541240,
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [],
+      "operation": "read"
+    }
+  }
+}

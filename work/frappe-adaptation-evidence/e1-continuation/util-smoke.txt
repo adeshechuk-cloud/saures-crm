@@ -1,0 +1,7 @@
+nsenter from util-linux 2.42.4
+mount from util-linux 2.42.4 (libmount 2.42.4: selinux, smack, btrfs, verity, namespaces, idmapping, fd-based-mount, statmount, statx, fanotify, udev, assert, debug)
+findmnt from util-linux 2.42.4
+lsblk from util-linux 2.42.4
+setpriv from util-linux 2.42.4
+uuidparse from util-linux 2.42.4
+DCE       random
