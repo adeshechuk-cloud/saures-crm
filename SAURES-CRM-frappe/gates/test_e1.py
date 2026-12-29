@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -60,6 +61,28 @@ class FoundationTests(unittest.TestCase):
             engine.assert_not_called()
             self.assertNotIn("local_build", result)
             self.assertIs(result["staging"]["image_built"], False)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX umask")
+    def test_staging_with_private_umask(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root/"input"
+            source.write_bytes(b"test")
+            source.chmod(0o600)
+            key = "infra/js-patches/test.tgz"
+            expected = build.hashlib.sha256(json.dumps({key:build.local.digest(source)}).encode()).hexdigest()
+            old = os.umask(0o077)
+            try:
+                with patch.object(build.local, "input_files", return_value={key:source}), \
+                        patch.object(build, "git", return_value=""):
+                    build.stage(root/"context", expected)
+            finally:
+                os.umask(old)
+            dest = root/"context/js-patches/test.tgz"
+            self.assertEqual(dest.stat().st_mode & 0o777, 0o644)
+            self.assertEqual(dest.parent.stat().st_mode & 0o777, 0o755)
+            self.assertEqual(source.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(root.stat().st_mode & 0o777, 0o700)
 
     def test_wrong_scope(self):
         verified = {"revision": e1.PRIOR, "proof": e1.PROOF, "run_id": e1.RUN,

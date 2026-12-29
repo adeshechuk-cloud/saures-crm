@@ -80,6 +80,11 @@ def stage(folder, expected):
         copies[key] = dest
     files = {path for path in folder.rglob("*") if path.is_file() or path.is_symlink()}
     require(files == set(copies.values()) and not any(p.is_symlink() for p in files), "Unexpected staged file")
+    # Docker preserves the context modes. A private host umask must not
+    # prevent the unprivileged build user from reading the reviewed inputs.
+    # Only normalize the disposable copies under the private temp directory.
+    for path in folder.rglob("*"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     actual = {key: local.digest(path) for key, path in copies.items()}
     require(hashlib.sha256(json.dumps(actual, sort_keys=True).encode()).hexdigest() == expected,
             "Staged build input mismatch")
