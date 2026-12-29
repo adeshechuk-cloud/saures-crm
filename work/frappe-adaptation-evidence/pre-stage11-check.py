@@ -264,6 +264,12 @@ if security2:
             assert result["image"] == image and result["snapshot"] == rec["snapshot"]
             assert result["cutoff"] == rec["cutoff"] and result["sizes"] == rec["sizes"]
             assert result["deadlines_after_copy"] == [age["backup_due"], age["binlog_due"]]
+            before, expired = read("before.json"), read("expired.json")
+            assert before["now"] < rec["snapshot"] <= age["now"] <= obs["report"]["window_epoch"]
+            assert obs["report"]["window_epoch"] < age["backup_due"] <= age["binlog_due"] < expired["now"]
+            for sample in (before, age, expired):
+                assert sample["project"] == rec["source"] and sample["image"] == image
+            assert all(t["backup_due"] == t["binlog_due"] == 0 for t in (before, expired))
             assert obs["health"]["worker_running"] and obs["health"]["scheduler_running"]
             assert obs["report"]["assessment"]["alerts"] == []
             outbox = read("outbox.json")
