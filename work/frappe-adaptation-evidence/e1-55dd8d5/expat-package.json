@@ -1,0 +1,40 @@
+{
+  "candidate_deb": "2ac42ad0ed648be9343177b7ef043390454ad774d9dfc11097c50301d9602cea",
+  "package": "libexpat1_2.11.0-2~bpo13+saures2_amd64.deb",
+  "baseline_image": "sha256:366ce2d39c66ea7eae0e99e877d8c3c8f231d5b72c2bee8e545937df48191982",
+  "builder_image": "sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+  "advisory": "CVE-2026-137992",
+  "merge": "ae1ada35c87169f48202ac37b007c27c92cc5a61",
+  "verified_merge": true,
+  "patch_commit": "accaab524822d6191bc2ddbeeb7f01e0a56c37fc",
+  "upstream_patch_sha256": "55350bc82eeb09b0626bda68f590ebdeafc271b064b947e7cbd40e4924df2351",
+  "patch_api": "https://api.github.com/repos/libexpat/libexpat/commits/accaab524822d6191bc2ddbeeb7f01e0a56c37fc",
+  "header": "Accept: application/vnd.github.patch",
+  "log_sha256": "17798929108da70348bff5218a4a33b654e5525407b7958a12bafdc7b2aa2b64",
+  "trial_sha256": "99cf239aff20a2aa2c873c5481ae82b45ef69b265a5cc6fc754798158169cc7c",
+  "xmlparse_c_before_after": [
+    "78af2bb6ebc84537f8fc2902b923145cbec0abccb3d32b595154e8a46d50e018",
+    "1ca9e68a4ecc9d8fbe7775c6f6dd4ff0bf038e8933c8577160b15d1a07cc82f4"
+  ],
+  "tests": [
+    "# TOTAL: 1",
+    "# PASS:  1",
+    "# SKIP:  0",
+    "# FAIL:  0",
+    "# ERROR: 0",
+    "Expat version: expat_2.11.0",
+    "100%: Checks: 5556, Failed: 0",
+    "PASS runtests (exit status: 0)"
+  ],
+  "trial": [
+    "757f2e9d06ca0ac57a3287267822c48b5de2e815d2a027e533af71fa29cecb14  /usr/lib/x86_64-linux-gnu/libexpat.so.1",
+    "262 /tmp/after",
+    "Chromium 156.0.8078.159",
+    "Expat 2.11.0, XML, fontconfig and one readable PDF page OK"
+  ],
+  "linked_sources": [
+    "1ca9e68a4ecc9d8fbe7775c6f6dd4ff0bf038e8933c8577160b15d1a07cc82f4  src/expat/lib/xmlparse.c",
+    "1ca9e68a4ecc9d8fbe7775c6f6dd4ff0bf038e8933c8577160b15d1a07cc82f4  src/src/lib/xmlparse.c",
+    "1ca9e68a4ecc9d8fbe7775c6f6dd4ff0bf038e8933c8577160b15d1a07cc82f4  src/srcw/lib/xmlparse.c"
+  ]
+}

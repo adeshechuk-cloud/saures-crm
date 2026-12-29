@@ -32,8 +32,8 @@ class B01(unittest.TestCase):
         [entry] = (local.INFRA / "expat-patches.lock").read_text().splitlines()
         checksum, name = entry.split()
         self.assertRegex(checksum, r"^[a-f0-9]{64}$")
-        self.assertEqual(name, "libexpat1_2.11.0-2~bpo13+saures1_amd64.deb")
-        evidence = local.INFRA.parents[1] / "work/frappe-adaptation-evidence/e1-588e22e/expat-scan.json"
+        self.assertEqual(name, "libexpat1_2.11.0-2~bpo13+saures2_amd64.deb")
+        evidence = local.INFRA.parents[1] / "work/frappe-adaptation-evidence/e1-55dd8d5/expat-package.json"
         self.assertEqual(checksum, json.loads(evidence.read_text())["candidate_deb"])
 
     def test_render(self):

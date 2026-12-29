@@ -20,7 +20,7 @@ sh js-patches.sh
 sh libxml2-prepare.sh
 ```
 
-Для libexpat1 используется отдельный [рецепт Expat](../../work/frappe-adaptation-evidence/e1-lsfd.md#дополнительное-исправление-в-пробной-копии--expat) и [список входов](../../work/frappe-adaptation-evidence/e1-588e22e/expat-inputs.sha256). Для B01 берётся только библиотека amd64. Из каталога infra установите EXPAT_DEBS в путь к результату проверенной сборки.
+Для libexpat1 используйте [рецепт Expat](../../work/frappe-adaptation-evidence/e1-55dd8d5/expat-build.sh) и [контрольные суммы](../../work/frappe-adaptation-evidence/e1-55dd8d5/expat-inputs.sha256). К исходникам Debian 2.11.0-2 добавлен [патч разработчиков](https://github.com/libexpat/libexpat/pull/1537). Сохраните ответ API по полям patch_api и header из [протокола](../../work/frappe-adaptation-evidence/e1-55dd8d5/expat-package.json) как upstream.patch и проверьте суммы всех четырёх файлов перед сборкой без сети. Список для скрипта должен называться inputs.sha256. Из каталога infra установите EXPAT_DEBS в путь к результату проверенной сборки.
 
 ```sh
 set -eu

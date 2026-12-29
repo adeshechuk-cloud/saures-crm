@@ -127,7 +127,7 @@ RUN --mount=type=bind,source=util-patches,target=/util,ro \
         test "$(dpkg-query -W -f='${Version}' "$package")" = "$(dpkg-deb -f "$deb" Version)"; \
     done; \
     test "$(dpkg-query -W -f='${Protected}' login)" = yes; \
-    test "$(dpkg-query -W -f='${Version}' libexpat1)" = '2.11.0-2~bpo13+saures1'; \
+    test "$(dpkg-query -W -f='${Version}' libexpat1)" = '2.11.0-2~bpo13+saures2'; \
     test ! -e /usr/bin/lsfd
 USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
