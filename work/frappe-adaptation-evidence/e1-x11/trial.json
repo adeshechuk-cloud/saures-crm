@@ -1,0 +1,159 @@
+{
+  "base_revision": "392cc37709076b62207fa493c60371e9266541cd",
+  "base_image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+  "repository": "https://deb.debian.org/debian",
+  "suite": "forky",
+  "signed_index_sha256": "76c931b759e78dafa8b2e38555e7eff6fa6fafc2521ea8e623c2aded1059dca4",
+  "signed_index_date": "Tue, 29 Dec 2026 14:08:51 UTC",
+  "packages": {
+    "libx11-6": {
+      "Package": "libx11-6",
+      "Source": "libx11",
+      "Version": "2:1.8.14-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.38), libxcb1 (>= 1.11.1), libx11-data",
+      "Filename": "pool/main/libx/libx11/libx11-6_1.8.14-1_amd64.deb",
+      "SHA256": "4db6a694864986c410275434c86bfb26f01ddfd471512cf7fa1eabdf09fc9312"
+    },
+    "libx11-data": {
+      "Package": "libx11-data",
+      "Source": "libx11",
+      "Version": "2:1.8.14-1",
+      "Architecture": "all",
+      "Filename": "pool/main/libx/libx11/libx11-data_1.8.14-1_all.deb",
+      "SHA256": "4e9d56e61e5eca504179adf0fe32aed8bce39dc2d112049a80387f6c1e1cb66b"
+    },
+    "libx11-xcb1": {
+      "Package": "libx11-xcb1",
+      "Source": "libx11",
+      "Version": "2:1.8.14-1",
+      "Architecture": "amd64",
+      "Depends": "libx11-6 (= 2:1.8.14-1)",
+      "Filename": "pool/main/libx/libx11/libx11-xcb1_1.8.14-1_amd64.deb",
+      "SHA256": "3e516f161b8306e0ee556efb45a722ccd69b4da3d809ae0735b2c5c1afb9ca90"
+    },
+    "libxrender1": {
+      "Package": "libxrender1",
+      "Source": "libxrender",
+      "Version": "1:0.9.13-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.14), libx11-6 (>= 2:1.6.0)",
+      "Filename": "pool/main/libx/libxrender/libxrender1_0.9.13-1_amd64.deb",
+      "SHA256": "bacedb593c07f09acb107397968a09c00a64a0b42c40774b1d9fe67a893ae052"
+    },
+    "libxi6": {
+      "Package": "libxi6",
+      "Source": "libxi",
+      "Version": "2:1.8.4-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.14), libx11-6 (>= 2:1.6.0), libxext6",
+      "Filename": "pool/main/libx/libxi/libxi6_1.8.4-1_amd64.deb",
+      "SHA256": "f62f837a7decfb7ad99f09e9ebac6ad3412e0b43e155a418b5de241f4cb10cc2"
+    },
+    "libxtst6": {
+      "Package": "libxtst6",
+      "Source": "libxtst",
+      "Version": "2:1.2.6-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.4), libx11-6 (>= 2:1.6.0), libxext6, x11-common",
+      "Filename": "pool/main/libx/libxtst/libxtst6_1.2.6-1_amd64.deb",
+      "SHA256": "10adf29880ae18553b7cccaa22f61f73b1f6e679a76274462938aadad4588ec2"
+    },
+    "libfontenc1": {
+      "Package": "libfontenc1",
+      "Source": "libfontenc",
+      "Version": "1:1.1.10-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.38), zlib1g (>= 1:1.1.4)",
+      "Filename": "pool/main/libf/libfontenc/libfontenc1_1.1.10-1_amd64.deb",
+      "SHA256": "88b88194e1b231f58b0c046b89ed8a262c385deacabcd8ff5296f850fcacc55a"
+    }
+  },
+  "trial_log_sha256": "8aceebf9ee695d4353cfa89559bea5bec787ea4354d9cb1ec0e500bfbc26ff34",
+  "scans": {
+    "before": {
+      "counts": {
+        "CRITICAL": 1,
+        "HIGH": 75
+      },
+      "sha256": "c63c79a3c89b9732a83e690ba639165f896a3ebb3de65087eda9f100387a4543",
+      "dpkg_sha256": "49147a41c1e4590b602aa88d367303dc6355aecd97b9890c112b152f141cd37c"
+    },
+    "after": {
+      "counts": {
+        "CRITICAL": 1,
+        "HIGH": 75
+      },
+      "sha256": "21d50f5c0351e8d738ed3cdf2660922f9096977d36990013421d670043cbd822",
+      "dpkg_sha256": "c796bb176c4396f68706abb84ddac90a9bdf5fea58d39a61ac83bf09780353f7"
+    }
+  },
+  "trial": [
+    "Inventory 262 changed 7",
+    "libfontenc1 1:1.1.8-1+b2 1:1.1.10-1",
+    "libx11-6 2:1.8.12-1 2:1.8.14-1",
+    "libx11-data 2:1.8.12-1 2:1.8.14-1",
+    "libx11-xcb1 2:1.8.12-1 2:1.8.14-1",
+    "libxi6 2:1.8.2-1 2:1.8.4-1",
+    "libxrender1 1:0.9.12-1 1:0.9.13-1",
+    "libxtst6 2:1.2.5-1 2:1.2.6-1",
+    "libX11.so.6 a0844adfb4e4c8be328c53e63078f5ad51aa7400d9e7795047134c6c6fd990b5",
+    "libX11-xcb.so.1 71955a5bdce27735da6e4c4be38d342128c2bfd3bef11bce8d8afe6a56da3e65",
+    "libXi.so.6 377b4e10b50815e6b2cc1119114776aa8d6138a8479fd57219c82c22813244f5",
+    "libXrender.so.1 a547689f484b8b902e65c26d39fd167f9a50ae130d226a95a45e01eb975610c3",
+    "libXtst.so.6 edc22f62e67979bbb12ec2073ca178bd8a8ff50f4773506343c1a3c3785fd5e4",
+    "libfontenc.so.1 fe36608397b6a3d4ea837683e7be0851806bc3513e705437ab619921c9dd142a",
+    "Chromium 156.0.8078.159",
+    "PASS fontconfig and single readable PDF"
+  ],
+  "changed_package_cve_before_after": [
+    [
+      "libfontenc1",
+      "CVE-2026-109908",
+      "1:1.1.8-1+b2",
+      "1:1.1.10-1"
+    ],
+    [
+      "libx11-6",
+      "CVE-2026-88806",
+      "2:1.8.12-1",
+      "2:1.8.14-1"
+    ],
+    [
+      "libx11-data",
+      "CVE-2026-88806",
+      "2:1.8.12-1",
+      "2:1.8.14-1"
+    ],
+    [
+      "libx11-xcb1",
+      "CVE-2026-88806",
+      "2:1.8.12-1",
+      "2:1.8.14-1"
+    ],
+    [
+      "libxi6",
+      "CVE-2026-109089",
+      "2:1.8.2-1",
+      "2:1.8.4-1"
+    ],
+    [
+      "libxi6",
+      "CVE-2026-109090",
+      "2:1.8.2-1",
+      "2:1.8.4-1"
+    ],
+    [
+      "libxrender1",
+      "CVE-2026-88807",
+      "1:0.9.12-1",
+      "1:0.9.13-1"
+    ],
+    [
+      "libxtst6",
+      "CVE-2026-94286",
+      "2:1.2.5-1",
+      "2:1.2.6-1"
+    ]
+  ]
+}

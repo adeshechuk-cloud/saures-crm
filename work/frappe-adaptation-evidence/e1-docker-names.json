@@ -1,0 +1,45 @@
+{
+  "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+  "project": "saures-frappe-4772770ca510",
+  "elapsed_s": 71.886,
+  "same_source_ids": true,
+  "active": 8,
+  "filtered_ps": [
+    {
+      "seconds": 1.109,
+      "matched": 8
+    },
+    {
+      "seconds": 0.529,
+      "matched": 8
+    },
+    {
+      "seconds": 1.962,
+      "matched": 8
+    }
+  ],
+  "ci": {
+    "attempt": 1,
+    "job_id": 162684933468,
+    "created_at": "2026-12-29T17:41:10Z",
+    "run_id": 52577350044,
+    "sha256": {
+      "frappe-candidate.json": "5460dcfb0e4ff2a79457e9bae058fabc566fa11902be59d5b62e5a999f90b970",
+      "frappe-environment.json": "be08b95ff3541b017ec53b8f14490ec5d2d92bbac86e06c8d5cd4540ce73f9d1",
+      "frappe-offline.zip": "b61e1e1bb09f0172f0f84b805e8c44047478a5d9dfaf2b56a03ef6186dce75aa",
+      "frappe-e1-plan.json": "0e8b6d9a72f86b1e233b499b1b60790ae300b83d76dd961bd265f1be56b76719"
+    },
+    "revision": "b58a3995ed43ef7a076f78914f26411077f1ba8f",
+    "tree": "cd6c01873d4548bbf047190da6f26453a9c704fe"
+  },
+  "ci_local": [
+    38,
+    5,
+    9,
+    10,
+    9,
+    4
+  ],
+  "site_revision": "392cc37709076b62207fa493c60371e9266541cd",
+  "controller_only": true
+}

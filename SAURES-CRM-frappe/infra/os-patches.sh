@@ -4,7 +4,6 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
-context=$(python3 -B -c 'import local; print(local.Docker().context)')
 base=ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55
 out=.runtime/os-patches
 test ! -L .runtime && test ! -L "$out" || exit 1
@@ -12,9 +11,38 @@ mkdir -p "$out"
 verify() {
     (cd "$1" && export LC_ALL=C && shasum -a 256 *.deb) | cmp -s - os-patches.lock
 }
-for file in "$out"/*.deb; do
-    test ! -L "$file" || { echo "Unexpected symlink in OS cache" >&2; exit 1; }
+# Only the selected X11 packages from the signed Debian archive. Never
+# configure the testing suite as an upgrade source on the application image.
+x11=.runtime/x11-patches
+test ! -L "$x11" && test ! -L x11-patches.lock || exit 1
+mkdir -p "$x11"
+for file in "$out"/*.deb "$x11"/*.deb; do
+    if test -L "$file" || { test -e "$file" && ! test -f "$file"; }; then
+        echo "Non-regular file in DEB cache" >&2
+        exit 1
+    fi
 done
+context=$(python3 -B -c 'import local; print(local.Docker().context)')
+while read -r hash file; do
+    case "$file" in
+        */*|'') exit 1 ;;
+        libfontenc1_*) source_dir=libf/libfontenc ;;
+        libx11-6_*|libx11-xcb1_*|libx11-data_*) source_dir=libx/libx11 ;;
+        libxi6_*) source_dir=libx/libxi ;;
+        libxrender1_*) source_dir=libx/libxrender ;;
+        libxtst6_*) source_dir=libx/libxtst ;;
+        *) exit 1 ;;
+    esac
+    test ! -L "$x11/$file" || exit 1
+    if test ! -f "$x11/$file"; then
+        tmp=$(mktemp "$x11/download.XXXXXXXX")
+        curl --fail --silent --show-error --proto '=https' --retry 2 \
+            "https://deb.debian.org/debian/pool/main/$source_dir/$file" -o "$tmp"
+        printf '%s  %s\n' "$hash" "$tmp" | shasum -a 256 -c -
+        mv "$tmp" "$x11/$file"
+    fi
+done < x11-patches.lock
+(cd "$x11" && export LC_ALL=C && shasum -a 256 *.deb) | cmp -s - x11-patches.lock
 if verify "$out" 2>/dev/null; then exit 0; fi
 stage=$(mktemp -d "$out/fetch.XXXXXXXX")
 docker --context "$context" run --rm -i --pull never --platform linux/amd64 --user root --cpus 1 --memory 512m \

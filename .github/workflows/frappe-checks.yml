@@ -6,6 +6,7 @@ on:
     paths:
       - 'SAURES-CRM-frappe/**'
       - 'work/frappe-adaptation-evidence/e1-service-images/**'
+      - 'work/frappe-adaptation-evidence/e1-x11/trial.json'
       - 'work/frappe-adaptation-evidence/e1-55dd8d5/expat-build.sh'
       - 'work/frappe-adaptation-evidence/e1-55dd8d5/expat-inputs.sha256'
       - 'work/frappe-adaptation-evidence/e1-55dd8d5/expat-package.json'

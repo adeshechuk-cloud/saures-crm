@@ -19,12 +19,14 @@ import local
 recovery = runpy.run_path(str(HERE / "pre-stage11-recovery.py"))
 guard = recovery["require_stopped"]
 SERVICE = "com.docker.compose.service"
+RESTARTED = "2026-12-29T10:01:00Z"
 
 
 def stopped(service, ident):
     return {"Config": {"Labels": {SERVICE: service}}, "Id": ident,
             "HostConfig": {"RestartPolicy": {"Name": "no"}},
-            "State": {"Status": "exited", "Running": False, "Restarting": False, "ExitCode": 0}}
+            "State": {"Status": "exited", "Running": False, "Restarting": False, "ExitCode": 0,
+                      "StartedAt": "2026-12-29T10:00:00Z"}}
 
 
 class Fence(unittest.TestCase):
@@ -58,7 +60,8 @@ class Fence(unittest.TestCase):
 
     def test_uncertain_shutdown(self):
         for state in ({"Status": "created"}, {"Running": True}, {"Running": None},
-                      {"Restarting": True}, {"ExitCode": 137}):
+                      {"Restarting": True}, {"ExitCode": 137}, {"StartedAt": None},
+                      {"StartedAt": "0001-01-01T00:00:00Z"}):
             rows = deepcopy(self.rows)
             rows[0]["State"].update(state)
             with self.subTest(state=state), self.assertRaises(ValueError):
@@ -87,16 +90,32 @@ class Fence(unittest.TestCase):
             with self.subTest(fault=fault), TemporaryDirectory() as folder:
                 self.exercise_drill(Path(folder), fault, error)
 
+    def test_return_across_restart_or_replacement(self):
+        for fault, error in (("source_restarted", "restarted"), ("target_restarted", "restarted"),
+                             ("source_during_restore", "restarted"), ("target_live", "not safely stopped"),
+                             ("target_during_probe", "not safely stopped"),
+                             ("target_replaced", "inventory changed"), ("target_during_start", "restarted"),
+                             ("worker_replaced", "inventory changed"), ("start_error", "partial restart")):
+            with self.subTest(fault=fault), TemporaryDirectory() as folder:
+                self.exercise_drill(Path(folder), fault, error)
+
     def exercise_drill(self, folder, fault, error):
         # Exercise the actual try/finally in drill, simulating only the services and archive.
         source, target = Mock(directory=folder), Mock(spec=local.Docker)
         source.ownership.return_value = {"container": deepcopy(self.rows)}
-        source.call.side_effect = lambda *a, **kw: b"REDIS" if kw.get("raw") else (
-            "finished" if "HGET" in a else "")
         (folder / "admin").write_text("fixture")
         rows = [stopped(name, f"{i:064x}") for i, name in enumerate(b01.STORAGE, 10)]
         target.ownership.return_value = {"container": rows}
         target.inspect.return_value = {"State": {"ExitCode": 0}}
+
+        def source_call(*args, **kwargs):
+            if "HGET" in args:
+                if fault == "target_during_probe":
+                    rows[0]["State"].update(Status="running", Running=True, StartedAt=RESTARTED)
+                return "finished"
+            return b"REDIS" if kwargs.get("raw") else ""
+
+        source.call.side_effect = source_call
 
         def activate(*args):
             rows.extend(stopped(name, f"{i:064x}") for i, name in enumerate(("backend", "websocket"), 20))
@@ -115,6 +134,8 @@ class Fence(unittest.TestCase):
             archive.addfile(info, io.BytesIO(cfg))
 
         def sql(engine, db, script, *args):
+            if engine is target and fault == "source_during_restore":
+                source.ownership.return_value["container"][0]["State"]["StartedAt"] = RESTARTED
             if engine is target and fault in ("sql", "lost_db"):
                 if fault == "lost_db":
                     rows.clear()
@@ -132,6 +153,17 @@ class Fence(unittest.TestCase):
         store.write_parts.side_effect = save
         profile = Mock(Docker=Mock(return_value=target), STORAGE=b01.STORAGE, SITE=b01.SITE)
         profile.verify_inventory.return_value = self.ids
+
+        def start(*args):
+            if fault == "target_live":
+                rows[0]["State"].update(Status="running", Running=True, StartedAt=RESTARTED)
+            if fault == "target_during_start":
+                rows[0]["State"]["StartedAt"] = RESTARTED
+            if fault == "start_error":
+                raise ValueError("partial restart")
+            return dict(self.ids, worker="c" * 64) if fault == "worker_replaced" else self.ids
+
+        profile.start.side_effect = start
         lifecycle = Mock(Blocked=local.Blocked, stopped=local.stopped)
         lifecycle.new_record.return_value = {"project": "target"}
         lifecycle.unseal.side_effect = local.Blocked("damage")
@@ -139,6 +171,11 @@ class Fence(unittest.TestCase):
             lifecycle.bootstrap_db.side_effect = ValueError("partial bootstrap")
         if fault == "source_changed":
             lifecycle.port_free.side_effect = lambda _: source.ownership.return_value["container"].clear()
+        if fault in ("source_restarted", "target_restarted"):
+            service = source.ownership.return_value["container"][0] if fault == "source_restarted" else rows[0]
+            lifecycle.port_free.side_effect = lambda _: service["State"].update(StartedAt=RESTARTED)
+        if fault == "target_replaced":
+            lifecycle.port_free.side_effect = lambda _: rows[0].update(Id="a" * 64)
         drill = recovery["drill"]
 
         def service_op(engine, record, lock, script, *args):
@@ -149,7 +186,13 @@ class Fence(unittest.TestCase):
         with patch.dict(drill.__globals__, mocks), redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(ValueError, error) if error else nullcontext():
                 drill(source, dict(self.record, token="a"*64), {"app_id": "fixture"})
-        self.assertEqual(profile.start.call_count, int(fault in ("normal", "sql")))
+        abort_start = fault in ("target_during_start", "target_live", "target_during_probe",
+                                "worker_replaced", "start_error")
+        self.assertEqual(profile.start.call_count, int(abort_start or fault in ("normal", "sql")))
+        self.assertEqual(sum(call.args[0] is source for call in lifecycle.stop.call_args_list),
+                         1 + int(abort_start))
+        if fault == "source_during_restore":
+            target.compose.assert_not_called()
         if fault in ("partial_up", "replaced_redis"):
             mocks["get_login"].assert_not_called()
 

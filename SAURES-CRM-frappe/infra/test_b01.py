@@ -1,6 +1,7 @@
 """Offline B01 overlay regression checks, without a running Docker engine."""
 import json
 import os
+from pathlib import Path
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,26 @@ import local
 
 
 class B01(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "POSIX cache preparation")
+    def test_patch_cache_rejects_non_regular_files_before_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "os-patches.sh"
+            script.write_bytes((local.INFRA / script.name).read_bytes())
+            for group in ("x11-patches", "os-patches"):
+                folder = Path(tmp) / ".runtime" / group
+                folder.mkdir(parents=True, exist_ok=True)
+                for kind in ("symlink", "fifo"):
+                    with self.subTest(group=group, kind=kind):
+                        path = folder / "unexpected.deb"
+                        if kind == "fifo":
+                            os.mkfifo(path)
+                        else:
+                            path.symlink_to(script)
+                        result = subprocess.run(["sh", str(script)], capture_output=True, timeout=5)
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(b"Non-regular file in DEB cache", result.stderr)
+                        path.unlink()
+
     def test_container_name_collision_without_compose_labels(self):
         project = "saures-frappe-0123456789ab"
         record = dict(project=project, token="a" * 64, subnet="172.16.0.0/24",
@@ -31,6 +52,23 @@ class B01(unittest.TestCase):
         engine.call.side_effect = local.Blocked("timeout")
         with self.assertRaisesRegex(local.Blocked, "timeout"):
             local.Docker.ownership(engine, record)
+
+    def test_x11_packages_match_trial(self):
+        lock = "x11-patches.lock"
+        self.assertIn(lock, local.FILES)
+        evidence = local.INFRA.parents[1] / "work/frappe-adaptation-evidence/e1-x11/trial.json"
+        packages = json.loads(evidence.read_text())["packages"]
+        self.assertEqual(set(packages), {"libfontenc1", "libx11-6", "libx11-data", "libx11-xcb1",
+                                         "libxi6", "libxrender1", "libxtst6"})
+        expected = []
+        for name, info in packages.items():
+            arch = "all" if name == "libx11-data" else "amd64"
+            version = info["Version"].split(":")[-1]
+            filename = f"{name}_{version}_{arch}.deb"
+            self.assertEqual(info["Filename"].split("/")[-1], filename)
+            self.assertRegex(info["SHA256"], r"^[0-9a-f]{64}$")
+            expected.append(f"{info['SHA256']}  {filename}")
+        self.assertEqual((local.INFRA / lock).read_text().splitlines(), sorted(expected, key=lambda x: x[66:]))
 
     def test_util_linux_packages_match_b01(self):
         self.assertIn("util-patches.lock", local.FILES)

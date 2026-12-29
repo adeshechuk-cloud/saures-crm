@@ -56,17 +56,31 @@ def test_tls(directory):
     return ctx, expires
 
 
+def valid_pong(response, data):
+    if len(data) > 1024:
+        return False
+    # A bounded HTTPResponse.read can return a valid JSON prefix on premature EOF.
+    if response.length:
+        raise http.client.IncompleteRead(data, response.length)
+    try:
+        # Preserve duplicate keys, including equivalent Unicode escapes.
+        return json.loads(data, object_pairs_hook=tuple) == (("message", "pong"),)
+    except (ValueError, RecursionError):
+        return False
+
+
 def ping(ctx):
     conn = http.client.HTTPSConnection("127.0.0.1", b01.PORT, context=ctx, timeout=30)
     try:
         start = time.monotonic()
         conn.request("GET", "/api/method/ping")
         response = conn.getresponse()
-        data = response.read(1024)
+        data = response.read(1025)
         elapsed = round(1000*(time.monotonic()-start))
-        require(response.status >= 500 or (response.status == 200 and json.loads(data) == {"message":"pong"}),
-                "Unexpected reply")
-        return response.status, elapsed
+        status = response.status
+        if 500 <= status < 600 or (status == 200 and valid_pong(response, data)):
+            return status, elapsed
+        return None, elapsed  # Received HTTP, but the ping contract failed.
     finally:
         conn.close()
 
@@ -113,6 +127,7 @@ def measure(engine, record, minutes):
     samples = []
     totals = []
     errors = 0
+    invalid = 0
     for end in range(first+60, first+minutes*60+1, 60):
         sleep = end-60-time.time()
         if sleep>0:
@@ -124,6 +139,8 @@ def measure(engine, record, minutes):
         while time.time() < end:
             try:
                 last_status, latency = ping(ctx)
+                if last_status is None:
+                    invalid += 1
                 values.append((last_status, latency))
             except (OSError, http.client.HTTPException):
                 last_status = None
@@ -132,7 +149,7 @@ def measure(engine, record, minutes):
         times = sorted(t for _,t in values)
         totals.extend(times)
         p95 = times[math.ceil(0.95*len(times))-1] if times else 0
-        sample = monitoring.Minute(end,len(times),sum(code>=500 for code,_ in values),p95)
+        sample = monitoring.Minute(end,len(times),sum(code is not None and code>=500 for code,_ in values),p95)
         print(json.dumps(vars(sample)), flush=True)
         samples.append(sample)
     db, queue, cache, worker, scheduled, age, checked = services.result()
@@ -145,7 +162,7 @@ def measure(engine, record, minutes):
             operation="read",minutes=samples)
     # No archived binlog or backup before the first restoration exercise.
     report = {"assessment":result,"messenger_outbox_age_s":age,"operator_notified":False,"transport_errors":errors,"health_epoch":checked,"window_epoch":observed,
-              "scope":"ping, one worker, messenger outbox; no offsite evidence"}
+              "invalid_replies":invalid, "scope":"ping, one worker, messenger outbox; no offsite evidence"}
     totals.sort()
     if totals:
         report["latency_ms"] = {"p"+str(p):totals[math.ceil(p/100*len(totals))-1] for p in (50,95,99)}
