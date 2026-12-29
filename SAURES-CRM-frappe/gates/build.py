@@ -26,9 +26,12 @@ from frappe import app, saures_json
 from frappe.utils import pdf
 import pdfkit
 from pypdf import PdfReader, PdfWriter
-assert frappe.__version__ == version("frappe") == "16.67.1+saures.1"
-assert find_spec("orjson") is None
-assert not any(dep.lower().startswith("orjson") for dep in requires("frappe"))
+assert frappe.__version__ == version("frappe") == "16.67.1+saures.2"
+from pathlib import Path
+from frappe.database.mariadb.database import MariaDBDatabase
+assert find_spec("orjson") is find_spec("psycopg2") is None
+assert not any(dep.lower().startswith(("orjson", "psycopg2")) for dep in requires("frappe"))
+assert not any(Path(sys.prefix).rglob("libkrb5*.so*"))
 assert version("pypdf") == "7.4.2"
 assert pdfkit.api.PDFKit is pdfkit.pdfkit.PDFKit is pdfkit.PDFKit is pdf.FrappePDFKit
 assert pdf.FrappePDFKit._find_options_in_meta(None, '<meta name="pdfkit-page-size" content="A5">') == {}
@@ -116,7 +119,7 @@ def build(revision, *, stage_only=False):
            "--user", "frappe", "--entrypoint", PYTHON, image, "-B")
     versions = json.loads(engine.call(*run, "/opt/saures/verify_upstream.py", timeout=600))
     require((versions["crm"], versions["frappe"], versions["verified_files"]) ==
-            ("16.10.0", "16.67.1+saures.1", 1264), "Unexpected upstream version")
+            ("16.10.0", "16.67.1+saures.2", 1264), "Unexpected upstream version")
     engine.call(*run, "-m", "pip", "check", timeout=180)
     results = json.loads(engine.call(*run, "-c", TESTS, timeout=1200))
     require(checkout(revision) == evidence["tree"] and local.source_hash() == source, "Source drift")

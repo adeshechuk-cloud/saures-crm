@@ -5,4 +5,5 @@
 b087bf394719b1eda4c3171aa53c359b91acc4d1dfbad03814df0abf69b8aec5  mariadb-client-core_1%3a11.8.10+ds-0+deb13u1_amd64.deb
 087231f324ace049a269ba7681911b3d9fcd7fd026b70fd6ac0fdff1c237ba9b  mariadb-client_1%3a11.8.10+ds-0+deb13u1_amd64.deb
 f4a2e66456dbc983f7c26514896e656e11f61a2e25bf5eca56d06700b26c5644  mariadb-common_1%3a11.8.10+ds-0+deb13u1_all.deb
+a1ab4bde00007c0f3799306e264c401c0db0f85a03b77e8d41399250e1814e34  nginx_1.30.9-1~trixie_amd64.deb
 35deae8ce611c865bc9fc88120d9e4eaa93e001324a1db8403adfec280ce693b  passwd_1%3a4.17.5-0+deb13u1_amd64.deb

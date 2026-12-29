@@ -19,7 +19,18 @@ USER root
 RUN --mount=type=bind,source=os-patches,target=/patches,ro \
     --mount=type=bind,source=os-patches.lock,target=/patches.lock,ro \
     cd /patches && sha256sum -c /patches.lock \
+    && cp /etc/nginx/nginx.conf /etc/nginx/mime.types /etc/nginx/snippets/security_headers.conf /tmp/ \
+    && dpkg --purge nginx nginx-common \
     && DEBIAN_FRONTEND=noninteractive dpkg -i /patches/*.deb \
+    && rm /etc/nginx/conf.d/default.conf \
+    && install -m 0644 /tmp/nginx.conf /tmp/mime.types /etc/nginx/ \
+    && install -D -m 0644 /tmp/security_headers.conf /etc/nginx/snippets/security_headers.conf \
+    && rm /tmp/nginx.conf /tmp/mime.types /tmp/security_headers.conf \
+    && install -o frappe -m 0600 /dev/null /run/nginx.pid \
+    && chown frappe /etc/nginx/conf.d /var/cache/nginx \
+    && ln -sf /dev/stdout /var/log/nginx/access.log && ln -sf /dev/stderr /var/log/nginx/error.log \
+    && dpkg --purge postgresql-client postgresql-client-17 postgresql-client-common libpq-dev libpq5 \
+        iproute2 libtirpc3t64 libtirpc-common libgssapi-krb5-2 libkrb5-3 libk5crypto3 libkrb5support0 \
     && apt-get check && test -z "$(dpkg --audit)"
 WORKDIR /home/frappe/frappe-bench
 COPY --chown=frappe:0 framework_json.py apps/frappe/frappe/saures_json.py
@@ -43,7 +54,7 @@ RUN export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_INDEX=1 PIP_NO_CACHE_DIR=1 \
     && env/bin/python -m pip install --no-deps --no-compile /opt/saures/vendor/flit_core-3.12.0-py3-none-any.whl \
     && env/bin/python -m pip install --no-deps --no-compile --require-hashes --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock \
     && env/bin/python -m pip install --no-deps --no-compile --no-build-isolation -e apps/frappe \
-    && env/bin/python -m pip uninstall -y orjson \
+    && env/bin/python -m pip uninstall -y orjson psycopg2-binary \
     && env/bin/python -m pip check
 COPY media/av-*.whl /opt/saures/media/
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/saures/media/av-*.whl
@@ -90,5 +101,8 @@ USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
 # repositories. Defer executable lookup until an actual Git operation.
 ENV GIT_PYTHON_REFRESH=quiet
-RUN for command in git mount; do if command -v "$command"; then exit 1; fi; done \
+RUN nginx -t && test "$(nginx -v 2>&1)" = "nginx version: nginx/1.30.9" \
+    && test -w /etc/nginx/conf.d && test -r /etc/nginx/snippets/security_headers.conf \
+    && test ! -e /etc/nginx/conf.d/default.conf && test ! -e /usr/lib/x86_64-linux-gnu/libkrb5.so.3
+RUN for command in git mount psql; do if command -v "$command"; then exit 1; fi; done \
     && bench --version && wkhtmltopdf --version && chromium-headless-shell --version

@@ -34,6 +34,11 @@ apt-get -o Acquire::Retries=2 download \
     mariadb-client=1:11.8.10+ds-0+deb13u1 mariadb-client-core=1:11.8.10+ds-0+deb13u1
 cp ./*.deb /out/
 APT
+# Vendor stable package from the signed trixie index. Pin the artifact
+# independently of future changes to the index and never add an apt source.
+pkg=nginx_1.30.9-1~trixie_amd64.deb
+curl --fail --silent --show-error --proto '=https' --retry 2 \
+    "https://nginx.org/packages/debian/pool/nginx/n/nginx/$pkg" -o "$stage/$pkg"
 verify "$stage" || { echo "OS package set differs from os-patches.lock" >&2; exit 1; }
 mv "$stage"/*.deb "$out/"
 rmdir "$stage"

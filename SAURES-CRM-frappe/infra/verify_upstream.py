@@ -13,7 +13,7 @@ assert manifest['tag'] == 'v16.10.0'
 assert manifest['commit'] == '3f710ff8f656032a52e9ba7a582d760d78df0d2a'
 assert len(manifest['files']) == 1264
 assert crm.__version__ == '16.10.0'
-assert frappe.__version__ == "16.67.1+saures.1"
+assert frappe.__version__ == "16.67.1+saures.2"
 assert sys.version_info[:2] == (3, 14), 'Frappe v16 requires Python 3.14'
 for path, expected in manifest['files'].items():
     file = root / path

@@ -206,7 +206,7 @@ def collect(revision):
     files = CONTROLS + git("ls-files", "SAURES-CRM-frappe/gates").splitlines()
     require(set(SOURCES.values()) <= set(files) | {"docs/spec/source-222.sha256"}, "Untracked control")
     result = {
-        "profile": "Frappe CRM 16.10.0 / Framework 16.67.1+saures.1 / MariaDB 11.8",
+        "profile": "Frappe CRM 16.10.0 / Framework 16.67.1+saures.2 / MariaDB 11.8",
         "repository": REPO, "branch": BRANCH, "revision": revision, "tree": tree,
         "app_tree": git("rev-parse", "HEAD:SAURES-CRM-frappe/app/saures_crm"),
         "baseline_sha256": PINNED_BASELINE_HASH,
