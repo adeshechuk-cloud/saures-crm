@@ -1,0 +1,131 @@
+{
+  "project": "saures-frappe-a8d898938de1",
+  "image": "sha256:366ce2d39c66ea7eae0e99e877d8c3c8f231d5b72c2bee8e545937df48191982",
+  "probes": [
+    {
+      "step": "before",
+      "epoch": 1798556304,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    },
+    {
+      "step": "worker-only",
+      "epoch": 1798556308,
+      "db": true,
+      "queue": true,
+      "worker": false,
+      "scheduler": true,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "scheduler",
+      "epoch": 1798556311,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "worker",
+      "epoch": 1798556313,
+      "db": true,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "database",
+      "epoch": 1798556326,
+      "db": false,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": false,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "LIVENESS",
+        "DATABASE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "queue",
+      "epoch": 1798556336,
+      "db": true,
+      "queue": false,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "QUEUE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "after",
+      "epoch": 1798556361,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    }
+  ],
+  "rq": {
+    "method": "frappe.ping",
+    "queued_seconds_min": 5.239,
+    "finished": true
+  },
+  "delivery": "local file read back",
+  "operator_notified": false,
+  "qa": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 7,
+    "alert_frames": 5,
+    "operator_notified": false,
+    "received": {
+      "before": [],
+      "worker-only": [
+        "BACKGROUND"
+      ],
+      "scheduler": [
+        "BACKGROUND"
+      ],
+      "worker": [
+        "BACKGROUND"
+      ],
+      "database": [
+        "LIVENESS",
+        "DATABASE",
+        "BACKGROUND"
+      ],
+      "queue": [
+        "QUEUE",
+        "BACKGROUND"
+      ],
+      "after": []
+    }
+  }
+}

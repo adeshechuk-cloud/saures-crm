@@ -1,0 +1,69 @@
+{
+  "revision": "392cc37709076b62207fa493c60371e9266541cd",
+  "tree": "f42b2767c8eabcf450cf9f6540957d6755130d76",
+  "app_tree": "65ded25173ed3e6c23389c935660fa462b4c0f27",
+  "branch": "dev/frappe-crm",
+  "local_build": {
+    "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "12e20bd02fa88d642f111a71c2b5c064da327eafec5c77505bf9927c2fc75d41",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.2",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 109,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  },
+  "profile": "Frappe CRM 16.10.0 / Framework 16.67.1+saures.2 / MariaDB 11.8",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "review": "REVIEW_PENDING",
+  "ci_attested": false,
+  "import_allowed": false,
+  "promotion_allowed": false,
+  "input_count": 199,
+  "pinned_packages": {
+    "infra/os-patches/chromium-common_156.0.8078.159-1~deb13u1_amd64.deb": "7264f9917907ecb3494f75d4a1b854afe53e5c2727c39dcab7aefa1c8ab6e780",
+    "infra/os-patches/chromium-headless-shell_156.0.8078.159-1~deb13u1_amd64.deb": "496deb568e17afb86ffa43f3e248c8f8cd9dc36fad20a48d47a3c520e0d78733",
+    "infra/os-patches/libmariadb3_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "3b369e2ccfcf7477021874d8ef25816ec2685a99994e4b1041f67934bfc95d80",
+    "infra/os-patches/login.defs_1%3a4.17.5-0+deb13u1_all.deb": "3fb067d6e9491eb88024ed12f2356394c1ae60e6da50291830ec9bccb28bd798",
+    "infra/os-patches/mariadb-client-core_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "b087bf394719b1eda4c3171aa53c359b91acc4d1dfbad03814df0abf69b8aec5",
+    "infra/os-patches/mariadb-client_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "087231f324ace049a269ba7681911b3d9fcd7fd026b70fd6ac0fdff1c237ba9b",
+    "infra/os-patches/mariadb-common_1%3a11.8.10+ds-0+deb13u1_all.deb": "f4a2e66456dbc983f7c26514896e656e11f61a2e25bf5eca56d06700b26c5644",
+    "infra/os-patches/nginx_1.30.9-1~trixie_amd64.deb": "a1ab4bde00007c0f3799306e264c401c0db0f85a03b77e8d41399250e1814e34",
+    "infra/os-patches/passwd_1%3a4.17.5-0+deb13u1_amd64.deb": "35deae8ce611c865bc9fc88120d9e4eaa93e001324a1db8403adfec280ce693b",
+    "infra/xml-patches/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "infra/util-patches/bsdutils_2.42.4-1~bpo13+saures1_amd64.deb": "7a0a4bc0d06cbf96f3a86289a1d4739a1cdb6a7998edba1e80c421102b1c4f6b",
+    "infra/util-patches/libblkid1_2.42.4-1~bpo13+saures1_amd64.deb": "9834bb68046f46e2ce70d49b5dd6621850d580ac62aed3e0421067fea5329306",
+    "infra/util-patches/liblastlog2-2_2.42.4-1~bpo13+saures1_amd64.deb": "cf6c2f9cfc310993822ce0020d770817f612f926017d44c6db5bb24496ba3042",
+    "infra/util-patches/libmount1_2.42.4-1~bpo13+saures1_amd64.deb": "4747ac11cb34c8f498bf71ec57e5439055eb19ee77a7ff086fae4142c23d7b06",
+    "infra/util-patches/libsmartcols1_2.42.4-1~bpo13+saures1_amd64.deb": "0f3c14cda634588e89e654bda2f0f1145864c1ad71bfe3bb71432b07b065ee23",
+    "infra/util-patches/libuuid1_2.42.4-1~bpo13+saures1_amd64.deb": "596962f94aab31708110aacf1954ab9f49006329d4a08de413bf1137930e2b80",
+    "infra/util-patches/login_4.16.0-2+really2.42.4-1~bpo13+saures1_amd64.deb": "28135a1a6fb4ce385cd897229da15123167c73ef98dbf56047140e40a687db69",
+    "infra/util-patches/util-linux_2.42.4-1~bpo13+saures1_amd64.deb": "e4883b2961b6d364ab3fbfc97f12d3956e1d9b68207e4991950a7fa67ecdb57b",
+    "infra/expat-patches/libexpat1_2.11.0-2~bpo13+saures2_amd64.deb": "2ac42ad0ed648be9343177b7ef043390454ad774d9dfc11097c50301d9602cea"
+  },
+  "build_report_sha256": "808a85c5c4e8138c464f5b9126fe874be8ce93b216ae819159001c2f959ef77d",
+  "ci_local": [
+    38,
+    5,
+    8,
+    10,
+    9,
+    4
+  ],
+  "prior_gate": {
+    "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+    "run_id": 52361828640,
+    "G-E0-FOUNDATION": "GATE_PASS_TECH",
+    "G-E1": "OPEN"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "trivy": "0.77.0",
+  "images": {
+    "app": "sha256:366ce2d39c66ea7eae0e99e877d8c3c8f231d5b72c2bee8e545937df48191982",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "pre": {
+    "app": {
+      "sha256": "aea089307c8549d28c12f7814c8c8331fc500ed46c5389d1cace757a5188a095",
+      "high": 77,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "5cc4a1b7532f39ad62d50a76eabb268aa266ba5c7fd656c5ef1d4ea05c1cbcf5",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "5f2884ed8e85b75bd3f75aa810d1f88adfb2934d5511e37bac74cdd7e3a623b3",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "post": {
+    "app": {
+      "sha256": "ac481abde0e307599e9b6a4ccfd40f1650c4dc428088fc00829584145dee7529",
+      "high": 77,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "f951a1a78bf1b666fb8ec823ec8aba44d2d23835d695e76a569d499dd3e5bf9a",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "409a698059dda3481fd893d4664ad83020767167074d52d9ab99e4bb65ea8f58",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "changes_from_e62d093": [
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-113351",
+      "before": "2.9.0-1~deb13u1",
+      "after": "2.11.0-2~bpo13+saures1"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-115506",
+      "before": "2.9.0-1~deb13u1",
+      "after": "2.11.0-2~bpo13+saures1"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-117610",
+      "before": "2.9.0-1~deb13u1",
+      "after": "2.11.0-2~bpo13+saures1"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-118370",
+      "before": "2.9.0-1~deb13u1",
+      "after": "2.11.0-2~bpo13+saures1"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-137992",
+      "before": "2.9.0-1~deb13u1",
+      "after": "2.11.0-2~bpo13+saures1"
+    }
+  ],
+  "tsv_sha256": "63919a7e308ad2eee20ef0393d73a723835d1e948f2837a0960c050e8e07a75f"
+}

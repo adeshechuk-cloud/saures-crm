@@ -1,0 +1,59 @@
+{
+  "image": "sha256:366ce2d39c66ea7eae0e99e877d8c3c8f231d5b72c2bee8e545937df48191982",
+  "project": "saures-frappe-a8d898938de1",
+  "app": {
+    "frontend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "scheduler": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "backend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "worker": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "websocket": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    }
+  },
+  "storage": {
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "redis-queue": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+    "redis-cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "elf": {
+    "path": "/usr/lib/x86_64-linux-gnu/libexpat.so.1.14.0",
+    "version": "expat_2.11.0",
+    "package": "2.11.0-2~bpo13+saures1",
+    "sha256": "5b753e0fc229bca3324e70759077144199e97fa5ef06f8ca4f1ecbca061e07fc",
+    "libxml2_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "extracted_sha256": "5b753e0fc229bca3324e70759077144199e97fa5ef06f8ca4f1ecbca061e07fc"
+  }
+}

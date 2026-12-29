@@ -1,0 +1,39 @@
+{
+  "trivy_local_metadata": {
+    "Version": 2,
+    "NextUpdate": "2026-12-30T01:15:59.26942438Z",
+    "UpdatedAt": "2026-12-29T01:15:59.26942473Z",
+    "DownloadedAt": "2026-12-29T07:15:07.244363Z"
+  },
+  "trivy_metadata_sha256": "c5f47eca3f8d94ee597d525755b08c4ff1adb0dc48891d32705bb1a249befac5",
+  "start": {
+    "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "project": "saures-frappe-4772770ca510",
+    "inventory_sha256": "a07a3caa98415d4863588a3a3748b844dda7da3f3890988541f59c17c52cce6c",
+    "services": [
+      "backend",
+      "db",
+      "frontend",
+      "redis-cache",
+      "redis-queue",
+      "scheduler",
+      "websocket",
+      "worker"
+    ]
+  },
+  "after": {
+    "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "project": "saures-frappe-4772770ca510",
+    "inventory_sha256": "a07a3caa98415d4863588a3a3748b844dda7da3f3890988541f59c17c52cce6c",
+    "services": [
+      "backend",
+      "db",
+      "frontend",
+      "redis-cache",
+      "redis-queue",
+      "scheduler",
+      "websocket",
+      "worker"
+    ]
+  }
+}

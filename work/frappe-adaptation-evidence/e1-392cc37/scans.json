@@ -1,0 +1,81 @@
+{
+  "trivy": "0.77.0",
+  "images": {
+    "app": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "pre": {
+    "app": {
+      "sha256": "8c092884676ddc1528430ac22478b30f3b5292c684684c154a5d9ea79ac14b69",
+      "high": 77,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "e1fb1cff783749d892c553265cccf1728383224204198ee77bd6f27366437200",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "4385876ed457a038832c68cf4365ce2fd73ce22a662933b266d9b9c8f22336af",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "post": {
+    "app": {
+      "sha256": "d0ed587a2371a509a63be071f2feaadd68997b356eeeebb973e94d017e038bd7",
+      "high": 77,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "44fa7eb7f3b511ed29d1fd7ba09a0c3e613fe42e22d91a441cede19018720c2e",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "b94fb32149307ff0008d045225ca3d489d0d3af6662e90304d94a815475590bf",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "changes_from_55dd8d5": [
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-113351",
+      "before": "2.11.0-2~bpo13+saures1",
+      "after": "2.11.0-2~bpo13+saures2"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-115506",
+      "before": "2.11.0-2~bpo13+saures1",
+      "after": "2.11.0-2~bpo13+saures2"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-117610",
+      "before": "2.11.0-2~bpo13+saures1",
+      "after": "2.11.0-2~bpo13+saures2"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-118370",
+      "before": "2.11.0-2~bpo13+saures1",
+      "after": "2.11.0-2~bpo13+saures2"
+    },
+    {
+      "pkg": "libexpat1",
+      "id": "CVE-2026-137992",
+      "before": "2.11.0-2~bpo13+saures1",
+      "after": "2.11.0-2~bpo13+saures2"
+    }
+  ],
+  "tsv_sha256": "2fc9721b938033127d729de0c34737d23dfe664c7e27af8759731289ff371acd"
+}

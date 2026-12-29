@@ -1,0 +1,23 @@
+{
+  "image": "sha256:795e5a0feb7d77d59a2369dbb5c694108a7f8b80178430363678335cee73ccb6",
+  "probes": [
+    {
+      "prefix": "/usr/local",
+      "executable": "/usr/local/bin/python",
+      "pip_vendor": "/usr/local/lib/python3.14/site-packages/pip/_vendor",
+      "sbom_count": 1,
+      "installed": "84.2.1",
+      "imported": "84.2.1",
+      "module": "/usr/local/lib/python3.14/site-packages/setuptools/__init__.py",
+      "package_index": null
+    },
+    {
+      "prefix": "/home/frappe/frappe-bench/env",
+      "executable": "/home/frappe/frappe-bench/env/bin/python",
+      "pip_vendor": "/home/frappe/frappe-bench/env/lib/python3.14/site-packages/pip/_vendor",
+      "sbom_count": 1,
+      "installed": null,
+      "package_index": null
+    }
+  ]
+}

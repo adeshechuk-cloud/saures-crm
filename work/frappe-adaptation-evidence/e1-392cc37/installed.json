@@ -1,0 +1,58 @@
+{
+  "bsdutils": {
+    "version": "1:2.42.4-1~bpo13+saures1",
+    "files": 11,
+    "links": 0,
+    "excluded_documentation": 9,
+    "sha256": "7a0a4bc0d06cbf96f3a86289a1d4739a1cdb6a7998edba1e80c421102b1c4f6b"
+  },
+  "libblkid1": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 2,
+    "links": 1,
+    "excluded_documentation": 4,
+    "sha256": "9834bb68046f46e2ce70d49b5dd6621850d580ac62aed3e0421067fea5329306"
+  },
+  "liblastlog2-2": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 2,
+    "links": 1,
+    "excluded_documentation": 3,
+    "sha256": "cf6c2f9cfc310993822ce0020d770817f612f926017d44c6db5bb24496ba3042"
+  },
+  "libmount1": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 2,
+    "links": 1,
+    "excluded_documentation": 4,
+    "sha256": "4747ac11cb34c8f498bf71ec57e5439055eb19ee77a7ff086fae4142c23d7b06"
+  },
+  "libsmartcols1": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 2,
+    "links": 1,
+    "excluded_documentation": 4,
+    "sha256": "0f3c14cda634588e89e654bda2f0f1145864c1ad71bfe3bb71432b07b065ee23"
+  },
+  "libuuid1": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 2,
+    "links": 1,
+    "excluded_documentation": 3,
+    "sha256": "596962f94aab31708110aacf1954ab9f49006329d4a08de413bf1137930e2b80"
+  },
+  "login": {
+    "version": "1:4.16.0-2+really2.42.4-1~bpo13+saures1",
+    "files": 5,
+    "links": 0,
+    "excluded_documentation": 6,
+    "sha256": "28135a1a6fb4ce385cd897229da15123167c73ef98dbf56047140e40a687db69"
+  },
+  "util-linux": {
+    "version": "2.42.4-1~bpo13+saures1",
+    "files": 108,
+    "links": 6,
+    "excluded_documentation": 123,
+    "sha256": "e4883b2961b6d364ab3fbfc97f12d3956e1d9b68207e4991950a7fa67ecdb57b"
+  }
+}

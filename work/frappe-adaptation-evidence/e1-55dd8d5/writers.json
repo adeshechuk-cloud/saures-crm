@@ -1,0 +1,24 @@
+{
+  "image": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+  "network": "none",
+  "storage": "tmpfs",
+  "old_session_terminated": true,
+  "uncommitted_insert_rolled_back": true,
+  "old_read_allowed": true,
+  "modified_rows_in_flight": 1,
+  "visible_before_kill": [
+    1
+  ],
+  "closed_before_eof": true,
+  "insert_denied_1142": [
+    "before_grant",
+    "after_grant",
+    "after_restart"
+  ],
+  "final_ids": [
+    1,
+    3,
+    4
+  ],
+  "scope": "two local accounts on one disposable DB"
+}

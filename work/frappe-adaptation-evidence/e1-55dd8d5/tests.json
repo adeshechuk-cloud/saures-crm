@@ -1,0 +1,85 @@
+{
+  "browser": {
+    "sha256": "b217f4abd89334bc87f4ffe2442dc5b134eedbe209e3744dfcca2aba807f67e6",
+    "observations": [
+      "Chrome 159.0.8154.113",
+      "PASS TLS ping + login",
+      "PASS max",
+      "PASS records",
+      "PASS files",
+      "PASS create",
+      "PASS invite",
+      "PASS existing",
+      "PASS remove",
+      "PASS deals",
+      "PASS acl"
+    ],
+    "failed_lines": 0
+  },
+  "ui": {
+    "sha256": "e30c1bf240b25f4b34ef54d7c589d763a47eee27c08162675280439bece39c88",
+    "observations": [
+      "Chrome 159.0.8154.113",
+      "PASS TLS ping + login",
+      "Layout #sc-list {\"width\":1440,\"view\":1440,\"document\":1440,\"overflow\":[],\"controls\":9,\"clipped\":[]}",
+      "Scan list 1440 {\"version\":\"4.14.1\",\"passed\":33,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Layout #sc-card form {\"width\":1440,\"view\":1440,\"document\":1440,\"overflow\":[],\"controls\":18,\"clipped\":[]}",
+      "Scan form 1440 {\"version\":\"4.14.1\",\"passed\":31,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Layout #sc-list {\"width\":768,\"view\":768,\"document\":768,\"overflow\":[],\"controls\":9,\"clipped\":[]}",
+      "Scan list 768 {\"version\":\"4.14.1\",\"passed\":31,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Layout #sc-card form {\"width\":768,\"view\":768,\"document\":768,\"overflow\":[],\"controls\":18,\"clipped\":[]}",
+      "Scan form 768 {\"version\":\"4.14.1\",\"passed\":28,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Layout #sc-list {\"width\":360,\"view\":360,\"document\":360,\"overflow\":[],\"controls\":9,\"clipped\":[]}",
+      "Scan list 360 {\"version\":\"4.14.1\",\"passed\":31,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Layout #sc-card form {\"width\":360,\"view\":360,\"document\":360,\"overflow\":[],\"controls\":18,\"clipped\":[]}",
+      "Scan form 360 {\"version\":\"4.14.1\",\"passed\":28,\"manual\":0,\"failures\":[],\"contrast\":[]}",
+      "Offline state recovered, dirty form retained on simulated GET 401",
+      "Dirty form warning, draft preserved after dismissal",
+      "PASS usability"
+    ],
+    "failed_lines": 0
+  },
+  "framework": {
+    "sha256": "315dd7688d0e607fb2cfd6bdad75b707f7ac16b8367dafa6d0da9e85ee009857",
+    "observations": [
+      "pip vendor /usr/local/lib/python3.14/site-packages 275 Python files, no PackageIndex",
+      "pip vendor env/lib/python3.14/site-packages 277 Python files, no PackageIndex",
+      "lxml linked libxml2 (2, 14, 6) compiled (2, 14, 6)",
+      "get_pdf command disables JavaScript and local file access",
+      "Framework PDFKit ignores HTML option, get_pdf rendered one readable page"
+    ],
+    "failed_lines": 0
+  },
+  "mfa": {
+    "sha256": "e65b1cf4fa34a4b111232ffabdbda56ddfadd36edc0df5b036de62f2e9282c2c",
+    "observations": [
+      "PASS role, missing/expired/wrong/valid TOTP, tracker increment and reset",
+      "Allowed at limit True",
+      "PASS tracker blocked after 11"
+    ]
+  },
+  "restored-ui": {
+    "sha256": "3c28d5a8258ada8b1f58d1168fd8439f52f8eda2169a5ad5e9b6ec70e8b42364",
+    "observations": [
+      "Chrome 159.0.8154.113",
+      "PASS TLS ping + login",
+      "PASS concurrent reads and preserved relationships",
+      "PASS restart",
+      "PASS restoredFiles"
+    ]
+  },
+  "restored-mfa": {
+    "sha256": "cb2568678d4e6abbb78e20acb648c2c558f02e766e324fd146e8ff5361d1ef59",
+    "observations": [
+      "Password only: OTP App challenge without authenticated session",
+      "Native TOTP login and session identity OK",
+      "Logout invalidated session, repeat logout 200 subsequent identity 401"
+    ]
+  },
+  "recovery": {
+    "sha256": "83ce61fc76dc79c730a9b2ee854b14482f126c985a6b1cbc4883eca0e5ed2552",
+    "observations": [
+      "Source port available after 0 retries"
+    ]
+  }
+}

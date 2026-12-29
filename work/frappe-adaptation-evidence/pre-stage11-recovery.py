@@ -114,8 +114,28 @@ def op(engine, record, lock, script, payload=None):
 
 
 def containers(engine, record):
-    return {row["Config"]["Labels"]["com.docker.compose.service"]: row["Id"]
-            for row in engine.ownership(record)["container"]}
+    return container_ids(engine.ownership(record)["container"])
+
+
+def container_ids(rows):
+    ids = {row["Config"]["Labels"]["com.docker.compose.service"]: row["Id"] for row in rows}
+    require(len(ids) == len(rows) == len(set(ids.values())), "Duplicate recovery service or ID")
+    return ids
+
+
+def require_stopped(engine, record, expected):
+    # A missing container is not proof that the original writer was stopped.
+    rows = engine.ownership(record)["container"]
+    require(b01.STORAGE.keys() <= expected.keys() and container_ids(rows) == expected,
+            "Recovery inventory changed")
+    for row in rows:
+        state = row["State"]
+        require(state.get("Status") == "exited" and state.get("Running") is False
+                and state.get("Restarting") is False
+                and row["HostConfig"]["RestartPolicy"]["Name"] in ("", "no"),
+                "Recovery service not safely stopped")
+        if row["Config"]["Labels"]["com.docker.compose.service"] in b01.STORAGE:
+            require(state.get("ExitCode") == 0, "Unclean storage shutdown")
 
 
 def pending_probe(engine, redis, job):
@@ -156,6 +176,8 @@ def drill(source, record, lock, qa=False):
     print("Backup preparation", flush=True)
     database = ids["db"]
     cache = ids["redis-queue"]
+    # Empty before bootstrap. None while Compose may have only partly succeeded.
+    expected_target = {}
     dbname = "saures_test_" + record["token"][:12]
     try:
         pause = monotonic()
@@ -211,9 +233,7 @@ finally:
         result["sizes"] = {name:len(block) for name, block in parts.items()}
         outage = monotonic()
         source.call("stop", "-t", "180", ids["db"], ids["redis-queue"], ids["redis-cache"], timeout=240)
-        local.stopped(source, record)
-        require(all(source.inspect("container", ids[name])["State"]["ExitCode"] == 0
-                    for name in ("db","redis-queue","redis-cache")), "Unclean source shutdown")
+        require_stopped(source, record, ids)
         result["loss_window_s"] = round(outage-cut, 3)
         print("Source fenced. Restoring", flush=True)
         def read(key):
@@ -232,8 +252,11 @@ finally:
         result.update(snapshot=snapshot, cutoff=cutoff)
         require(restored == parts, "Backup payload mismatch")
         print("Sealed backup round trip and corruption refusal OK", flush=True)
+        expected_target = None
         local.bootstrap_db(target, dst, lock)
         hosts = containers(target, dst)
+        require(hosts.keys() == b01.STORAGE.keys(), "Unexpected recovery storage")
+        expected_target = hosts
         db = hosts["db"]
         sql(target, db, gzip.decompress(restored["dump"]))
         sql(target, db, gzip.decompress(restored["binlog"]))
@@ -261,14 +284,18 @@ finally:
         after = json.loads(op(target, dst, lock, INVENTORY))
         require(after == before, "Restored inventory mismatch: " + ",".join(k for k in before if before[k]!=after.get(k)))
         result["matched"] = {k:v[0] for k,v in before.items()}
-        local.stopped(source, record)
+        require_stopped(source, record, ids)
+        require(containers(target, dst) == hosts, "Recovery storage changed before activation")
+        expected_target = None
         target.compose(dst, lock, "up","-d","--no-build","--no-recreate","--pull","never","backend","websocket","frontend")
-        get_login(target_path, (source.directory/"admin").read_text())
         live = containers(target, dst)
-        require(set(live) == {"db", "redis-cache", "redis-queue", "backend", "websocket", "frontend"},
+        require(hosts.items() <= live.items() and live.keys() == hosts.keys() | {"backend", "websocket", "frontend"},
                 "Unexpected recovery services")
+        expected_target = live
         for service in ("backend", "websocket", "frontend"):
             b01.verify_restrictions(target.inspect("container", live[service]))
+        get_login(target_path, (source.directory/"admin").read_text())
+        require_stopped(source, record, ids)
         pending_probe(target, queue, job)
         result["restored_queue"] = {"method": "frappe.ping", "pending": 1, "consumers": 0}
         result["recovery_login_s"] = round(monotonic()-outage, 3)
@@ -285,6 +312,7 @@ finally:
                     sleep(2)
             finally:
                 admin.unlink()
+            require_stopped(source, record, ids)
     finally:
         local.stop(target, dst)
         local.stopped(target, dst)
@@ -300,6 +328,12 @@ finally:
                     raise
                 sleep(2)
         print("Source port available after", attempt, "retries", flush=True)
+        require(expected_target is not None, "Unconfirmed recovery inventory; source remains stopped")
+        if expected_target:
+            require_stopped(target, dst, expected_target)
+        else:
+            require(not containers(target, dst), "Unexpected recovery containers before bootstrap")
+        require_stopped(source, record, ids)
         b01.start(source, record, lock)
         print("Source services restarted", flush=True)
     for _ in range(45):

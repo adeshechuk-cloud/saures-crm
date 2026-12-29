@@ -1,0 +1,7 @@
+{
+  "sha256": "99798c1c1c0a1d74b248e0bafb1cbf34c4acdd91c369f5d13c178e29394f78de",
+  "results": {
+    "no_pending_write": "rejected at guard",
+    "no_kill": "rejected at guard"
+  }
+}

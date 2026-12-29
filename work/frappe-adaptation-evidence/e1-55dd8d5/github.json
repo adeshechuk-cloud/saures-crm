@@ -1,0 +1,14 @@
+{
+  "attempt": 2,
+  "job_id": 162561044725,
+  "created_at": "2026-12-29T14:27:26Z",
+  "run_id": 52541275955,
+  "sha256": {
+    "frappe-candidate.json": "1978636dfd3d5543d77b47e2bed25574baa201bbf24805c4085ce56339e49dda",
+    "frappe-environment.json": "69d5c188352fd42921e684af842ce2b6d9574091a411daebc804c69ed753cb92",
+    "frappe-offline.zip": "a4957a4dad0f6457ab23fea761de42a6cc027b4734366430b856e2b80b8ea10c",
+    "frappe-e1-plan.json": "06cfd572d74417c56ca82a3cce2f5855fa4c8f2c170bbeff5fd2362c13dd2313"
+  },
+  "revision": "55dd8d583082021dcfe1bde7dcf34275ebaf6120",
+  "tree": "c8d7a3b60e9e62e578ed9f9f2228c87197306498"
+}

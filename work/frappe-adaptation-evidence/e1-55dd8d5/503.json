@@ -1,0 +1,56 @@
+{
+  "samples": [
+    {
+      "end": 1798555380,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1066
+    },
+    {
+      "end": 1798555440,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1057
+    },
+    {
+      "end": 1798555500,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1059
+    },
+    {
+      "end": 1798555560,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1116
+    },
+    {
+      "end": 1798555620,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1065
+    }
+  ],
+  "assessment": {
+    "live": true,
+    "readiness": "READY",
+    "alerts": [
+      "HTTP_5XX",
+      "LATENCY"
+    ],
+    "operation": "read"
+  },
+  "qa": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 1,
+    "alert_frames": 1,
+    "operator_notified": false,
+    "received": {
+      "local_503": [
+        "HTTP_5XX",
+        "LATENCY"
+      ]
+    }
+  },
+  "operator_notified": false
+}
