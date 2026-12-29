@@ -1,0 +1,211 @@
+{
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+  "continuous": false,
+  "restored_from_tail": false,
+  "remote_storage": false,
+  "operator_notified": false,
+  "attempts": [
+    {
+      "backup": {
+        "snapshot": 1798585739,
+        "backup_due": 1798586639,
+        "binlog_archived": false,
+        "read_back": true,
+        "source_return_s": 95.853,
+        "sizes": {
+          "files": 17680,
+          "rdb": 43018,
+          "dump": 394471
+        }
+      },
+      "binlog": {
+        "snapshot": 1798585739,
+        "backup_due": 1798586639,
+        "binlog_due": 1798586948,
+        "cutoff": 1798586048,
+        "segments": 1,
+        "transactions": 13,
+        "read_back": true,
+        "bytes": 7145
+      },
+      "same_container_ids": 8,
+      "cutoff_after_s": 309,
+      "confirmed_by_s": 317,
+      "measurements": {
+        "before": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [
+            "BACKUP_MISSING",
+            "BINLOG_MISSING"
+          ],
+          "now": 1798585670,
+          "backup_due": 0,
+          "binlog_due": 0,
+          "backup_remaining_s": null,
+          "binlog_remaining_s": null,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 1,
+            "operator_notified": false,
+            "received": {
+              "freshness": [
+                "BACKUP_MISSING",
+                "BINLOG_MISSING"
+              ]
+            }
+          }
+        },
+        "backup": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [
+            "BINLOG_MISSING"
+          ],
+          "now": 1798585855,
+          "backup_due": 1798586639,
+          "binlog_due": 0,
+          "backup_remaining_s": 784,
+          "binlog_remaining_s": null,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 1,
+            "operator_notified": false,
+            "received": {
+              "freshness": [
+                "BINLOG_MISSING"
+              ]
+            }
+          }
+        },
+        "tail": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [],
+          "now": 1798586056,
+          "backup_due": 1798586639,
+          "binlog_due": 1798586948,
+          "backup_remaining_s": 583,
+          "binlog_remaining_s": 892,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 0,
+            "operator_notified": false,
+            "received": {
+              "freshness": []
+            }
+          }
+        }
+      },
+      "oauth_and_tls_rechecked_at": 1798585879,
+      "pending_after_restart": 1
+    },
+    {
+      "backup": {
+        "snapshot": 1798586112,
+        "backup_due": 1798587012,
+        "binlog_archived": false,
+        "read_back": true,
+        "source_return_s": 55.535,
+        "sizes": {
+          "files": 17680,
+          "rdb": 26586,
+          "dump": 394633
+        }
+      },
+      "binlog": {
+        "snapshot": 1798586112,
+        "backup_due": 1798587012,
+        "binlog_due": 1798587119,
+        "cutoff": 1798586219,
+        "segments": 1,
+        "transactions": 3,
+        "read_back": true,
+        "bytes": 4524
+      },
+      "same_container_ids": 8,
+      "cutoff_after_s": 107,
+      "confirmed_by_s": 123,
+      "measurements": {
+        "before": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [],
+          "now": 1798586082,
+          "backup_due": 1798586639,
+          "binlog_due": 1798586948,
+          "backup_remaining_s": 557,
+          "binlog_remaining_s": 866,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 0,
+            "operator_notified": false,
+            "received": {
+              "freshness": []
+            }
+          }
+        },
+        "backup": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [],
+          "now": 1798586169,
+          "backup_due": 1798587012,
+          "binlog_due": 1798586948,
+          "backup_remaining_s": 843,
+          "binlog_remaining_s": 779,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 0,
+            "operator_notified": false,
+            "received": {
+              "freshness": []
+            }
+          }
+        },
+        "tail": {
+          "scope": "local archive deadlines only",
+          "operator_notified": false,
+          "alerts": [],
+          "now": 1798586235,
+          "backup_due": 1798587012,
+          "binlog_due": 1798587119,
+          "backup_remaining_s": 777,
+          "binlog_remaining_s": 884,
+          "qa": {
+            "transport": "private Unix socketpair / datagram",
+            "acknowledged": 1,
+            "alert_frames": 0,
+            "operator_notified": false,
+            "received": {
+              "freshness": []
+            }
+          }
+        }
+      },
+      "oauth_and_tls_rechecked_at": 1798586261,
+      "pending_after_restart": 1
+    }
+  ],
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801176413,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "ping": 200,
+  "checked_files": {
+    "b01_archive.py": "670a81647060b694970ce90df5ca36a48ad264f3a94edf6c6d7a82803b8c563c",
+    "pre-stage11-recovery.py": "0b64589493f6284738d606109f87399a840c415a6470343bf793dbfbf71ae0dd",
+    "pre-stage11-obs.py": "4e0d34c10d29a9e7fd1adacb7c7bf93adf6a2f081b83b9246fff188ec2d5f014",
+    "e1-obs-check.py": "6d0b738f88f62089a4321a8a7de75e225dd950db4a61deb8f4ca0df34b9e420a"
+  }
+}

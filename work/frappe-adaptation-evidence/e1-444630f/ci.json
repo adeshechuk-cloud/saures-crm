@@ -1,0 +1,15 @@
+{
+  "revision": "444630f1b3b7b11dc70555cec576687b1d1b6978",
+  "run_id": 52612899723,
+  "job_id": 162807456499,
+  "attempt": 1,
+  "conclusion": "failure",
+  "failed_test": "test_environment.EnvironmentTest.test_isolation",
+  "local_compose": "5.8.1",
+  "local_hashes": {
+    "frappe-candidate.json": "2a27d02df71ed08bc9bd220b52e91af9708937c486a292d7a5b695546c245be4",
+    "frappe-e1-plan.json": "b76456abc60e521ff37dc7bba9f3355febfb7229cac693bf07984b4699d75ae7",
+    "frappe-offline.zip": "6378a2675934d8c5565337128cd4d1d74a0516a21c8fb8a75c886027e266e3ac",
+    "frappe-environment.json": "d4041d135f3dbc8563a00615286d22d2b2c3cfc4391ebc3e93edcac16b7c3ee8"
+  }
+}

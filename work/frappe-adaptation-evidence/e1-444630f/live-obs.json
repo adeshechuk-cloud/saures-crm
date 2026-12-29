@@ -1,0 +1,103 @@
+{
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "sampling": "HTTPS ping during synthetic browser QA and parallel VM tests",
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801176413,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "ping_status": 200,
+  "warmup_ms": 112,
+  "minutes": [
+    {
+      "end": 1798585320,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 5460
+    },
+    {
+      "end": 1798585380,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 2845
+    },
+    {
+      "end": 1798585440,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 2716
+    },
+    {
+      "end": 1798585500,
+      "requests": 9,
+      "errors_5xx": 0,
+      "p95_ms": 4231
+    },
+    {
+      "end": 1798585560,
+      "requests": 11,
+      "errors_5xx": 0,
+      "p95_ms": 2124
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 9,
+    "scheduled_log_entries": 5,
+    "worker_running": true,
+    "scheduler_running": true
+  },
+  "report": {
+    "transport_errors": 0,
+    "invalid_replies": 0,
+    "operator_notified": false,
+    "latency_ms": {
+      "p50": 1320,
+      "p95": 3347,
+      "p99": 5460
+    },
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING",
+        "LATENCY"
+      ],
+      "operation": "read"
+    },
+    "messenger_outbox_age_s": 0,
+    "health_epoch": 1798585520,
+    "window_epoch": 1798585560,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence"
+  },
+  "qa_replay": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 1,
+    "alert_frames": 1,
+    "operator_notified": false,
+    "received": {
+      "b01": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING",
+        "LATENCY"
+      ]
+    }
+  },
+  "stats": [
+    "frontend-1 7.80% 56.1MiB / 3.825GiB",
+    "scheduler-1 0.06% 62.67MiB / 3.825GiB",
+    "websocket-1 3.68% 81.3MiB / 3.825GiB",
+    "backend-1 107.44% 467.4MiB / 3.825GiB",
+    "worker-1 58.49% 67.73MiB / 3.825GiB",
+    "redis-queue-1 4.13% 19.7MiB / 3.825GiB",
+    "db-1 23.49% 96.55MiB / 3.825GiB",
+    "redis-cache-1 2.00% 13.48MiB / 3.825GiB"
+  ],
+  "script_sha256": "4e0d34c10d29a9e7fd1adacb7c7bf93adf6a2f081b83b9246fff188ec2d5f014"
+}

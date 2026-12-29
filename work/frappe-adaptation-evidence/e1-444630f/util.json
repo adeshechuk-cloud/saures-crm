@@ -1,0 +1,70 @@
+{
+  "kernel": "6.1.0-59-cloud-amd64",
+  "network": "lo",
+  "parallel": 2,
+  "nonroot": true,
+  "first": {
+    "log_sha256": "4a394fe977959acfe5aa888fcdb504f69f5d3ccc81edcd595aaa9aefe6244476",
+    "observed_at": "2026-12-29T20:39:32.376094+00:00",
+    "scripts_started": 368,
+    "space_errors": 997,
+    "guest_exit": 1,
+    "guest_failures": 80,
+    "first_space_error": "x86_64-64cpu",
+    "first_space_error_line": 4761
+  },
+  "capacity": {
+    "before": {
+      "inodes": 32768,
+      "free_inodes": 32757,
+      "blocks": 32768,
+      "usable_blocks": 24961,
+      "reserved_blocks": 1638
+    },
+    "after": {
+      "inodes": 98304,
+      "free_inodes": 98293,
+      "blocks": 81920,
+      "usable_blocks": 67490,
+      "reserved_blocks": 4096
+    },
+    "dumps": 22,
+    "paths": 39056,
+    "estimated_blocks": 38118
+  },
+  "script_sha256": "b3bf183c91818db67f19f96679e2845542494407645a2b339f775312353c1026",
+  "repeat": {
+    "log_sha256": "7d4f0716ce4df0cc3cc4ee1258ac36d006da7ec97b6a3c93bb4c73089475e1a3",
+    "observed_at": "2026-12-29T22:24:08.789266+00:00",
+    "scripts_started": 161,
+    "space_errors": 0,
+    "guest_exit": null,
+    "available_kib_at_start": 263408,
+    "started_at": "2026-12-29T23:39:24+03:00",
+    "watchdog_warnings": 0,
+    "docker_exit": 255,
+    "finished_at": "2026-12-30T01:27:23+03:00",
+    "status": "interrupted"
+  },
+  "resumed": {
+    "started_at": "2026-12-30T01:29:28+03:00",
+    "corrected_initrd_sha256": "d97bf2ecefde86e56129ca8e305a35d788684b5079be004c2335b02f17136a0c",
+    "log_sha256": "5ae3e161213939580a43003d445c0df82e6933559f9bc8eb8d47a11a899ea0ae",
+    "observed_at": "2026-12-29T23:22:49.683250+00:00",
+    "scripts_started": 104,
+    "space_errors": 0,
+    "guest_exit": null,
+    "watchdog_warnings": 1,
+    "observed_failure": {
+      "case": "colcrt/regressions-hang1",
+      "limit_s": 2,
+      "exit": 124,
+      "expected_exit": 1,
+      "prior_runs": [
+        "OK",
+        "OK"
+      ],
+      "cause_confirmed": false
+    }
+  }
+}

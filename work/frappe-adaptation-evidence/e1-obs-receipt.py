@@ -23,7 +23,8 @@ def sample():
     folder = local.STATE / ("b01-" + image[7:19])
     owner = local.read_json(folder / "owner.json")
     assert owner["image_id"] == image and owner["stage"] == "ready" and owner["kind"] == "b01"
-    backup, binlog = b01_archive.deadlines(folder, image)
+    assert re.fullmatch("[0-9a-f]{64}", owner["token"])
+    backup, binlog = b01_archive.deadlines(folder, image, owner=owner["token"])
     return dict(image=image, project=owner["project"], now=int(time.time()), backup_due=backup, binlog_due=binlog)
 
 

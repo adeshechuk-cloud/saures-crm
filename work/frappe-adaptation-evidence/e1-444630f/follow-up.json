@@ -1,0 +1,32 @@
+{
+  "attempt": 1,
+  "job_id": 162824854751,
+  "created_at": "2026-12-29T21:30:28Z",
+  "run_id": 52617963708,
+  "sha256": {
+    "frappe-candidate.json": "16bbc3c863607fc06ccda1c4f623bd42270e9413f4a907b7938a77da19fab2d1",
+    "frappe-environment.json": "482ed8d7790e34aecee0e9a257899877da7a61ff8d2cbe9c3c930b82f3722572",
+    "frappe-offline.zip": "e34f99f6982b3765e576023bc990b5c4571af4ffe4d9ece9fb50abe4f8c4ff60",
+    "frappe-e1-plan.json": "d42d3a74c10c099573930fb1e9bab609e6a15b2437b040cf242f9ccefa513585"
+  },
+  "revision": "de500d10e13e41e912dbb3641596f70acfda90ae",
+  "tree": "accdb59872367276c49bcbfb02062a56ba0d626a",
+  "conclusion": "success",
+  "local_tests": [
+    38,
+    5,
+    13,
+    10,
+    9,
+    4
+  ],
+  "prior": "GATE_PASS_TECH",
+  "status": "OPEN",
+  "blockers": [
+    "E1-B01",
+    "E1-CI",
+    "E1-REVIEW",
+    "E1-TEST"
+  ],
+  "external_e1_approval": false
+}

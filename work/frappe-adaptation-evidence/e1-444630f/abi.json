@@ -1,0 +1,83 @@
+{
+  "packages": {
+    "libllvm19": "1:19.1.7-22+b1",
+    "libxml2-16": "2.15.4+dfsg-1+b1",
+    "mesa-libgallium": "25.0.7-2+deb13u1"
+  },
+  "consumer": "libgallium-25.0.7-2+deb13u1.so",
+  "loaded": [
+    "/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1",
+    "/usr/lib/x86_64-linux-gnu/libxml2.so.16.1.4"
+  ],
+  "sha256": {
+    "libLLVM.so.19.1": "377da878db1a01a47988169b599587abb3e05f5f9c1ea47e4344729e1f59cb0e",
+    "libxml2.so.16.1.4": "ca6d486506dc1cf19088d54aff6e3ab9ee0bac402b89aebf886ae6b9446c0795"
+  },
+  "ir_verified": true,
+  "xml_utf8": true,
+  "xml_invalid_rejected": true,
+  "trial_image": "sha256:b1283630ae5584cda7c0a095ff2cb56d5b6ab8d2f151a370f0cb95300f3de2fd",
+  "dockerfile_sha256": "928eb8b174b5c75b9cedd3243abe2dcc8cb7f9b1dc596d3ef85445faf5fe7747",
+  "test_sha256": "698d714af05224ec7a9a11b3dad16c8cd1be3b0ea67b9eb09f625ca763f6e072",
+  "original_image": "sha256:0c2725cf14f0a26208054f58b4e32f4e8011673a1f6ebe8ebb2ed9a0e4881710",
+  "scope": "Debian package inventory only, excludes Python",
+  "full_scan_completed": false,
+  "os_release_sha256": "dc9c3051d3ba0ff2fd430e1698fa4e223e4a20625fbc200975cb5c3ed56dff79",
+  "status_sha256": "5720b8d545a865881082fbefe47ec808496d4b0e2d90b3cca5420a776b133fa6",
+  "trivy_report_sha256": "5e9a7f87d9d47dd956bafe760cacc3eedc54095a437fd83c76d699792452ff18",
+  "high": 71,
+  "critical": 1,
+  "same_source_rows": 72,
+  "xml_rows": [
+    [
+      "libxml2",
+      "CVE-2026-6653",
+      "CRITICAL",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-74860",
+      "HIGH",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-86138",
+      "HIGH",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-86140",
+      "HIGH",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-86142",
+      "HIGH",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-86143",
+      "HIGH",
+      "affected",
+      ""
+    ],
+    [
+      "libxml2",
+      "CVE-2026-86144",
+      "HIGH",
+      "affected",
+      ""
+    ]
+  ],
+  "adopted": false
+}

@@ -1,0 +1,22 @@
+# SEC-01 · Сверка libxml2 и util-linux, 29.12.2026
+
+**SEC-01 FAIL, G-E1 OPEN.** На `ed1f5faa94404c45031f4b3e9ae14031068f5559` проверены [отчёты сборки dda140a](e1-dda140a/build.json). Между ревизиями дерево SAURES-CRM-frappe не менялось. [Полный счётчик Trivy](e1-dda140a/trivy.tsv) сохраняет 1 CRITICAL и 73 HIGH по 39 CVE. Срез ниже охватывает 35 строк по 11 CVE. В каждой исходной строке статус affected, FixedVersion отсутствует. Исключения не вводились.
+
+| Пакеты B01 | Строки | Результат независимой сверки |
+|---|---:|---|
+| libxml2, [6653](https://security-tracker.debian.org/tracker/CVE-2026-6653) | 1 CRITICAL | Патч из [Noble 3.8](https://ubuntu.com/security/notices/USN-8456-1) сохранён в [3.10](e1-xml-chain.md). В журнале есть применение патча и линковка изменённых объектов. Установленный ELF совпал с извлечённым из DEB. |
+| libxml2, [86140](https://security-tracker.debian.org/tracker/CVE-2026-86140), [86138](https://security-tracker.debian.org/tracker/CVE-2026-86138), [86142](https://security-tracker.debian.org/tracker/CVE-2026-86142), [86143](https://security-tracker.debian.org/tracker/CVE-2026-86143), [86144](https://security-tracker.debian.org/tracker/CVE-2026-86144) | 5 HIGH | Подтверждено применение пяти патчей из архива Noble 3.10 и включение соответствующих объектов в команду линковки. См. [USN-8787-1](https://ubuntu.com/security/notices/USN-8787-1) и [USN-8910-1](https://ubuntu.com/security/notices/USN-8910-1). |
+| libxml2, [74860](https://security-tracker.debian.org/tracker/CVE-2026-74860) | 1 HIGH | Единственный изменённый исходник C в патче — python/libxml.c. [Профиль nopython](../../SAURES-CRM-frappe/infra/libxml2-rebuild.sh), в DEB отсутствуют файлы Python, в перечне Debian отсутствует python3-libxml2. Сторонние привязки требуют отдельной оценки. |
+| bsdutils, libblkid1, libmount1, libsmartcols1, libuuid1, login, util-linux | 28 HIGH | В каждом пакете по одной строке [76642](https://security-tracker.debian.org/tracker/CVE-2026-76642), [78408](https://security-tracker.debian.org/tracker/CVE-2026-78408), [78409](https://security-tracker.debian.org/tracker/CVE-2026-78409), [78410](https://security-tracker.debian.org/tracker/CVE-2026-78410). У всех общий исходный пакет 2.42.4-1~bpo13+saures1. В примечаниях 2.42.3 перечислены четыре CVE, в 2.42.4 дополнительно 78408. |
+
+**Пределы доказательств.** [Загруженную LLVM библиотеку](e1-dda140a/elf.json) сверили с повторно собранным DEB. Для [testrecurse](e1-dda140a/vendor.json) подтверждён хеш исходника из подготовленного дерева. Тестовые данные включают архив GNOME. Девять успешных проверок подтверждают общую регрессию. Отдельного заключения о поведении для каждой CVE нет. Для util-linux сопоставлены контрольные суммы семи DEB с buildinfo, [закреплённые входы](e1-continuation/util-inputs.sha256), оба архива с DSC, имена и версии пакетов с dep.log и исходным Trivy. В [срезе B01](e1-dda140a/runtime.json) присутствует nsenter, mount отсутствует. liblastlog2-2 исключён из установленного состава. Побайтная проверка всех установленных файлов util-linux внутри текущего образа и новая проверка подписей в этот аудит не входили.
+
+**Обновления.** По приведённым карточкам Debian в trixie уязвимыми числятся libxml2 2.12.7+dfsg+really2.9.14-2.1+deb13u3 и util-linux 2.41.5-0+deb13u1. В forky и sid отмечены исправленными 2.15.4+dfsg-1 и 2.42.4-1 соответственно. У [libxml2-16 в forky](https://packages.debian.org/forky/amd64/libxml2-16/filelist) SONAME с номером 16, а LLVM в B01 использует libxml2.so.2. Замена требует согласованной сборки потребителей. Для util-linux уже используется та же исходная версия 2.42.4. По этим данным безопасная прямая замена без изменения ABI или профиля поставки не подтверждена. Статус другой ветки Debian не переносится на локальный пакет.
+
+**Повтор.** Из корня, Python 3 и Git с историей обеих ревизий. Для расширенной сверки нужны ar, исходные отчёты `infra/.runtime/rerun-f54cffe`, DEB из `infra/.runtime/{xml,util}-patches` и локальный кеш `~/.cache/saures-bc1b/{second,seventh}`. [Скрипт](e1-sec-ed1f5fa.py) читает архивы без установки и исполнения пакетного кода. Расширенный вывод совпал с [сохранённым JSON](e1-sec-ed1f5fa.json). На копиях строк в памяти отклонены удаление, дубликат, замена строки другой, замена уровня, добавление FixedVersion и подстановка liblastlog2-2, 6 из 6.
+
+```sh
+cd work/frappe-adaptation-evidence
+python3 -B e1-sec-ed1f5fa.py
+python3 -B e1-sec-ed1f5fa.py --cached | cmp - e1-sec-ed1f5fa.json
+```

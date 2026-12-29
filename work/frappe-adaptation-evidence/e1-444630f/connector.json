@@ -1,0 +1,31 @@
+{
+  "authorization_tested": false,
+  "counts": {
+    "gateway_all_scopes": 1,
+    "gateway_default_callback": 1,
+    "gateway_id": 1,
+    "gateway_indicators": 1,
+    "gateway_skip_authorization": 1,
+    "total": 1
+  },
+  "gateway_observed": true,
+  "hooks": {
+    "after_install": {
+      "gateway_registrations": 1,
+      "saures_handlers": 1
+    },
+    "after_migrate": {
+      "gateway_registrations": 1,
+      "saures_handlers": 1
+    },
+    "override_counts": {
+      "continue_to_connector": 0,
+      "return_to_connector": 0
+    }
+  },
+  "scope": "synthetic B01 OAuth Client metadata and effective hooks",
+  "security_verdict": null,
+  "previous_image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "previous_revision": "dda140a",
+  "site_18811_verified_before_docker_restart": true
+}

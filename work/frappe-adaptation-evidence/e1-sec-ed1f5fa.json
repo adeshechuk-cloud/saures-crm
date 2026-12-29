@@ -1,0 +1,42 @@
+{
+  "base": "ed1f5faa94404c45031f4b3e9ae14031068f5559",
+  "candidate": "dda140a1c5e981e628747d3358a3890bbf9aac0d",
+  "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "rows": 35,
+  "critical": 1,
+  "high": 34,
+  "unique_cves": 11,
+  "deb_sha256": {
+    "libxml2": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "bsdutils": "7a0a4bc0d06cbf96f3a86289a1d4739a1cdb6a7998edba1e80c421102b1c4f6b",
+    "libblkid1": "9834bb68046f46e2ce70d49b5dd6621850d580ac62aed3e0421067fea5329306",
+    "libmount1": "4747ac11cb34c8f498bf71ec57e5439055eb19ee77a7ff086fae4142c23d7b06",
+    "libsmartcols1": "0f3c14cda634588e89e654bda2f0f1145864c1ad71bfe3bb71432b07b065ee23",
+    "libuuid1": "596962f94aab31708110aacf1954ab9f49006329d4a08de413bf1137930e2b80",
+    "login": "28135a1a6fb4ce385cd897229da15123167c73ef98dbf56047140e40a687db69",
+    "util-linux": "e4883b2961b6d364ab3fbfc97f12d3956e1d9b68207e4991950a7fa67ecdb57b"
+  },
+  "libxml2_elf": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+  "security_verdict": null,
+  "xml_patch_sha256": {
+    "CVE-2026-6653.patch": "6c2b8a7b6fa470efcb1854e5c73bd7e1ae1663d8b111e27ce9232bbc1fe44f54",
+    "CVE-2026-74860.patch": "546cc59a213567f925437c46ba85e60cb5fc92fd6337c83ccd074e91cc64cc1e",
+    "CVE-2026-86138.patch": "05e5da494f3e7b5ea9500ffe6c0ef0ebac762aae956c9b8808826dc24871f003",
+    "CVE-2026-86140.patch": "6f3e6bd911a1b0d58ebad1ff752e2302f9e8b92ec32c7461774aa998c1a2b3c0",
+    "CVE-2026-86142.patch": "ee0b790809fb0fa3b0af19ef8dd61c10707c9e2f9bbfae52b63d735a15bfafd8",
+    "CVE-2026-86143.patch": "e809e00ceeb0c4b12997bf46cc411970f4a269ef7e3548acba9973bb5535cea8",
+    "CVE-2026-86144.patch": "85809cce7c841d76de73d133fc681614850123dcf27f93b179e2e9ac5426c8f7"
+  },
+  "util_release_notes": {
+    "2.42.3": [
+      "CVE-2026-76642",
+      "CVE-2026-78408",
+      "CVE-2026-78409",
+      "CVE-2026-78410"
+    ],
+    "2.42.4": [
+      "CVE-2026-78408"
+    ]
+  },
+  "util_buildinfo_sha256": "13c6e85307a3fa41e724abfeb72e6fef58cec5792c5b506161a9c1a083192305"
+}

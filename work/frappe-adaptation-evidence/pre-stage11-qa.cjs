@@ -298,32 +298,109 @@ async function create(page) {
     role_profiles:[{role_profile:profile.name}]}})
   assert.equal(bad.status,417)
 }
-async function invitePage(page,options) {
-  const modal=await users(page,options)
-  await text(modal,/^(Invite User|Пригласить пользователя)$/i).click()
-  await text(modal,'Приглашённые сотрудники получат права администратора CRM.').waitFor()
-  assert.equal(await modal.locator('select').count(),0)
-  return modal
+function pendingInvitations(reply) {
+  const url=new URL(reply.url())
+  if(url.origin!==base || url.pathname!=='/api/method/frappe.client.get_list')return false
+  const req=reply.request()
+  const args=req.method()==='GET' ? Object.fromEntries(url.searchParams) : req.postDataJSON()
+  if(args?.doctype!=='CRM Invitation')return false
+  const filters=typeof args.filters==='string' ? JSON.parse(args.filters) : args.filters
+  return filters?.status==='Pending' && Object.keys(filters).length===1
 }
-async function invitePending(page) {
-  const modal=await invitePage(page,{allowSetup:false})
+
+async function checkInvitation(page,send) {
+  assert.match(data.tag,/^qa11[0-9a-f]{8}$/,'Invalid synthetic invitation tag')
   const email=data.tag+'-invite@example.test'
-  await text(modal,email).waitFor()
-  assert.equal(await modal.getByText(email,{exact:true}).count(),1)
-}
-async function invite(page) {
-  const modal=await invitePage(page)
-  const email=data.tag+'-invite@example.test'
-  if (!await text(modal,email).count()) {
-    await modal.locator('textarea').fill(email)
-    const [reply]=await Promise.all([
-      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/method/crm.api.invite_by_email'),
-      button(modal,/^(Send Invites|Отправить приглашения|Отправить приглашение|Пригласить)$/).click()
-    ])
-    assert.equal(reply.status(),200)
-    await text(modal,email).waitFor()
+  const path='/api/method/crm.api.invite_by_email'
+  const matches=url=>url.pathname===path || url.pathname===path+'/'
+  let armed=false,allowed,accepted=false,blocked=false,notify
+  const denied=new Promise(resolve=>{notify=resolve})
+  const protect=async route=>{
+    const req=route.request()
+    let args
+    try {args=req.postDataJSON()} catch { /* Reject malformed requests below. */ }
+    if(!armed || allowed || blocked || req.method()!=='POST' || req.url()!==base+path ||
+       args?.emails!==email || args?.role!==role || Object.keys(args).length!==2) {
+      blocked=true
+      notify()
+      return route.abort('blockedbyclient')
+    }
+    // Reserve the single submission before yielding to the existing origin guard.
+    allowed=req
+    return route.fallback()
+  }
+  let deadline
+  const remaining=()=>{
+    const timeout=Math.ceil(deadline-performance.now())
+    assert.ok(timeout>0,'Invitation exceeded 65s')
+    return {timeout}
+  }
+  // Playwright's response event only confirms arrival of the headers.
+  const bodyOf=async reply=>{
+    let timer
+    try {
+      return await Promise.race([reply.json(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('Invitation response exceeded 65s')),remaining().timeout)
+      })])
+    } finally {clearTimeout(timer)}
+  }
+  // An RPC returning None can produce {} or a null message. Explicit false is a rejection.
+  const successful=body=>body && typeof body==='object' && !Array.isArray(body) &&
+    body.message!==false && !body.exc && !body.exc_type && !body.exception && !body.error
+  // A delayed response to an earlier list request cannot prove that onSuccess reloaded it.
+  const startedAfterPost=new WeakMap()
+  const mark=req=>startedAfterPost.set(req,accepted)
+  const list=expected=>page.waitForResponse(reply=>
+    startedAfterPost.get(reply.request())===(send && expected===1) && pendingInvitations(reply),
+    remaining()).then(async reply=>{
+    assert.equal(reply.status(),200,'Pending list HTTP')
+    const body=await bodyOf(reply)
+    assert.ok(successful(body) && Array.isArray(body.message),'Invalid Pending response')
+    assert.ok(body.message.every(row=>typeof row?.name==='string' && row.name.trim() &&
+      typeof row.email==='string' && row.email.trim()),'Invalid Pending identity')
+    assert.ok(body.message.every(row=>!Object.hasOwn(row,'status') || row.status==='Pending'),'Invalid Pending status')
+    const matches=body.message.filter(row=>row.email===email)
+    assert.equal(matches.length,expected,expected ? 'Pending list after invitation' : 'Use invitePending for an existing address')
+    if(expected && Object.hasOwn(matches[0],'role'))assert.equal(matches[0].role,role,'Invalid invitation role')
+    console.log('Pending list HTTP',reply.status(),'matches',matches.length)
+  })
+  await page.route(matches,protect)
+  try {
+    const modal=await users(page,{allowSetup:send})
+    page.on('request',mark)
+    deadline=performance.now()+65000
+    // The initial auto-load must finish before onSuccess can reload the same resource.
+    await Promise.all([list(send ? 0 : 1),text(modal,/^(Invite User|Пригласить пользователя)$/i).click(remaining())])
+    await text(modal,'Приглашённые сотрудники получат права администратора CRM.').waitFor(remaining())
+    assert.equal(await modal.locator('select').count(),0)
+    assert.ok(!blocked,'Unexpected invitation during opening')
+    if(send) {
+      await modal.locator('textarea').fill(email,remaining())
+      armed=true
+      await Promise.race([denied.then(()=>{throw Error('Invalid or duplicate invitation blocked')}),Promise.all([
+        page.waitForResponse(r=>r.request()===allowed,remaining()).then(async reply=>{
+          assert.equal(reply.status(),200,'Invitation HTTP')
+          accepted=true
+          const body=await bodyOf(reply)
+          assert.ok(successful(body),'Invitation failed')
+          console.log('Invitation HTTP',reply.status())
+        }),
+        list(1),
+        button(modal,/^(Send Invites|Отправить приглашения|Отправить приглашение|Пригласить)$/).click(remaining())
+      ])])
+    }
+    const row=modal.getByText(email,{exact:true})
+    await row.waitFor(remaining())
+    assert.equal(await row.count(),1)
+    assert.ok(!blocked && Boolean(allowed)===send,'Unexpected invitation attempt')
+  } finally {
+    armed=false
+    page.off('request',mark)
+    await page.unroute(matches,protect)
   }
 }
+async function invitePending(page) { await checkInvitation(page,false) }
+async function invite(page) { await checkInvitation(page,true) }
 async function existing(page) {
   const modal=await users(page)
   await button(modal,/^(New|Создать|Новый|Добавить)$/).click()

@@ -87,11 +87,12 @@ class Partial(unittest.TestCase):
              patch.object(state["local"], "read_json", store.__getitem__), \
              redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err, \
              self.assertRaises(SystemExit) as stopped:
-            observe(engine.directory, dict(project=gap["PROJECT"], image_id="fixture", token="private"), 5)
+            observe(engine.directory, dict(project=gap["PROJECT"], image_id="fixture", token=gap["OWNER"]), 5)
         self.assertEqual(stopped.exception.code, 1)
         self.assertTrue(next(iter(store)).name.startswith("obs-failed-"))
         self.assertEqual(err.getvalue(), "")
         self.assertNotIn("private", out.getvalue())
+        self.assertNotIn(gap["OWNER"], out.getvalue())
         report, = store.values()
         rows = [json.loads(line) for line in out.getvalue().splitlines()]
         self.assertEqual(rows[-1], report)

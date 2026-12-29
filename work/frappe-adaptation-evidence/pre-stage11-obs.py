@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import re
+import runpy
 import socket
 import ssl
 import sys
@@ -138,6 +139,13 @@ def stats_snapshot(raw, project):
     return rows
 
 
+def archive_deadlines(directory, record):
+    # Pin the owner observed at startup, even if the same image is reused.
+    owner = record.get("token")
+    require(isinstance(owner, str) and re.fullmatch("[0-9a-f]{64}", owner), "Invalid B01 owner")
+    return b01_archive.deadlines(directory, record["image_id"], owner=owner)
+
+
 def measure(engine, record, minutes, *, partial=None):
     try:
         ids = b01.verify_inventory(engine.ownership(record), record)
@@ -190,7 +198,7 @@ def measure(engine, record, minutes, *, partial=None):
     db, queue, cache, worker, scheduled, age, checked = services.result()
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
-    backup_due, binlog_due = b01_archive.deadlines(engine.directory, record["image_id"])
+    backup_due, binlog_due = archive_deadlines(engine.directory, record)
     result = monitoring.evaluate(now=observed, live=last_status == 200, db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
             outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires,
@@ -206,6 +214,54 @@ def measure(engine, record, minutes, *, partial=None):
     local.save_new(path,report)
     require(local.read_json(path)==report,"Local receiver failed")
     print(json.dumps(report))
+
+
+def publish(path, report):
+    # Persist first even when stdout is already closed. Keep receiver errors
+    # out of the original exception context, which may contain command output.
+    try:
+        local.save_new(path, report)
+        require(local.read_json(path) == report, "Local receiver failed")
+    except (OSError, local.Blocked, ValueError):
+        report["receiver_failed"] = True
+    try:
+        print(json.dumps(report), flush=True)
+    except (OSError, ValueError):
+        return False
+    return not report.get("receiver_failed")
+
+
+def freshness(directory, record):
+    """Measure authenticated local archive deadlines only, independent of HTTP and Docker."""
+    if not __debug__:
+        raise SystemExit("Assertions required for the QA receiver")
+    require(re.fullmatch(r"saures-frappe-[0-9a-f]{12}", record["project"]), "Wrong B01 project")
+    report = dict(scope="local archive deadlines only", image=record["image_id"],
+                  project=record["project"], operator_notified=False, alerts=[])
+    try:
+        backup, binlog = archive_deadlines(directory, record)
+        now = int(time.time())
+        require(all(type(t) is int and 0 <= t <= now + b01_archive.FRESH_SECONDS for t in (backup, binlog)),
+                "Invalid archive deadlines")
+        report.update(now=now, backup_due=backup, binlog_due=binlog)
+        for name, due in (("backup", backup), ("binlog", binlog)):
+            # Zero means no authenticated current deadline. Its age is unknown.
+            report[name + "_remaining_s"] = due - now if due else None
+            if due <= now:
+                report["alerts"].append(name.upper() + "_MISSING")
+    except (OSError, local.Blocked, TypeError, ValueError) as error:
+        report.update(now=int(time.time()), failure=type(error).__name__, alerts=["PROBE_FAILED"])
+    try:
+        deliver = runpy.run_path(str(Path(__file__).with_name("e1-obs-check.py")))["deliver"]
+        receipt = deliver({"freshness": report})
+        require(receipt["acknowledged"] == 1 and receipt["received"] == {"freshness": report["alerts"]}
+                and receipt["operator_notified"] is False, "Unconfirmed QA receipt")
+        report["qa"] = receipt
+    except (OSError, AssertionError, KeyError, TypeError, ValueError):
+        report["qa_failed"] = True
+    path = directory / f"obs-freshness-{time.time_ns()}.json"
+    if not publish(path, report) or report["alerts"] or report.get("qa_failed"):
+        raise SystemExit(1)
 
 
 def observe(directory, record, minutes):
@@ -224,28 +280,23 @@ def observe(directory, record, minutes):
             "failure": type(error).__name__, "complete_window": False,
             "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED", *alerts]},
         }
-    # Persist first even when stdout is already closed. Keep receiver errors
-    # out of the original exception context, which may contain command output.
-    path = directory / f"obs-failed-{time.time_ns()}.json"
-    try:
-        local.save_new(path, failure)
-        require(local.read_json(path) == failure, "Local failure receiver failed")
-    except (OSError, local.Blocked, ValueError):
-        failure["receiver_failed"] = True
-    try:
-        print(json.dumps(failure), flush=True)
-    except (OSError, ValueError):  # Broken pipe or a stream already closed by the caller.
-        pass
+    publish(directory / f"obs-failed-{time.time_ns()}.json", failure)
     raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
-    parser.add_argument("--minutes", choices=(0,5), type=int, default=5)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--minutes", choices=(0,5), type=int, default=5)
+    mode.add_argument("--freshness", action="store_true",
+                      help="Check local backup and binlog deadlines now and require a private QA receipt")
     args = parser.parse_args()
     require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
     directory = local.checked(local.STATE/("b01-"+args.image[7:19]))
     r = local.read_json(directory/"owner.json")
     require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
-    observe(directory,r,args.minutes)
+    if args.freshness:
+        freshness(directory, r)
+    else:
+        observe(directory,r,args.minutes)

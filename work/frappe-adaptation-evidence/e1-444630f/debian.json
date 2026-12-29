@@ -1,0 +1,64 @@
+{
+  "suite": "forky",
+  "release_sha256": "76c931b759e78dafa8b2e38555e7eff6fa6fafc2521ea8e623c2aded1059dca4",
+  "index_sha256": "1e9e1b4d8e424d99a0f5b148bd3847b8265358b246e0fdd8430e5050bc51dc3a",
+  "signatures": [
+    "04B54C3CDCA79751B16BC6B5225629DF75B188BD",
+    "B8B80B5B623EAB6AD8775C45B7C5D7D6350947F8"
+  ],
+  "packages": {
+    "libacl1": {
+      "Package": "libacl1",
+      "Source": "acl",
+      "Version": "2.4.0-2",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.38)",
+      "Filename": "pool/main/a/acl/libacl1_2.4.0-2_amd64.deb",
+      "Size": "38416",
+      "SHA256": "d03b69362451e5521259d0fb46b10e09da9232876cf70d4016c13ca274f120c4"
+    },
+    "libnss3": {
+      "Package": "libnss3",
+      "Source": "nss",
+      "Version": "2:3.134-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.34), libnspr4 (>= 2:4.34), libsqlite3-0 (>= 3.5.9)",
+      "Filename": "pool/main/n/nss/libnss3_3.134-1_amd64.deb",
+      "Size": "1552408",
+      "SHA256": "5d14c40a9fff9b27d5064df1090137afaf72ec5f4f75001c7258546ae39160e2"
+    },
+    "libsqlite3-0": {
+      "Package": "libsqlite3-0",
+      "Source": "sqlite3",
+      "Version": "3.55.0-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.38)",
+      "Breaks": "crowdsec (<< 1.4), python-migrate (<< 0.11.0-4~), python3-migrate (<< 0.11.0-4~)",
+      "Filename": "pool/main/s/sqlite3/libsqlite3-0_3.55.0-1_amd64.deb",
+      "Size": "1041360",
+      "SHA256": "ffc824ffcf0031d997987da0fcca9991bf0e58b650e96f7f1625bef18d1ebfb0"
+    },
+    "libsystemd0": {
+      "Package": "libsystemd0",
+      "Source": "systemd",
+      "Version": "262.2-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.34)",
+      "Filename": "pool/main/s/systemd/libsystemd0_262.2-1_amd64.deb",
+      "Size": "513268",
+      "SHA256": "d71de921c953f2388fee29a28e788a4cb5a9dadcb9beff73bad145a427e26f03"
+    },
+    "libudev1": {
+      "Package": "libudev1",
+      "Source": "systemd",
+      "Version": "262.2-1",
+      "Architecture": "amd64",
+      "Depends": "libc6 (>= 2.34)",
+      "Filename": "pool/main/s/systemd/libudev1_262.2-1_amd64.deb",
+      "Size": "149408",
+      "SHA256": "47897d79f7239894d7bdb3da98d59336b2f6a2b6d3bfa6911258db1ab00c6bcb"
+    }
+  },
+  "trial_log_sha256": "f233b32ab70a26d2c218902151ed1ac08f79a8b3f1420946be639d35b179a747",
+  "smoke_sha256": "e6deed8858fc80bac25fe7d84128d78fa1199eb08ace599e1ae1d1d3b0f531f7"
+}

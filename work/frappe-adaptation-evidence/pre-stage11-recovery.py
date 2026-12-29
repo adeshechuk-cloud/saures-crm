@@ -1,12 +1,14 @@
 """Offline rehearsal for synthetic B01 only. Run from SAURES-CRM-frappe, after QA."""
 import argparse
 import gzip
+import io
 import json
 import os
 from pathlib import Path
 import re
 import secrets
 import sys
+import tarfile
 from time import monotonic, sleep, time
 import urllib.parse
 
@@ -102,15 +104,15 @@ def require(test, message):
         raise ValueError(message)
 
 
-def sql(engine, database, script, query=SQL):
+def sql(engine, database, script, query=SQL, *, timeout=240):
     return engine.call("exec", "-i", database, "bash", "-c", DB_AUTH+query,
-                       payload=script if isinstance(script, bytes) else script.encode(), raw=True, timeout=240)
+                       payload=script if isinstance(script, bytes) else script.encode(), raw=True, timeout=timeout)
 
 
-def op(engine, record, lock, script, payload=None):
+def op(engine, record, lock, script, payload=None, *, timeout=480):
     return engine.compose(record, lock, "run", "--rm", "-T", "--no-deps",
                           "--entrypoint", PYTHON, "ops", "-c", script,
-                          payload=payload, raw=True, timeout=480)
+                          payload=payload, raw=True, timeout=timeout)
 
 
 def containers(engine, record):
@@ -154,32 +156,234 @@ def pending_probe(engine, redis, job):
     require(cli("LRANGE", "rq:queue:" + queue, "0", "-1") == job, "Unexpected pending queue")
 
 
-def queue_snapshot(source, cache):
+def queue_snapshot(source, cache, *, timeout=120, check=False):
     # A previous dump.rdb can still exist after a Redis error reply.
-    require(source.call("exec", cache, "redis-cli", "--raw", "SAVE") == "OK",
+    require(source.call("exec", cache, "redis-cli", "--raw", "SAVE", timeout=timeout) == "OK",
             "Redis snapshot not confirmed")
-    rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
+    if check:
+        source.call("exec", cache, "redis-check-rdb", "/data/dump.rdb", timeout=timeout)
+    rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True, timeout=timeout)
     require(rdb.startswith(b"REDIS"), "Missing queue data")
     return rdb
 
 
-def get_login(directory, admin):
+def wait_ping(directory, *, timeout=90, attempts=16):
     # The macOS Python 3.9 LibreSSL does not accept this exact leaf as a trust
     # anchor. Use curl's local trust file and prohibit proxies and redirects.
     query = ["/usr/bin/curl","-q","--silent","--show-error","--fail","--noproxy","*",
-             "--max-time","90","--cacert",str(directory/"server.crt")]
-    for attempt in range(16):
+             "--max-time",str(timeout),"--cacert",str(directory/"server.crt")]
+    for attempt in range(attempts):
         try:
-            if json.loads(local.run(query+["https://127.0.0.1:18811/api/method/ping"])) == {"message":"pong"}:
+            raw = local.run(query + ["--max-filesize", "1024", "--write-out", "\n%{http_code}",
+                                     "https://127.0.0.1:18811/api/method/ping"], raw=True)
+            body, _, status = raw.rpartition(b"\n")
+            if (status == b"200" and len(body) <= 1024
+                    and json.loads(body, object_pairs_hook=tuple) == (("message", "pong"),)):
                 break
-        except local.Blocked:
+        except (ValueError, local.Blocked):
             pass
         sleep(2)
     else:
         raise ValueError("HTTPS not ready")
+    return query
+
+
+def get_login(directory, admin):
+    query = wait_ping(directory)
     body = urllib.parse.urlencode(dict(usr="Administrator", pwd=admin))
     reply = local.run(query+["--data-binary","@-","https://127.0.0.1:18811/api/method/login"],payload=body.encode())
     require(json.loads(reply).get("message") == "Logged In", "Login")
+
+
+def database_dump(source, database, dbname, **options):
+    return sql(source, database, b"", 'mariadb-dump --defaults-extra-file="$cnf" '
+               '--single-transaction --master-data=2 --hex-blob --databases '+dbname, **options)
+
+
+def archive_binlog(source, record, lock, snapshot):
+    """Read a bounded prefix of existing local logs, without stopping writers or rotating logs."""
+    require(record["kind"] == "b01" and record["stage"] == "ready" and record["restricted"]
+            and record["image_id"] == lock["app_id"] == lock["app_tag"], "Wrong B01")
+    folder, parts, _, _ = b01_archive.read_snapshot(
+        source.directory, lock["app_id"], snapshot, backup_only=True, owner=record["token"])
+    suffix, pos, previous = b01_archive.checkpoint(b01_archive.unpack(parts["dump"]))
+    require(re.fullmatch(rb"\d{6}", suffix) and int(pos) >= 4, "Invalid base binlog position")
+    resources = source.ownership(record)
+    ids = b01.verify_inventory(resources, record)
+    database = ids["db"]
+
+    def epoch(rows):
+        row, = [r for r in rows if r["Id"] == database]
+        state = row["State"]
+        require(state["Status"] == "running" and not state["Paused"] and not state["Restarting"]
+                and state["StartedAt"], "MariaDB not stable")
+        return state["StartedAt"]
+
+    started = epoch(resources["container"])
+    cutoff = int(time())
+    require(snapshot <= cutoff < snapshot + b01_archive.FRESH_SECONDS, "Full backup expired")
+    end = sql(source, database, "SHOW MASTER STATUS;", timeout=15).split()
+    require(len(end) >= 2 and re.fullmatch(rb"b01-bin\.\d{6}", end[0]) and end[1].isdigit(),
+            "No binlog boundary")
+    first, last, stop = int(suffix), int(end[0][-6:]), int(end[1])
+    require(0 <= last-first < 8 and stop > 4 and (last > first or stop > int(pos)), "No bounded binlog range")
+    names = ["b01-bin.%06d" % n for n in range(first, last+1)]
+    sizes = {}
+    for row in sql(source, database, "SHOW BINARY LOGS;", timeout=15).splitlines():
+        name, length, *_ = row.decode("ascii").split()
+        require(name not in sizes and length.isdigit(), "Ambiguous binlog inventory")
+        sizes[name] = int(length)
+    require(all(name in sizes for name in names) and sizes[names[0]] >= int(pos)
+            and sizes[names[-1]] >= stop and sum(sizes[n] for n in names[:-1])+stop-int(pos)
+            <= local.MAX_PAYLOAD//2, "Binlog range absent or too large")
+    positions = (f"SELECT BINLOG_GTID_POS('{names[0]}',{int(pos)}), BINLOG_GTID_POS('{names[-1]}',{stop}),"
+                 " @@global.server_id, @@global.binlog_checksum, @@global.binlog_format;")
+    bounds = sql(source, database, positions, timeout=15).split()
+    require(len(bounds) == 5 and bounds[0] == b"0-11-%d" % previous and bounds[2:] == [b"11", b"CRC32", b"ROW"]
+            and re.fullmatch(rb"0-11-\d+", bounds[1]) and int(bounds[1][5:]) > previous,
+            "Binlog GTID or source mismatch")
+    replay = sql(source, database, b"", "cd /var/lib/mysql; mariadb-binlog --no-defaults --verify-binlog-checksum "
+                 f"--start-position={int(pos)} --stop-position={stop} " + " ".join(names), timeout=90)
+    proof = b""
+    if re.search(rb"end_log_pos\s+0\s+CRC32|CRC32 0x[\da-fA-F]{8}\s+Query\s", replay):
+        for name in names:
+            begin = int(pos) if name == names[0] else 4
+            finish = stop if name == names[-1] else sizes[name]
+            rows = sql(source, database, f"SHOW BINLOG EVENTS IN '{name}' FROM {begin} LIMIT 10001;", timeout=30)
+            raw = source.call("exec", database, "dd", "if=/var/lib/mysql/"+name, "iflag=skip_bytes,count_bytes",
+                              "bs=65536", f"skip={begin}", f"count={finish-begin}", "status=none", raw=True, timeout=30)
+            proof += b01_archive.event_index(name, begin, finish, rows, raw,
+                                             database=("saures_test_" + record["token"][:12]).encode())
+    require(sql(source, database, positions, timeout=15).split() == bounds, "Binlog range changed")
+    current = source.ownership(record)
+    require(b01.verify_inventory(current, record) == ids and epoch(current["container"]) == started,
+            "MariaDB restarted during binlog read")
+    header = b"-- B01 cutoff %s %d %s\n" % (end[0], stop, bounds[1])
+    payload = gzip.compress(header + proof + replay)
+    require(b01_archive.read_snapshot(source.directory, lock["app_id"], snapshot, backup_only=True,
+                                      owner=record["token"]) == (folder, parts, snapshot, snapshot),
+            "Base backup changed")
+    transactions = b01_archive.publish_tail(folder, lock, parts, snapshot, cutoff, payload)
+    return dict(source=record["project"], image=lock["app_id"], archive=folder.name, snapshot=snapshot,
+                backup_due=snapshot+b01_archive.FRESH_SECONDS, binlog_due=cutoff+b01_archive.FRESH_SECONDS,
+                cutoff=cutoff, segments=len(names), transactions=transactions, read_back=True, bytes=len(payload))
+
+
+def backup_only(source, record, lock):
+    """One planned interruption of application writers. No standby or replay."""
+    require(record["kind"] == "b01" and record["stage"] == "ready" and record["restricted"]
+            and record["image_id"] == lock["app_id"] == lock["app_tag"], "Wrong B01")
+    resources = source.ownership(record)
+    ids = b01.verify_inventory(resources, record)
+    writers = ("frontend", "backend", "websocket", "scheduler", "worker")
+    started = {row["Id"]: row["State"]["StartedAt"] for row in resources["container"]}
+    attempted = set()
+    resumed = set()
+    snapshot_requested = False
+    db, queue = ids["db"], ids["redis-queue"]
+    dbname = "saures_test_" + record["token"][:12]
+
+    def stopped_writers(*, returning=False):
+        rows = source.ownership(record)["container"]
+        if returning and snapshot_requested and len(rows) == len(ids)+1:
+            # Only our exact read-only one-off may still be exiting after timeout.
+            rows = list(rows)
+            for row in rows:
+                config = row["Config"]
+                labels = config["Labels"]
+                if (labels["com.docker.compose.service"] == "ops"
+                        and labels.get("com.docker.compose.oneoff") in ("True", "true")
+                        and labels.get("com.docker.compose.project") == record["project"]
+                        and labels.get(local.LABEL) == record["token"]
+                        and row["Image"] == record["image_id"]
+                        and config.get("Entrypoint") == [PYTHON] and config.get("Cmd") == ["-c", SNAPSHOT]):
+                    rows.remove(row)
+                    break
+        require(container_ids(rows) == ids, "Backup inventory changed")
+        stopped = set()
+        for row in rows:
+            name = row["Config"]["Labels"]["com.docker.compose.service"]
+            state = row["State"]
+            require(not state["Paused"] and not state["Restarting"]
+                    and row["HostConfig"]["RestartPolicy"]["Name"] in ("", "no")
+                    and re.fullmatch(r"[1-9]\d{3}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z", state["StartedAt"] or "")
+                    and (state["StartedAt"] == started[row["Id"]]
+                         or (returning and name in resumed and state["Running"])), "Backup service changed")
+            if state["Status"] == "exited" and state["Running"] is False and name in attempted:
+                require(returning or state["ExitCode"] in (0, 143), "Unclean application stop")
+                stopped.add(name)
+            else:
+                require(state["Status"] == "running" and state["Running"] is True, "Backup service unavailable")
+        return stopped
+
+    def budget(limit):
+        left = int(180 - (monotonic() - pause))
+        require(left > 0, "Backup pause budget expired")
+        return min(limit, left)
+
+    def empty(timeout=10):
+        return not source.call("exec", queue, "redis-cli", "--scan", "--pattern", "rq:queue:*", timeout=timeout)
+
+    def position():
+        return sql(source, db, "SHOW MASTER STATUS;", timeout=budget(10)).split()[:2]
+
+    require(not stopped_writers(), "Expected a running B01")
+    op(source, record, lock, b01.CHECK, timeout=60)
+    require(empty(), "Queue busy; retry during a quiet window")
+    require(not stopped_writers(), "B01 changed during preflight")
+    pause = monotonic()
+    print("B01 backup: pausing application writers", flush=True)
+    try:
+        for names, grace in ((writers[:-1], 30), (writers[-1:], 60)):
+            require(budget(grace + 15) == grace + 15, "Insufficient shutdown budget")
+            attempted.update(names)
+            sent = monotonic()
+            try:
+                source.call("stop", "-t", str(grace), *(ids[name] for name in names), timeout=grace+15)
+            except BaseException:
+                # A killed CLI does not cancel the daemon's pending stop.
+                if not set(names) <= stopped_writers(returning=True):
+                    sleep(max(1, grace + 1 - (monotonic() - sent)))
+                raise
+        require(stopped_writers() == set(writers) and empty(budget(10)), "Writers or queue still active")
+        snapshot = int(time())
+        before = position()
+        rdb = queue_snapshot(source, queue, timeout=max(1, budget(45)//3), check=True)
+        snapshot_requested = True
+        files = op(source, record, lock, SNAPSHOT, timeout=budget(60))
+        snapshot_requested = False
+        data = database_dump(source, db, dbname, timeout=budget(60))
+        suffix, offset, _ = b01_archive.checkpoint(data)
+        require(before == [b"b01-bin." + suffix, offset] == position(), "Database changed during backup")
+        require(empty(budget(10)) and stopped_writers() == set(writers), "Writers changed during backup")
+        budget(1)
+    finally:
+        # Even a partial stop must return the original containers, never replacements.
+        for attempt in range(2):
+            try:
+                stopped = stopped_writers(returning=True)
+                services = [name for name in writers[1:] if name in stopped]
+                if services:
+                    resumed.update(services)
+                    source.call("start", *(ids[name] for name in services), timeout=60)
+                # Nginx resolves upstream names at startup. Start it last.
+                if "frontend" in stopped:
+                    resumed.add("frontend")
+                    source.call("start", ids["frontend"], timeout=30)
+                break
+            except local.Blocked:
+                if attempt:
+                    raise
+        wait_ping(source.directory, timeout=5, attempts=10)
+        require(not stopped_writers(returning=True), "Source services still stopped")
+        require(b01.verify_inventory(source.ownership(record), record) == ids, "Source return unconfirmed")
+    downtime = round(monotonic() - pause, 3)
+    require(b01_archive.site_config(files)["saures_local_owner"] == record["token"], "Wrong backup site")
+    parts = dict(files=files, rdb=rdb, dump=gzip.compress(data))
+    name = b01_archive.publish_backup(source.directory, lock, parts, snapshot)
+    return dict(source=record["project"], image=lock["app_id"], archive=name, snapshot=snapshot,
+                backup_due=snapshot + b01_archive.FRESH_SECONDS, binlog_archived=False,
+                read_back=True, source_return_s=downtime, sizes={k: len(v) for k, v in parts.items()})
 
 
 def drill(source, record, lock, qa=False):
@@ -246,8 +450,7 @@ finally:
         before = json.loads(op(source, record, lock, INVENTORY))
         print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
         files = op(source, record, lock, SNAPSHOT)
-        data = sql(source, database, b"", 'mariadb-dump --defaults-extra-file="$cnf" '
-                   '--single-transaction --master-data=2 --hex-blob --databases '+dbname)
+        data = database_dump(source, database, dbname)
         first, start = re.search(rb"MASTER_LOG_FILE='(b01-bin\.\d+)', MASTER_LOG_POS=(\d+)", data).groups()
         marker = "b01_" + secrets.token_hex(8)
         cutoff = int(time())
@@ -298,7 +501,6 @@ finally:
         result["pitr_rows"] = [1, 2]
         print("PITR markers 1, 2 present and 3 excluded", flush=True)
         op(target, dst, lock, RESTORE, restored["files"])
-        import io, tarfile
         with tarfile.open(fileobj=io.BytesIO(restored["files"])) as tar:
             cfg = json.load(tar.extractfile(CONFIG))
         user = cfg.get("db_user") or cfg["db_name"]
@@ -395,7 +597,12 @@ finally:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
-    parser.add_argument("--qa", action="store_true", help="Keep the restored copy available for up to 10 min")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--qa", action="store_true", help="Keep the restored copy available for up to 10 min")
+    mode.add_argument("--backup-only", action="store_true",
+                      help="Pause B01 application writers once for a full backup; no restore or PITR")
+    mode.add_argument("--archive-binlog", type=int, metavar="SNAPSHOT",
+                      help="Read existing binlogs up to a committed position for a fresh full backup")
     args = parser.parse_args()
     require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
     os.umask(0o077)
@@ -403,4 +610,10 @@ if __name__ == "__main__":
         d = b01.Docker(local.STATE/("b01-"+args.image[7:19]))
         r = local.read_json(d.directory/"owner.json")
         require(r["kind"] == "b01" and r["stage"] == "ready" and r["image_id"] == args.image, "Wrong B01")
-        drill(d,r,{"app_id":args.image,"app_tag":args.image}, args.qa)
+        lock = {"app_id":args.image,"app_tag":args.image}
+        if args.backup_only:
+            print(json.dumps(backup_only(d, r, lock)))
+        elif args.archive_binlog is not None:
+            print(json.dumps(archive_binlog(d, r, lock, args.archive_binlog)))
+        else:
+            drill(d, r, lock, args.qa)

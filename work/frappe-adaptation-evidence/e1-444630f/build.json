@@ -1,0 +1,81 @@
+{
+  "revision": "444630f1b3b7b11dc70555cec576687b1d1b6978",
+  "tree": "96c668c0a3a2b88f9c41161c623ad647db54f224",
+  "app_tree": "65ded25173ed3e6c23389c935660fa462b4c0f27",
+  "branch": "dev/frappe-crm",
+  "local_build": {
+    "image": "sha256:0c2725cf14f0a26208054f58b4e32f4e8011673a1f6ebe8ebb2ed9a0e4881710",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "f6487d41fcb3e7330b34d28623119c9a34a396834dc91333cc3bb284fdf54f71",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.2",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 109,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  },
+  "profile": "Frappe CRM 16.10.0 / Framework 16.67.1+saures.2 / MariaDB 11.8",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "review": "REVIEW_PENDING",
+  "ci_attested": false,
+  "import_allowed": false,
+  "promotion_allowed": false,
+  "input_count": 213,
+  "pinned_packages": {
+    "infra/os-patches/chromium-common_156.0.8078.159-1~deb13u1_amd64.deb": "7264f9917907ecb3494f75d4a1b854afe53e5c2727c39dcab7aefa1c8ab6e780",
+    "infra/os-patches/chromium-headless-shell_156.0.8078.159-1~deb13u1_amd64.deb": "496deb568e17afb86ffa43f3e248c8f8cd9dc36fad20a48d47a3c520e0d78733",
+    "infra/os-patches/libmariadb3_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "3b369e2ccfcf7477021874d8ef25816ec2685a99994e4b1041f67934bfc95d80",
+    "infra/os-patches/login.defs_1%3a4.17.5-0+deb13u1_all.deb": "3fb067d6e9491eb88024ed12f2356394c1ae60e6da50291830ec9bccb28bd798",
+    "infra/os-patches/mariadb-client-core_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "b087bf394719b1eda4c3171aa53c359b91acc4d1dfbad03814df0abf69b8aec5",
+    "infra/os-patches/mariadb-client_1%3a11.8.10+ds-0+deb13u1_amd64.deb": "087231f324ace049a269ba7681911b3d9fcd7fd026b70fd6ac0fdff1c237ba9b",
+    "infra/os-patches/mariadb-common_1%3a11.8.10+ds-0+deb13u1_all.deb": "f4a2e66456dbc983f7c26514896e656e11f61a2e25bf5eca56d06700b26c5644",
+    "infra/os-patches/nginx_1.30.9-1~trixie_amd64.deb": "a1ab4bde00007c0f3799306e264c401c0db0f85a03b77e8d41399250e1814e34",
+    "infra/os-patches/passwd_1%3a4.17.5-0+deb13u1_amd64.deb": "35deae8ce611c865bc9fc88120d9e4eaa93e001324a1db8403adfec280ce693b",
+    "infra/xml-patches/libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "infra/util-patches/bsdutils_2.42.4-1~bpo13+saures1_amd64.deb": "7a0a4bc0d06cbf96f3a86289a1d4739a1cdb6a7998edba1e80c421102b1c4f6b",
+    "infra/util-patches/libblkid1_2.42.4-1~bpo13+saures1_amd64.deb": "9834bb68046f46e2ce70d49b5dd6621850d580ac62aed3e0421067fea5329306",
+    "infra/util-patches/liblastlog2-2_2.42.4-1~bpo13+saures1_amd64.deb": "cf6c2f9cfc310993822ce0020d770817f612f926017d44c6db5bb24496ba3042",
+    "infra/util-patches/libmount1_2.42.4-1~bpo13+saures1_amd64.deb": "4747ac11cb34c8f498bf71ec57e5439055eb19ee77a7ff086fae4142c23d7b06",
+    "infra/util-patches/libsmartcols1_2.42.4-1~bpo13+saures1_amd64.deb": "0f3c14cda634588e89e654bda2f0f1145864c1ad71bfe3bb71432b07b065ee23",
+    "infra/util-patches/libuuid1_2.42.4-1~bpo13+saures1_amd64.deb": "596962f94aab31708110aacf1954ab9f49006329d4a08de413bf1137930e2b80",
+    "infra/util-patches/login_4.16.0-2+really2.42.4-1~bpo13+saures1_amd64.deb": "28135a1a6fb4ce385cd897229da15123167c73ef98dbf56047140e40a687db69",
+    "infra/util-patches/util-linux_2.42.4-1~bpo13+saures1_amd64.deb": "e4883b2961b6d364ab3fbfc97f12d3956e1d9b68207e4991950a7fa67ecdb57b",
+    "infra/expat-patches/libexpat1_2.11.0-2~bpo13+saures2_amd64.deb": "2ac42ad0ed648be9343177b7ef043390454ad774d9dfc11097c50301d9602cea",
+    "infra/x11-patches/libfontenc1_1.1.10-1_amd64.deb": "88b88194e1b231f58b0c046b89ed8a262c385deacabcd8ff5296f850fcacc55a",
+    "infra/x11-patches/libx11-6_1.8.14-1_amd64.deb": "4db6a694864986c410275434c86bfb26f01ddfd471512cf7fa1eabdf09fc9312",
+    "infra/x11-patches/libx11-data_1.8.14-1_all.deb": "4e9d56e61e5eca504179adf0fe32aed8bce39dc2d112049a80387f6c1e1cb66b",
+    "infra/x11-patches/libx11-xcb1_1.8.14-1_amd64.deb": "3e516f161b8306e0ee556efb45a722ccd69b4da3d809ae0735b2c5c1afb9ca90",
+    "infra/x11-patches/libxi6_1.8.4-1_amd64.deb": "f62f837a7decfb7ad99f09e9ebac6ad3412e0b43e155a418b5de241f4cb10cc2",
+    "infra/x11-patches/libxrender1_0.9.13-1_amd64.deb": "bacedb593c07f09acb107397968a09c00a64a0b42c40774b1d9fe67a893ae052",
+    "infra/x11-patches/libxtst6_1.2.6-1_amd64.deb": "10adf29880ae18553b7cccaa22f61f73b1f6e679a76274462938aadad4588ec2",
+    "infra/debian-libs/libacl1_2.4.0-2_amd64.deb": "d03b69362451e5521259d0fb46b10e09da9232876cf70d4016c13ca274f120c4",
+    "infra/debian-libs/libnss3_3.134-1_amd64.deb": "5d14c40a9fff9b27d5064df1090137afaf72ec5f4f75001c7258546ae39160e2",
+    "infra/debian-libs/libsqlite3-0_3.55.0-1_amd64.deb": "ffc824ffcf0031d997987da0fcca9991bf0e58b650e96f7f1625bef18d1ebfb0",
+    "infra/debian-libs/libsystemd0_262.2-1_amd64.deb": "d71de921c953f2388fee29a28e788a4cb5a9dadcb9beff73bad145a427e26f03",
+    "infra/debian-libs/libudev1_262.2-1_amd64.deb": "47897d79f7239894d7bdb3da98d59336b2f6a2b6d3bfa6911258db1ab00c6bcb"
+  },
+  "build_report_sha256": "300bf470915c7735f823abce0d716eca0260741b43e4edabeecae2999a983524",
+  "ci_local": [
+    38,
+    5,
+    12,
+    10,
+    9,
+    4
+  ],
+  "prior_gate": {
+    "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+    "run_id": 52361828640,
+    "G-E0-FOUNDATION": "GATE_PASS_TECH",
+    "G-E1": "OPEN"
+  }
+}

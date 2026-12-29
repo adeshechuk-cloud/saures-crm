@@ -8,6 +8,7 @@ import http.client
 import json
 import socket
 import ssl
+import struct
 import sys
 import time
 
@@ -65,23 +66,50 @@ if __name__ == "__main__" and sys.argv[1:] == ["--window"]:
     sys.exit(0)
 
 
-def evidence():
+def read_protocol(folder, name):
     sums = {name: digest for digest, name in
-            (line.split() for line in (DATA / "checksums.sha256").read_text().splitlines() if line)}
+            (line.split() for line in (folder / "checksums.sha256").read_text().splitlines() if line)}
+    data = (folder / name).read_bytes()
+    assert sha256(data).hexdigest() == sums[name], name
+    return json.loads(data)
 
-    def load(name):
-        data = (DATA / name).read_bytes()
-        assert sha256(data).hexdigest() == sums[name], name
-        return json.loads(data)
 
-    build, obs, services, age = map(load, ("build.json", "obs.json", "services.json", "age.json"))
+def archived_inputs():
+    build, obs, services, age = (read_protocol(DATA, name)
+                                 for name in ("build.json", "obs.json", "services.json", "age.json"))
     assert build["revision"] == REVISION
     key = "SAURES-CRM-frappe/gates/monitoring.py"
-    assert sha256(Path(monitoring.__file__).read_bytes()).hexdigest() == build["controls_sha256"][key]
     image = build["local_build"]["image"]
     assert image == obs["image"] == services["image"] == age["image"]
     assert obs["project"] == services["project"] == "saures-frappe-bbc8aea754d5"
+    return obs, services, age, build["controls_sha256"][key]
+
+
+def evidence():
+    obs, services, age, digest = archived_inputs()
+    assert sha256(Path(monitoring.__file__).read_bytes()).hexdigest() == digest
     return obs, services, age
+
+
+def check_archive_metadata(image):
+    """Missing binlog stops selection. A full set still needs authenticated contents."""
+    with TemporaryDirectory(dir=PROFILE / "infra", prefix=".test-obs-") as tmp, \
+            patch.object(b01_archive, "read_parts", side_effect=ValueError("content read disabled")) as reader:
+        root = Path(tmp)
+        fixture = root / "restore-0123456789"
+        fixture.mkdir()
+        now = int(time.time())
+        (fixture / "capture.bin").write_bytes(struct.pack(">QQ", now - 1, now))
+        for part in b01_archive.PARTS:
+            if part != "binlog":
+                (fixture / (part + ".sfrappe")).touch()
+        missing = b01_archive.deadlines(root, image)
+        assert missing == (0, 0)
+        reader.assert_not_called()
+        (fixture / "binlog.sfrappe").touch()
+        assert b01_archive.deadlines(root, image) == (0, 0)
+        reader.assert_called_once_with(fixture, dict(app_id=image, app_tag=image), owner=None)
+        return missing
 
 
 def live_observations(obs):
@@ -113,22 +141,8 @@ def live_observations(obs):
     with patch.object(b01_archive, "read_parts", side_effect=AssertionError("fresh set")) as reader:
         stale = b01_archive.deadlines(folder, image)
         assert stale == (0, 0)
-        with TemporaryDirectory() as tmp:
-            fixture = Path(tmp) / "restore-0123456789"
-            fixture.mkdir()
-            for part in b01_archive.PARTS:
-                if part != "binlog":
-                    (fixture / (part + ".sfrappe")).touch()
-            missing = b01_archive.deadlines(Path(tmp), image)
-            assert missing == (0, 0)
-            reader.assert_not_called()
-            # A complete metadata set must actually reach the denied content reader.
-            (fixture / "binlog.sfrappe").touch()
-            try:
-                b01_archive.deadlines(Path(tmp), image)
-            except AssertionError as exc:
-                assert str(exc) == "fresh set"
-            reader.assert_called_once()
+        reader.assert_not_called()
+    missing = check_archive_metadata(image)
     return dict(epoch=now, ping=200, tls_expires=expires, newest_part_age_s=now-newest,
                 stale_deadlines=stale, fixture_without_binlog_deadlines=missing)
 
@@ -159,7 +173,8 @@ def cases(obs, services, age, real, measured):
 
     check("replay_baseline")
     assert events["replay_baseline"] == obs["report"]["assessment"]
-    check("model_age_equal", outbox_seconds=300, backup_due=now, binlog_due=now)
+    check("model_age_equal", "BACKUP_MISSING", "BINLOG_MISSING",
+          outbox_seconds=300, backup_due=now, binlog_due=now)
     check("model_lag", "OUTBOX_LAG", outbox_seconds=301)
     check("model_backup", "BACKUP_MISSING", backup_due=now-1)
     check("model_binlog", "BINLOG_MISSING", binlog_due=now-1)
@@ -172,8 +187,8 @@ def cases(obs, services, age, real, measured):
                                         for i in range(4, -1, -1)])
 
     limit = real["tls_expires"] - 14 * 86400
-    check("model_tls_equal", **shifted(limit), backup_due=limit, binlog_due=limit)
-    check("model_tls_short", "TLS_EXPIRING", **shifted(limit+1), backup_due=limit+1, binlog_due=limit+1)
+    check("model_tls_equal", **shifted(limit), backup_due=limit+2, binlog_due=limit+2)
+    check("model_tls_short", "TLS_EXPIRING", **shifted(limit+1), backup_due=limit+2, binlog_due=limit+2)
     check("mixed_stale", "BACKUP_MISSING", "BINLOG_MISSING", **shifted(real["epoch"]),
           backup_due=real["stale_deadlines"][0], binlog_due=real["stale_deadlines"][1])
     for op, slo in {"read": 500, "write": 800, "dedup": 800, "search": 1000}.items():
@@ -191,7 +206,7 @@ def cases(obs, services, age, real, measured):
         assert all(m.requests == m.errors_5xx == 1 and m.p95_ms >= 1050 for m in measured)
         assert now < end <= real["epoch"]
         check("fixture_503", "HTTP_5XX", "LATENCY", minutes=measured, now=end,
-              backup_due=end, binlog_due=end)
+              backup_due=end+1, binlog_due=end+1)
     check("model_recovered")
     return events
 
@@ -225,9 +240,32 @@ def deliver(events):
                     operator_notified=False, received={k: v["alerts"] for k, v in received.items()})
 
 
+def self_test():
+    """Replay public inputs with today's rules and a private receiver. No site access."""
+    obs, services, age, original_monitor = archived_inputs()
+    saved = read_protocol(HERE / "e1-bb8bfde", "obs-report.json")
+    assert saved["revision"] == REVISION and saved["image"] == obs["image"] and saved["project"] == obs["project"]
+    assert original_monitor == "04f8623d455e8756322b096977c5ceba66a71d9e32b75a824c42c8ee443f7282"
+    assert saved["script_sha256"] == "fa036e18acddbf7f3f8b5b78e06d6bbf4170fcf7b4c5fab66d71facee52952c7"
+    window = [monitoring.Minute(**m) for m in saved["local_503_window"]]
+    assert len(window) == 5 and saved["live"]["tls_expires"] == obs["tls"]["expires"]
+    assert list(check_archive_metadata(obs["image"])) == saved["live"]["fixture_without_binlog_deadlines"]
+    receipt = deliver(cases(obs, services, age, saved["live"], window))
+    old = saved["qa_receiver"]
+    assert old["received"]["model_age_equal"] == []
+    expected = old["received"] | {"model_age_equal": ["BACKUP_MISSING", "BINLOG_MISSING"]}
+    assert receipt == old | {"received": expected, "alert_frames": old["alert_frames"] + 1}
+    return dict(input_revision=REVISION, remeasured=False, operator_notified=False,
+                monitoring_sha256=sha256(Path(monitoring.__file__).read_bytes()).hexdigest(),
+                acknowledged=receipt["acknowledged"], alert_frames=receipt["alert_frames"])
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        print(json.dumps(self_test(), indent=2))
+        sys.exit(0)
     if len(sys.argv) != 1:
-        raise SystemExit("Use --window to measure, then pass its JSON on stdin")
+        raise SystemExit("Use --self-test offline or --window to measure, then pass its JSON on stdin")
     window = [monitoring.Minute(**m) for m in json.load(sys.stdin)]
     assert len(window) == 5
     baseline, service_log, deadlines = evidence()

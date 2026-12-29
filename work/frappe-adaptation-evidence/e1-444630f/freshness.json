@@ -1,0 +1,120 @@
+{
+  "previous": "dda140a",
+  "same_container_ids": 8,
+  "backup": {
+    "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+    "snapshot": 1798577124,
+    "backup_due": 1798578024,
+    "binlog_archived": false,
+    "read_back": true,
+    "source_return_s": 45.657,
+    "sizes": {
+      "files": 17662,
+      "rdb": 10003,
+      "dump": 396614
+    }
+  },
+  "binlog": {
+    "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+    "snapshot": 1798577124,
+    "backup_due": 1798578024,
+    "binlog_due": 1798578740,
+    "cutoff": 1798577840,
+    "segments": 1,
+    "transactions": 30,
+    "read_back": true,
+    "bytes": 7324
+  },
+  "measurements": {
+    "before": {
+      "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+      "now": 1798576718,
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "backup_remaining_s": null,
+      "binlog_remaining_s": null,
+      "qa": {
+        "transport": "private Unix socketpair / datagram",
+        "acknowledged": 1,
+        "alert_frames": 1,
+        "operator_notified": false,
+        "received": {
+          "freshness": [
+            "BACKUP_MISSING",
+            "BINLOG_MISSING"
+          ]
+        }
+      },
+      "operator_notified": false
+    },
+    "backup": {
+      "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+      "now": 1798577253,
+      "alerts": [
+        "BINLOG_MISSING"
+      ],
+      "backup_remaining_s": 771,
+      "binlog_remaining_s": null,
+      "qa": {
+        "transport": "private Unix socketpair / datagram",
+        "acknowledged": 1,
+        "alert_frames": 1,
+        "operator_notified": false,
+        "received": {
+          "freshness": [
+            "BINLOG_MISSING"
+          ]
+        }
+      },
+      "operator_notified": false
+    },
+    "tail": {
+      "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+      "now": 1798577848,
+      "alerts": [],
+      "backup_remaining_s": 176,
+      "binlog_remaining_s": 892,
+      "qa": {
+        "transport": "private Unix socketpair / datagram",
+        "acknowledged": 1,
+        "alert_frames": 0,
+        "operator_notified": false,
+        "received": {
+          "freshness": []
+        }
+      },
+      "operator_notified": false
+    },
+    "expired": {
+      "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+      "now": 1798578036,
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "backup_remaining_s": null,
+      "binlog_remaining_s": null,
+      "qa": {
+        "transport": "private Unix socketpair / datagram",
+        "acknowledged": 1,
+        "alert_frames": 1,
+        "operator_notified": false,
+        "received": {
+          "freshness": [
+            "BACKUP_MISSING",
+            "BINLOG_MISSING"
+          ]
+        }
+      },
+      "operator_notified": false
+    }
+  },
+  "interval_s": 716,
+  "continuous": false,
+  "restored_from_tail": false,
+  "writes_paused": true,
+  "checks": "during development",
+  "status": "PARTIAL"
+}

@@ -1,0 +1,103 @@
+{
+  "trivy": "0.77.0",
+  "images": {
+    "app": "sha256:0c2725cf14f0a26208054f58b4e32f4e8011673a1f6ebe8ebb2ed9a0e4881710",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "image": {
+    "app": {
+      "sha256": "eac881e83c7bc5b3a00944e5bfbeced5297c1dc70d727bbc196764229322011b",
+      "high": 72,
+      "critical": 1,
+      "cves": 38
+    },
+    "db": {
+      "sha256": "5bcd6422f336e0a3784a47d22649039c9910f30b660d7ba88860772157a50b7c",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "b2867092cb81d0ba03777142a2ec5340649d024457a4591cb075bd0e5bd3e042",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "db_updated_at": "2026-12-29T01:15:59.26942473Z",
+  "scope": "HIGH,CRITICAL; vuln; offline; exclude *.jar, *.war",
+  "removed_since_dda140a": [
+    [
+      "python-pkg",
+      "HIGH",
+      "setuptools",
+      "CVE-2025-47273",
+      "70.3.0",
+      "78.1.1"
+    ]
+  ],
+  "version_changes": [
+    {
+      "package": "libacl1",
+      "id": "CVE-2026-54369",
+      "before": "2.3.2-2+b1",
+      "after": "2.4.0-2"
+    },
+    {
+      "package": "libnss3",
+      "id": "CVE-2026-149235",
+      "before": "2:3.110-1+deb13u5",
+      "after": "2:3.134-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-119373",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-119374",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-119379",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-119586",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-154739",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsqlite3-0",
+      "id": "CVE-2026-154740",
+      "before": "3.46.1-7+deb13u2",
+      "after": "3.55.0-1"
+    },
+    {
+      "package": "libsystemd0",
+      "id": "CVE-2026-16742",
+      "before": "257.13-1~deb13u1",
+      "after": "262.2-1"
+    },
+    {
+      "package": "libudev1",
+      "id": "CVE-2026-16742",
+      "before": "257.13-1~deb13u1",
+      "after": "262.2-1"
+    }
+  ],
+  "tsv_sha256": "020644c2dbd6a1245d15d1cef87c241cc98e3aaa9b3dc7b46f8293b28267e0d7"
+}

@@ -1,0 +1,117 @@
+{
+  "attempt": 1,
+  "job_id": 162861335046,
+  "created_at": "2026-12-29T22:35:36Z",
+  "run_id": 52628720036,
+  "sha256": {
+    "frappe-candidate.json": "271b1dba1cb84b126515bbe9e1317fc8aef09709711e9464371617bcec956f44",
+    "frappe-environment.json": "844e4863e26f9669295beee0145c0e09d3e43949efd7ea146061830ceb827e1b",
+    "frappe-offline.zip": "46627f0a7618e1114e73b8270628d8ffafd7ae16ba87226c8617cd290604eadc",
+    "frappe-e1-plan.json": "0308bf65e8441587cb76cc9cb0efb4031ff57df0ce2949a0ed41244451354f42"
+  },
+  "revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+  "tree": "4cc5d9d02e522c0f712be4b88e44ff11e1959621",
+  "conclusion": "success",
+  "local_tests": [
+    38,
+    10,
+    14,
+    10,
+    9,
+    4,
+    8
+  ],
+  "prior": "GATE_PASS_TECH",
+  "status": "OPEN",
+  "blockers": [
+    "E1-B01",
+    "E1-CI",
+    "E1-REVIEW",
+    "E1-TEST"
+  ],
+  "review": "REVIEW_PENDING",
+  "external_e1_approval": false,
+  "ci_attested": false,
+  "local_build": {
+    "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "101cd53fac75638314c011058020b58224135dbd0df2af44502a007951fc5a52",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.2",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 117,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  },
+  "build_report_sha256": "1960a4db233361808d6f14342fa636c5a4df45f786dc0a4ad1f1d43196280dd2",
+  "input_count": 215,
+  "services": 8,
+  "connector": {
+    "authorization_tested": false,
+    "counts": {
+      "gateway_all_scopes": 0,
+      "gateway_default_callback": 0,
+      "gateway_id": 0,
+      "gateway_indicators": 0,
+      "gateway_skip_authorization": 0,
+      "total": 0
+    },
+    "gateway_configured": false,
+    "gateway_observed": false,
+    "hooks": {
+      "after_install": {
+        "gateway_registrations": 1,
+        "saures_handlers": 1
+      },
+      "after_migrate": {
+        "gateway_registrations": 1,
+        "saures_handlers": 1
+      },
+      "denial_overrides": {
+        "crm.api.connector.continue_to_connector": true,
+        "crm.api.connector.return_to_connector": true,
+        "frappe.integrations.oauth2.approve": true,
+        "frappe.integrations.oauth2.authorize": true,
+        "frappe.integrations.oauth2.get_token": true,
+        "frappe.integrations.oauth2.introspect_token": true,
+        "frappe.integrations.oauth2.openid_profile": true,
+        "frappe.integrations.oauth2.register_client": true
+      },
+      "guards": {
+        "before_migrate": true,
+        "before_request": true,
+        "oauth_client_validate": true
+      },
+      "override_counts": {
+        "continue_to_connector": 1,
+        "return_to_connector": 1
+      }
+    },
+    "observed_at": 1798585055,
+    "scope": "synthetic B01 OAuth Client metadata and effective hooks",
+    "security_verdict": null
+  },
+  "http": {
+    "authorization_tested": false,
+    "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+    "location": false,
+    "probe_time": 1798585055,
+    "revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+    "security_verdict": null,
+    "status": {
+      "continue": 403,
+      "discovery": 403,
+      "ping": 200,
+      "return": 403
+    }
+  }
+}

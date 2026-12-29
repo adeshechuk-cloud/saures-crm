@@ -1,0 +1,132 @@
+{
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+  "service_ids_sha256": {
+    "backend": "77666170fc10b189516df9887087f3f95c8e890bc4082ccbbcd660d32649a8ea",
+    "db": "cc26216155a05e2d19683bb5d70b3012641acad3ced93c6d11862c1fb5ec8c0e",
+    "frontend": "fd6aa7c7c27ba1f681ed4cc15ce6a5c7b63ca5c7fceecba216136537e58bb112",
+    "redis-cache": "9a1d47d3350310b56d0af488b843c972eeea1817050e58f0d75c1225412f6c37",
+    "redis-queue": "bebf85af0c8e84905894e6097933597f203e08168ff35f626bcd5beb4c7b431b",
+    "scheduler": "666e0457a3ca7ad14eb99cf085e7e90bfe9def5ab9dbc2bfe587db53c999666d",
+    "websocket": "ab1ef353004a431a178bf9b122ab0137f039d404b3cc857cf0f7828b811c8565",
+    "worker": "cabf8473475bf6d0b298ab1380cf31d8f9c2ad0c5732923676c48fa872dd38d4"
+  },
+  "app": {
+    "backend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "websocket": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "frontend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "worker": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "scheduler": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    }
+  },
+  "binaries": {
+    "mount": "absent",
+    "nsenter": "present",
+    "krb5kdc": "absent",
+    "kadmind": "absent",
+    "systemd-homed": "absent",
+    "dpkg-source": "absent",
+    "sqlite3": "absent",
+    "infocmp": "present",
+    "thunderbird": "absent",
+    "curl": "absent",
+    "kadmin.local": "absent"
+  },
+  "linked": {
+    "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+    "package": "libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+    "sha256": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "libxml2_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "extracted_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "consumer": "libLLVM.so.19.1",
+    "mount": false,
+    "system_curl": false,
+    "protected_login": true,
+    "python_imports": [
+      "curses",
+      "sqlite3",
+      "xml.parsers.expat",
+      "frappe",
+      "crm"
+    ]
+  },
+  "package_smoke_sha256": "ece53378dcc5d9b21e61d8cc1fc0c6cc5983c325037683c2c2e395fb374f352a",
+  "framework": [
+    "no installed pip /usr/local",
+    "no installed pip env",
+    "lxml linked libxml2 (2, 14, 6) compiled (2, 14, 6)",
+    "get_pdf command disables JavaScript and local file access",
+    "Framework PDFKit ignores HTML option, get_pdf rendered one readable page",
+    "PlutoPrint rendered two pages with matching Cyrillic text in order"
+  ],
+  "backend": [
+    "TG-03 PASS simulated getMe, 401, foreign identity, recheck, same account history",
+    "P2 PASS disabled and re-enabled User, queued poll has no provider call",
+    "MariaDB PASS identical one winner, replay, archive",
+    "MariaDB PASS conflicting case one winner, replay, archive"
+  ],
+  "browser": {
+    "passed": [
+      "max",
+      "records",
+      "files",
+      "create",
+      "invite",
+      "existing",
+      "remove",
+      "deals",
+      "acl"
+    ],
+    "failed": [],
+    "tls_login": true,
+    "invitation": {
+      "before": 0,
+      "http": 200,
+      "after": 1,
+      "external_delivery_tested": false
+    }
+  },
+  "scripts": {
+    "e1-framework-smoke.py": "1ab85fa374097ba00ca234e3427929fffe762d1d3c8aa642aafceacf6b5ebadb",
+    "pre-stage11-b01.py": "e42432373fc74edc5e6fe3e722d7bb9f474d9ee69b6fc3e5d1fe16c400f0acdf",
+    "pre-stage11-qa.cjs": "69378efb618a5c2c99a664f3a5b04a1cc41d27f4d6391b23899998799205d577",
+    "e1-connector-http.py": "746aafe01c5d00ca30a61267c85ba957906a9bfa61881b057b934f283b64f0e2",
+    "e1-connector-check.py": "746582183ea115821a9f66b4a90a5d9b816f82f62bb896259e347e5febae7886",
+    "e1-b01-runtime.py": "8b2cc2e2b560db01d47c5bda539f0dccf61013569ee81000624c63410adabd50",
+    "e1-package-smoke.sh": "e6deed8858fc80bac25fe7d84128d78fa1199eb08ace599e1ae1d1d3b0f531f7"
+  }
+}

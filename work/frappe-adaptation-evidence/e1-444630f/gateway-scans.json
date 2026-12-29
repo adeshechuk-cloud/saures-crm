@@ -1,0 +1,32 @@
+{
+  "trivy": "0.77.0",
+  "db_updated_at": "2026-12-29T01:15:59.26942473Z",
+  "scope": "HIGH,CRITICAL; vuln; offline; exclude *.jar, *.war",
+  "tsv_sha256": "020644c2dbd6a1245d15d1cef87c241cc98e3aaa9b3dc7b46f8293b28267e0d7",
+  "revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+  "images": {
+    "app": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "image": {
+    "app": {
+      "sha256": "081b4959b59bf26cdd24b0860e142bcb47d38bf62452ffa9f7e378f5a61c527d",
+      "high": 72,
+      "critical": 1,
+      "cves": 38
+    },
+    "db": {
+      "sha256": "f8169e6a32c2b16f067e5884543d2a6401c558384229197b9085980124109b28",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "6e7247c45cff7a4e5434fd27336b9cf6c8e0c443678cc317ce9194414c89a6c6",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  }
+}

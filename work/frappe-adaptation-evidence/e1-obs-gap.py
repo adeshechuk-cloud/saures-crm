@@ -15,6 +15,7 @@ ROOT = HERE.parents[1] / "SAURES-CRM-frappe"
 sys.path[:0] = [str(ROOT / "infra"), str(ROOT / "gates")]
 measure = runpy.run_path(str(HERE / "pre-stage11-obs.py"))["measure"]
 PROJECT = "saures-frappe-0123456789ab"
+OWNER = "a" * 64
 IDS = {s: s for s in ("db", "redis-cache", "redis-queue", "worker", "scheduler", "backend", "websocket", "frontend")}
 STATS = [f"{PROJECT}-{service}-1 0.00% 32.91MiB / 3.825GiB" for service in IDS]
 
@@ -29,11 +30,12 @@ class Clock:
         self.now += seconds
 
 
-def window(outcomes):
+def window(outcomes, *, directory=HERE, record=None, archive=None):
     clock = Clock()
     reports = {}
-    engine = Mock(directory=HERE)
-    engine.call.return_value = "\n".join(STATS)
+    record = record or {"project": PROJECT, "image_id": "fixture", "token": OWNER}
+    engine = Mock(directory=directory)
+    engine.call.return_value = "\n".join(STATS).replace(PROJECT, record["project"])
     probes = []
 
     def ping(_):
@@ -43,13 +45,18 @@ def window(outcomes):
             raise outcome
         return outcome, 10
 
+    def deadlines(folder, image, *, owner):
+        if owner != OWNER:
+            raise AssertionError("Missing owner binding")
+        return 900, 900
+
     fake = dict(time=clock, ping=ping, test_tls=lambda _: (None, 30 * 86400),
                 health=lambda *_: (True, "PONG", "PONG", True, True, 0, 300),
-                b01_archive=SimpleNamespace(deadlines=lambda *_: (900, 900)),
+                b01_archive=archive or SimpleNamespace(deadlines=deadlines),
                 local=SimpleNamespace(save_new=reports.__setitem__, read_json=reports.__getitem__))
     with patch.dict(measure.__globals__, fake), redirect_stdout(StringIO()) as stream, \
          patch.object(measure.__globals__["b01"], "verify_inventory", return_value=IDS):
-        measure(engine, {"project": PROJECT, "image_id": "fixture"}, 5)
+        measure(engine, record, 5)
     if probes != [0, *range(60, 360, 5)]:
         raise AssertionError("Unexpected probe schedule")
     result, = reports.values()
