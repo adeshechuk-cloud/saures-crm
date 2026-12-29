@@ -130,6 +130,11 @@ RUN --mount=type=bind,source=util-patches,target=/util,ro \
         package=$(dpkg-deb -f "$deb" Package); \
         test "$(dpkg-query -W -f='${Version}' "$package")" = "$(dpkg-deb -f "$deb" Version)"; \
     done; \
+    # The bench services do not track interactive logins. Keep the protected
+    # login package and let dpkg refuse removal if a new dependency appears.
+    dpkg --purge liblastlog2-2; \
+    apt-get check; test -z "$(dpkg --audit)"; \
+    test -x /usr/bin/login; \
     test "$(dpkg-query -W -f='${Protected}' login)" = yes; \
     test "$(dpkg-query -W -f='${Version}' libexpat1)" = '2.11.0-2~bpo13+saures2'; \
     test ! -e /usr/bin/lsfd

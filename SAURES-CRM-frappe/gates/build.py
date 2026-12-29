@@ -29,6 +29,7 @@ from pypdf import PdfReader, PdfWriter
 assert frappe.__version__ == version("frappe") == "16.67.1+saures.2"
 from pathlib import Path
 from frappe.database.mariadb.database import MariaDBDatabase
+assert not any(Path("/usr/lib").rglob("liblastlog2.so*"))
 assert find_spec("orjson") is find_spec("psycopg2") is None
 assert not any(dep.lower().startswith(("orjson", "psycopg2")) for dep in requires("frappe"))
 assert not any(Path(sys.prefix).rglob("libkrb5*.so*"))
