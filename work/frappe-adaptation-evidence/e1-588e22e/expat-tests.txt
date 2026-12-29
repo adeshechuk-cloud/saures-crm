@@ -1,0 +1,7 @@
+Expat version: expat_2.11.0
+100%: Checks: 5556, Failed: 0
+PASS runtests (exit status: 0)
+libexpat1_2.11.0-2~bpo13+saures1_amd64.deb: OK
+1 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Chromium 156.0.8078.159
+Expat 2.11.0, XML, fontconfig and one readable PDF page OK

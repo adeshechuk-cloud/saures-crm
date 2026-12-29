@@ -1,0 +1,7 @@
+libexpat1:
+  Installed: (none)
+  Candidate: 2.9.0-1~deb13u1
+  Version table:
+     2.9.0-1~deb13u1 500
+        500 https://deb.debian.org/debian trixie/main amd64 Packages
+        500 https://deb.debian.org/debian-security trixie-security/main amd64 Packages

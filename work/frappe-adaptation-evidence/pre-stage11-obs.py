@@ -120,11 +120,13 @@ def measure(engine, record, minutes):
         if end == first+minutes*60:
             services = ThreadPoolExecutor(max_workers=1).submit(health,engine,ids)
         values = []
+        last_status = None
         while time.time() < end:
             try:
-                code, latency = ping(ctx)
-                values.append((code, latency))
-            except (ConnectionError, TimeoutError, http.client.HTTPException):
+                last_status, latency = ping(ctx)
+                values.append((last_status, latency))
+            except (OSError, http.client.HTTPException):
+                last_status = None
                 errors += 1
             time.sleep(min(5,max(0,end-time.time())))
         times = sorted(t for _,t in values)
@@ -137,7 +139,7 @@ def measure(engine, record, minutes):
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
     backup_due, binlog_due = b01_archive.deadlines(engine.directory, record["image_id"])
-    result = monitoring.evaluate(now=observed, live=bool(values and values[-1][0]==200), db=bool(db),
+    result = monitoring.evaluate(now=observed, live=last_status == 200, db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
             outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires,
             operation="read",minutes=samples)

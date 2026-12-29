@@ -1,0 +1,31 @@
+{
+  "baseline": [
+    "+pipe 11 12 -> 10 11",
+    "+pipe 12 13 -> 13 12",
+    "+test_mkfds: failed to fill the pipe buffer specified with 12: Bad file descriptor"
+  ],
+  "emulator": "qemu-system-x86_64 TCG 7.2.22",
+  "flag_probe": [
+    "directory 0o200000 0o300000 0o2440000 0o440000",
+    "symlink 0o10400000 0o10400000 0o12100000 0o10100000"
+  ],
+  "hashes": {
+    "diag11": "be0de93afc605bd02aa8a282526aaaf801686b11765782aed29af5c1a3388cb9",
+    "release.log": "1572fb5892597d0e80573a00e8546bf47000882a3385904bf05ec6c46ff57894",
+    "vm.log": "6d2ab3d474bd4e1c04b03f4902aad2f02bc8681d712ddf1445e3669fbf933a43"
+  },
+  "inputs": {
+    "3d3fdbe91d4660c873e14b092c213fe81c1da6362daa236eb25d0171eb108744": "busybox-static_1%3a1.35.0-4+deb12u1+b1_amd64.deb",
+    "6bf5159b68a915ba02cfac2bc637a3ebc80dc68a37c4da92cb2e6cdad801f08f": "linux-image-6.1.0-59-cloud-amd64_6.1.195-1_amd64.deb"
+  },
+  "kernel": "6.1.0-59-cloud-amd64",
+  "network": false,
+  "reserve": [
+    "+pipe 22 23 -> 10 11",
+    "+pipe 22 23 -> 13 12",
+    "+pipe 22 23 -> 14 15",
+    "+pipe 22 23 -> 16 17",
+    "+pipe 22 23 -> 19 18",
+    "+pipe 22 23 -> 20 21"
+  ]
+}

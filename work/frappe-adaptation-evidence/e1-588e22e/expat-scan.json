@@ -1,0 +1,114 @@
+{
+  "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "trivy": "0.77.0",
+  "profile": "rootfs --offline-scan --scanners vuln --pkg-types os --severity HIGH,CRITICAL",
+  "scope": [
+    "etc/os-release",
+    "etc/debian_version",
+    "var/lib/dpkg/status"
+  ],
+  "candidate_deb": "3999f4f8ead51da353719d0c84ad4d0a149e690ba10e755e400af5606ed836d6",
+  "before": {
+    "counts": {
+      "HIGH": 75,
+      "CRITICAL": 1
+    },
+    "expat": [
+      [
+        "libexpat1",
+        "CVE-2026-113351",
+        "HIGH",
+        "2.9.0-1~deb13u1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-115506",
+        "HIGH",
+        "2.9.0-1~deb13u1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-117610",
+        "HIGH",
+        "2.9.0-1~deb13u1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-118370",
+        "HIGH",
+        "2.9.0-1~deb13u1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-137992",
+        "HIGH",
+        "2.9.0-1~deb13u1",
+        "-"
+      ]
+    ],
+    "scan_sha256": "fb8e77fefaf5784c10303db07c4d9317d39fdd33e4043209932eaf4c8742fcae",
+    "inputs": {
+      "etc/os-release": "dc9c3051d3ba0ff2fd430e1698fa4e223e4a20625fbc200975cb5c3ed56dff79",
+      "etc/debian_version": "3bb928134ac9aa360aadc2ccefaf74fac5a5bf251b2e5e3aa25a92b85321e030",
+      "var/lib/dpkg/status": "d30af0bb5548c54ca6f4a3bf1b53f6bcd3daf60a9cb74cea9e092042c3641ed4"
+    }
+  },
+  "after": {
+    "counts": {
+      "HIGH": 75,
+      "CRITICAL": 1
+    },
+    "expat": [
+      [
+        "libexpat1",
+        "CVE-2026-113351",
+        "HIGH",
+        "2.11.0-2~bpo13+saures1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-115506",
+        "HIGH",
+        "2.11.0-2~bpo13+saures1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-117610",
+        "HIGH",
+        "2.11.0-2~bpo13+saures1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-118370",
+        "HIGH",
+        "2.11.0-2~bpo13+saures1",
+        "-"
+      ],
+      [
+        "libexpat1",
+        "CVE-2026-137992",
+        "HIGH",
+        "2.11.0-2~bpo13+saures1",
+        "-"
+      ]
+    ],
+    "scan_sha256": "a6bbdfe644e9424e0c1930373e3d4bdb02970d7eb339c6dcd69bb15505ab15f2",
+    "inputs": {
+      "etc/os-release": "dc9c3051d3ba0ff2fd430e1698fa4e223e4a20625fbc200975cb5c3ed56dff79",
+      "etc/debian_version": "3bb928134ac9aa360aadc2ccefaf74fac5a5bf251b2e5e3aa25a92b85321e030",
+      "var/lib/dpkg/status": "eddba2e82acb87ffdc339d641794431c3bc127e0c49c1d7c1b3a5d5bbf2430ed"
+    }
+  },
+  "db_updated": "2026-12-29T01:15:59.26942473Z",
+  "logs": {
+    "exp-build.log": "e0bff2266aecc7907ecf5807ab046f22e5e64016c434b1582bd93c71b888a698",
+    "exptest2.log": "6cdd6851395f198a31a2adbe6bb93fa9b3205a71d0ab0b2e63dac5e23484c2d0"
+  }
+}

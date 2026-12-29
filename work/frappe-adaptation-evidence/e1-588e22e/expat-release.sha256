@@ -1,0 +1,4 @@
+5bbc438af8be20713efa039a2a2b12bd256ef19a073b6f2978355cf546213b6a  /var/lib/apt/lists/deb.debian.org_debian-security_dists_trixie-security_InRelease
+70e0713d8d03aab0c0c75bb4d28b5fd19591c0abbb3a95d8b7f50273dd8154d8  /var/lib/apt/lists/deb.debian.org_debian_dists_sid_InRelease
+d44655e8ab4d815e3e68b1f06bf68673763b815dc38480149286515d4b8cfd33  /var/lib/apt/lists/deb.debian.org_debian_dists_trixie-updates_InRelease
+bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870  /var/lib/apt/lists/deb.debian.org_debian_dists_trixie_InRelease

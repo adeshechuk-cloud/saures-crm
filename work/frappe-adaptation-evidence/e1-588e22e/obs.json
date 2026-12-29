@@ -1,0 +1,102 @@
+{
+  "collector": "c4d2b570bb3456015ca03397bd3d7910971618ace5db0276bdaa333856e692fd",
+  "health": {
+    "cache": "PONG",
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "scheduled_log_entries": 5,
+    "scheduler_running": true,
+    "worker_jobs_ok": 5,
+    "worker_running": true
+  },
+  "minutes": [
+    {
+      "end": 1798551240,
+      "errors_5xx": 0,
+      "p95_ms": 599,
+      "requests": 12
+    },
+    {
+      "end": 1798551300,
+      "errors_5xx": 0,
+      "p95_ms": 973,
+      "requests": 12
+    },
+    {
+      "end": 1798551360,
+      "errors_5xx": 0,
+      "p95_ms": 1435,
+      "requests": 12
+    },
+    {
+      "end": 1798551420,
+      "errors_5xx": 0,
+      "p95_ms": 314,
+      "requests": 12
+    },
+    {
+      "end": 1798551480,
+      "errors_5xx": 0,
+      "p95_ms": 408,
+      "requests": 12
+    }
+  ],
+  "ping": {
+    "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+    "ping_status": 200,
+    "project": "saures-frappe-876196190930",
+    "warmup_ms": 626
+  },
+  "qa": {
+    "acknowledged": 1,
+    "alert_frames": 1,
+    "operator_notified": false,
+    "received": {
+      "live_window": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ]
+    },
+    "transport": "private Unix socketpair / datagram"
+  },
+  "report": {
+    "assessment": {
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "live": true,
+      "operation": "read",
+      "readiness": "READY"
+    },
+    "docker_stats_snapshot": [
+      "saures-frappe-876196190930-frontend-1 0.00% 34.62MiB / 3.825GiB",
+      "saures-frappe-876196190930-backend-1 0.22% 89.04MiB / 3.825GiB",
+      "saures-frappe-876196190930-websocket-1 0.01% 29.75MiB / 3.825GiB",
+      "saures-frappe-876196190930-scheduler-1 0.01% 38.35MiB / 3.825GiB",
+      "saures-frappe-876196190930-worker-1 0.01% 49.36MiB / 3.825GiB",
+      "saures-frappe-876196190930-redis-queue-1 0.37% 18.49MiB / 3.825GiB",
+      "saures-frappe-876196190930-db-1 0.06% 41.84MiB / 3.825GiB",
+      "saures-frappe-876196190930-redis-cache-1 0.47% 14.29MiB / 3.825GiB"
+    ],
+    "health_epoch": 1798551423,
+    "latency_ms": {
+      "p50": 130,
+      "p95": 701,
+      "p99": 1435
+    },
+    "messenger_outbox_age_s": 0,
+    "operator_notified": false,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "transport_errors": 0,
+    "window_epoch": 1798551480
+  },
+  "tls": {
+    "expires": 1801140564,
+    "plaintext": 400,
+    "tls": "TLSv1.3",
+    "untrusted": "rejected",
+    "websocket": 101,
+    "wrong_name": "rejected"
+  }
+}

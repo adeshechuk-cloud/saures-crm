@@ -1,0 +1,30 @@
+BEGIN-LSFD
+6.1.0-59-cloud-amd64 x86_64
+work/lsfd: OK
+work/test_mkfds: OK
+work/findmnt: OK
+lib/libsmartcols.so.1: OK
+work/tests/functions.sh: OK
+work/tests/commands.sh: OK
+work/tests/ts/lsfd/mkfds-directory: OK
+work/tests/ts/lsfd/mkfds-multiplexing: OK
+work/tests/ts/lsfd/mkfds-symlink: OK
+work/tests/expected/lsfd/mkfds-directory: OK
+work/tests/expected/lsfd/mkfds-multiplexing-poll: OK
+work/tests/expected/lsfd/mkfds-multiplexing-ppoll: OK
+work/tests/expected/lsfd/mkfds-multiplexing-pselect6: OK
+work/tests/expected/lsfd/mkfds-multiplexing-select: OK
+work/tests/expected/lsfd/mkfds-symlink: OK
+uid=65534(nobody) gid=65534(nogroup) groups=65534(nogroup)
+         lsfd: directory                      ... OK
+directory status=0
+         lsfd: symbolic link itself opened with O_PATH ... OK
+symlink status=0
+         lsfd: XMODE.m for classical system calls for multiplexing ...
+                : pselect6                    ... OK
+                : select                      ... OK
+                : poll                        ... OK
+                : ppoll                       ... OK
+           ... OK (all 4 sub-tests PASSED)
+multiplexing status=0
+END-LSFD

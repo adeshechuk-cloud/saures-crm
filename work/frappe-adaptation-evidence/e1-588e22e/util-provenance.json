@@ -1,0 +1,128 @@
+{
+  "archive": "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec",
+  "binaries": {
+    "/usr/bin/nsenter": {
+      "build_id": "24f6fd605405914d5df4b42c5e3807e022aea5ce",
+      "build_path": "nsenter",
+      "image_sha256": "2d430e853fd72021210f1654bd192bbead3dd4b2f350422e3ef29c71893933ae",
+      "staged_sha256": "2d430e853fd72021210f1654bd192bbead3dd4b2f350422e3ef29c71893933ae",
+      "text_sha256": "2b5ca995b6b98146cd49468891ecfe1923ad09a71591f036b5672f60758468e1"
+    },
+    "/usr/bin/unshare": {
+      "build_id": "c25ab0a1a4224cb74200a4d0a617f6508558b7fb",
+      "build_path": "unshare",
+      "image_sha256": "fced20546a5015c79a3b4406534f4f3362ed0ff0a58c3fbbd957e0a8bfb93ec6",
+      "staged_sha256": "fced20546a5015c79a3b4406534f4f3362ed0ff0a58c3fbbd957e0a8bfb93ec6",
+      "text_sha256": "8a503e4294d3d1729f62b987e658322660b48baae1dfe5f45112e9034e47c901"
+    },
+    "/usr/lib/x86_64-linux-gnu/libblkid.so.1.1.0": {
+      "build_id": "0cf97d8e31e265bfa6f85560c2acbe569d0f2566",
+      "build_path": ".libs/libblkid.so.1.1.0",
+      "image_sha256": "f0746ee622913d43f3db7225bb0107111f085d887fd9e7bcddb933400203270d",
+      "staged_sha256": "f0746ee622913d43f3db7225bb0107111f085d887fd9e7bcddb933400203270d",
+      "text_sha256": "ea25daf5527066455f48c0cb26927d569dde3eb9d684eeb8515c1c4f8c8d5965"
+    },
+    "/usr/lib/x86_64-linux-gnu/libmount.so.1.1.0": {
+      "build_id": "ba1d902868cae85cb6ac16a509c452bde0edc9a4",
+      "build_path": ".libs/libmount.so.1.1.0T",
+      "image_sha256": "f679139189a7a4d3a8a568a04e49063d0d7c50ce589fc416c280ffdf080f4dfb",
+      "staged_sha256": "f679139189a7a4d3a8a568a04e49063d0d7c50ce589fc416c280ffdf080f4dfb",
+      "text_sha256": "64972bd3389a5a61c0684564705e9c6415fcb2b57f9e7bdcdbb49a713728c360"
+    },
+    "/usr/lib/x86_64-linux-gnu/libsmartcols.so.1.1.0": {
+      "build_id": "14a2dedfba0b5dc879666755c16d94f023210ff9",
+      "build_path": ".libs/libsmartcols.so.1.1.0",
+      "image_sha256": "a32587ebc6f438b9c555682af89e25b5dc7078bee10b010ca023b4ae4761c6bc",
+      "staged_sha256": "a32587ebc6f438b9c555682af89e25b5dc7078bee10b010ca023b4ae4761c6bc",
+      "text_sha256": "d68168d116cbbf65a2d97568db563f250f4951655526ee352ccc59fc5ce28306"
+    }
+  },
+  "dpkg": {
+    "bsdutils": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "1:2.42.4-1~bpo13+saures1"
+    },
+    "libblkid1": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    },
+    "liblastlog2-2": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    },
+    "libmount1": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    },
+    "libsmartcols1": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    },
+    "libuuid1": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    },
+    "login": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "1:4.16.0-2+really2.42.4-1~bpo13+saures1"
+    },
+    "util-linux": {
+      "source": "util-linux",
+      "source_version": "2.42.4-1~bpo13+saures1",
+      "version": "2.42.4-1~bpo13+saures1"
+    }
+  },
+  "image": "sha256:db48c88cc7e9f9d571062aca24062c74048feb7a8afa96aff1ec62e2e017bec1",
+  "sources": {
+    "Documentation/releases/v2.42.3-ReleaseNotes": "5f73883e2239861442064910d11ba71d04efadd9701230c095712064dad8693f",
+    "Documentation/releases/v2.42.4-ReleaseNotes": "102c4dd03e99180b2b1035fc4d7412bc266ef735f24c9f6102d69885a413fb16",
+    "libmount/src/btrfs.c": "e2b99bff3ce3140a1b3e88ee3f149a2a799e811e574d7108132ff2b80a528af9",
+    "libmount/src/cache.c": "6c97b4f31e1ba14927f1749f7880daa48e2336c90e3085f47f67d3f050dacbda",
+    "libmount/src/context.c": "e8a67883eb37f459f255047ca325ffffc12427708487d3baab9d33ec9cb298e8",
+    "libmount/src/context_mount.c": "e486b4095f9d88bde837fcd1dad564549496bf1f6ad371f05d911f5ac6fc6363",
+    "libmount/src/context_umount.c": "25f8fb81a261885a39565537ce921438a947860bfec322eae864cbf61e838ca0",
+    "libmount/src/fs.c": "2cca0ec758fdac14f48425197c2eed59d0cf8ba6e4be03469dcb7479e6ddb5dd",
+    "libmount/src/fs_statmount.c": "db80d7e10cbdd92cba46ea7ed4ccae203a1e5cc4d522171388c13b404b472661",
+    "libmount/src/fuzz.c": "8873aef9df6ebde7325ea6a59d3d7d903839ccf228288d87eb128d83155e2bba",
+    "libmount/src/hook_idmap.c": "f06bf2318218473c84daa593d9316aac03fd8f2930ef03250a83ed822efaf8cf",
+    "libmount/src/hook_loopdev.c": "fc7e636f34a17ef2df157a69230bd48774560665dd8dc2ec7db2392d7d75b838",
+    "libmount/src/hook_mkdir.c": "f0c1f967d11043d7612f7a60d8548291b40bee4a09a6203ba67e78d5e960c64e",
+    "libmount/src/hook_mount.c": "f84acd5a48fabecc926db33041d7e1a0757412cafaf9fbcce7f0329d551a3a63",
+    "libmount/src/hook_mount_legacy.c": "5da9bcd36169e8e2fd1a7b46ff47cb4ff91fd6c283f44024d5c48f172045f919",
+    "libmount/src/hook_owner.c": "38c738f721d837945948d045e4c8b31cae2edb4f144d095d3f1369f04ad57cab",
+    "libmount/src/hook_selinux.c": "f949bb8d857d41a73bcc50f31228d2830b066d3f29c005ba4865cdea243ed64a",
+    "libmount/src/hook_subdir.c": "7666e58317df5f035708013b3ba89b4ef8227d3a31de6be2acd308ff9df659b2",
+    "libmount/src/hook_veritydev.c": "9f5ccee423c0e7de83c7014a1d3ef901063b0159c029346630a42636019a2aeb",
+    "libmount/src/hooks.c": "4812f8c0f49042de35c518accecd83b27436ba4a99f18a27e226b7fce32d4c63",
+    "libmount/src/init.c": "9834c869f7136c4b480ab45aea280ef57d99444a4d68c7ab6af76d1266bb2f5d",
+    "libmount/src/iter.c": "b01d96d292c0910b8837954c402201068bbddaa016d8f02d188cc16429e839e3",
+    "libmount/src/lock.c": "9bd045b80c459caabd5d542d41cf2ca07a409e6d262ed5403c8a6e56ad2003c6",
+    "libmount/src/monitor.c": "0d1932f4e5594c3d4b879e171875a982aeb7897871e502aadadde329c9c94234",
+    "libmount/src/monitor_fanotify.c": "dd03270e9ce0dcd362e81ff588e91f33965956d28bad376b9a8a27eb9f965d89",
+    "libmount/src/monitor_mountinfo.c": "1529b0883425ea14fbd9335dbb1531a9f88d234d7112892d36cc2953ddf630d5",
+    "libmount/src/monitor_utab.c": "259b3cfe5e567d160bc5732a0689eaa55b4283094dc06a622658c92394369bee",
+    "libmount/src/optlist.c": "5f25aa0bb18609f12871542cd6344eb931f4d5e70e9c1291a25a85b14684a368",
+    "libmount/src/optmap.c": "99b21392379bed5849464f52824ef13ef0596f1ea003478fa623b3893d64e600",
+    "libmount/src/optstr.c": "9aa300b9cf9388855afcdc39cde32e687e619e57fb229d3bdc5d910e63f2b8ea",
+    "libmount/src/tab.c": "0d2c6a73b397dcb251de986244fd89191e5aac2296471d650ea924431cc75999",
+    "libmount/src/tab_diff.c": "fe4f7b9eb90da60f634d23160186e3ab55ff22002ab169999bf6ed1568551aae",
+    "libmount/src/tab_listmount.c": "3d116c9df768d2f610a8be441c6b10f215a5b10d1416fae55472c05740b3f19b",
+    "libmount/src/tab_parse.c": "9d5cb3e329e806f147eec16228a7f5e45a02cd5386a304f4a16d400688f524bb",
+    "libmount/src/tab_update.c": "faf1996ee3dc9d500007e3b774fdba9eaad97e24dca65c730f1a12029ce721bb",
+    "libmount/src/test.c": "fcd9bdbf080bd9bdef441ccb6fd48093a23ec4c4412e60b4f448c7ba68ab4bae",
+    "libmount/src/utils.c": "18f3e1a92fae3c5e28ccdd9ac8522d3860cf5fb0ad570af3c9f8362a0f2f9118",
+    "libmount/src/version.c": "e15ab462e6733151249152b833a0fda41351d591512c51341e5a484d362f49b0",
+    "lsfd-cmd/decode-file-flags.c": "c52a0903a4f213d198871e6cc066fd70dcd4592a978a1d23d18c5433c6433cc5",
+    "lsfd-cmd/lsfd.c": "e79862d71e8bf3cf8e8e0fa01b0ab6a1c4065e81381c6352efd32005c83ac3df",
+    "sys-utils/nsenter.c": "db0c619b03479b611f6d0d863f52b03ae0084d71e5698554889759576e007ff0",
+    "sys-utils/unshare.c": "881e7a8048f448af078c3cf60c1521b63de466953b7a774eda70c769197efa8e",
+    "tests/helpers/test_mkfds.c": "d5a5c119f7f6a800fb6a0192255282c04b8cdc97ca6f348bebb9d6d58139ec21"
+  }
+}

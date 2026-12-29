@@ -1,0 +1,71 @@
+--- before/tests/helpers/test_mkfds.c
++++ diagnostic/tests/helpers/test_mkfds.c
+@@ -2917,7 +2917,7 @@
+        /* Reserver fds before making pipes */
+        for (int i = 0; i < factory->N; i++) {
+                close(fdescs[i].fd);
+-               if (dup2(0, fdescs[0].fd) < 0)
++               if (dup2(0, fdescs[i].fd) < 0)
+                        err(EXIT_FAILURE, "failed to reserve fd %d with dup2", fdescs[0].fd);
+        }
+
+--- before/lsfd-cmd/decode-file-flags.c
++++ diagnostic/lsfd-cmd/decode-file-flags.c
+@@ -42,6 +42,14 @@
+  */
+
+ #include <linux/fcntl.h>
++#undef O_DIRECTORY
++#undef O_NOFOLLOW
++#undef O_DIRECT
++#undef O_LARGEFILE
++#define O_DIRECTORY (1 << 14)
++#define O_NOFOLLOW (1 << 15)
++#define O_DIRECT (1 << 16)
++#define O_LARGEFILE (1 << 17)
+
+ #include "decode-file-flags.h"
+
+--- before/lsfd-cmd/lsfd.c
++++ diagnostic/lsfd-cmd/lsfd.c
+@@ -2040,7 +2040,7 @@
+                break;
+ #endif
+ #ifdef SYS_ppoll
+-       case SYS_ppoll:
++       case 73:
+                mark_poll_fds_as_multiplexed(ptr, pid, proc);
+                break;
+ #endif
+@@ -2056,7 +2056,7 @@
+                break;
+ #endif
+ #ifdef SYS_pselect6
+-       case SYS_pselect6:
++       case 72:
+                mark_select_fds_as_multiplexed(ptr, pid, proc);
+                break;
+ #endif
+test scripts and expectations identical
+reserve
++3 r-- DIR direct,nofollow /
+ FAILED (lsfd/mkfds-directory)
++3 --- LINK /dev/stdin largefile,path
+ FAILED (lsfd/mkfds-symlink)
+ FAILED (lsfd/mkfds-multiplexing-pselect6)
+ FAILED (lsfd/mkfds-multiplexing-select)
+ FAILED (lsfd/mkfds-multiplexing-poll)
+ FAILED (lsfd/mkfds-multiplexing-ppoll)
+           ... FAILED (4 from 4 sub-tests)
+syscall 72
+syscall 72
+syscall 73
+syscall 73
+arm_proc_reader
+         lsfd: directory                      ... OK
+         lsfd: symbolic link itself opened with O_PATH ... OK
+                : pselect6                    ... OK
+                : select                      ... OK
+                : poll                        ... OK
+                : ppoll                       ... OK
+           ... OK (all 4 sub-tests PASSED)
