@@ -1,0 +1,44 @@
+{
+  "project": "saures-frappe-27759994db29",
+  "image": "sha256:b8c8ecd0b5503f52cd727a11953cf8d81d3acfc35fce417c4df8bacc6f45edf0",
+  "networks": {
+    "saures-frappe-27759994db29_ingress": false,
+    "saures-frappe-27759994db29_local": true
+  },
+  "services": {
+    "frontend": {
+      "ipv4_default": true,
+      "published": [
+        "8080/tcp -> 127.0.0.1:18811"
+      ]
+    },
+    "websocket": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "scheduler": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "worker": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "backend": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "redis-queue": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "db": {
+      "ipv4_default": false,
+      "published": []
+    },
+    "redis-cache": {
+      "ipv4_default": false,
+      "published": []
+    }
+  }
+}

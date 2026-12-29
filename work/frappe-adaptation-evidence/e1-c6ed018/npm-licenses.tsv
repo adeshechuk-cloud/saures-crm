@@ -1,0 +1,8 @@
+Group	Name	Version	Archive SHA256	Declaration	File
+runtime-patches	lodash	4.18.0	aef19210308907f32d1b1d54f40e3cf461dbddae5605efe4027d6646c6967fb0	MIT	package/LICENSE
+runtime-patches	lodash-es	4.18.0	a7edcb985e9b9ac8f8814d282e79553822d65ed8dba9a8be98fff301eec7ce5b	MIT	package/LICENSE
+runtime-patches	nanoid	3.3.18	b9dc81cb403ea2510314dd2d1ad8d71934f325db90c1b43805e781b87e3fb009	MIT	package/LICENSE
+js-patches	dompurify	3.5.0	faa5f2bfe2814384b83d6edb4ed66812fbfdb2a654b4d59edd4b12304058ec20	(MPL-2.0 OR Apache-2.0)	package/LICENSE, package/LICENSE-MPL
+js-patches	prosemirror-view	1.42.3	527bbdb05b7696ae119291aaab25783c0870a59e7a6e8c4b21a2456eb902fbf7	MIT	package/LICENSE
+js-patches	socket.io-parser	4.2.7	9efbb5f34afcec1430e7e93e16ced958c15377793d37ab69835f8d987a2b1fe9	MIT	package/LICENSE
+js-patches	cross-spawn	7.1.1	362828f7bf26b4140738209c146c9ba65aa9e1ffa9005a289ac9e24b26fc7c05	MIT	package/LICENSE

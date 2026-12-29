@@ -1,0 +1,2 @@
+Client import: blocked contender, disconnect, no rows or receipts, retry OK
+Prices: blocked contender, disconnect, no product or receipt, seven prices on retry, currency restored

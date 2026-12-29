@@ -1,0 +1,85 @@
+{
+  "project": "saures-frappe-27759994db29",
+  "image": "sha256:b8c8ecd0b5503f52cd727a11953cf8d81d3acfc35fce417c4df8bacc6f45edf0",
+  "ping_status": 200,
+  "warmup_ms": 710,
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801115583,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "minutes": [
+    {
+      "end": 1798524660,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 1242
+    },
+    {
+      "end": 1798524720,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 126
+    },
+    {
+      "end": 1798524780,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 383
+    },
+    {
+      "end": 1798524840,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 372
+    },
+    {
+      "end": 1798524900,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 205
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 5,
+    "scheduled_log_entries": 5
+  },
+  "report": {
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "operation": "read",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ]
+    },
+    "messenger_outbox_age_s": 0,
+    "operator_notified": false,
+    "transport_errors": 0,
+    "health_epoch": 1798524842,
+    "window_epoch": 1798524900,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "latency_ms": {
+      "p50": 89,
+      "p95": 372,
+      "p99": 1242
+    },
+    "docker_stats_snapshot": [
+      "saures-frappe-27759994db29-frontend-1 0.00% 57.07MiB / 3.825GiB",
+      "saures-frappe-27759994db29-websocket-1 0.02% 51.31MiB / 3.825GiB",
+      "saures-frappe-27759994db29-scheduler-1 0.02% 69.26MiB / 3.825GiB",
+      "saures-frappe-27759994db29-worker-1 0.02% 60.72MiB / 3.825GiB",
+      "saures-frappe-27759994db29-backend-1 0.33% 382.7MiB / 3.825GiB",
+      "saures-frappe-27759994db29-redis-queue-1 0.62% 15.9MiB / 3.825GiB",
+      "saures-frappe-27759994db29-db-1 2.60% 183.7MiB / 3.825GiB",
+      "saures-frappe-27759994db29-redis-cache-1 0.81% 19.49MiB / 3.825GiB"
+    ]
+  }
+}

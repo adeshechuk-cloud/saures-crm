@@ -1,0 +1,2 @@
+Archived client imports replayed after restart 2
+MariaDB PASS one deadlock victim, both locks acquired after rollback

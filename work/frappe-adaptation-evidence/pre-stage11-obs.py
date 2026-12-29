@@ -76,7 +76,7 @@ def health(engine,ids):
                      "-NB","-e","SELECT @@version,@@log_bin,@@sync_binlog,@@read_only")
     queue = engine.call("exec",ids["redis-queue"],"redis-cli","ping")
     cache = engine.call("exec",ids["redis-cache"],"redis-cli","ping")
-    worker_log = engine.call("logs", "--tail", "600", ids["worker"], raw=True)
+    worker_log = engine.call("logs", "--since", "5m", "--tail", "600", ids["worker"], raw=True)
     worker = worker_log.count(b"Job OK")
     scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
     print(json.dumps(dict(mysql=db,queue=queue,cache=cache,worker_jobs_ok=worker,
@@ -97,7 +97,13 @@ mariadb --defaults-extra-file="$cnf" --default-character-set=utf8mb4 -NB "saures
     pending = int(engine.call("exec", "-i", ids["db"], "sh", "-c", script, payload=query.encode()))
     require(pending==0, "Outbox not empty; require application probe")
     age = 0
-    return db,queue,cache,worker,scheduled,age,int(time.time())
+    return db_ready(db),queue,cache,worker,scheduled,age,int(time.time())
+
+
+def db_ready(status):
+    fields = status.strip().split("\t")
+    return (len(fields) == 4 and fields[0].startswith("11.8.10-MariaDB-")
+            and fields[1:] == ["1", "1", "0"])
 
 
 def measure(engine, record, minutes):
