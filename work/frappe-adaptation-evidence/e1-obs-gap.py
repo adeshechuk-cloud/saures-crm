@@ -14,6 +14,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1] / "SAURES-CRM-frappe"
 sys.path[:0] = [str(ROOT / "infra"), str(ROOT / "gates")]
 measure = runpy.run_path(str(HERE / "pre-stage11-obs.py"))["measure"]
+PROJECT = "saures-frappe-0123456789ab"
+IDS = {s: s for s in ("db", "redis-cache", "redis-queue", "worker", "scheduler", "backend", "websocket", "frontend")}
+STATS = [f"{PROJECT}-{service}-1 0.00% 32.91MiB / 3.825GiB" for service in IDS]
 
 
 class Clock:
@@ -30,7 +33,7 @@ def window(outcomes):
     clock = Clock()
     reports = {}
     engine = Mock(directory=HERE)
-    engine.call.return_value = ""
+    engine.call.return_value = "\n".join(STATS)
     probes = []
 
     def ping(_):
@@ -41,12 +44,12 @@ def window(outcomes):
         return outcome, 10
 
     fake = dict(time=clock, ping=ping, test_tls=lambda _: (None, 30 * 86400),
-                b01=SimpleNamespace(verify_inventory=lambda *_: {}),
                 health=lambda *_: (True, "PONG", "PONG", True, True, 0, 300),
                 b01_archive=SimpleNamespace(deadlines=lambda *_: (900, 900)),
                 local=SimpleNamespace(save_new=reports.__setitem__, read_json=reports.__getitem__))
-    with patch.dict(measure.__globals__, fake), redirect_stdout(StringIO()) as stream:
-        measure(engine, {"project": "offline", "image_id": "fixture"}, 5)
+    with patch.dict(measure.__globals__, fake), redirect_stdout(StringIO()) as stream, \
+         patch.object(measure.__globals__["b01"], "verify_inventory", return_value=IDS):
+        measure(engine, {"project": PROJECT, "image_id": "fixture"}, 5)
     if probes != [0, *range(60, 360, 5)]:
         raise AssertionError("Unexpected probe schedule")
     result, = reports.values()

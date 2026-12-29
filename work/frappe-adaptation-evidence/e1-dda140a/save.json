@@ -1,0 +1,9 @@
+{
+  "image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+  "network": "none",
+  "storage": "tmpfs",
+  "stale_dump_present": true,
+  "read_after_error": false,
+  "fresh_save_after_recovery": true,
+  "reloaded_after_nosave": "second"
+}

@@ -38,7 +38,8 @@ function seed() {
     assert.equal(stored.project, owner.project)
     return stored
   }
-  assert.ok(!tests.includes('restart'),'Use the original private run file for restart checks')
+  assert.ok(!tests.some(t=>['restart','invitePending','restoredFiles','cursorAccess'].includes(t)),
+            'Use the original private run file')
   const tag = 'qa11' + randomBytes(4).toString('hex'), password = randomBytes(24).toString('hex')
   const script = 'tag="' + tag + '"\npassword="' + password + '"\n' +
     fs.readFileSync(__dirname + '/pre-stage11-fixtures.py', 'utf8')
@@ -262,12 +263,13 @@ async function deals(page) {
   }
 }
 
-async function users(page) {
+async function users(page,{allowSetup=true}={}) {
   await page.goto(base+'/crm/dashboard')
   const settings=text(page,/^(Настройки|Settings)$/)
   const skip=text(page,/^(Пропустить настройку|Skip setup)$/)
   await settings.or(skip).first().waitFor()
   if (await skip.isVisible()) {
+    assert.ok(allowSetup,'Complete setup before reading invitations')
     await skip.click()
     await text(page.getByRole('dialog'),/^(Пропустить настройку|Skip setup)$/).click()
     await skip.waitFor({state:'hidden'})
@@ -296,15 +298,29 @@ async function create(page) {
     role_profiles:[{role_profile:profile.name}]}})
   assert.equal(bad.status,417)
 }
-async function invite(page) {
-  const modal=await users(page)
+async function invitePage(page,options) {
+  const modal=await users(page,options)
   await text(modal,/^(Invite User|Пригласить пользователя)$/i).click()
   await text(modal,'Приглашённые сотрудники получат права администратора CRM.').waitFor()
   assert.equal(await modal.locator('select').count(),0)
+  return modal
+}
+async function invitePending(page) {
+  const modal=await invitePage(page,{allowSetup:false})
+  const email=data.tag+'-invite@example.test'
+  await text(modal,email).waitFor()
+  assert.equal(await modal.getByText(email,{exact:true}).count(),1)
+}
+async function invite(page) {
+  const modal=await invitePage(page)
   const email=data.tag+'-invite@example.test'
   if (!await text(modal,email).count()) {
     await modal.locator('textarea').fill(email)
-    await button(modal,/^(Send Invites|Отправить приглашения|Отправить приглашение|Пригласить)$/).click()
+    const [reply]=await Promise.all([
+      page.waitForResponse(r=>new URL(r.url()).pathname==='/api/method/crm.api.invite_by_email'),
+      button(modal,/^(Send Invites|Отправить приглашения|Отправить приглашение|Пригласить)$/).click()
+    ])
+    assert.equal(reply.status(),200)
     await text(modal,email).waitFor()
   }
 }
@@ -369,6 +385,42 @@ async function acl(page) {
   assert.ok([401,403].includes(after.status),'history after revocation '+after.status)
   await fresh.context().close()
 }
+// Separate sessions on the same B01 after acl removed the employee's CRM roles.
+async function cursorAccess(page) {
+  const one=await feed(page)
+  assert.ok(one.next_cursor)
+  const revoked=await signIn(true,true)
+  try {
+    // The portal echoes a possibly uninitialized token. This stock Frappe
+    // template initializes the employee's own session. Don't boot the editor.
+    await revoked.evaluate(async ()=>{
+      const template=await fetch('/studio',{redirect:'error'})
+      if (!template.ok) throw Error('Session initialization failed')
+    })
+    const portal=await revoked.goto(base+'/me',{waitUntil:'domcontentloaded'})
+    assert.equal(portal.status(),200)
+    assert.equal(await revoked.evaluate(async () =>
+      (await (await fetch('/api/method/frappe.auth.get_logged_user')).json()).message),data.employee)
+    const args={...cpScope(),cursor:one.next_cursor}
+    const [next,denial]=await Promise.all([
+      call(page,history,args),
+      revoked.evaluate(async ([method,args])=>{
+        const token=window.frappe?.csrf_token
+        if (!token || token==='None') throw Error('Missing employee CSRF token')
+        const res=await fetch('/api/method/'+method,{method:'POST',redirect:'error',
+          headers:{'X-Frappe-CSRF-Token':token,'Content-Type':'application/json'},
+          body:JSON.stringify(args)})
+        const body=await res.text()
+        const error=JSON.parse(body)
+        return {status:res.status,permission:error.exc_type==='PermissionError',
+                leaked:/CSRFTokenError|"events"|"next_cursor"|QA-PRIVATE|page-check-/.test(body)}
+      },[history,args])
+    ])
+    assert.deepEqual(denial,{status:403,permission:true,leaked:false})
+    assert.ok(!next.next_cursor)
+    verifyHistory(one.events.concat(next.events))
+  } finally { await revoked.context().close() }
+}
 async function restart(page) {
   const [one,two] = await Promise.all([feed(page), feed(page)])
   assert.deepEqual(one,two)
@@ -427,6 +479,8 @@ async function run(){
     const page=await signIn()
     console.log('PASS TLS ping + login')
     const scenarios = [max,records,files,create,invite,existing,remove,deals,acl]
+    if(tests.includes('invitePending'))scenarios.push(invitePending)
+    if(tests.includes('cursorAccess'))scenarios.push(cursorAccess)
     if(tests.includes('restart'))scenarios.push(restart)
     if(tests.includes('restoredFiles'))scenarios.push(restoredFiles)
     if(tests.includes('usability'))scenarios.push(async function usability(page){

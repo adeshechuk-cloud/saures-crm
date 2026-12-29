@@ -1,0 +1,20 @@
+{
+  "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "archive_sha256": "60d74a257d1ccec0475e749cba2f21559e48139efba6ff28224357c7c798dfee",
+  "source_sha256": "853c118a9b98ac4bfc0d38edefcbdfb3dc0909903a575734045c2184fbf2ab0d",
+  "probe_sha256": "f5ff18a25024c85ac581eae6f3569378ea99301f8a6da78742ba02aa6a4aa18e",
+  "stdout": [
+    "libxml2-2.9.14.tar.xz: OK",
+    "/lib/x86_64-linux-gnu/libxml2.so.2: OK",
+    "f5ff18a25024c85ac581eae6f3569378ea99301f8a6da78742ba02aa6a4aa18e  ./testrecurse",
+    "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603  /lib/x86_64-linux-gnu/libxml2.so.2",
+    "## Parsing recursive test cases",
+    "## Parsing non-recursive test cases",
+    "## Parsing non-recursive huge case",
+    "Total 9 tests, no errors"
+  ],
+  "test": "GNOME libxml2 testrecurse",
+  "security_verdict": null,
+  "source": "testrecurse.c from prepared Debian source with local backports",
+  "data": "GNOME 2.9.14 test and result with prepared source overlay"
+}

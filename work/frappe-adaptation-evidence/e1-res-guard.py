@@ -90,8 +90,14 @@ class Fence(unittest.TestCase):
             with self.subTest(fault=fault), TemporaryDirectory() as folder:
                 self.exercise_drill(Path(folder), fault, error)
 
+    def test_failed_save_cannot_reuse_an_old_dump(self):
+        for fault in ("save_error_reply", "save_empty_reply"):
+            with self.subTest(fault=fault), TemporaryDirectory() as folder:
+                self.exercise_drill(Path(folder), fault, "Redis snapshot not confirmed")
+
     def test_return_across_restart_or_replacement(self):
         for fault, error in (("source_restarted", "restarted"), ("target_restarted", "restarted"),
+                             ("early_source_restarted", "restarted"),
                              ("source_during_restore", "restarted"), ("target_live", "not safely stopped"),
                              ("target_during_probe", "not safely stopped"),
                              ("target_replaced", "inventory changed"), ("target_during_start", "restarted"),
@@ -107,11 +113,17 @@ class Fence(unittest.TestCase):
                     self.exercise_drill(Path(folder), fault, "not safely stopped" if returning else error,
                                         returning=returning)
 
-    def test_queue_poll_loses_copy_visibility(self):
-        with TemporaryDirectory() as folder:
-            self.exercise_drill(Path(folder), "probe_inspection", "Inspection failed")
+    def test_source_shutdown_after_failed_return(self):
+        for fault, original in (("start_error", "partial restart"), ("probe_inspection", "Inspection failed"),
+                                ("probe_both_failed", "Inspection failed")):
+            for shutdown, error in ((None, original), ("running", "not safely stopped"),
+                                    ("missing", "inventory changed"), ("restart", "restarted"),
+                                    ("lost", "Source inspect failed"), ("unclean", "Unclean storage"),
+                                    ("command", "Source stop failed"), ("command_running", "not safely stopped")):
+                with self.subTest(fault=fault, shutdown=shutdown), TemporaryDirectory() as folder:
+                    self.exercise_drill(Path(folder), fault, error, shutdown=shutdown)
 
-    def exercise_drill(self, folder, fault, error, *, returning=False):
+    def exercise_drill(self, folder, fault, error, *, returning=False, shutdown=None):
         # Exercise the actual try/finally in drill, simulating only the services and archive.
         source, target = Mock(directory=folder), Mock(spec=local.Docker)
         source.ownership.return_value = {"container": deepcopy(self.rows)}
@@ -135,13 +147,21 @@ class Fence(unittest.TestCase):
 
         def source_call(*args, **kwargs):
             nonlocal polls
+            if fault == "early_source_restarted" and "SAVE" in args:
+                rows.clear()  # No recovery storage exists before bootstrap.
+                raise ValueError("SAVE failed")
+            if "SAVE" in args:
+                if fault.startswith("save_"):
+                    rows.clear()
+                    return "ERR private" if fault == "save_error_reply" else ""
+                return "OK"
             if "HGET" in args:
                 polls += 1
                 if fault == "target_during_probe":
                     resume_copy()
-                if fault == "probe_inspection":
+                if fault in ("probe_inspection", "probe_both_failed"):
                     target.ownership.side_effect = local.Blocked("Inspection failed")
-                if fault == "probe_error":
+                if fault in ("probe_error", "probe_both_failed"):
                     if returning:
                         resume_copy()
                     raise ValueError("HGET failed")
@@ -200,14 +220,37 @@ class Fence(unittest.TestCase):
 
         profile.start.side_effect = start
         lifecycle = Mock(Blocked=local.Blocked, stopped=local.stopped)
+
+        def stop(engine, record):
+            if engine is not source or not profile.start.called:
+                return
+            # A legitimate start changes StartedAt even when stop preserves every ID.
+            inventory = source.ownership.return_value
+            db = inventory["container"][0]["State"]
+            db["StartedAt"] = RESTARTED
+            if shutdown in ("running", "command_running"):
+                db.update(Status="running", Running=True)
+            elif shutdown == "missing":
+                inventory["container"].pop()
+            elif shutdown == "restart":
+                source.ownership.side_effect = [deepcopy(inventory), inventory]
+                db["StartedAt"] = "2026-12-29T10:02:00Z"
+            elif shutdown == "unclean":
+                db["ExitCode"] = 137
+            elif shutdown == "lost":
+                source.ownership.side_effect = local.Blocked("Source inspect failed")
+            if shutdown in ("command", "command_running"):
+                raise local.Blocked("Source stop failed")
+
+        lifecycle.stop.side_effect = stop
         lifecycle.new_record.return_value = {"project": "target"}
         lifecycle.unseal.side_effect = local.Blocked("damage")
         if fault == "bootstrap":
             lifecycle.bootstrap_db.side_effect = ValueError("partial bootstrap")
         if fault == "source_changed":
             lifecycle.port_free.side_effect = lambda _: source.ownership.return_value["container"].clear()
-        if fault in ("source_restarted", "target_restarted"):
-            service = source.ownership.return_value["container"][0] if fault == "source_restarted" else rows[0]
+        if fault in ("source_restarted", "early_source_restarted", "target_restarted"):
+            service = rows[0] if fault == "target_restarted" else source.ownership.return_value["container"][0]
             lifecycle.port_free.side_effect = lambda _: service["State"].update(StartedAt=RESTARTED)
         if fault == "target_replaced":
             lifecycle.port_free.side_effect = lambda _: rows[0].update(Id="a" * 64)
@@ -221,14 +264,20 @@ class Fence(unittest.TestCase):
         expected = ValueError
         if fault == "probe_interrupt" and not returning:
             expected = KeyboardInterrupt
-        if fault == "probe_inspection":
+        if shutdown in ("command", "lost") or (
+                shutdown is None and fault in ("probe_inspection", "probe_both_failed")):
             expected = local.Blocked
         with patch.dict(drill.__globals__, mocks), redirect_stdout(io.StringIO()):
             with self.assertRaisesRegex(expected, error) if error else nullcontext():
                 drill(source, dict(self.record, token="a"*64), {"app_id": "fixture"})
         abort_start = returning or fault in ("target_during_start", "target_live", "target_during_probe",
-                                             "worker_replaced", "start_error", "probe_inspection")
-        started = abort_start or fault in ("normal", "sql") or fault.startswith("probe_")
+                                             "worker_replaced", "start_error", "probe_inspection",
+                                             "probe_both_failed")
+        started = abort_start or fault in ("normal", "sql") or fault.startswith(("probe_", "save_"))
+        if fault.startswith("save_"):
+            self.assertFalse(any("cat" in call.args for call in source.call.call_args_list))
+            store.write_parts.assert_not_called()
+            lifecycle.bootstrap_db.assert_not_called()
         self.assertEqual(profile.start.call_count, int(started))
         self.assertEqual(sum(call.args[0] is source for call in lifecycle.stop.call_args_list),
                          1 + int(abort_start))

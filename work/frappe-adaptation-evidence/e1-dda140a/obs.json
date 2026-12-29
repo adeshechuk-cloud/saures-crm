@@ -1,0 +1,96 @@
+{
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801165440,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "ping": {
+    "project": "saures-frappe-6b6b128147cf",
+    "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+    "ping_status": 200,
+    "warmup_ms": 1627
+  },
+  "minutes": [
+    {
+      "end": 1798575420,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 515
+    },
+    {
+      "end": 1798575480,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 341
+    },
+    {
+      "end": 1798575540,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 1551
+    },
+    {
+      "end": 1798575600,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 1256
+    },
+    {
+      "end": 1798575660,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 861
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 6,
+    "scheduled_log_entries": 5,
+    "worker_running": true,
+    "scheduler_running": true
+  },
+  "report": {
+    "transport_errors": 0,
+    "invalid_replies": 0,
+    "operator_notified": false,
+    "latency_ms": {
+      "p50": 104,
+      "p95": 809,
+      "p99": 1551
+    },
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [],
+      "operation": "read"
+    },
+    "messenger_outbox_age_s": 0,
+    "health_epoch": 1798575603,
+    "window_epoch": 1798575660,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "docker_stats_snapshot": [
+      "saures-frappe-6b6b128147cf-frontend-1 0.00% 69.2MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-worker-1 0.28% 59.2MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-scheduler-1 0.01% 76.43MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-websocket-1 0.00% 122.5MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-backend-1 0.04% 468.9MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-db-1 32.67% 176.9MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-redis-queue-1 0.30% 19.84MiB / 3.825GiB",
+      "saures-frappe-6b6b128147cf-redis-cache-1 0.29% 15.57MiB / 3.825GiB"
+    ]
+  },
+  "qa": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 1,
+    "alert_frames": 0,
+    "operator_notified": false,
+    "received": {
+      "live_window": []
+    }
+  }
+}

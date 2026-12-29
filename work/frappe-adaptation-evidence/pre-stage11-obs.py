@@ -95,27 +95,55 @@ def health(engine,ids):
     scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
     # Logs can predate a stop. Require both live containers as well as recent completions.
     def running(name):
-        state = engine.inspect("container", ids[name])["State"]
+        try:
+            state = engine.inspect("container", ids[name])["State"]
+        except (IndexError, KeyError, TypeError):
+            raise ValueError("Missing service state") from None
+        require(isinstance(state, dict) and all(type(state.get(flag)) is bool
+                for flag in ("Running", "Paused", "Restarting")), "Invalid service state")
         return state["Running"] and not state["Paused"] and not state["Restarting"]
 
     worker_up, scheduler_up = running("worker"), running("scheduler")
-    print(json.dumps(dict(mysql=db, queue=queue, cache=cache, worker_jobs_ok=worker,
-                          scheduled_log_entries=scheduled, worker_running=worker_up,
-                          scheduler_running=scheduler_up)), flush=True)
     age = int(engine.call("exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
                           "env/bin/python", "-B", "-", payload=Path(__file__).with_name("e1-outbox.py").read_bytes(),
                           timeout=45))
-    return db_ready(db), queue, cache, worker_up and worker, scheduler_up and scheduled, age, int(time.time())
+    # Never echo unexpected command output (including Redis authentication errors).
+    ready = db_ready(db)
+    print(json.dumps(dict(mysql=db if ready else "INVALID",
+                          queue="PONG" if queue == "PONG" else "INVALID",
+                          cache="PONG" if cache == "PONG" else "INVALID", worker_jobs_ok=worker,
+                          scheduled_log_entries=scheduled, worker_running=worker_up,
+                          scheduler_running=scheduler_up)), flush=True)
+    return ready, queue, cache, worker_up and worker, scheduler_up and scheduled, age, int(time.time())
 
 
 def db_ready(status):
     fields = status.strip().split("\t")
-    return (len(fields) == 4 and fields[0].startswith("11.8.10-MariaDB-")
+    return (len(fields) == 4 and re.fullmatch(r"11\.8\.10-MariaDB-ubu[0-9]{4}-log", fields[0]) is not None
             and fields[1:] == ["1", "1", "0"])
 
 
-def measure(engine, record, minutes):
-    ids = b01.verify_inventory(engine.ownership(record), record)
+def stats_snapshot(raw, project):
+    # The CLI can return exit 0 with missing rows. Accept only this B01's
+    # single instance of each service and Docker's CPU / binary memory format.
+    expected = {f"{project}-{service}-1" for service in (*b01.SERVICES, *b01.STORAGE)}
+    memory = r"[0-9]{1,4}(?:\.[0-9]{1,4})?(?:[KMGTPE]i)?B"
+    rows = raw.splitlines()
+    require(len(rows) == len(expected), "Incomplete Docker statistics")
+    for row in rows:
+        name, _, usage = row.partition(" ")
+        require(name in expected and re.fullmatch(r"[0-9]{1,6}\.[0-9]{2}% " + memory + " / " + memory, usage),
+                "Invalid Docker statistics")
+        expected.remove(name)
+    return rows
+
+
+def measure(engine, record, minutes, *, partial=None):
+    try:
+        ids = b01.verify_inventory(engine.ownership(record), record)
+    except (LookupError, AttributeError, TypeError):
+        # Docker inspect may exit successfully with empty or malformed JSON.
+        raise ValueError("Invalid service inventory") from None
     ctx, expires = test_tls(engine.directory)
     status, warmup = ping(ctx)
     print(json.dumps(dict(project=record["project"], image=record["image_id"], ping_status=status, warmup_ms=warmup)),
@@ -152,6 +180,13 @@ def measure(engine, record, minutes):
         sample = monitoring.Minute(end,len(times),sum(code is not None and code>=500 for code,_ in values),p95)
         print(json.dumps(vars(sample)), flush=True)
         samples.append(sample)
+    # Preserve measured aggregates before awaiting independent service probes.
+    report = dict(transport_errors=errors, invalid_replies=invalid, operator_notified=False)
+    totals.sort()
+    if totals:
+        report["latency_ms"] = {"p"+str(p):totals[math.ceil(p/100*len(totals))-1] for p in (50,95,99)}
+    if partial is not None:
+        partial.update(report, minutes=[vars(sample) for sample in samples])
     db, queue, cache, worker, scheduled, age, checked = services.result()
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
@@ -161,13 +196,12 @@ def measure(engine, record, minutes):
             outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires,
             operation="read",minutes=samples)
     # No archived binlog or backup before the first restoration exercise.
-    report = {"assessment":result,"messenger_outbox_age_s":age,"operator_notified":False,"transport_errors":errors,"health_epoch":checked,"window_epoch":observed,
-              "invalid_replies":invalid, "scope":"ping, one worker, messenger outbox; no offsite evidence"}
-    totals.sort()
-    if totals:
-        report["latency_ms"] = {"p"+str(p):totals[math.ceil(p/100*len(totals))-1] for p in (50,95,99)}
+    report.update(assessment=result, messenger_outbox_age_s=age, health_epoch=checked, window_epoch=observed,
+                  scope="ping, one worker, messenger outbox; no offsite evidence")
+    if partial is not None:
+        partial.update(report)
     raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values())
-    report["docker_stats_snapshot"] = raw.splitlines()
+    report["docker_stats_snapshot"] = stats_snapshot(raw, record["project"])
     path = engine.directory / ("obs-"+str(observed)+".json")
     local.save_new(path,report)
     require(local.read_json(path)==report,"Local receiver failed")
@@ -177,15 +211,18 @@ def measure(engine, record, minutes):
 def observe(directory, record, minutes):
     # A failed preflight or a lost service probe must not leave the last READY
     # window as the only local signal. Never log response bodies or CLI output.
+    partial = {}
     try:
-        measure(b01.Docker(directory), record, minutes)
+        measure(b01.Docker(directory), record, minutes, partial=partial)
         return
     except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
+        alerts = partial.get("assessment", {}).get("alerts", [])
         failure = {
+            **partial,
             "project": record["project"], "image": record["image_id"],
             "observed": int(time.time()), "operator_notified": False,
             "failure": type(error).__name__, "complete_window": False,
-            "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]},
+            "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED", *alerts]},
         }
     # Persist first even when stdout is already closed. Keep receiver errors
     # out of the original exception context, which may contain command output.

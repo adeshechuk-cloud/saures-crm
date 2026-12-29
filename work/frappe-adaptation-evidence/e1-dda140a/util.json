@@ -1,0 +1,38 @@
+{
+  "started_utc": "2026-12-29T19:36:10Z",
+  "captured_utc": "2026-12-29T20:21:00+00:00",
+  "status": "RUNNING",
+  "terminal_result": null,
+  "total_scripts": 368,
+  "invocation": "--nonroot --show-diff --verbose --parallel=2",
+  "kernel": "6.1.0-59-cloud-amd64 x86_64",
+  "guest_network": "lo only",
+  "output_fs": "ext4",
+  "external_pause": {
+    "start": 1798575117,
+    "end": 1798575205
+  },
+  "host_networks": 0,
+  "guest": "QEMU TCG",
+  "qemu": "QEMU emulator version 7.2.22 (Debian 1:7.2+dfsg-7+deb12u18+b3)",
+  "timeout_s": 10680,
+  "inputs": {
+    "init": "07258de0c059666e2a23776556854cc5d901853bd77ca04ee07115be4c081813",
+    "usr/bin/busybox": "3d9f2889d6782537624a4e1a10e68a2ddd53e0ee8bac02676f27308f42ec6bf6",
+    "/kernel/boot/vmlinuz-6.1.0-59-cloud-amd64": "6e571b30ca2dee3ec868c8515ddd6a66bc60d2f2ed16f7b83c4aca02950f2597",
+    "tmp/testonly/tests/run.sh": "c633eaff8250b0fa1c47da9ead4c13eff7a7dc802de7abff9aa36bdc6f6c2837",
+    "blank.gz": "551b30420b2748c20decd232825bd9d40ed3222227719abb480f23c9775d6974",
+    "/data/suite.cpio.gz": "19fa51a0dc9cc7629d08b4244f3af9b10a985bd5ca67767eb072bbc61b23f044",
+    "/data/ext.cpio.gz": "fafa57323b13d788f08ad4b397546f69a085f2a402c7525c839e23e25fe4d355",
+    "/data/clean.cpio.gz": "bd4e5816794dfeff2ba90944e4622b12a6ebceb1ee193c4c0e2811a679ca1337"
+  },
+  "guest_binaries": {
+    ".libs/lsfd": "9724db7f924f452c5f3558dfbf75c245c92383046a364aff398942e7bda50d86",
+    "test_mkfds": "b1c9670fa680e65796df964a4e1f146288384bfafe190caee167cfbb62831b5d",
+    ".libs/libsmartcols.so.1": "645ee103851fe44a8190c3cc1770a144c3731bc531d42262ef4c345c04225411"
+  },
+  "prefix_bytes": 145791,
+  "prefix_sha256": "c57c9b9b618becb51a275bd4b254d2e7a5abf31e9c9f91ace4383d7f9626f549",
+  "distinct_scripts_seen": 133,
+  "failure_lines": 0
+}

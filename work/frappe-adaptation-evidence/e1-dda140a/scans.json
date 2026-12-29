@@ -1,0 +1,65 @@
+{
+  "trivy": "0.77.0",
+  "images": {
+    "app": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+    "db": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+    "cache": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09"
+  },
+  "image": {
+    "app": {
+      "sha256": "44a296b5e9a247e33ae055d6f040d7bb02534e2c82b979f87be0f5775c60a9b4",
+      "high": 73,
+      "critical": 1,
+      "cves": 39
+    },
+    "db": {
+      "sha256": "66baa8fd927c8ffb757c9591f16d627816f37f20c2cad11d19988df019ccc31a",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    },
+    "cache": {
+      "sha256": "60e77e6d690d40cf8015c760cffca877125941f0ec33d7a1da7f6869616ff6cf",
+      "high": 0,
+      "critical": 0,
+      "cves": 0
+    }
+  },
+  "db_updated_at": "2026-12-29T01:15:59.26942473Z",
+  "scope": "HIGH,CRITICAL; vuln; offline; exclude *.jar, *.war",
+  "removed_since_cead0f9": [
+    [
+      "debian",
+      "HIGH",
+      "liblastlog2-2",
+      "CVE-2026-76642",
+      "2.42.4-1~bpo13+saures1",
+      "-"
+    ],
+    [
+      "debian",
+      "HIGH",
+      "liblastlog2-2",
+      "CVE-2026-78408",
+      "2.42.4-1~bpo13+saures1",
+      "-"
+    ],
+    [
+      "debian",
+      "HIGH",
+      "liblastlog2-2",
+      "CVE-2026-78409",
+      "2.42.4-1~bpo13+saures1",
+      "-"
+    ],
+    [
+      "debian",
+      "HIGH",
+      "liblastlog2-2",
+      "CVE-2026-78410",
+      "2.42.4-1~bpo13+saures1",
+      "-"
+    ]
+  ],
+  "tsv_sha256": "39cf2429f51c578fe278f44195bde1ff77d27811c9896f69babf2d0bb216e525"
+}

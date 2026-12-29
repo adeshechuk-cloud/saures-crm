@@ -67,7 +67,7 @@ sys.path.insert(0, "/opt/saures")
 import ops
 db = ops.connect().db
 rows = {}
-for table in ("User", "Has Role", "Saures Creation Receipt", "Saures Lead Conversion", "Contact", "CRM Deal", "CRM Lead", "CRM Call Log", "Communication",
+for table in ("User", "Has Role", "CRM Invitation", "Saures Creation Receipt", "Saures Lead Conversion", "Contact", "CRM Deal", "CRM Lead", "CRM Call Log", "Communication",
               "Saures Messenger Message", "Saures Messenger Dialog", "CRM Task", "File", "Saures Counterparty",
               "Comment", "Version", "FCRM Note", "Saures Messenger Account"):
     values = db.sql("SELECT * FROM `tab" + table + "` ORDER BY name")
@@ -154,6 +154,15 @@ def pending_probe(engine, redis, job):
     require(cli("LRANGE", "rq:queue:" + queue, "0", "-1") == job, "Unexpected pending queue")
 
 
+def queue_snapshot(source, cache):
+    # A previous dump.rdb can still exist after a Redis error reply.
+    require(source.call("exec", cache, "redis-cli", "--raw", "SAVE") == "OK",
+            "Redis snapshot not confirmed")
+    rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
+    require(rdb.startswith(b"REDIS"), "Missing queue data")
+    return rdb
+
+
 def get_login(directory, admin):
     # The macOS Python 3.9 LibreSSL does not accept this exact leaf as a trust
     # anchor. Use curl's local trust file and prohibit proxies and redirects.
@@ -189,10 +198,20 @@ def drill(source, record, lock, qa=False):
     source_starts = None
 
     def target_stopped(previous=None):
-        require(expected_target is not None, "Unconfirmed recovery inventory; source remains stopped")
+        require(expected_target is not None, "Unconfirmed recovery inventory; automatic return blocked")
         if expected_target:
             return require_stopped(target, dst, expected_target, previous)
         require(not containers(target, dst), "Unexpected recovery containers before bootstrap")
+
+    def stop_source(previous=None):
+        # A stop request can time out after a partial shutdown. Inspect all
+        # original IDs even on error and detect a restart between observations.
+        try:
+            local.stop(source, record)
+        finally:
+            starts = require_stopped(source, record, ids, previous)
+            require_stopped(source, record, ids, starts)
+        return starts
 
     dbname = "saures_test_" + record["token"][:12]
     try:
@@ -223,9 +242,7 @@ finally:
 """)
         pending_probe(source, cache, job)
         snapshot = int(time())
-        source.call("exec", cache, "redis-cli", "SAVE")
-        rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
-        require(rdb.startswith(b"REDIS"), "Missing queue data")
+        rdb = queue_snapshot(source, cache)
         before = json.loads(op(source, record, lock, INVENTORY))
         print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
         files = op(source, record, lock, SNAPSHOT)
@@ -335,7 +352,7 @@ finally:
             local.stop(target, dst)
             target_starts = target_stopped()
         finally:
-            local.stop(source, record)
+            source_starts = stop_source(source_starts)
         # A closed Docker Desktop listener can still be in TIME_WAIT.
         # Keep the exclusive bind check, never reclaim a port from another process.
         for attempt in range(46):
@@ -353,7 +370,7 @@ finally:
             require(b01.start(source, record, lock) == ids, "Source inventory changed during restart")
             target_stopped(target_starts)
         except BaseException:
-            local.stop(source, record)
+            stop_source()
             raise
         print("Source services restarted", flush=True)
     # The restart check covers the first poll. Recheck before every retry
@@ -368,7 +385,7 @@ finally:
             try:
                 target_stopped(target_starts)
             except BaseException:
-                local.stop(source, record)
+                stop_source()
                 raise
     else:
         raise ValueError("Pending probe did not finish on the original site")

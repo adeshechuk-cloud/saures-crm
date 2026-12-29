@@ -1,0 +1,50 @@
+{
+  "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "project": "saures-frappe-6b6b128147cf",
+  "chrome": "159.0.8154.113",
+  "first": {
+    "passed": [
+      "TLS",
+      "max",
+      "records",
+      "files",
+      "create",
+      "existing",
+      "remove",
+      "deals",
+      "acl"
+    ],
+    "failure": "invite: email not visible within 65s",
+    "server": {
+      "expected_role": 1,
+      "pending": 1,
+      "total": 1
+    },
+    "reopen": "PASS invitePending"
+  },
+  "incomplete_fixture": "Separate retry lacked a desk user, 2 timeouts on the search precondition, excluded",
+  "fresh_address": {
+    "passed": [
+      "TLS",
+      "create",
+      "invite",
+      "invitePending"
+    ],
+    "invite_http": 200
+  },
+  "email_delivery_tested": false,
+  "after_return": {
+    "passed": [
+      "TLS",
+      "invitePending",
+      "cursorAccess",
+      "restart",
+      "restoredFiles"
+    ],
+    "authorized_event_count": 37,
+    "revoked_status": 403,
+    "revoked_error": "PermissionError",
+    "leaked_events": false,
+    "excluded": "Three preliminary cursorAccess attempts stopped during CSRF setup"
+  }
+}

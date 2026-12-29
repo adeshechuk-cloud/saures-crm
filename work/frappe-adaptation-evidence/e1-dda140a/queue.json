@@ -1,0 +1,34 @@
+{
+  "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "redis_image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+  "snapshot": 1798574924,
+  "cutoff": 1798574984,
+  "method": "frappe.ping",
+  "redis_restarted": true,
+  "original_rdb_unchanged": true,
+  "network": "none",
+  "temporary_redis_removed": true,
+  "first": {
+    "redis": "7.2.17",
+    "rq": "2.6.1",
+    "calls": 1,
+    "response": "pong",
+    "rejected": [
+      "trailing_data",
+      "method",
+      "site",
+      "duplicate"
+    ],
+    "pending": 0,
+    "intermediate": 0,
+    "status": "finished"
+  },
+  "restart": {
+    "redis": "7.2.17",
+    "rq": "2.6.1",
+    "calls": 0,
+    "pending": 0,
+    "intermediate": 0,
+    "status": "finished"
+  }
+}
