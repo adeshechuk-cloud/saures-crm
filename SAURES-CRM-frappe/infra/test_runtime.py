@@ -1,10 +1,13 @@
 """Tests for the Framework JSON adapter, also run on the final image."""
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from uuid import UUID
 
 import framework_json as codec
+import runtime
 
 
 class JsonTests(unittest.TestCase):
@@ -36,6 +39,19 @@ class JsonTests(unittest.TestCase):
             codec.dumps(object())
         with self.assertRaises(ValueError):
             codec.dumps({}, option=128)
+
+
+class FrameworkPatch(unittest.TestCase):
+    def test_pin_drift_stops_build(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = root / "pyproject.toml"
+            for entries in ("", '    "orjson~=3.11.5",\n    "pypdf==7.0.0",\n',
+                            '    "orjson~=3.12.0",\n    "pypdf==6.21.4",\n'):
+                project.write_text(entries)
+                with self.assertRaisesRegex(RuntimeError, "Framework dependencies"):
+                    runtime.use_stdlib(root / "frappe")
+                self.assertEqual(project.read_text(), entries)
 
 
 if __name__ == "__main__":

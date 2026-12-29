@@ -51,6 +51,31 @@
   const showValue = (x) => x === '' || x === null || x === undefined ? '—' : String(x);
   class RequestError extends Error {constructor(message,status=0){super(message);this.status=status;}}
   const failureText = (status) => status===401?'Сессия истекла. Войдите заново.':status===403?'Недостаточно прав либо сессия истекла.':status===404?'Запись недоступна или не существует.':status===409?'Запись изменилась или возник конфликт. Обновите карточку.':status===417||status===400?'Сервер отклонил данные. Проверьте обязательные поля, реквизиты, связи и допустимые значения.':status?'Запрос не выполнен (HTTP '+status+').':'Сервер не подтвердил результат запроса.';
+  const offline=el('p','Нет подключения к сети. Проверьте соединение перед повтором загрузки.','sc-warning');
+  offline.id='sc-offline';
+  offline.setAttribute('role','status');
+  const networkChanged=()=>{offline.hidden=navigator.onLine!==false;};
+  networkChanged();
+  root.prepend(offline);
+  window.addEventListener('offline',networkChanged);
+  window.addEventListener('online',networkChanged);
+
+  function sessionExpired(){
+    const login=location.origin+'/login?redirect-to=%2Fsaures';
+    const draft=[...root.querySelectorAll('.sc-messengers textarea, .sc-messengers input[type=file], .sc-messengers input[name=title]')].some(c=>c.value);
+    if(!formState?.busy&&!formState?.dirty&&!formState?.uncertain&&!draft){
+      location.assign(login);
+      return;
+    }
+    if($('sc-session'))return;
+    const entry=link(login,'Войти в новой вкладке');
+    entry.target='_blank';
+    entry.rel='noopener noreferrer';
+    const notice=errorNode('Сессия истекла. Несохранённые данные остались на этой странице. ');
+    notice.id='sc-session';
+    notice.append(entry);
+    root.prepend(notice);
+  }
   async function request(method,args={},post=false,signal=undefined) {
     if (!/^[a-zA-Z0-9_.]+$/.test(method)) throw new Error('Недопустимый метод.');
     const path='/api/method/'+method;
@@ -59,10 +84,17 @@
     const query=new URLSearchParams(Object.entries(args).filter(([,v])=>v!==undefined&&v!==null).map(([k,v])=>[k,typeof v==='object'?JSON.stringify(v):String(v)]));
     let r;
     try {r=await fetch(post?path:path+'?'+query.toString(),{method:post?'POST':'GET',headers,credentials:'same-origin',cache:'no-store',redirect:'error',signal,...(post?{body:JSON.stringify(args)}:{})});}
-    catch(e){if(signal?.aborted)throw e;throw new RequestError(failureText(0));}
-    if(!r.ok)throw new RequestError(failureText(r.status),r.status);
-    let json;try{json=await r.json();}catch{throw new RequestError(failureText(0));}
-    if(!obj(json)||!Object.hasOwn(json,'message'))throw new RequestError(failureText(0));
+    catch(e){
+      if(signal?.aborted)throw e;
+      throw new RequestError(navigator.onLine===false?'Нет подключения к сети.':'Не удалось связаться с сервером.');
+    }
+    signal?.throwIfAborted();
+    const id=r.headers.get('X-Request-ID')||r.headers.get('X-Frappe-Request-ID')||'';
+    const support=/^[A-Za-z0-9._:-]{1,128}$/.test(id)?' ID запроса: '+id:'';
+    if(r.status===401)sessionExpired();
+    if(!r.ok)throw new RequestError(failureText(r.status)+support,r.status);
+    let json;try{json=await r.json();}catch{throw new RequestError(failureText(0)+support);}
+    if(!obj(json)||!Object.hasOwn(json,'message'))throw new RequestError(failureText(0)+support);
     return json.message;
   }
   function errorNode(message){const p=el('p',message,'sc-error');p.setAttribute('role','alert');return p;}
@@ -70,9 +102,18 @@
   window.addEventListener('beforeunload',(e)=>{if(formState?.busy||formState?.dirty||formState?.uncertain){e.preventDefault();e.returnValue='';}});
   function setQueryName(name){const url=new URL(location.href);if(name)url.searchParams.set('counterparty',name);else url.searchParams.delete('counterparty');history.replaceState(null,'',url.pathname+url.search);}
   function setListBusy(busy){$('sc-prev').disabled=busy||page===1;$('sc-next').disabled=busy||nextPage===null;$('sc-new').disabled=busy;}
+  function readFailure(node,error,retry){
+    node.className='sc-error';
+    node.textContent=error.message;
+    if(error.status!==401)node.append(' ',button('Повторить загрузку',retry));
+    return node;
+  }
   async function loadList(){
     listAbort?.abort();const a=new AbortController();listAbort=a;rows.replaceChildren();nextPage=null;setListBusy(true);
-    $('sc-list-status').className='';$('sc-list-status').textContent='Загрузка реестра…';$('sc-page').textContent='Страница '+page;
+    const status=$('sc-list-status');
+    status.className='sc-loading';
+    status.textContent='Загрузка реестра…';
+    $('sc-page').textContent='Страница '+page;
     try{
       const response=await request(api+'list_counterparties',{...active,kind:active.kind||undefined,category:active.category||undefined,page},false,a.signal);
       if(!obj(response)||!choicesOK(response)||!Array.isArray(response.rows)||response.rows.length>50||!response.rows.every(rowOK)||!(response.next_page===null||response.next_page===page+1))throw new Error('Формат списка не подтверждён.');
@@ -101,8 +142,9 @@
           el('td',showValue(row.city)),el('td',showValue(contact)));
         rows.append(tr);
       }
-      $('sc-list-status').textContent=response.rows.length?`Записей на странице: ${response.rows.length}`:'Нет доступных записей по текущему фильтру.';
-    }catch(e){if(!a.signal.aborted){$('sc-list-status').className='sc-error';$('sc-list-status').textContent=e.message;}}
+      status.className='';
+      status.textContent=response.rows.length?`Записей на странице: ${response.rows.length}`:'Нет доступных записей по текущему фильтру.';
+    }catch(e){if(!a.signal.aborted)readFailure(status,e,loadList);}
     finally{if(!a.signal.aborted)setListBusy(false);}
   }
   function showRegistry(){if(!canLeave())return;detailAbort?.abort();formState=null;setQueryName(null);detail.hidden=true;list.hidden=false;void loadList();}
@@ -233,7 +275,7 @@
     setQueryName(name);
     list.hidden=true;
     detail.hidden=false;
-    card.replaceChildren(el('p','Загрузка карточки…'));
+    card.replaceChildren(el('p','Загрузка карточки…','sc-loading'));
     try{
       const d=await request(api+'get_counterparty',{name},false,a.signal);
       const related=['contacts','leads','deals','tasks','comments'];
@@ -247,7 +289,7 @@
       if(['lead','deal'].includes(type) && d['can_create_'+type])linkedForm(d,type);
       else renderDetail(d);
     }
-    catch(e){if(!a.signal.aborted)card.replaceChildren(errorNode(e.message),button('Повторить загрузку',()=>openDetail(name)));}
+    catch(e){if(!a.signal.aborted)card.replaceChildren(readFailure(errorNode(''),e,()=>openDetail(name)));}
   }
   function fieldLabel(key,kind){
     if(key==='display_name')return kind==='Организация'?'Сокращённое наименование':'ФИО';
@@ -295,7 +337,7 @@
     const changed=()=>{
       state.dirty=true;
       confirmDuplicates=false;
-      notice.replaceChildren();
+      if(!state.uncertain)notice.replaceChildren();
     };
     form.addEventListener('input',changed);
     form.addEventListener('change',changed);
@@ -552,7 +594,12 @@
       if(--submitButton.dataset.loadingFields===0)delete submitButton.dataset.loadingFields;
       submitButton.disabled=Boolean(submitButton.dataset.loadingFields||grid.querySelector('select[name="status"]:disabled'));
     }catch(error){
-      loading.replaceWith(errorNode(error.message));
+      const warning=readFailure(errorNode(''),error,()=>{
+        warning.remove();
+        submitButton.dataset.loadingFields--;
+        appendExtraFields(grid,submitButton,doctype,values,definitions,group);
+      });
+      loading.replaceWith(warning);
     }
   }
 
@@ -657,7 +704,7 @@
         body.replaceChildren(definitions.length?append(el('div',undefined,'sc-table-wrap'),table):el('p','Пользовательских полей пока нет.'));
         add.disabled=false;
       }catch(error){
-        body.replaceChildren(errorNode(error.message));
+        body.replaceChildren(readFailure(errorNode(''),error,refresh));
       }finally{
         select.disabled=false;
       }

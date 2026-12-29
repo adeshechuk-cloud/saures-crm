@@ -11,7 +11,7 @@ import build
 import check
 import e1
 import e1_review
-from monitoring import Minute, drill, evaluate
+from monitoring import Minute, drill, evaluate, service_health
 
 
 class FoundationTests(unittest.TestCase):
@@ -79,6 +79,13 @@ class FoundationTests(unittest.TestCase):
 
 
 class MonitoringTests(unittest.TestCase):
+    def test_immediate_probes(self):
+        with self.assertRaises(ValueError):
+            service_health(live=True, db="unknown", queue=True, optional=True)
+        result = service_health(live=True, db=False, queue=False, optional=False)
+        self.assertEqual(result["alerts"], ["DATABASE", "QUEUE", "BACKGROUND"])
+        self.assertEqual(result["readiness"], "NOT_READY")
+
     def test_obs_failures(self):
         results = drill()
         for name, alarm in (("db_down", "DATABASE"), ("queue_down", "QUEUE"),
@@ -90,6 +97,7 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(results["db_down"]["readiness"], "NOT_READY")
         self.assertEqual(results["queue_down"]["readiness"], "NOT_READY")
         self.assertEqual(results["optional_down"]["readiness"], "DEGRADED")
+        self.assertEqual(results["optional_down"]["alerts"], ["BACKGROUND"])
         self.assertEqual(results["recovered"], results["healthy"])
         self.assertEqual(results["healthy"]["alerts"], [])
 

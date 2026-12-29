@@ -4,6 +4,7 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
+context=$(python3 -B -c 'import local; print(local.Docker().context)')
 base=ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55
 out=.runtime/os-patches
 test ! -L .runtime && test ! -L "$out" || exit 1
@@ -16,7 +17,7 @@ for file in "$out"/*.deb; do
 done
 if verify "$out" 2>/dev/null; then exit 0; fi
 stage=$(mktemp -d "$out/fetch.XXXXXXXX")
-docker run --rm -i --pull never --platform linux/amd64 --user root --cpus 1 --memory 512m \
+docker --context "$context" run --rm -i --pull never --platform linux/amd64 --user root --cpus 1 --memory 512m \
     --mount "type=bind,src=$PWD/$stage,dst=/out" --entrypoint /bin/sh "$base" -s <<'APT'
 set -eu
 export LC_ALL=C

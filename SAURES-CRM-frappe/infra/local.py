@@ -7,7 +7,7 @@ from pathlib import Path
 INFRA=Path(__file__).resolve().parent; APP=INFRA.parent/'app'/'saures_crm'; STATE=INFRA/'.runtime'; LOCK=STATE/'images.json'
 OWNER=STATE/'owner.json'; BACKUPS=INFRA/'backups'; PORT=18800
 TAGS={'crm':'ghcr.io/frappe/crm:v16.10.0','db':'mariadb:11.8','redis':'redis:7.2-alpine'}
-FILES=('framework_json.py','runtime.py','js-patches.lock','runtime-patches.lock','os-patches.lock','decoder.lock','messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
+FILES=('framework_json.py','runtime.py','js-patches.lock','runtime-patches.lock','os-patches.lock','xml-patches.lock','decoder.lock','messenger.lock','media.lock','media.Dockerfile','Dockerfile','frontend.patch','ops.py','verify_upstream.py','crm-release-tree.json','compose.yaml','local.py','vendor/flit_core-3.12.0-py3-none-any.whl')
 LABEL='com.saures.frappetest.owner'; MAX_PAYLOAD=129*1024*1024; MAGIC=b'SAURES-FRAPPE-BACKUP\x01'
 class Blocked(RuntimeError):pass
 QUALIFICATION = 'saures-qualification.localhost'
@@ -136,7 +136,7 @@ def input_files():
         if not path.is_file() or digest(path) != checksum:
             refuse('Missing or invalid media artifact: '+name)
         paths['infra/media/'+name] = path
-    for group, suffix in (('os-patches', '.deb'), ('js-patches', '.tgz'), ('runtime-patches', '.tgz')):
+    for group, suffix in (('os-patches', '.deb'), ('xml-patches', '.deb'), ('js-patches', '.tgz'), ('runtime-patches', '.tgz')):
         entries = checked(INFRA/(group + '.lock')).read_text().splitlines()
         if not entries:refuse('Empty patch lock')
         for line in entries:

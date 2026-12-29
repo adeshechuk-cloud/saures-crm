@@ -49,3 +49,5 @@
   .sc .sc-messengers .sc-panel{max-height:none}
   .sc .sc-messengers .sc-panel:first-child{max-height:42vh}
 }
+.sc .sc-loading::after{content:"";display:block;height:54px;margin-top:10px;border-radius:5px;background:repeating-linear-gradient(var(--sc-soft) 0 12px,transparent 12px 21px)}
+.sc .sc-error{overflow-wrap:anywhere}

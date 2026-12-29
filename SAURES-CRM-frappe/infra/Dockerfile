@@ -34,9 +34,17 @@ COPY --chown=frappe:0 crm-release-tree.json verify_upstream.py ops.py /opt/saure
 RUN env/bin/python /opt/saures/verify_upstream.py
 COPY --chown=frappe:0 decoder.lock messenger.lock /opt/saures/
 COPY --chown=frappe:0 vendor/*.whl /opt/saures/vendor/
-# Keep Frappe's exact pypdf pin. Only the isolated attachment interpreter sees this target.
+# Use the same pinned wheel in the isolated decoder and Framework.
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
     --target=/home/frappe/decoder --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock
+# Install the real patched Framework distribution. The previous editable
+# distribution, orjson extension and old pypdf must all be uninstalled.
+RUN export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_INDEX=1 PIP_NO_CACHE_DIR=1 \
+    && env/bin/python -m pip install --no-deps --no-compile /opt/saures/vendor/flit_core-3.12.0-py3-none-any.whl \
+    && env/bin/python -m pip install --no-deps --no-compile --require-hashes --find-links=/opt/saures/vendor -r /opt/saures/decoder.lock \
+    && env/bin/python -m pip install --no-deps --no-compile --no-build-isolation -e apps/frappe \
+    && env/bin/python -m pip uninstall -y orjson \
+    && env/bin/python -m pip check
 COPY media/av-*.whl /opt/saures/media/
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/saures/media/av-*.whl
 RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --require-hashes \
@@ -49,8 +57,7 @@ RUN ln -s ../apps/saures_crm/saures_crm/public assets/saures_crm \
     && test -f assets/saures_crm/js/counterparties.js \
     && test -f assets/saures_crm/css/counterparties.css \
     && test -f assets/saures_crm/images/saures-square.webp
-RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps /opt/saures/vendor/flit_core-3.12.0-py3-none-any.whl \
-    && env/bin/pip install --disable-pip-version-check --no-index --no-deps --no-build-isolation -e apps/saures_crm \
+RUN env/bin/pip install --disable-pip-version-check --no-index --no-deps --no-build-isolation -e apps/saures_crm \
     && env/bin/python -c "import frappe, crm, saures_crm; assert crm.__version__ == '16.10.0'"
 # Keep the original upstream source and only copy the built assets and entry point.
 COPY --from=ui --chown=frappe:0 /home/frappe/frappe-bench/apps/crm/crm/public/frontend/ apps/crm/crm/public/frontend/
@@ -67,3 +74,19 @@ RUN --mount=type=bind,source=runtime-patches,target=/patches,ro \
         find "/tmp/old-$pkg" -depth -delete; \
     done; \
     node -e 'const a=require("node:assert/strict"); for (const p of ["lodash","lodash-es"]) a.equal(require("./"+p+"/package.json").version,"4.18.0"); a.equal(require("./nanoid/package.json").version,"3.3.18"); a.equal(require("lodash").sum([1,2]),3); a.equal(require("nanoid").nanoid().length,21); require("socket.io")'
+
+# Rebuild of the signed trixie source with the Noble security fixes. Keep
+# the native ABI used by LLVM, Mesa and Chromium. No foreign binary packages.
+USER root
+RUN --mount=type=bind,source=xml-patches,target=/xml,ro \
+    --mount=type=bind,source=xml-patches.lock,target=/xml.lock,ro \
+    cd /xml && sha256sum -c /xml.lock \
+    && dpkg -i /xml/*.deb \
+    && dpkg --purge vim vim-runtime vim-common git git-man libcurl3t64-gnutls curl gpg gpgconf \
+    && apt-get check && test -z "$(dpkg --audit)" \
+    && test "$(dpkg-query -W -f='${Version}' libxml2)" = '2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1'
+USER frappe
+# bench imports GitPython even for the scheduler. This runtime never manages
+# repositories. Defer executable lookup until an actual Git operation.
+ENV GIT_PYTHON_REFRESH=quiet
+RUN ! command -v git && bench --version && wkhtmltopdf --version && chromium-headless-shell --version

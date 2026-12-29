@@ -14,11 +14,21 @@ class Minute:
     p95_ms: int
 
 
+def service_health(*, live, db, queue, optional):
+    """Immediate probes are independent of the five-minute HTTP window."""
+    if any(type(x) is not bool for x in (live, db, queue, optional)):
+        raise ValueError("Boolean health probes required")
+    failures = [name for name, ok in (("LIVENESS", live), ("DATABASE", db),
+                ("QUEUE", queue), ("BACKGROUND", optional)) if not ok]
+    ready = live and db and queue
+    status = "NOT_READY" if not ready else ("READY" if optional else "DEGRADED")
+    return {"live": live, "readiness": status, "alerts": failures}
+
+
 def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binlog_due,
              tls_expires, operation, minutes):
     """Use the last five complete UTC minutes for one operation class."""
-    if any(type(x) is not bool for x in (live, db, queue, optional)):
-        raise ValueError("Boolean health probes required")
+    health = service_health(live=live, db=db, queue=queue, optional=optional)
     if any(type(x) is not int or x < 0 for x in (now, outbox_seconds, backup_due, binlog_due, tls_expires)):
         raise ValueError("Missing or invalid deadline")
     if operation not in SLO_MS:
@@ -32,12 +42,7 @@ def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binl
                 or m.errors_5xx > m.requests or (not m.requests and m.p95_ms)):
             raise ValueError("Invalid aggregate")
 
-    ready = live and db and queue
-    status = "NOT_READY" if not ready else ("READY" if optional else "DEGRADED")
     alerts = {
-        "LIVENESS": not live,
-        "DATABASE": not db,
-        "QUEUE": not queue,
         "OUTBOX_LAG": outbox_seconds > 300,
         "BACKUP_MISSING": now > backup_due,
         "BINLOG_MISSING": now > binlog_due,
@@ -46,8 +51,9 @@ def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binl
         "LATENCY": all(m.p95_ms > 2 * SLO_MS[operation] for m in minutes),
         "NO_TRAFFIC": any(not m.requests for m in minutes),
     }
-    return {"live": live, "readiness": status, "operation": operation,
-            "alerts": [key for key, active in alerts.items() if active]}
+    health["operation"] = operation
+    health["alerts"].extend(key for key, active in alerts.items() if active)
+    return health
 
 
 def drill():

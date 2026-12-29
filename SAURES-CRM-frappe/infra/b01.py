@@ -108,6 +108,16 @@ frappe.destroy()
 """
 
 
+def verify_restrictions(container):
+    host = container["HostConfig"]
+    nnp = {"no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"}
+    if (container["Config"]["User"].split(":")[0] != "frappe"
+            or host.get("Privileged") or host.get("CapAdd")
+            or host.get("CapDrop") != ["ALL"]
+            or not nnp.intersection(host.get("SecurityOpt") or [])):
+        local.refuse("B01 application privileges changed")
+
+
 def verify_inventory(resources, record):
     project = record["project"]
     required = set(SERVICES) | {"db", "redis-cache", "redis-queue"}
@@ -124,6 +134,8 @@ def verify_inventory(resources, record):
                 or set(container["NetworkSettings"]["Networks"]) != networks
                 or (name in ("worker", "scheduler", "websocket") and not container["HostConfig"]["Init"])):
             local.refuse("B01 service mismatch")
+        if name in SERVICES and record.get("restricted"):
+            verify_restrictions(container)
         instances[name] = container["Id"]
     if set(instances) != required:
         local.refuse("Incomplete B01")
@@ -140,6 +152,7 @@ def start(d, record, lock, *, fresh=False):
                   "/home/frappe/frappe-bench/env/bin/python", "ops", "-",
                   payload=script.encode(), timeout=180)
     if fresh:
+        record["restricted"] = True
         local.mark_ready(d.directory/"owner.json", record)
     d.compose(record, lock, "up", "-d", "--no-build", "--no-recreate", "--pull", "never", *SERVICES)
     return verify_inventory(d.ownership(record), record)

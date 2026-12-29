@@ -30,6 +30,10 @@ class B01(unittest.TestCase):
             self.assertEqual(set(item["networks"]), {"local", "ingress"} if front else {"local"})
             self.assertEqual(item["pull_policy"], "never")
             self.assertFalse(item.get("privileged") or item.get("build"))
+            if name in b01.SERVICES or name == "ops":
+                self.assertEqual(item["cap_drop"], ["ALL"])
+                self.assertEqual(item["security_opt"], ["no-new-privileges:true"])
+                self.assertFalse(item.get("cap_add"))
             self.assertTrue(all(m["type"] == "volume" for m in item.get("volumes", [])))
             ports = item.get("ports", [])
             self.assertEqual(len(ports), int(front))
@@ -41,6 +45,17 @@ class B01(unittest.TestCase):
                 self.assertEqual(item["environment"]["SAURES_SITE"], b01.SITE)
                 self.assertTrue(item["init"])
                 self.assertEqual(item["command"][:2], ["bench", "worker" if name == "worker" else "schedule"])
+
+    def test_live_privileges(self):
+        host = dict(CapDrop=["ALL"], SecurityOpt=["no-new-privileges:true"])
+        sample = dict(HostConfig=host, Config={"User": "frappe"})
+        b01.verify_restrictions(sample)
+        for change in (dict(Privileged=True), dict(CapAdd=["SYS_ADMIN"]), dict(CapDrop=[]),
+                       dict(SecurityOpt=["no-new-privileges:false"])):
+            with self.subTest(change=change), self.assertRaises(local.Blocked):
+                b01.verify_restrictions(dict(sample, HostConfig={**host, **change}))
+        with self.assertRaises(local.Blocked):
+            b01.verify_restrictions(dict(sample, Config={"User": "0:0"}))
 
     def test_foreign_profile_refused_before_compose(self):
         for kind in ("owner", "qualification", "rehearsal"):

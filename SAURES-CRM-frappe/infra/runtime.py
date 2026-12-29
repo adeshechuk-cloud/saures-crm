@@ -4,8 +4,20 @@ import shutil
 
 
 def use_stdlib(framework):
-    # Keep the package and metadata required by upstream intact. Change only
-    # explicit Framework imports, never sys.modules or other Python consumers.
+    # Rebuild this local Framework variant with its own dependency declaration.
+    # Do not edit installed dist-info, spoof an orjson module or change CRM.
+    project = framework.parent / "pyproject.toml"
+    text = project.read_text()
+    for old, new in (('    "orjson~=3.11.5",\n', ''), ('"pypdf==6.21.4"', '"pypdf==7.4.2"')):
+        if text.count(old) != 1:
+            raise RuntimeError("Review updated Framework dependencies")
+        text = text.replace(old, new)
+    project.write_text(text)
+    init = framework / "__init__.py"
+    text = init.read_text()
+    if text.count('__version__ = "16.67.1"') != 1:
+        raise RuntimeError("Review updated Framework release")
+    init.write_text(text.replace('__version__ = "16.67.1"', '__version__ = "16.67.1+saures.1"'))
     files = ("__init__.py", "app.py", "mcp/transport.py", "modules/import_file.py",
              "utils/data.py", "utils/response.py", "utils/__init__.py", "utils/safe_exec.py")
     for name in files:

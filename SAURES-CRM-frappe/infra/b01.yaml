@@ -1,5 +1,11 @@
 # Overlay for the isolated B01 synthetic project only. Never use independently.
+x-restricted: &restricted
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
 services:
+  backend: *restricted
+  websocket: *restricted
+  ops: *restricted
   db:
     command:
       - --character-set-server=utf8mb4
@@ -11,14 +17,17 @@ services:
       - --sync-binlog=1
       - --server-id=11
   worker:
+    <<: *restricted
     extends: {file: compose.yaml, service: backend}
     init: true
     command: [bench, worker, --queue, 'short,default,long,saures_messenger']
   scheduler:
+    <<: *restricted
     extends: {file: compose.yaml, service: backend}
     init: true
     command: [bench, schedule]
   frontend:
+    <<: *restricted
     entrypoint: [nginx-entrypoint.sh]
     command: []
     environment:

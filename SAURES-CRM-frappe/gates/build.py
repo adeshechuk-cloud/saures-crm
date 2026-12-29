@@ -18,7 +18,22 @@ BASE = "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e
 PYTHON = "/home/frappe/frappe-bench/env/bin/python"
 TESTS = """
 import json, sys, unittest
+from importlib.metadata import version, requires
+from importlib.util import find_spec
+from io import BytesIO
+import frappe
 from frappe import app, saures_json
+from frappe.utils import pdf
+from pypdf import PdfReader, PdfWriter
+assert frappe.__version__ == version("frappe") == "16.67.1+saures.1"
+assert find_spec("orjson") is None
+assert not any(dep.lower().startswith("orjson") for dep in requires("frappe"))
+assert version("pypdf") == "7.4.2"
+stream = BytesIO()
+writer = PdfWriter()
+writer.add_blank_page(width=100, height=150)
+writer.write(stream)
+assert len(PdfReader(stream, strict=True).pages) == 1
 from frappe.utils import data, response
 from frappe.utils.safe_exec import SAFE_ORJSON
 assert app.orjson is data.orjson is response.orjson is saures_json
@@ -93,7 +108,7 @@ def build(revision, *, stage_only=False):
            "--user", "frappe", "--entrypoint", PYTHON, image, "-B")
     versions = json.loads(engine.call(*run, "/opt/saures/verify_upstream.py", timeout=600))
     require((versions["crm"], versions["frappe"], versions["verified_files"]) ==
-            ("16.10.0", "16.67.1", 1264), "Unexpected upstream version")
+            ("16.10.0", "16.67.1+saures.1", 1264), "Unexpected upstream version")
     engine.call(*run, "-m", "pip", "check", timeout=180)
     results = json.loads(engine.call(*run, "-c", TESTS, timeout=1200))
     require(checkout(revision) == evidence["tree"] and local.source_hash() == source, "Source drift")
