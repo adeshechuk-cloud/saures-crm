@@ -24,8 +24,11 @@ sh libxml2-prepare.sh
 
 ```sh
 set -eu
-deb=libexpat1_2.11.0-2~bpo13+saures1_amd64.deb
 lock="$PWD/expat-patches.lock"
+test -f "$lock" && test ! -L "$lock" || exit 1
+read -r checksum deb extra < "$lock"
+test -z "$extra" && test "${deb##*/}" = "$deb" || exit 1
+case "$deb" in libexpat1_*_amd64.deb) ;; *) exit 1 ;; esac
 test ! -L .runtime && test ! -L .runtime/expat-patches || exit 1
 test -f "${EXPAT_DEBS:?}/$deb" && test ! -L "$EXPAT_DEBS/$deb" || exit 1
 (cd "$EXPAT_DEBS" && shasum -a 256 -c "$lock")
