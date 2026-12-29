@@ -165,6 +165,18 @@ def monitoring(images, project):
     assert not report["transport_errors"] and not report["invalid_replies"]
     assert len(report["docker_stats_snapshot"]) == 8 and obs["qa"].get("operator_notified") is False
     assert obs["qa"]["acknowledged"] == 1 and obs["qa"]["received"]["live_window"] == report["assessment"]["alerts"]
+    expiry, recovery = read("expiry"), read("recovery")
+    assert expiry["image"] == images["app"] and expiry["project"] == project
+    assert expiry["archive_readable"] and expiry["followup_ping"] == 200
+    assert not expiry["measured_alert_delivery"]
+    start, cutoff = recovery["snapshot"], recovery["cutoff"]
+    assert (start, cutoff) == (expiry["snapshot"], expiry["cutoff"])
+    first, second = expiry["probes"]
+    assert report["window_epoch"] < start + 900 < first["now"] < cutoff + 900 < second["now"]
+    for probe in (first, second):
+        assert probe["backup_due"] == probe["binlog_due"] == 0
+        assert probe["age_seconds"] == probe["now"] - start
+        assert probe["binlog_age_seconds"] == probe["now"] - cutoff
 
 
 def check(raw=None):

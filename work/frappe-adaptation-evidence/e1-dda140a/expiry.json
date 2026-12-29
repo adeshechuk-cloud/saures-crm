@@ -1,0 +1,25 @@
+{
+  "image": "sha256:0c23ddbc34bd53be3d2002d201bd0b85e2ef93746a909b691afc4f2c6d2e7ae0",
+  "project": "saures-frappe-6b6b128147cf",
+  "snapshot": 1798574924,
+  "cutoff": 1798574984,
+  "probes": [
+    {
+      "now": 1798575863,
+      "backup_due": 0,
+      "binlog_due": 0,
+      "age_seconds": 939,
+      "binlog_age_seconds": 879
+    },
+    {
+      "now": 1798575925,
+      "backup_due": 0,
+      "binlog_due": 0,
+      "age_seconds": 1001,
+      "binlog_age_seconds": 941
+    }
+  ],
+  "archive_readable": true,
+  "followup_ping": 200,
+  "measured_alert_delivery": false
+}
