@@ -18,6 +18,12 @@ BASE = "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e
 PYTHON = "/home/frappe/frappe-bench/env/bin/python"
 TESTS = """
 import json, sys, unittest
+from frappe import app, saures_json
+from frappe.utils import data, response
+from frappe.utils.safe_exec import SAFE_ORJSON
+assert app.orjson is data.orjson is response.orjson is saures_json
+assert SAFE_ORJSON["loads"] is saures_json.loads
+assert data.orjson_dumps({"state": True}) == '{"state":true}'
 from frappe.database.database import Database
 from inspect import signature
 assert "for_update" in signature(Database.get_values).parameters

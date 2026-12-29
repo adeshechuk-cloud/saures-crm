@@ -1,11 +1,16 @@
 import copy
 import json
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+import attestation as ci
 import build
 import check
 import e1
+import e1_review
 from monitoring import Minute, drill, evaluate
 
 
@@ -108,14 +113,12 @@ class MonitoringTests(unittest.TestCase):
 
 class BundleTests(unittest.TestCase):
     def test_pin_precedes_build_or_network(self):
-        import e1_review
         with patch.dict("os.environ", {"SAURES_E1_TRUST_SHA256": ""}), patch("e1_review.collect") as collect:
             with self.assertRaises(ValueError):
                 e1_review.verify("a" * 40, check.GATES)
             collect.assert_not_called()
 
     def test_postconditions_and_independent_review_required(self):
-        import e1_review
         candidate = {check.E1: {"test_ids": ["AT-01-01"], "early_contracts": ["SUP-01"],
                                 "w1": [{"related": ["DD-44"]}]}}
         row = dict(status="PASS", independent="PASS", implementation="test", test="unit",
@@ -127,6 +130,122 @@ class BundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 e1_review.coverage(candidate, {k: v for k, v in cases.items() if k != key}, reports)
             for override in (dict(status="PARTIAL"), dict(independent="REVIEW_PENDING"), dict(actual=" "),
-                             dict(evidence="tests#unknown"), dict(evidence="no-file#unit")):
+                             dict(evidence="tests#unknown"), dict(evidence="no-file#unit"),
+                             dict(evidence=None), dict(evidence=1), dict(evidence=["tests#unit"]),
+                             dict(evidence="tests#unit\r"), dict(evidence="tests# unit")):
                 with self.assertRaises(ValueError):
                     e1_review.coverage(candidate, {**cases, key: dict(row, **override)}, reports)
+        for section in (b"```md\n## unit\nPASS\n```", b"~~~~\n## unit\nPASS\n~~~~",
+                        b"## unit\n  ### next\nPASS", b"## unit\n   ## next\nPASS",
+                        b"## unit\n<!-- empty -->", b"## unit", b"## unit\n \n## other\nPASS", b"## unit\nPASS\n## unit\nPASS"):
+            with self.subTest(section=section), self.assertRaises(ValueError):
+                e1_review.coverage(candidate, cases, {"tests.md": section})
+
+    def test_expired_or_future_ci(self):
+        revision = "a"*40
+        repo = dict(full_name=ci.REPO, private=True)
+        run = dict(id=12, repository=repo, head_repository=repo, event="push", head_branch=ci.BRANCH,
+                   head_sha=revision, path=ci.WORKFLOW, status="completed", conclusion="success", run_attempt=1)
+        for days in (-15, 1):
+            t = (datetime.now(timezone.utc) + timedelta(days=days)).isoformat()
+            with patch.object(ci, "github", return_value=dict(run, created_at=t, updated_at=t)), \
+                    self.assertRaisesRegex(ValueError, "Expired or future CI"):
+                ci.check_ci({"revision": revision}, 12, {}, plan_hash="test")
+
+    def test_cli_does_not_expose_local_failures(self):
+        args = ["check.py", "--revision", "a"*40, "--require-gate", check.E1, "--e1-bundle", "unused"]
+        with patch("sys.argv", args), patch("sys.stderr") as err, patch("sys.stdout") as out, \
+                patch.object(e1_review, "verify", side_effect=build.local.Blocked("private diagnostic")):
+            self.assertEqual(check.main(), 2)
+            self.assertNotIn("private diagnostic", str(err.write.call_args_list))
+            out.write.assert_not_called()
+
+
+class SyntheticBundleTests(unittest.TestCase):
+    """In-memory external dependencies and temporary synthetic files only."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.rev, tree = "a"*40, "b"*40
+        candidate = {"revision": self.rev, "tree": tree,
+                     check.E1: {"test_ids": ["AT"], "early_contracts": [], "w1": []}}
+        self.image = dict(image="sha256:" + "1"*64, base=build.BASE, source_sha256="c"*64, pip_check=True,
+                          tests=dict(passed=109, skipped=0), platform="linux/amd64", network="none")
+        self.build = dict(candidate, local_build=self.image, inputs_sha256={"test": ci.sha(b"input")})
+        self.files = {key+".md": f"# PASS {key}\n{self.rev}\n{self.image['image']}\n## unit\nOK".encode()
+                      for key in e1_review.REPORTS}
+        self.files["build.json"] = ci.encode(self.build)
+        self.files["cases.json"] = ci.encode({"AT": dict(status="PASS", independent="PASS", test="unit",
+            implementation="test", expected="OK", actual="OK", evidence="tests#unit")})
+        self.live = dict(run_id=42, attempt=1)
+        plan = dict(tree=tree, foundation={"run_id": e1.RUN, "import_allowed": False})
+        self.manifest = dict(plan, revision=self.rev, gate=check.E1, mandatory_blockers=[], open_high_or_critical=[],
+                             verdict="REVIEW_PASS", ci=self.live.copy())
+        source = self.root/"input"
+        source.write_bytes(b"input")
+        self.enterContext(patch.dict("os.environ", {"SAURES_E0_TRUST_SHA256": "f"*64}))
+        self.enterContext(patch.object(e1, "inspect", return_value=plan))
+        self.replay = self.enterContext(patch.object(e1, "replay", return_value=plan["foundation"].copy()))
+        self.enterContext(patch.object(e1_review, "collect", return_value=candidate))
+        self.enterContext(patch.object(e1_review, "checkout", return_value=tree))
+        self.lookup = self.enterContext(patch.object(e1_review, "inventory", return_value=self.live))
+        self.enterContext(patch.object(build.local, "input_files", return_value={"test": source}))
+        self.enterContext(patch.object(build.local, "source_hash", return_value=self.image["source_sha256"]))
+        self.rebuilt = dict(self.image, image="sha256:"+"2"*64)
+        self.builder = self.enterContext(patch.object(build, "build", return_value={"local_build": self.rebuilt}))
+        engine = self.enterContext(patch.object(build, "local_builder")).return_value
+        self.original = dict(Id=self.image["image"], RootFS=["layer"], Config={"User": "frappe"})
+        self.copy = dict(self.original, Id=self.rebuilt["image"])
+        engine.image.side_effect = {self.original["Id"]: self.original, self.copy["Id"]: self.copy}.__getitem__
+
+    def verify(self, **changes):
+        for name, data in self.files.items():
+            (self.root/name).write_bytes(data)
+        self.manifest["sha256"] = {k: ci.sha(v) for k, v in self.files.items()}
+        raw = ci.encode(dict(self.manifest, **changes))
+        (self.root/"manifest.json").write_bytes(raw)
+        with patch.dict("os.environ", {"SAURES_E1_TRUST_SHA256": ci.sha(raw)}):
+            return e1_review.verify(self.rev, self.root)
+
+    def test_no_operational_permission(self):
+        result = self.verify()
+        self.assertIs(result["dependent_operations_blocked"], True)
+        for key in ("promotion_allowed", "deployment_allowed", "import_allowed"):
+            self.assertIs(result[key], False)
+
+    def test_bad_bundle_rejected_before_rebuild(self):
+        for change in (dict(revision="wrong"), dict(tree="wrong"), dict(mandatory_blockers=["B01"]),
+                       dict(open_high_or_critical=["HIGH"]), dict(verdict="REVIEW_PENDING"), dict(ci={"run_id": True}),
+                       dict(foundation=dict(self.manifest["foundation"], import_allowed=0))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.verify(**change)
+        bad_tests = dict(self.image, tests=dict(passed=109, skipped=False))
+        for change in ({"cases.json": b"[]\n"}, {"audit.md": self.files["qa.md"]}, {"qa.md": b""},
+                       {"build.json": b'{"local_build":null,' + self.files["build.json"][1:]},
+                       {"build.json": ci.encode(dict(self.build, inputs_sha256={}))},
+                       {"build.json": ci.encode(dict(self.build, local_build=bad_tests))}):
+            with self.subTest(file=next(iter(change))), patch.dict(self.files, change), self.assertRaises(ValueError):
+                self.verify()
+        self.builder.assert_not_called()
+        self.lookup.assert_not_called()
+
+    def test_rebuild_and_attempt_must_match(self):
+        for key in ("Id", "RootFS", "Config"):
+            with self.subTest(key=key), patch.dict(self.copy, {key:"changed"}), self.assertRaisesRegex(ValueError, "Build mismatch"):
+                self.verify()
+        for attempt in (True, 2):
+            with patch.dict(self.live, attempt=attempt), self.assertRaisesRegex(ValueError, "CI or checkout"):
+                self.verify()
+
+    def test_changes_during_review(self):
+        with patch.dict(self.replay.return_value, run_id=999), self.assertRaisesRegex(ValueError, "Predecessor"):
+            self.verify()
+
+        def replace_report(*args):
+            (self.root/"audit.md").write_bytes(b"changed")
+            return self.live
+        self.lookup.side_effect = replace_report
+        with self.assertRaisesRegex(ValueError, "Evidence changed"):
+            self.verify()

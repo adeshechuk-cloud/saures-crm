@@ -9,6 +9,7 @@ test "$(git rev-parse HEAD)" = "$rev"
 test "$(git branch --show-current)" = dev/frappe-crm
 mkdir -p "$out"
 python -m unittest discover -s "$gates"
+python -m unittest discover -s SAURES-CRM-frappe/infra -p test_runtime.py
 for file in test_catalog.py test_price_merge.py test_interactions.py; do
     python -m unittest discover -s "$PYTHONPATH/tests" -p "$file"
 done

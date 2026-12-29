@@ -3,10 +3,28 @@ FROM ${CRM_BASE} AS ui
 USER frappe
 WORKDIR /home/frappe/frappe-bench/apps/crm/frontend
 COPY --chown=frappe:0 frontend.patch /tmp/frontend.patch
+RUN --mount=type=bind,source=js-patches,target=/patches,ro \
+    --mount=type=bind,source=js-patches.lock,target=/patches.lock,ro \
+    set -eu; (cd /patches && sha256sum -c /patches.lock); \
+    for file in /patches/*.tgz; do \
+        name=$(basename "$file"); name=${name%-[0-9]*}; \
+        test -d "node_modules/$name"; mv "node_modules/$name" "/tmp/$name"; \
+        mkdir "node_modules/$name"; tar -xzf "$file" --strip-components=1 -C "node_modules/$name"; \
+        node -e 'const p=require("./node_modules/"+process.argv[1]+"/package.json"); if (p.name+"-"+p.version+".tgz" !== process.argv[2]) process.exit(1)' "$name" "$(basename "$file")"; \
+    done
 RUN git apply --check /tmp/frontend.patch && git apply /tmp/frontend.patch && yarn --offline build
 
 FROM ${CRM_BASE}
 USER root
+RUN --mount=type=bind,source=os-patches,target=/patches,ro \
+    --mount=type=bind,source=os-patches.lock,target=/patches.lock,ro \
+    cd /patches && sha256sum -c /patches.lock \
+    && DEBIAN_FRONTEND=noninteractive dpkg -i /patches/*.deb \
+    && apt-get check && test -z "$(dpkg --audit)"
+WORKDIR /home/frappe/frappe-bench
+COPY --chown=frappe:0 framework_json.py apps/frappe/frappe/saures_json.py
+RUN --mount=type=bind,source=runtime.py,target=/tmp/runtime.py,ro \
+    env/bin/python -B /tmp/runtime.py
 COPY media/lib/ /opt/saures/ffmpeg/lib/
 COPY media/licenses/ /opt/saures/ffmpeg/licenses/
 RUN echo /opt/saures/ffmpeg/lib > /etc/ld.so.conf.d/saures-ffmpeg.conf && /sbin/ldconfig
