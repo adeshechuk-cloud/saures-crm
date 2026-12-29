@@ -29,6 +29,7 @@ CONTROLS = [
     "SAURES-CRM-frappe/infra/os-patches.lock", "SAURES-CRM-frappe/infra/js-patches.lock",
     "SAURES-CRM-frappe/infra/runtime-patches.lock", "SAURES-CRM-frappe/infra/xml-patches.lock",
     "SAURES-CRM-frappe/infra/util-patches.lock", "SAURES-CRM-frappe/infra/expat-patches.lock",
+    "SAURES-CRM-frappe/infra/debian-libs.lock",
     "SAURES-CRM-frappe/infra/x11-patches.lock", "work/frappe-adaptation-evidence/e1-x11/trial.json",
     "work/frappe-adaptation-evidence/e1-55dd8d5/expat-build.sh",
     "work/frappe-adaptation-evidence/e1-55dd8d5/expat-inputs.sha256",

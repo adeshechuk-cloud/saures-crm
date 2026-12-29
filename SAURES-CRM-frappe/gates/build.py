@@ -16,7 +16,20 @@ import local
 
 BASE = "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55"
 PYTHON = "/home/frappe/frappe-bench/env/bin/python"
+PIP_CHECK = """
+import os, subprocess, sys, tempfile
+os.environ.update(PIP_DISABLE_PIP_VERSION_CHECK="1", PIP_NO_INDEX="1", PIP_NO_CACHE_DIR="1")
+with tempfile.TemporaryDirectory() as tmp:
+    subprocess.run([sys.executable, "-I", "-B", "-m", "venv", tmp], check=True)
+    subprocess.run([tmp + "/bin/python", "-I", "-B", "-m", "pip", "--python", sys.executable,
+                    "check"], check=True)
+"""
 TESTS = """
+import ctypes, sqlite3
+for library in ("libacl.so.1", "libnss3.so", "libsqlite3.so.0", "libsystemd.so.0", "libudev.so.1"):
+    ctypes.CDLL(library)
+assert sqlite3.sqlite_version == "3.55.0"
+assert sqlite3.connect(":memory:").execute("PRAGMA integrity_check").fetchone() == ("ok",)
 import json, sys, unittest
 from importlib.metadata import version, requires
 from importlib.util import find_spec
@@ -30,7 +43,7 @@ assert frappe.__version__ == version("frappe") == "16.67.1+saures.2"
 from pathlib import Path
 from frappe.database.mariadb.database import MariaDBDatabase
 assert not any(Path("/usr/lib").rglob("liblastlog2.so*"))
-assert find_spec("orjson") is find_spec("psycopg2") is None
+assert find_spec("pip") is find_spec("orjson") is find_spec("psycopg2") is None
 assert not any(dep.lower().startswith(("orjson", "psycopg2")) for dep in requires("frappe"))
 assert not any(Path(sys.prefix).rglob("libkrb5*.so*"))
 assert version("pypdf") == "7.4.2"
@@ -131,7 +144,7 @@ def build(revision, *, stage_only=False):
     versions = json.loads(engine.call(*run, "/opt/saures/verify_upstream.py", timeout=600))
     require((versions["crm"], versions["frappe"], versions["verified_files"]) ==
             ("16.10.0", "16.67.1+saures.2", 1264), "Unexpected upstream version")
-    engine.call(*run, "-m", "pip", "check", timeout=180)
+    engine.call(*run, "-I", "-c", PIP_CHECK, timeout=180)
     results = json.loads(engine.call(*run, "-c", TESTS, timeout=1200))
     require(checkout(revision) == evidence["tree"] and local.source_hash() == source, "Source drift")
     evidence["local_build"] = dict(image=image, base=BASE, source_sha256=source, versions=versions,

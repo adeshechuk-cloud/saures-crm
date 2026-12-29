@@ -103,7 +103,7 @@ RUN template=/templates/nginx/frappe.conf.template \
     && echo "a0e128df26fc31181ad779369cf558cbf0f4872b6b1c55283a01a97038fb81ee  $template" | sha256sum -c - \
     && sed -i '/location @webserver {/a\        proxy_set_header Connection "close";' "$template" \
     && test "$(grep -Fc 'proxy_set_header Connection "close";' "$template")" = 1
-# Upgrade util-linux, libexpat1 and the pinned X11 libraries in a single
+# Upgrade util-linux, libexpat1 and the pinned system libraries in a single
 # transaction. APT must configure library pre-dependencies before unpacking.
 RUN --mount=type=bind,source=util-patches,target=/util,ro \
     --mount=type=bind,source=util-patches.lock,target=/util.lock,ro \
@@ -111,12 +111,17 @@ RUN --mount=type=bind,source=util-patches,target=/util,ro \
     --mount=type=bind,source=expat-patches.lock,target=/expat.lock,ro \
     --mount=type=bind,source=x11-patches,target=/x11,ro \
     --mount=type=bind,source=x11-patches.lock,target=/x11.lock,ro \
+    --mount=type=bind,source=debian-libs,target=/debian,ro \
+    --mount=type=bind,source=debian-libs.lock,target=/debian.lock,ro \
     set -eu; cd /util; sha256sum -c /util.lock; \
     set -- ./*.deb; test "$#" = 8; \
     cd /expat; sha256sum -c /expat.lock; \
     set -- ./*.deb; test "$#" = 1; \
     cd /x11; sha256sum -c /x11.lock; \
-    set -- /util/*.deb /expat/*.deb /x11/*.deb; test "$#" = 16; \
+    set -- ./*.deb; test "$#" = 7; \
+    cd /debian; sha256sum -c /debian.lock; \
+    set -- ./*.deb; test "$#" = 5; \
+    set -- /util/*.deb /expat/*.deb /x11/*.deb /debian/*.deb; test "$#" = 21; \
     test "$(dpkg-deb -f /expat/*.deb Package)" = libexpat1; \
     before=$(dpkg-query -W -f='${binary:Package}\n' | sha256sum); \
     DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends --no-remove \
@@ -138,6 +143,13 @@ RUN --mount=type=bind,source=util-patches,target=/util,ro \
     test "$(dpkg-query -W -f='${Protected}' login)" = yes; \
     test "$(dpkg-query -W -f='${Version}' libexpat1)" = '2.11.0-2~bpo13+saures2'; \
     test ! -e /usr/bin/lsfd
+# Remove both build-time installers. The offline gate runs pip check
+# against the runtime interpreter from an ephemeral validation venv.
+RUN set -eu; export PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_INDEX=1 PIP_NO_CACHE_DIR=1; \
+    for py in env/bin/python /usr/local/bin/python; do \
+        "$py" -I -B -m pip uninstall -y pip; \
+        "$py" -I -B -c 'from importlib.util import find_spec; assert find_spec("pip") is None'; \
+    done
 USER frappe
 # bench imports GitPython even for the scheduler. This runtime never manages
 # repositories. Defer executable lookup until an actual Git operation.

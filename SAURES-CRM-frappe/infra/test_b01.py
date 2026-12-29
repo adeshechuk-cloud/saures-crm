@@ -17,7 +17,7 @@ class B01(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             script = Path(tmp) / "os-patches.sh"
             script.write_bytes((local.INFRA / script.name).read_bytes())
-            for group in ("x11-patches", "os-patches"):
+            for group in ("x11-patches", "os-patches", "debian-libs"):
                 folder = Path(tmp) / ".runtime" / group
                 folder.mkdir(parents=True, exist_ok=True)
                 for kind in ("symlink", "fifo"):
@@ -52,6 +52,20 @@ class B01(unittest.TestCase):
         engine.call.side_effect = local.Blocked("timeout")
         with self.assertRaisesRegex(local.Blocked, "timeout"):
             local.Docker.ownership(engine, record)
+
+    def test_debian_libraries(self):
+        lock = "debian-libs.lock"
+        self.assertIn(lock, local.FILES)
+        rows = (local.INFRA / lock).read_text().splitlines()
+        names = []
+        for row in rows:
+            self.assertRegex(row, r"^[a-f0-9]{64}  [a-z0-9.-]+_[0-9.-]+_amd64[.]deb$")
+            names.append(row.split()[1])
+        self.assertEqual(names, [
+            "libacl1_2.4.0-2_amd64.deb", "libnss3_3.134-1_amd64.deb",
+            "libsqlite3-0_3.55.0-1_amd64.deb", "libsystemd0_262.2-1_amd64.deb",
+            "libudev1_262.2-1_amd64.deb",
+        ])
 
     def test_x11_packages_match_trial(self):
         lock = "x11-patches.lock"

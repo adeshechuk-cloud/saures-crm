@@ -11,39 +11,49 @@ mkdir -p "$out"
 verify() {
     (cd "$1" && export LC_ALL=C && shasum -a 256 *.deb) | cmp -s - os-patches.lock
 }
-# Only the selected X11 packages from the signed Debian archive. Never
-# configure the testing suite as an upgrade source on the application image.
-x11=.runtime/x11-patches
-test ! -L "$x11" && test ! -L x11-patches.lock || exit 1
-mkdir -p "$x11"
-for file in "$out"/*.deb "$x11"/*.deb; do
-    if test -L "$file" || { test -e "$file" && ! test -f "$file"; }; then
-        echo "Non-regular file in DEB cache" >&2
-        exit 1
-    fi
+# Only pinned libraries from the signed Debian archive. Keep testing
+# out of the system's APT sources and verify every cache before fetching.
+for group in os-patches x11-patches debian-libs; do
+    cache=.runtime/$group
+    test ! -L "$cache" && test ! -L "$group.lock" || exit 1
+    mkdir -p "$cache"
+    for file in "$cache"/*.deb; do
+        if test -L "$file" || { test -e "$file" && ! test -f "$file"; }; then
+            echo "Non-regular file in DEB cache" >&2
+            exit 1
+        fi
+    done
 done
-context=$(python3 -B -c 'import local; print(local.Docker().context)')
-while read -r hash file; do
-    case "$file" in
-        */*|'') exit 1 ;;
-        libfontenc1_*) source_dir=libf/libfontenc ;;
-        libx11-6_*|libx11-xcb1_*|libx11-data_*) source_dir=libx/libx11 ;;
-        libxi6_*) source_dir=libx/libxi ;;
-        libxrender1_*) source_dir=libx/libxrender ;;
-        libxtst6_*) source_dir=libx/libxtst ;;
-        *) exit 1 ;;
-    esac
-    test ! -L "$x11/$file" || exit 1
-    if test ! -f "$x11/$file"; then
-        tmp=$(mktemp "$x11/download.XXXXXXXX")
-        curl --fail --silent --show-error --proto '=https' --retry 2 \
-            "https://deb.debian.org/debian/pool/main/$source_dir/$file" -o "$tmp"
-        printf '%s  %s\n' "$hash" "$tmp" | shasum -a 256 -c -
-        mv "$tmp" "$x11/$file"
-    fi
-done < x11-patches.lock
-(cd "$x11" && export LC_ALL=C && shasum -a 256 *.deb) | cmp -s - x11-patches.lock
+for group in x11-patches debian-libs; do
+    cache=.runtime/$group
+    test -f "$group.lock" || exit 1
+    while read -r hash file; do
+        case "$file" in
+            */*|'') exit 1 ;;
+            libfontenc1_*) source_dir=libf/libfontenc ;;
+            libx11-6_*|libx11-xcb1_*|libx11-data_*) source_dir=libx/libx11 ;;
+            libxi6_*) source_dir=libx/libxi ;;
+            libxrender1_*) source_dir=libx/libxrender ;;
+            libxtst6_*) source_dir=libx/libxtst ;;
+            libacl1_*) source_dir=a/acl ;;
+            libnss3_*) source_dir=n/nss ;;
+            libsqlite3-0_*) source_dir=s/sqlite3 ;;
+            libsystemd0_*|libudev1_*) source_dir=s/systemd ;;
+            *) exit 1 ;;
+        esac
+        test ! -L "$cache/$file" || exit 1
+        if test ! -f "$cache/$file"; then
+            tmp=$(mktemp "$cache/download.XXXXXXXX")
+            curl --fail --silent --show-error --proto '=https' --retry 2 \
+                "https://deb.debian.org/debian/pool/main/$source_dir/$file" -o "$tmp"
+            printf '%s  %s\n' "$hash" "$tmp" | shasum -a 256 -c -
+            mv "$tmp" "$cache/$file"
+        fi
+    done < "$group.lock"
+    (cd "$cache" && export LC_ALL=C && shasum -a 256 *.deb) | cmp -s - "$group.lock"
+done
 if verify "$out" 2>/dev/null; then exit 0; fi
+context=$(python3 -B -c 'import local; print(local.Docker().context)')
 stage=$(mktemp -d "$out/fetch.XXXXXXXX")
 docker --context "$context" run --rm -i --pull never --platform linux/amd64 --user root --cpus 1 --memory 512m \
     --mount "type=bind,src=$PWD/$stage,dst=/out" --entrypoint /bin/sh "$base" -s <<'APT'
