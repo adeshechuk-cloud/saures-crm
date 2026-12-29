@@ -1,4 +1,6 @@
 """Local synthetic B01 restore checks. Keep each rehearsal key outside the repo."""
+import gzip
+import io
 import os
 from pathlib import Path
 import re
@@ -6,10 +8,52 @@ import secrets
 import stat
 import struct
 import time
+import zlib
 
 import local
 
 PARTS = ("files", "rdb", "dump", "binlog")
+
+
+def unpack(blob):
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(blob)) as stream:
+            data = stream.read(local.MAX_PAYLOAD + 1)
+    except (EOFError, OSError, zlib.error) as exc:
+        raise ValueError("Invalid compressed SQL") from exc
+    if not 0 < len(data) <= local.MAX_PAYLOAD:
+        raise ValueError("Invalid SQL size")
+    return data
+
+
+def verify_replay(parts):
+    # pre-stage11-recovery.py writes DDL and row 1, rotates, then writes row 2.
+    # Only this fenced MariaDB 11.8 B01 rehearsal (domain 0, server 11) is eligible.
+    dump = unpack(parts["dump"])
+    source = re.findall(rb"(?m)^-- CHANGE MASTER TO MASTER_LOG_FILE='b01-bin\.(\d+)', MASTER_LOG_POS=(\d+);$", dump)
+    base = re.findall(rb"(?m)^-- SET GLOBAL gtid_slave_pos='0-11-(\d+)';$", dump)
+    if len(source) != 1 or len(base) != 1:
+        raise ValueError("Missing or ambiguous dump checkpoint")
+    suffix, pos = source[0]
+    replay = unpack(parts["binlog"])
+    rotate = re.findall(rb"(?m)^#.*\tRotate to (\S+) +pos: (\d+)$", replay)
+    next_file = b"b01-bin.%06d" % (int(suffix) + 1)
+    if rotate != [(next_file, b"4")]:
+        raise ValueError("Discontinuous binlog rotation")
+    first, last = replay.split(b"\tRotate to ", 1)
+    previous = int(base[0])
+    expected = [str(previous + i).encode() for i in (1, 2, 3)]
+    for segment, seq in ((first, expected[:2]), (last, expected[2:])):
+        events = re.findall(rb"(?m)^#.*\tGTID (\S+) ", segment)
+        statements = re.findall(rb"@@session\.gtid_seq_no=(\d+)", segment)
+        if (events != [b"0-11-" + n for n in seq] or statements != seq
+                or segment.count(b"\tWrite_rows:") != 1 or segment.count(b"\nBINLOG '") != 2
+                or segment.count(b"\tStart: binlog ") != 1 or segment.count(b"\nCOMMIT/*!*/;") != 1):
+            raise ValueError("Discontinuous binlog transactions")
+    if (not re.search(rb"(?m)^# at " + pos + rb"\n#.*\tGTID 0-11-\d+ ddl ", first)
+            or re.findall(rb"\tGtid list \[(.*?)\]", last) != [b"0-11-" + expected[1]]
+            or b"\n# End of log file\n" not in last):
+        raise ValueError("Inconsistent binlog checkpoint")
 
 
 def key_file(archive):
@@ -23,7 +67,10 @@ def key_file(archive):
 
 
 def capture_lock(archive, lock):
-    with local.checked(archive / "capture.bin").open("rb") as f:
+    path = local.checked(archive / "capture.bin")
+    if not path.is_file():
+        raise ValueError("Invalid recovery timestamp file")
+    with path.open("rb") as f:
         raw = f.read(17)
     if len(raw) != 16:
         raise ValueError("Invalid recovery timestamps")
@@ -36,6 +83,7 @@ def capture_lock(archive, lock):
 def write_parts(archive, lock, parts, snapshot, cutoff):
     if set(parts) != set(PARTS):
         raise ValueError("Incomplete archive")
+    verify_replay(parts)
     with local.checked(archive / "capture.bin").open("xb") as f:
         f.write(struct.pack(">QQ", snapshot, cutoff))
     lock = capture_lock(archive, lock)
@@ -66,6 +114,7 @@ def read_parts(archive, lock):
         if not path.is_file() or path.stat().st_size > local.MAX_PAYLOAD + 128:
             raise ValueError("Invalid archive part")
         result[name] = local.unseal(path.read_bytes(), phrase, dict(lock, part=name, archive=archive.name))
+    verify_replay(result)
     return result, lock["snapshot"], lock["cutoff"]
 
 

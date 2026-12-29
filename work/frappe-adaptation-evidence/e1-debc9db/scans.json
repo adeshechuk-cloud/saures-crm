@@ -1,0 +1,49 @@
+{
+  "trivy": "0.77.0",
+  "profile": "image --image-src docker --offline-scan --skip-db-update --skip-java-db-update --skip-files **/*.jar --skip-files **/*.war --scanners vuln --severity HIGH,CRITICAL",
+  "scans": [
+    {
+      "service": "app",
+      "image": "sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d",
+      "db_updated": "2026-12-29T01:15:59.26942473Z",
+      "scan": "2026-12-29T11:12:23.52964+03:00",
+      "sha256": "c3dab5953a559431bccca1c72c6571e70b38084d9ceede6832b20394e192320d",
+      "layers": 45,
+      "counts": {
+        "HIGH": 89,
+        "CRITICAL": 1
+      }
+    },
+    {
+      "service": "app",
+      "image": "sha256:455c6b9d7658d92642ce77aacedb6ae595d700a1e5ebf8bd9522b93c6dda130e",
+      "db_updated": "2026-12-29T01:15:59.26942473Z",
+      "scan": "2026-12-29T11:56:49.991248+03:00",
+      "sha256": "65fcdb60c9af4cf505eed0f7be04815004d247d74355eaf719002777687a09e1",
+      "layers": 46,
+      "counts": {
+        "HIGH": 77,
+        "CRITICAL": 1
+      }
+    },
+    {
+      "service": "db",
+      "image": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+      "db_updated": "2026-12-29T01:15:59.26942473Z",
+      "scan": "2026-12-29T11:56:50.721008+03:00",
+      "sha256": "0e7974168387506c25eb67406bfef68245329ec58717312c6bb3773542d6eaa7",
+      "layers": 10,
+      "counts": {}
+    },
+    {
+      "service": "cache",
+      "image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "db_updated": "2026-12-29T01:15:59.26942473Z",
+      "scan": "2026-12-29T11:56:50.864437+03:00",
+      "sha256": "f2d355924f7ab07e4003c9979eb709dca82eb7d1dcb044a7ccb4dbbbf10d0307",
+      "layers": 8,
+      "counts": {}
+    }
+  ],
+  "tracker_sha256": "375f1a7050de59ae098d633e4fafc2a5885fcb40e571a3fb852d4bf96d932935"
+}

@@ -1,0 +1,4 @@
+/api/method/ping 200 TLSv1.3 matched 5 of 5 {}
+/login 200 TLSv1.3 matched 5 of 5 {}
+/saures 302 TLSv1.3 matched 5 of 5 {}
+/assets/saures_crm/css/counterparties.css 200 TLSv1.3 matched 5 of 5 {}

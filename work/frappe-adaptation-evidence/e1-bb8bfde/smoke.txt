@@ -1,0 +1,17 @@
+frappe, empty CapEff, NoNewPrivs, no X11 socket or DISPLAY
+absent git vim curl gpg psql krb5kdc kadmind kdb5_util dpkg-source sqlite3
+libexpat1:amd64	2.9.0-1~deb13u1
+libmariadb3:amd64	1:11.8.10+ds-0+deb13u1
+libsqlite3-0:amd64	3.46.1-7+deb13u2
+libxml2:amd64	2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1
+nginx	1.30.9-1~trixie
+ec87643370d9607867e3c13c1ebce609124b2e32c3acbeaf5acedbb84c50f00b  /etc/nginx/nginx.conf
+b12cd90b120d4b97e76a7b857eb4a2bf0b6df37c4b246d471f37e6493dc191ac  /etc/nginx/mime.types
+ccb615012f1a7c8592041535a74aa014ef089d66c7ef5800b2a180321a8b0ec8  /etc/nginx/snippets/security_headers.conf
+	libxml2.so.2 => /lib/x86_64-linux-gnu/libxml2.so.2 (0x00007ffff5d22000)
+5.32.0
+Chromium 156.0.8078.159
+wkhtmltopdf 0.12.6.1 (with patched qt)
+PlutoPrint 0.24.0 one readable page
+pypdf 7.4.2 wkhtmltopdf text roundtrip OK
+libxml2.so.2 UTF-8 document OK

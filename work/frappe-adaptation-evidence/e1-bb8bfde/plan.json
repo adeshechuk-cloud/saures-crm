@@ -1,0 +1,1562 @@
+{
+  "revision": "bb8bfdead20c1606b5a89d7da7b83ab4e96a36c7",
+  "tree": "e66842209c9b6ce8de61a534ea865198c4c53129",
+  "baseline_sha256": "3c43445bf04ff6fc2e0de6412a35535dd4ce3be9ed99a4caaf61d680f72bec2a",
+  "foundation": {
+    "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+    "tree": "b310469091131e1fe33cac30e7e1371d2545f35d",
+    "proof": "14c529b5ff04660ef4af55add28b2bc84d4cf73e",
+    "trust_sha256": "b9e4fcb72a11db521f6d74710011e8c1090277dabe35021f635108390d5e4dba",
+    "statement_sha256": "17aca5294fb2be04558d417de4fd9cf3649f87e2033829e3413130ab06ef3892",
+    "manifest_sha256": "a34b0d3856275e9e4bf3ab51b61bb7d38edc7fd5c25992b632fe196ba357d044",
+    "ci": {
+      "attempt": 1,
+      "job_id": 161955478003,
+      "created_at": "2026-12-28T18:48:54Z"
+    },
+    "run_id": 52361828640,
+    "review": "REVIEW_PASS",
+    "profile": "frappe-e0-synthetic-design-v1",
+    "G-E0-FOUNDATION": "GATE_PASS_TECH",
+    "G-E1": "OPEN",
+    "dependent_operations_blocked": true,
+    "promotion_allowed": false,
+    "import_allowed": false,
+    "deployment_allowed": false
+  },
+  "cases": [
+    {
+      "id": "FR-01-02",
+      "requires": [],
+      "test": "AT-01-02",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-11",
+      "requires": [],
+      "test": "AT-32-11",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-03",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-01-03",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-05",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-01-05",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-07",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-01-07",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-11",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-01-11",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-06",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-32-06",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-07",
+      "requires": [
+        "FR-01-02"
+      ],
+      "test": "AT-32-07",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-01",
+      "requires": [
+        "FR-01-02",
+        "FR-01-03"
+      ],
+      "test": "AT-01-01",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-04",
+      "requires": [
+        "FR-01-03"
+      ],
+      "test": "AT-01-04",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-10",
+      "requires": [
+        "FR-01-03"
+      ],
+      "test": "AT-01-10",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-03",
+      "requires": [
+        "FR-01-03"
+      ],
+      "test": "AT-34-03",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-08",
+      "requires": [
+        "FR-01-07"
+      ],
+      "test": "AT-32-08",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-02",
+      "requires": [
+        "FR-01-07"
+      ],
+      "test": "AT-34-02",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-08",
+      "requires": [
+        "FR-01-07"
+      ],
+      "test": "AT-34-08",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-04",
+      "requires": [
+        "FR-01-01"
+      ],
+      "test": "AT-34-04",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-08",
+      "requires": [
+        "FR-01-04"
+      ],
+      "test": "AT-01-08",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-01",
+      "requires": [
+        "FR-01-04"
+      ],
+      "test": "AT-32-01",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-04",
+      "requires": [
+        "FR-01-04"
+      ],
+      "test": "AT-32-04",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-01",
+      "requires": [
+        "FR-01-10"
+      ],
+      "test": "AT-34-01",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-09",
+      "requires": [
+        "FR-01-08",
+        "FR-01-10",
+        "FR-01-11"
+      ],
+      "test": "AT-01-09",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-09",
+      "requires": [
+        "FR-01-08",
+        "FR-34-08"
+      ],
+      "test": "AT-34-09",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-01",
+      "requires": [
+        "FR-01-04",
+        "FR-32-01"
+      ],
+      "test": "AT-04-01",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-02",
+      "requires": [
+        "FR-32-01"
+      ],
+      "test": "AT-32-02",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-06",
+      "requires": [
+        "FR-01-05",
+        "FR-32-04"
+      ],
+      "test": "AT-01-06",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-01",
+      "requires": [
+        "FR-01-04",
+        "FR-32-01",
+        "FR-32-04"
+      ],
+      "test": "AT-03-01",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-03",
+      "requires": [
+        "FR-32-01",
+        "FR-32-04"
+      ],
+      "test": "AT-31-03",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-09",
+      "requires": [
+        "FR-32-04"
+      ],
+      "test": "AT-31-09",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-05",
+      "requires": [
+        "FR-32-01",
+        "FR-32-04",
+        "FR-32-06"
+      ],
+      "test": "AT-32-05",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-03",
+      "requires": [
+        "FR-04-01"
+      ],
+      "test": "AT-04-03",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-03",
+      "requires": [
+        "FR-32-02"
+      ],
+      "test": "AT-32-03",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-09",
+      "requires": [
+        "FR-32-02",
+        "FR-32-04",
+        "FR-32-08"
+      ],
+      "test": "AT-32-09",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-10",
+      "requires": [
+        "FR-32-02",
+        "FR-32-04"
+      ],
+      "test": "AT-32-10",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-05",
+      "requires": [
+        "FR-01-09",
+        "FR-32-02"
+      ],
+      "test": "AT-34-05",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-02",
+      "requires": [
+        "FR-03-01",
+        "FR-32-01"
+      ],
+      "test": "AT-03-02",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-04",
+      "requires": [
+        "FR-03-01",
+        "FR-32-08"
+      ],
+      "test": "AT-03-04",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-01",
+      "requires": [
+        "FR-03-01",
+        "FR-01-02"
+      ],
+      "test": "AT-31-01",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-04",
+      "requires": [
+        "FR-01-06",
+        "FR-31-09"
+      ],
+      "test": "AT-31-04",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-10",
+      "requires": [
+        "FR-01-11",
+        "FR-31-09"
+      ],
+      "test": "AT-31-10",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-01",
+      "requires": [
+        "FR-01-05",
+        "FR-32-05"
+      ],
+      "test": "AT-28-01",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-01",
+      "requires": [
+        "FR-32-06",
+        "FR-32-10"
+      ],
+      "test": "AT-33-01",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-03",
+      "requires": [
+        "FR-03-02"
+      ],
+      "test": "AT-03-03",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-04",
+      "requires": [
+        "FR-04-03",
+        "FR-03-02"
+      ],
+      "test": "AT-04-04",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-01",
+      "requires": [
+        "FR-03-04",
+        "FR-32-01"
+      ],
+      "test": "AT-02-01",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-05",
+      "requires": [
+        "FR-03-04",
+        "FR-32-06"
+      ],
+      "test": "AT-03-05",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-07",
+      "requires": [
+        "FR-03-04"
+      ],
+      "test": "AT-03-07",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-08",
+      "requires": [
+        "FR-03-04"
+      ],
+      "test": "AT-03-08",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-09",
+      "requires": [
+        "FR-03-04",
+        "FR-32-04"
+      ],
+      "test": "AT-03-09",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-10",
+      "requires": [
+        "FR-03-04",
+        "FR-32-04"
+      ],
+      "test": "AT-03-10",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-05",
+      "requires": [
+        "FR-31-01",
+        "FR-32-04"
+      ],
+      "test": "AT-31-05",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-02",
+      "requires": [
+        "FR-28-01",
+        "FR-32-06"
+      ],
+      "test": "AT-28-02",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-04",
+      "requires": [
+        "FR-28-01"
+      ],
+      "test": "AT-28-04",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-02",
+      "requires": [
+        "FR-33-01",
+        "FR-01-03"
+      ],
+      "test": "AT-33-02",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-04",
+      "requires": [
+        "FR-33-01",
+        "FR-32-09"
+      ],
+      "test": "AT-33-04",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-06",
+      "requires": [
+        "FR-33-01",
+        "FR-32-07"
+      ],
+      "test": "AT-33-06",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-05",
+      "requires": [
+        "FR-04-04",
+        "FR-32-02"
+      ],
+      "test": "AT-04-05",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-06",
+      "requires": [
+        "FR-04-04",
+        "FR-32-01",
+        "FR-32-04"
+      ],
+      "test": "AT-04-06",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-07",
+      "requires": [
+        "FR-04-04",
+        "FR-32-03"
+      ],
+      "test": "AT-04-07",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-09",
+      "requires": [
+        "FR-04-04",
+        "FR-32-02",
+        "FR-32-04"
+      ],
+      "test": "AT-04-09",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-03",
+      "requires": [
+        "FR-02-01"
+      ],
+      "test": "AT-02-03",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-04",
+      "requires": [
+        "FR-02-01",
+        "FR-01-07",
+        "FR-32-03"
+      ],
+      "test": "AT-02-04",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-06",
+      "requires": [
+        "FR-02-01",
+        "FR-01-07",
+        "FR-32-03"
+      ],
+      "test": "AT-02-06",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-10",
+      "requires": [
+        "FR-02-01",
+        "FR-01-07"
+      ],
+      "test": "AT-02-10",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-02-11",
+      "requires": [
+        "FR-02-01"
+      ],
+      "test": "AT-02-11",
+      "package": "W1.4",
+      "related": [
+        "OWN-07",
+        "OWN-09"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-06",
+      "requires": [
+        "FR-03-05"
+      ],
+      "test": "AT-03-06",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-11",
+      "requires": [
+        "FR-03-07",
+        "FR-03-08"
+      ],
+      "test": "AT-03-11",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-06",
+      "requires": [
+        "FR-31-05",
+        "FR-32-03"
+      ],
+      "test": "AT-31-06",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-07",
+      "requires": [
+        "FR-31-05"
+      ],
+      "test": "AT-31-07",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-03",
+      "requires": [
+        "FR-28-02",
+        "FR-32-07"
+      ],
+      "test": "AT-28-03",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-12",
+      "requires": [
+        "FR-28-02",
+        "FR-01-09"
+      ],
+      "test": "AT-28-12",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-14",
+      "requires": [
+        "FR-28-02",
+        "FR-01-09",
+        "FR-32-04"
+      ],
+      "test": "AT-28-14",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-03",
+      "requires": [
+        "FR-33-02"
+      ],
+      "test": "AT-33-03",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-10",
+      "requires": [
+        "FR-33-02",
+        "FR-34-08"
+      ],
+      "test": "AT-33-10",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-07",
+      "requires": [
+        "FR-33-02",
+        "FR-33-04",
+        "FR-33-06"
+      ],
+      "test": "AT-33-07",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-03-12",
+      "requires": [
+        "FR-03-11",
+        "FR-32-04"
+      ],
+      "test": "AT-03-12",
+      "package": "W1.2",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-28-13",
+      "requires": [
+        "FR-28-12",
+        "FR-32-04"
+      ],
+      "test": "AT-28-13",
+      "package": "W1.5",
+      "related": [
+        "DD-05",
+        "DD-06",
+        "DD-07",
+        "DD-14",
+        "DD-20",
+        "DD-22",
+        "DD-25",
+        "DD-27",
+        "DD-28",
+        "DD-31",
+        "DD-32",
+        "DD-35",
+        "DD-37",
+        "DD-38",
+        "DD-44",
+        "DD-46",
+        "DD-47",
+        "DD-49",
+        "DD-52",
+        "OWN-01",
+        "OWN-08",
+        "OWN-14",
+        "OWN-16",
+        "OWN-18",
+        "OWN-19",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-08",
+      "requires": [
+        "FR-33-03",
+        "FR-33-07"
+      ],
+      "test": "AT-33-08",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-07",
+      "requires": [
+        "FR-32-07",
+        "FR-33-07"
+      ],
+      "test": "AT-34-07",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-04-10",
+      "requires": [
+        "FR-04-09",
+        "FR-03-12"
+      ],
+      "test": "AT-04-10",
+      "package": "W1.3",
+      "related": [
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-02",
+      "requires": [
+        "FR-03-02",
+        "FR-03-12",
+        "FR-04-06"
+      ],
+      "test": "AT-31-02",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-01-12",
+      "requires": [
+        "FR-01-04",
+        "FR-01-10",
+        "FR-01-11",
+        "FR-33-08"
+      ],
+      "test": "AT-01-12",
+      "package": "W1.1",
+      "related": [
+        "OWN-01",
+        "OWN-03",
+        "OWN-14",
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-33-09",
+      "requires": [
+        "FR-33-08"
+      ],
+      "test": "AT-33-09",
+      "package": "W1.4",
+      "related": [
+        "DD-47",
+        "DD-52",
+        "OWN-10",
+        "OWN-18",
+        "OWN-19"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-34-10",
+      "requires": [
+        "FR-34-01",
+        "FR-34-02",
+        "FR-34-05",
+        "FR-34-07"
+      ],
+      "test": "AT-34-10",
+      "package": "W1.1",
+      "related": [
+        "OWN-18"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-31-11",
+      "requires": [
+        "FR-31-10",
+        "FR-01-12",
+        "FR-34-01"
+      ],
+      "test": "AT-31-11",
+      "package": "W1.3",
+      "related": [
+        "OWN-01",
+        "OWN-02",
+        "OWN-07",
+        "OWN-11"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    },
+    {
+      "id": "FR-32-12",
+      "requires": [
+        "FR-32-04",
+        "FR-34-10"
+      ],
+      "test": "AT-32-12",
+      "package": "W1.2",
+      "related": [
+        "DD-44",
+        "DD-45",
+        "OWN-07",
+        "OWN-11",
+        "OWN-15",
+        "OWN-20"
+      ],
+      "status": "EVIDENCE_REQUIRED"
+    }
+  ],
+  "additional": {
+    "B01": "EVIDENCE_REQUIRED",
+    "NFR-07": "EVIDENCE_REQUIRED",
+    "NFR-09": "EVIDENCE_REQUIRED",
+    "NFR-10": "EVIDENCE_REQUIRED",
+    "NFR-11": "EVIDENCE_REQUIRED",
+    "NFR-12": "EVIDENCE_REQUIRED",
+    "OBS-01": "EVIDENCE_REQUIRED",
+    "OWN-11": "EVIDENCE_REQUIRED",
+    "RES-02": "EVIDENCE_REQUIRED",
+    "SEC-01": "EVIDENCE_REQUIRED"
+  },
+  "early_contracts": {
+    "FR-11-10": "EVIDENCE_REQUIRED",
+    "SUP-01": "EVIDENCE_REQUIRED",
+    "SUP-02": "EVIDENCE_REQUIRED",
+    "SUP-03": "EVIDENCE_REQUIRED",
+    "SUP-04": "EVIDENCE_REQUIRED"
+  },
+  "outstanding": [
+    "E1-B01",
+    "E1-CI",
+    "E1-REVIEW",
+    "E1-TEST"
+  ],
+  "G-E1": "OPEN",
+  "review": "REVIEW_PENDING",
+  "import_allowed": false,
+  "deployment_allowed": false,
+  "promotion_allowed": false,
+  "changes_since_foundation": [
+    ".github/workflows/frappe-checks.yml",
+    "SAURES-CRM-frappe/.graphifyignore",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/attachment_validation.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/counterparty/api.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/counterparty/interactions.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/counterparty/timeline.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/hooks.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/messenger_files.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/native_ui.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/personal_telegram.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/public/css/counterparties.css",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/public/css/timeline.css",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/public/js/counterparties.js",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/public/js/messengers.js",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/public/js/timeline.js",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/timeline.py",
+    "SAURES-CRM-frappe/app/saures_crm/saures_crm/www/saures.html",
+    "SAURES-CRM-frappe/app/saures_crm/tests/b01_history.py",
+    "SAURES-CRM-frappe/app/saures_crm/tests/test_bots.py",
+    "SAURES-CRM-frappe/app/saures_crm/tests/test_interactions.py",
+    "SAURES-CRM-frappe/app/saures_crm/tests/test_messenger_files.py",
+    "SAURES-CRM-frappe/gates/attestation.py",
+    "SAURES-CRM-frappe/gates/build.py",
+    "SAURES-CRM-frappe/gates/check.py",
+    "SAURES-CRM-frappe/gates/ci.sh",
+    "SAURES-CRM-frappe/gates/e1.py",
+    "SAURES-CRM-frappe/gates/e1_review.py",
+    "SAURES-CRM-frappe/gates/monitoring.py",
+    "SAURES-CRM-frappe/gates/recovery.py",
+    "SAURES-CRM-frappe/gates/test_e1.py",
+    "SAURES-CRM-frappe/gates/test_tls_probe.py",
+    "SAURES-CRM-frappe/gates/tls_probe.py",
+    "SAURES-CRM-frappe/infra/Dockerfile",
+    "SAURES-CRM-frappe/infra/README.md",
+    "SAURES-CRM-frappe/infra/b01.py",
+    "SAURES-CRM-frappe/infra/b01.yaml",
+    "SAURES-CRM-frappe/infra/decoder.lock",
+    "SAURES-CRM-frappe/infra/framework_json.py",
+    "SAURES-CRM-frappe/infra/frontend.patch",
+    "SAURES-CRM-frappe/infra/js-patches.lock",
+    "SAURES-CRM-frappe/infra/js-patches.sh",
+    "SAURES-CRM-frappe/infra/libxml2-inputs.sha256",
+    "SAURES-CRM-frappe/infra/libxml2-prepare.sh",
+    "SAURES-CRM-frappe/infra/libxml2-rebuild.sh",
+    "SAURES-CRM-frappe/infra/local.py",
+    "SAURES-CRM-frappe/infra/os-patches.lock",
+    "SAURES-CRM-frappe/infra/os-patches.sh",
+    "SAURES-CRM-frappe/infra/renderer.lock",
+    "SAURES-CRM-frappe/infra/runtime-patches.lock",
+    "SAURES-CRM-frappe/infra/runtime.py",
+    "SAURES-CRM-frappe/infra/test_b01.py",
+    "SAURES-CRM-frappe/infra/test_runtime.py",
+    "SAURES-CRM-frappe/infra/verify_upstream.py",
+    "SAURES-CRM-frappe/infra/xml-patches.lock"
+  ]
+}

@@ -1,0 +1,2 @@
+Native TTL seconds, password reset and session 1200 612000
+Native link rotation, stale link and expired link: HTTP status 410 in handler, no password stored

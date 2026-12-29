@@ -1,0 +1,1 @@
+{"requests": 4, "upstream_connections": 4, "connection": ["close", "close", "close", "close"], "websocket_upgrade": true}

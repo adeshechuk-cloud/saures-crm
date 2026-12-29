@@ -2,7 +2,11 @@
 
 29.12.2026 · ветка dev/frappe-crm · локальный синтетический контур
 
-**Актуальный срез 1d50f4a** · [Результаты B01 и воспроизведение](e1-b01-integrated.md) · [QA](e1-b01-integrated-qa.md) · [Аудит](e1-b01-integrated-audit.md) · [Интеграции](e1-1d50f4a/matrix.tsv) · [Проверки E1](e1-1d50f4a/observations.tsv).
+**Актуальный срез bb8bfde** · [Итоги и воспроизведение](e1-runtime.md) · [QA](e1-fifth-qa.md) · [Аудит](e1-b01-fifth-audit.md) · [Интеграции](e1-bb8bfde/matrix.tsv) · [Проверки E1](e1-bb8bfde/observations.tsv).
+
+В приложении осталось 1 CRITICAL и 77 HIGH по 39 CVE, на 12 HIGH меньше. MariaDB и Redis сохранили 0/0. SEC-01 FAIL. RES-02 и OBS-01 проверены частично. **G-E1 OPEN / REVIEW_PENDING. Этап 11 не начат.** Далее приведена история предыдущих проверок.
+
+**Предыдущий срез 1d50f4a** · [Результаты B01 и воспроизведение](e1-b01-integrated.md) · [QA](e1-b01-integrated-qa.md) · [Аудит](e1-b01-integrated-audit.md) · [Интеграции](e1-1d50f4a/matrix.tsv) · [Проверки E1](e1-1d50f4a/observations.tsv).
 
 В B01 запущены исправленные MariaDB и Redis. В их образах Trivy показал 0 CRITICAL и 0 HIGH, в приложении остались 1 CRITICAL и 89 HIGH. SEC-01 FAIL. G-E1 OPEN / REVIEW_PENDING. Этап 11 не начат.
 

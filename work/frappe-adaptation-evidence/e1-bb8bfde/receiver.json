@@ -1,0 +1,48 @@
+{
+  "transport": "private Unix socketpair / datagram",
+  "acknowledged": 10,
+  "alert_frames": 7,
+  "operator_notified": false,
+  "received": {
+    "before": [],
+    "worker-only": [
+      "BACKGROUND"
+    ],
+    "scheduler": [
+      "BACKGROUND"
+    ],
+    "worker": [
+      "BACKGROUND"
+    ],
+    "database": [
+      "LIVENESS",
+      "DATABASE",
+      "BACKGROUND"
+    ],
+    "queue": [
+      "QUEUE",
+      "BACKGROUND"
+    ],
+    "after": [],
+    "before_backup": [
+      "BACKUP_MISSING",
+      "BINLOG_MISSING"
+    ],
+    "pending": [
+      "OUTBOX_LAG"
+    ],
+    "recovered": []
+  },
+  "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+  "project": "saures-frappe-c86254e74dc9",
+  "replay": true,
+  "probes_sha256": {
+    "e1-outbox.py": "853cc9709f32201213744a1783c1b8af256ffa4939ab09e16ffe692f4985e1c9",
+    "pre-stage11-obs.py": "a020de5ac437959f2c7cc4e07cedcb22c37ad62173a00ca30e6a09f9834cef00",
+    "e1-service-drill.py": "5dedae432953151d52e9b6a2d6e58353552ff16f063540c18b2b6701b709e783",
+    "e1-obs-check.py": "fa036e18acddbf7f3f8b5b78e06d6bbf4170fcf7b4c5fab66d71facee52952c7",
+    "e1-obs-receipt.py": "9a880499c541ae4bc970186d8d202f10c0f29f1c4c37bdeb9254eb1e8956b8f0",
+    "e1-res-check.py": "b30186044fdf64e646d81bf5fe08aadc3d7621aa3521ec72305c3f096ff6466e",
+    "b01_archive.py": "b78781805887ca3ef1b2273b684f3e5f6912adb75a4760931445d6b28252674e"
+  }
+}

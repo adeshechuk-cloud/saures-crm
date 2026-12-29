@@ -12,6 +12,8 @@ import ops
 cfg = ops.site_config()
 if not (__debug__ and cfg.get("saures_b01") == cfg.get("mute_emails") == cfg.get("saures_catalog_test_mode") == 1
         and cfg.get("saures_messenger_network") == cfg.get("saures_telephony_network") == 0
+        and cfg.get("saures_messenger_scheduler") == 0 and cfg.get("db_host") == "db"
+        and str(cfg.get("db_port")) == "3306" and cfg.get("db_name") == "saures_test_" + ops.owner()[:12]
         and ops.SITE == "saures-test.localhost" and cfg["saures_local_owner"] == ops.owner()):
     raise RuntimeError("Not a synthetic B01")
 frappe = ops.connect()

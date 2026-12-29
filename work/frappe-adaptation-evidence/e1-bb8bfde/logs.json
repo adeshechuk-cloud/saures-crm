@@ -1,0 +1,65 @@
+{
+  "frontend": {
+    "lines": 2149,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "worker": {
+    "lines": 183,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "scheduler": {
+    "lines": 3,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "websocket": {
+    "lines": 6,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "local_files": {
+    "lines": 18236,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "backend": {
+    "lines": 44,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "db": {
+    "lines": 149,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "redis-cache": {
+    "lines": 29,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  },
+  "redis-queue": {
+    "lines": 42,
+    "bot": 0,
+    "authorization": 0,
+    "session": 0,
+    "private_key": 0
+  }
+}

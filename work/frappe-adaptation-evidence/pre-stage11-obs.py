@@ -79,25 +79,19 @@ def health(engine,ids):
     worker_log = engine.call("logs", "--since", "5m", "--tail", "600", ids["worker"], raw=True)
     worker = worker_log.count(b"Job OK")
     scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
-    print(json.dumps(dict(mysql=db,queue=queue,cache=cache,worker_jobs_ok=worker,
-                          scheduled_log_entries=scheduled)), flush=True)
+    # Logs can predate a stop. Require both live containers as well as recent completions.
+    def running(name):
+        state = engine.inspect("container", ids[name])["State"]
+        return state["Running"] and not state["Paused"] and not state["Restarting"]
 
-    # Query only the aggregate in this synthetic database. Avoid a second
-    # Python/Frappe boot under load. A nonempty outbox needs a timezone-aware
-    # application probe, so never infer its age from the SQL server clock.
-    query = "SELECT COUNT(*) FROM `tabSaures Messenger Message` WHERE direction='out' AND status='Отправляется';"
-    script = r"""
-set -eu
-umask 077
-cnf=$(mktemp /dev/shm/obs.XXXXXX)
-trap 'rm -f "$cnf"' EXIT
-printf '[client]\nuser=root\npassword=%s\n' "$(cat /run/saures-secret/db-root)" >"$cnf"
-mariadb --defaults-extra-file="$cnf" --default-character-set=utf8mb4 -NB "saures_test_$(head -c 12 /run/saures-secret/owner)"
-"""
-    pending = int(engine.call("exec", "-i", ids["db"], "sh", "-c", script, payload=query.encode()))
-    require(pending==0, "Outbox not empty; require application probe")
-    age = 0
-    return db_ready(db),queue,cache,worker,scheduled,age,int(time.time())
+    worker_up, scheduler_up = running("worker"), running("scheduler")
+    print(json.dumps(dict(mysql=db, queue=queue, cache=cache, worker_jobs_ok=worker,
+                          scheduled_log_entries=scheduled, worker_running=worker_up,
+                          scheduler_running=scheduler_up)), flush=True)
+    age = int(engine.call("exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
+                          "env/bin/python", "-B", "-", payload=Path(__file__).with_name("e1-outbox.py").read_bytes(),
+                          timeout=45))
+    return db_ready(db), queue, cache, worker_up and worker, scheduler_up and scheduled, age, int(time.time())
 
 
 def db_ready(status):

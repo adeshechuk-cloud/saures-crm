@@ -1,0 +1,103 @@
+{
+  "project": "saures-frappe-d77ced9d0833",
+  "image": "sha256:455c6b9d7658d92642ce77aacedb6ae595d700a1e5ebf8bd9522b93c6dda130e",
+  "probes": [
+    {
+      "step": "before",
+      "epoch": 1798534737,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    },
+    {
+      "step": "worker-only",
+      "epoch": 1798534739,
+      "db": true,
+      "queue": true,
+      "worker": false,
+      "scheduler": true,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "scheduler",
+      "epoch": 1798534740,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "worker",
+      "epoch": 1798534741,
+      "db": true,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "database",
+      "epoch": 1798534753,
+      "db": false,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": false,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "LIVENESS",
+        "DATABASE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "queue",
+      "epoch": 1798534764,
+      "db": true,
+      "queue": false,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "QUEUE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "after",
+      "epoch": 1798534777,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    }
+  ],
+  "rq": {
+    "method": "frappe.ping",
+    "queued_seconds_min": 5.138,
+    "finished": true
+  },
+  "delivery": "local file read back",
+  "operator_notified": false
+}

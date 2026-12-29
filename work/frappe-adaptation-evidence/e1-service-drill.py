@@ -99,6 +99,10 @@ def exercise(engine, record):
     wait_for(ping, "HTTPS not ready")
     observe("before", [])
     try:
+        stop("worker")
+        require(running("scheduler"), "Unexpected combined interruption")
+        observe("worker-only", ["BACKGROUND"])
+        start("worker")
         stop("scheduler")
         observe("scheduler", ["BACKGROUND"])
         stop("worker")

@@ -1,0 +1,8 @@
+saures-frappe-d77ced9d0833-frontend-1 Exited (0) About a minute ago
+saures-frappe-d77ced9d0833-backend-1 Exited (0) 59 seconds ago
+saures-frappe-d77ced9d0833-websocket-1 Exited (143) About a minute ago
+saures-frappe-d77ced9d0833-worker-1 Exited (0) 25 seconds ago
+saures-frappe-d77ced9d0833-scheduler-1 Exited (143) About a minute ago
+saures-frappe-d77ced9d0833-db-1 Exited (0) 1 second ago
+saures-frappe-d77ced9d0833-redis-queue-1 Exited (0) 6 seconds ago
+saures-frappe-d77ced9d0833-redis-cache-1 Exited (0) 4 seconds ago

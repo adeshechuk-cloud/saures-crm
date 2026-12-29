@@ -1,0 +1,144 @@
+{
+  "revision": "1d50f4abd8b5e764dbc1a6fc37c34aead21402c5",
+  "image": "sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d",
+  "project": "saures-frappe-bbc8aea754d5",
+  "script_sha256": "fa036e18acddbf7f3f8b5b78e06d6bbf4170fcf7b4c5fab66d71facee52952c7",
+  "live": {
+    "epoch": 1798533846,
+    "ping": 200,
+    "tls_expires": 1801123882,
+    "newest_part_age_s": 1547,
+    "stale_deadlines": [
+      0,
+      0
+    ],
+    "fixture_without_binlog_deadlines": [
+      0,
+      0
+    ]
+  },
+  "local_503_window": [
+    {
+      "end": 1798533600,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1054
+    },
+    {
+      "end": 1798533660,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1054
+    },
+    {
+      "end": 1798533720,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1054
+    },
+    {
+      "end": 1798533780,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1059
+    },
+    {
+      "end": 1798533840,
+      "requests": 1,
+      "errors_5xx": 1,
+      "p95_ms": 1052
+    }
+  ],
+  "qa_receiver": {
+    "transport": "private Unix socketpair / datagram",
+    "acknowledged": 34,
+    "alert_frames": 20,
+    "operator_notified": false,
+    "received": {
+      "replay_before": [],
+      "replay_scheduler": [
+        "BACKGROUND"
+      ],
+      "replay_worker": [
+        "BACKGROUND"
+      ],
+      "replay_database": [
+        "LIVENESS",
+        "DATABASE",
+        "BACKGROUND"
+      ],
+      "replay_queue": [
+        "QUEUE",
+        "BACKGROUND"
+      ],
+      "replay_after": [],
+      "replay_baseline": [],
+      "model_age_equal": [],
+      "model_lag": [
+        "OUTBOX_LAG"
+      ],
+      "model_backup": [
+        "BACKUP_MISSING"
+      ],
+      "model_binlog": [
+        "BINLOG_MISSING"
+      ],
+      "model_no_binlog_set": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "model_tls_equal": [],
+      "model_tls_short": [
+        "TLS_EXPIRING"
+      ],
+      "mixed_stale": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "model_equal_read": [],
+      "model_four_read": [],
+      "model_five_read": [
+        "HTTP_5XX",
+        "LATENCY"
+      ],
+      "model_slow_read": [
+        "LATENCY"
+      ],
+      "model_equal_write": [],
+      "model_four_write": [],
+      "model_five_write": [
+        "HTTP_5XX",
+        "LATENCY"
+      ],
+      "model_slow_write": [
+        "LATENCY"
+      ],
+      "model_equal_dedup": [],
+      "model_four_dedup": [],
+      "model_five_dedup": [
+        "HTTP_5XX",
+        "LATENCY"
+      ],
+      "model_slow_dedup": [
+        "LATENCY"
+      ],
+      "model_equal_search": [],
+      "model_four_search": [],
+      "model_five_search": [
+        "HTTP_5XX",
+        "LATENCY"
+      ],
+      "model_slow_search": [
+        "LATENCY"
+      ],
+      "model_5xx": [
+        "HTTP_5XX"
+      ],
+      "fixture_503": [
+        "HTTP_5XX",
+        "LATENCY"
+      ],
+      "model_recovered": []
+    }
+  }
+}

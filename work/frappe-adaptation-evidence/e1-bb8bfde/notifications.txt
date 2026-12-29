@@ -1,0 +1,7 @@
+notification read 1 200 true
+notification read 2 200 true
+notification read 3 200 true
+notification read 4 200 true
+notification read 5 200 true
+notification read 6 200 true
+PASS 6/6 notifications, 2 s between reads, authenticated before and after

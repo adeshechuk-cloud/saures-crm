@@ -1,0 +1,3 @@
+Password only: OTP App challenge without authenticated session
+Native TOTP login and session identity OK
+Logout invalidated session, repeat logout 200 subsequent identity 401

@@ -1,4 +1,5 @@
 """Run with PYTHONPATH=SAURES-CRM-frappe/infra from the repository root."""
+import gzip
 import os
 import struct
 import time
@@ -11,19 +12,74 @@ import b01_archive as archive
 import local
 
 
+DUMP = b"""-- CHANGE MASTER TO MASTER_LOG_FILE='b01-bin.000012', MASTER_LOG_POS=400;
+-- SET GLOBAL gtid_slave_pos='0-11-98';
+"""
+REPLAY = b"""# server id 11 \tStart: binlog v 4
+BINLOG 'header'
+# at 400
+# server id 11 \tGTID 0-11-99 ddl thread_id=1
+/*M!100001 SET @@session.gtid_seq_no=99*//*!*/;
+# server id 11 \tGTID 0-11-100 trans thread_id=1
+/*M!100001 SET @@session.gtid_seq_no=100*//*!*/;
+# server id 11 \tWrite_rows: table id 380 flags: STMT_END_F
+BINLOG 'row1'
+COMMIT/*!*/;
+# server id 11 \tRotate to b01-bin.000013  pos: 4
+# server id 11 \tStart: binlog v 4
+BINLOG 'header'
+# server id 11 \tGtid list [0-11-100]
+# server id 11 \tGTID 0-11-101 trans thread_id=1
+/*M!100001 SET @@session.gtid_seq_no=101*//*!*/;
+# server id 11 \tWrite_rows: table id 380 flags: STMT_END_F
+BINLOG 'row2'
+COMMIT/*!*/;
+# End of log file
+"""
+
+
 class ArchiveTest(unittest.TestCase):
+    def test_binlog_chain(self):
+        parts = dict(dump=gzip.compress(DUMP), binlog=gzip.compress(REPLAY))
+        archive.verify_replay(parts)
+        for old, new in ((b"# at 400", b"# at 401"), (b"000013", b"000014"),
+                         (b"GTID 0-11-100", b"GTID 0-11-99"), (b"0-11-100]", b"0-11-101]"),
+                         (b"seq_no=101", b"seq_no=102"), (b"COMMIT", b"ROLLBACK"),
+                         (b"BINLOG 'row2'", b""), (b"# End of log file", b"")):
+            with self.subTest(change=old), self.assertRaises(ValueError):
+                archive.verify_replay(dict(parts, binlog=gzip.compress(REPLAY.replace(old, new))))
+        for bad in (dict(parts, dump=parts["dump"][:-2]), dict(parts, binlog=b"broken"),
+                    dict(parts, dump=gzip.compress(DUMP + DUMP))):
+            with self.assertRaises(ValueError):
+                archive.verify_replay(bad)
+        with patch.object(local, "MAX_PAYLOAD", len(DUMP) - 1), self.assertRaises(ValueError):
+            archive.verify_replay(parts)
+
     def test_complete_generation_only(self):
         with TemporaryDirectory(dir=local.INFRA, prefix=".test-b01-") as tmp, patch.object(Path, "home", return_value=Path(tmp)):
             root = Path(tmp) / "synthetic"
             folder = root / "restore-0123456789"
             folder.mkdir(parents=True)
             lock = dict(app_id="image", app_tag="image")
-            parts = {k: k.encode() for k in archive.PARTS}
+            parts = dict(files=b"files", rdb=b"rdb", dump=gzip.compress(DUMP), binlog=gzip.compress(REPLAY))
             self.assertEqual(archive.deadlines(root, "image"), (0, 0))
             now = int(time.time())
+            with self.assertRaises(ValueError):
+                archive.write_parts(folder, lock, dict(parts, binlog=b"invalid"), now-30, now)
+            self.assertEqual(list(folder.iterdir()), [])
             archive.write_parts(folder, lock, parts, now-30, now)
             self.assertEqual(archive.read_parts(folder, lock), (parts, now-30, now))
             self.assertEqual(archive.deadlines(root, "image"), (now+870, now+900))
+            # An intact encrypted payload can still contain a logically incomplete replay.
+            binlog = folder / "binlog.sfrappe"
+            original = binlog.read_bytes()
+            meta = dict(lock, part="binlog", archive=folder.name, snapshot=now-30, cutoff=now)
+            gap = gzip.compress(REPLAY.replace(b"000013", b"000014"))
+            binlog.write_bytes(local.seal(gap, archive.key_file(folder).read_text(), meta))
+            with self.assertRaisesRegex(ValueError, "rotation"):
+                archive.read_parts(folder, lock)
+            self.assertEqual(archive.deadlines(root, "image"), (0, 0))
+            binlog.write_bytes(original)
             with patch.object(time, "time", return_value=now+875):
                 for part in folder.glob("*.sfrappe"):
                     os.utime(part, (now+875, now+875))

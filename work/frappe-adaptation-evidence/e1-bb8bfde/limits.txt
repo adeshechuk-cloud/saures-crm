@@ -1,0 +1,5 @@
+FR-03-10 handler rejected incorrect current value, no write, original verified, user rolled back
+NFR-09 local byte caps, mail total / messenger / catalog 5242880 5242880 8388608
+At cap accepted for mail and messenger TXT. Cap plus one rejected on all three paths.
+FR-31-07 UTC to Moscow crossed date boundary and round-tripped with original zone
+No site timezone change or historical data migration exercised

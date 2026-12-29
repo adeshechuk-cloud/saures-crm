@@ -1,0 +1,8 @@
+saures-frappe-bbc8aea754d5-frontend-1 Exited (0) 26 seconds ago
+saures-frappe-bbc8aea754d5-websocket-1 Exited (143) 29 seconds ago
+saures-frappe-bbc8aea754d5-backend-1 Exited (0) 18 seconds ago
+saures-frappe-bbc8aea754d5-worker-1 Exited (0) 8 seconds ago
+saures-frappe-bbc8aea754d5-scheduler-1 Exited (143) 28 seconds ago
+saures-frappe-bbc8aea754d5-db-1 Exited (0) Less than a second ago
+saures-frappe-bbc8aea754d5-redis-queue-1 Exited (0) 2 seconds ago
+saures-frappe-bbc8aea754d5-redis-cache-1 Exited (0) 2 seconds ago

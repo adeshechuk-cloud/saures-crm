@@ -1,0 +1,52 @@
+{
+  "source": "saures-frappe-c86254e74dc9",
+  "target": "saures-frappe-28fed55c6649",
+  "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+  "sizes": {
+    "files": 17675,
+    "rdb": 51576,
+    "dump": 392420,
+    "binlog": 1550
+  },
+  "loss_window_s": 3.805,
+  "corrupt_rejected": true,
+  "snapshot": 1798535637,
+  "cutoff": 1798535653,
+  "pitr_rows": [
+    1,
+    2
+  ],
+  "matched": {
+    "CRM Call Log": 1,
+    "CRM Deal": 4,
+    "CRM Lead": 1,
+    "CRM Task": 1,
+    "Comment": 43,
+    "Communication": 1,
+    "Contact": 5,
+    "FCRM Note": 0,
+    "File": 4,
+    "Has Role": 60,
+    "Saures Counterparty": 4,
+    "Saures Creation Receipt": 39,
+    "Saures Lead Conversion": 1,
+    "Saures Messenger Account": 3,
+    "Saures Messenger Dialog": 3,
+    "Saures Messenger Message": 3,
+    "User": 5,
+    "Version": 26,
+    "decoded_audio": 1,
+    "private/files": 2,
+    "public/files": 0,
+    "qa_cards": 2,
+    "qa_events": 38
+  },
+  "restored_queue": {
+    "method": "frappe.ping",
+    "pending": 1,
+    "consumers": 0
+  },
+  "recovery_login_s": 193.287,
+  "planned_unavailability_s": 228.619,
+  "source_probe_finished": true
+}
