@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import sys
-from time import monotonic, sleep
+from time import monotonic, sleep, time
 import urllib.parse
 
 sys.path.insert(0, str(Path("infra").resolve()))
@@ -159,6 +159,7 @@ def drill(source, record, lock, qa=False):
         source.call("stop", "-t", "60", ids["worker"])
         require(not source.call("exec", cache, "redis-cli", "--scan", "--pattern", "rq:queue:*"),
                 "Queue must be drained before recovery")
+        snapshot = int(time())
         source.call("exec", cache, "redis-cli", "SAVE")
         rdb = source.call("exec", cache, "cat", "/data/dump.rdb", raw=True)
         require(rdb.startswith(b"REDIS"), "Missing queue data")
@@ -170,6 +171,7 @@ def drill(source, record, lock, qa=False):
                    '--single-transaction --master-data=2 --hex-blob --databases '+dbname)
         first, start = re.search(rb"MASTER_LOG_FILE='(b01-bin\.\d+)', MASTER_LOG_POS=(\d+)", data).groups()
         marker = "b01_" + secrets.token_hex(8)
+        cutoff = int(time())
         cut = monotonic()
         last, end = sql(source, database, f"USE {dbname}; CREATE TABLE {marker} (id INT PRIMARY KEY);"
                        f"INSERT INTO {marker} VALUES (1); FLUSH BINARY LOGS;"
@@ -181,7 +183,7 @@ def drill(source, record, lock, qa=False):
                      f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
         require(b"BINLOG" in replay, "Empty binlog replay")
         parts = {"files": files, "rdb": rdb, "dump": gzip.compress(data), "binlog": gzip.compress(replay)}
-        phrase = b01_archive.write_parts(target_path, lock, parts)
+        phrase = b01_archive.write_parts(target_path, lock, parts, snapshot, cutoff)
         result["sizes"] = {name:len(block) for name, block in parts.items()}
         outage = monotonic()
         source.call("stop", "-t", "45", ids["db"], ids["redis-queue"], ids["redis-cache"])
@@ -193,13 +195,15 @@ def drill(source, record, lock, qa=False):
         altered = bytearray(read("binlog"))
         altered[-1] ^= 1
         try:
-            local.unseal(bytes(altered), phrase, dict(lock, part="binlog", archive=target_path.name))
+            local.unseal(bytes(altered), phrase, dict(lock, part="binlog", archive=target_path.name, snapshot=snapshot, cutoff=cutoff))
         except local.Blocked:
             result["corrupt_rejected"] = True
         else:
             raise ValueError("Corruption accepted")
         del phrase
-        restored = b01_archive.read_parts(target_path, lock)
+        restored, start_time, end_time = b01_archive.read_parts(target_path, lock)
+        require((start_time, end_time) == (snapshot, cutoff), "Recovery interval changed")
+        result.update(snapshot=snapshot, cutoff=cutoff)
         require(restored == parts, "Backup payload mismatch")
         print("Sealed backup round trip and corruption refusal OK", flush=True)
         local.bootstrap_db(target, dst, lock)
