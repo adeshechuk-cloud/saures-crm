@@ -2,9 +2,15 @@
 
 29.12.2026 · ветка dev/frappe-crm · локальный синтетический контур
 
-**Актуальный срез af77e5c** · [Исправления, G-E1 и воспроизведение](e1-security2.md) · [QA](e1-security2-qa.md) · [Аудит](e1-security2-audit.md) · [Матрица 100 интеграций](e1-af77e5c/matrix.tsv) · [Реестр 100 проверок E1](e1-af77e5c/observations.tsv).
+**Актуальный срез 1d50f4a** · [Результаты B01 и воспроизведение](e1-b01-integrated.md) · [QA](e1-b01-integrated-qa.md) · [Аудит](e1-b01-integrated-audit.md) · [Интеграции](e1-1d50f4a/matrix.tsv) · [Проверки E1](e1-1d50f4a/observations.tsv).
 
-На 29.12.2026 в приложении осталось 1 CRITICAL и 95 HIGH. Отдельный скан штатных образов БД и Redis выявил ещё 1 CRITICAL и 44 HIGH. В изолированных производных сборках этих служб 0 CRITICAL и 0 HIGH, на стенд они не перенесены. G-E1 OPEN / REVIEW_PENDING. Этап 11 не начат.
+В B01 запущены исправленные MariaDB и Redis. В их образах Trivy показал 0 CRITICAL и 0 HIGH, в приложении остались 1 CRITICAL и 89 HIGH. SEC-01 FAIL. G-E1 OPEN / REVIEW_PENDING. Этап 11 не начат.
+
+## Предыдущий срез af77e5c
+
+[Исправления, G-E1 и воспроизведение](e1-security2.md) · [QA](e1-security2-qa.md) · [Аудит](e1-security2-audit.md) · [Матрица 100 интеграций](e1-af77e5c/matrix.tsv) · [Реестр 100 проверок E1](e1-af77e5c/observations.tsv).
+
+На af77e5c в приложении оставалось 1 CRITICAL и 95 HIGH. Отдельный скан штатных образов БД и Redis выявил ещё 1 CRITICAL и 44 HIGH. В изолированных производных сборках этих служб 0 CRITICAL и 0 HIGH, на стенд они не перенесены. G-E1 OPEN / REVIEW_PENDING. Этап 11 не начат.
 
 ## Исторический срез 8478ddd
 

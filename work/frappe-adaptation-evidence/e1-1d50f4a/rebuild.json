@@ -1,0 +1,12 @@
+{
+  "revision": "1d50f4abd8b5e764dbc1a6fc37c34aead21402c5",
+  "image": "sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d",
+  "repeated_image": "sha256:abf2544c1e557e672463bb6a63b9702e46828996c1fec31becc26242e27967c1",
+  "record_sha256": "9ab09035a00b8f1c13712540591f4a1ec277252b83da8e592d2c7fd4335206f4",
+  "cache": true,
+  "same_except_image": true,
+  "same_config": true,
+  "same_rootfs": true,
+  "layers": 45,
+  "repeat_source": "independent audit"
+}

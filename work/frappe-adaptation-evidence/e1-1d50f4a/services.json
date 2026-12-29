@@ -1,0 +1,90 @@
+{
+  "project": "saures-frappe-bbc8aea754d5",
+  "image": "sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d",
+  "probes": [
+    {
+      "step": "before",
+      "epoch": 1798532044,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    },
+    {
+      "step": "scheduler",
+      "epoch": 1798532045,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "worker",
+      "epoch": 1798532046,
+      "db": true,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "DEGRADED",
+      "alerts": [
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "database",
+      "epoch": 1798532058,
+      "db": false,
+      "queue": true,
+      "worker": false,
+      "scheduler": false,
+      "live": false,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "LIVENESS",
+        "DATABASE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "queue",
+      "epoch": 1798532066,
+      "db": true,
+      "queue": false,
+      "worker": false,
+      "scheduler": false,
+      "live": true,
+      "readiness": "NOT_READY",
+      "alerts": [
+        "QUEUE",
+        "BACKGROUND"
+      ]
+    },
+    {
+      "step": "after",
+      "epoch": 1798532079,
+      "db": true,
+      "queue": true,
+      "worker": true,
+      "scheduler": true,
+      "live": true,
+      "readiness": "READY",
+      "alerts": []
+    }
+  ],
+  "rq": {
+    "method": "frappe.ping",
+    "queued_seconds_min": 5.217,
+    "finished": true
+  },
+  "delivery": "local file read back",
+  "operator_notified": false
+}

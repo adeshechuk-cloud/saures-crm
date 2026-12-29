@@ -11,14 +11,17 @@ import sys
 if not __debug__:
     raise SystemExit("Enable assertions")
 root = Path(__file__).resolve().parent
-if sys.argv[1:] not in ([], ["--remediation"], ["--security2"], ["--security3"]):
-    raise SystemExit("Expected --remediation, --security2, --security3 or no argument")
+if sys.argv[1:] not in ([], ["--remediation"], ["--security2"], ["--security3"], ["--storage"]):
+    raise SystemExit("Expected --remediation, --security2, --security3, --storage or no argument")
 current = bool(sys.argv[1:])
-final = sys.argv[1:] == ["--security3"]
+integrated = sys.argv[1:] == ["--storage"]
+final = integrated or sys.argv[1:] == ["--security3"]
 security2 = final or sys.argv[1:] == ["--security2"]
 base = root / ('e1-c6ed018' if current else 'e1-8478ddd')
 if security2:
     base = root / ('e1-af77e5c' if final else 'e1-eb268f1')
+if integrated:
+    base = root / "e1-1d50f4a"
 def read(name):
     return json.loads((base / name).read_bytes())
 
@@ -45,7 +48,11 @@ assert set(files) == {p.name for p in base.iterdir() if p.name != 'checksums.sha
 ci = read('github.json')
 revision = "c6ed0189585bcf7cb626612a251f726399029e7a" if current else "8478ddd53b781b75c9901411693ab2ad41afa349"
 expected_run = 52460050428 if current else 52389026664
-if final:
+if integrated:
+    revision = "1d50f4abd8b5e764dbc1a6fc37c34aead21402c5"
+    expected_run = 52479625224
+    assert ci["job_id"] == 162350700684
+elif final:
     revision = "af77e5cb3574cb1899a4696c358f8b0d2522eb10"
     expected_run = 52473426117
     assert ci["job_id"] == 162330320844
@@ -102,7 +109,8 @@ assert hashlib.sha256(json.dumps(build['inputs_sha256'], sort_keys=True).encode(
 assert build['local_build']['tests'] == dict(passed=109,skipped=0)
 if security2:
     image = build["local_build"]["image"]
-    assert image == ("sha256:ff53a0a59e695280b93ae7b7d546cd2f1e7688663858e9d04370a89718563a40" if final
+    assert image == ("sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d" if integrated
+                     else "sha256:ff53a0a59e695280b93ae7b7d546cd2f1e7688663858e9d04370a89718563a40" if final
                      else "sha256:d16d05e5b087452689060bf8ead92ff8976bcf664909df52b6d250d91f0eadb4")
     assert build["local_build"]["pip_check"] and build["local_build"]["versions"]["verified_files"] == 1264
     plan = read("plan.json")
@@ -112,8 +120,9 @@ if security2:
     trace = rows("trace.tsv")
     assert len(trace) == len({r[2] for r in trace}) == 100 and all(r[0] == revision for r in trace)
     scans_meta = read("scans.json")["scans"]
-    assert len(scans_meta) == (4 if final else 3) and scans_meta[-1]["image"] == image
-    with (root / "e1-c6ed018/trivy.tsv").open() as f:
+    assert len(scans_meta) == (4 if final else 3) and scans_meta[1 if integrated else -1]["image"] == image
+    previous_dir = root / ("e1-af77e5c" if integrated else "e1-c6ed018")
+    with (previous_dir / "trivy.tsv").open() as f:
         previous = list(csv.reader(f, delimiter="\t"))[1:]
     def findings(table):
         assert all(r[-1] == "REVIEW_PENDING" for r in table)
@@ -122,7 +131,7 @@ if security2:
         return result
     old = findings(previous)
     scans = []
-    for suffix, n in ((("",95),) if final else (("",107), ("-20261229",95))):
+    for suffix, n in ((("",89 if integrated else 95),) if final else (("",107), ("-20261229",95))):
         table = rows("trivy" + suffix + ".tsv")
         assert Counter(r[0] for r in table) == dict(CRITICAL=1, HIGH=n)
         assert [r[1] for r in table if r[0] == "CRITICAL"] == ["CVE-2026-6653"]
@@ -132,11 +141,17 @@ if security2:
         scans.append(findings(table))
     initial, latest = scans[0], scans[-1]
     review = rows('review.tsv')
-    assert len(old) == len(review) == 129
+    assert len(old) == len(review) == (96 if integrated else 129)
     assert old.keys() > initial.keys()
     assert {tuple(r[:4]): r[4] for r in review} == old
     assert {tuple(r[:4]): r[5] for r in review if r[5] != "-"} == initial
-    if final:
+    if integrated:
+        assert set(latest.items()) < set(old.items())
+        assert Counter(k[2] for k in old.keys()-latest.keys()) == {"libcurl4t64":2,"mount":4}
+        assert len({r["db_updated"] for r in scans_meta}) == 1
+        assert scans_meta[0] == json.loads((previous_dir/"scans.json").read_bytes())["scans"][-1]
+        assert scans_meta[1]["counts"] == {"CRITICAL":1, "HIGH":89}
+    elif final:
         with (root / "e1-eb268f1/trivy-20261229.tsv").open() as f:
             assert latest == findings(list(csv.reader(f, delimiter="\t"))[1:])
     else:
@@ -151,7 +166,7 @@ if security2:
     assert all(flag in p["alerts"] for p,flag in zip(service["probes"][1:5],
                ("BACKGROUND","BACKGROUND","DATABASE","QUEUE")))
     assert service["rq"]["finished"] and service["rq"]["queued_seconds_min"] >= 5
-    assert len({k[3] for k in latest}) == 44
+    assert len({k[3] for k in latest}) == (42 if integrated else 44)
     if final:
         rec, age, obs = read("recovery.json"), read("age.json"), read("obs.json")
         assert image == rec["image"] == age["image"] == obs["image"] == read("runtime.json")["image"]
@@ -174,7 +189,8 @@ if security2:
                                       for r in logs.values())
         evidence = rows("observations.tsv")
         assert [r[:8] for r in evidence] == [r[:8] for r in trace]
-        assert Counter(r[9] for r in evidence) == dict(FAIL=3, PARTIAL=69, NOT_TESTED=28)
+        assert Counter(r[9] for r in evidence) == (dict(FAIL=3, PARTIAL=74, NOT_TESTED=23) if integrated
+                                                   else dict(FAIL=3, PARTIAL=69, NOT_TESTED=28))
         assert {r[2] for r in evidence if r[9]=="FAIL"} == {"SEC-01", "FR-32-11", "NFR-11"}
         assert all(r[-1] == "REVIEW_PENDING" for r in evidence)
         stages = rows("matrix.tsv")
@@ -182,6 +198,51 @@ if security2:
             assert [r[:10] for r in stages] == list(csv.reader(src, delimiter="\t"))[1:]
         assert {r[0]:r[10] for r in stages if r[10]!="NOT_TESTED"} == {
             "MAX-12":"PASS", "TG-03":"PASS", "REC-04":"PASS", "ACL-06":"PARTIAL"}
+    if integrated:
+        with (previous_dir/"matrix.tsv").open() as src:
+            assert [r[:12] for r in stages] == list(csv.reader(src, delimiter="\t"))[1:]
+        assert {r[0]:r[12] for r in stages if r[12]!="NOT_TESTED"} == {
+            "MAX-12":"PASS", "TG-03":"PASS", "REC-04":"PASS", "ACL-06":"PARTIAL"}
+        assert len(build["controls_sha256"]) == 63
+        repeat = read("rebuild.json")
+        assert repeat["revision"] == revision and repeat["image"] == image
+        assert repeat["repeated_image"] == "sha256:abf2544c1e557e672463bb6a63b9702e46828996c1fec31becc26242e27967c1"
+        assert repeat["record_sha256"] == "9ab09035a00b8f1c13712540591f4a1ec277252b83da8e592d2c7fd4335206f4"
+        assert repeat["layers"] == scans_meta[1]["layers"] == 45
+        assert all(repeat[k] is True for k in ("cache", "same_except_image", "same_config", "same_rootfs"))
+        assert sum(row["lines"] for row in logs.values()) == 20802
+        assert obs["report"]["latency_ms"] == {"p50": 64, "p95": 132, "p99": 370}
+        assert obs["report"]["operator_notified"] is False
+        link = read("elf.json")
+        assert image == link["image"] and link["sha256"] == locked["infra/xml-patches/"+link["package"]]
+        assert link["libxml2_sha256"] == link["extracted_sha256"] and link["protected_login"]
+        assert link["mount"] is False and link["system_curl"] is False
+        source, target = read("storage-before.json"), read("storage-target.json")
+        assert source == read("storage-after.json") and image == source["image"] == target["image"]
+        assert source["project"] == rec["source"] and target["project"] == rec["target"]
+        ids, data = set(), set()
+        for project in (source, target):
+            assert set(project["storage"]) == {"db", "redis-queue", "redis-cache"}
+            for service, state in project["storage"].items():
+                db = service == "db"
+                key = "db" if db else "cache"
+                scan = scans_meta[2 if db else 3]
+                assert scan["service"] == key and scan["image"] == state["image"] and scan["counts"] == {}
+                manifest = "work/frappe-adaptation-evidence/e1-af77e5c/"+key+"-derived.json"
+                assert state["image"] == "sha256:" + build["controls_sha256"][manifest]
+                assert state["user"] == ("mysql" if db else "redis") and state["healthy"]
+                assert state["entrypoint"] == ["docker-entrypoint.sh"]
+                flags = state["pid1"]
+                assert flags["Name"] == ("mariadbd" if db else "redis-server")
+                assert flags["Uid"].split() == ["999"]*4 and flags["NoNewPrivs"] == "1" and flags["Seccomp"] == "2"
+                assert flags["CapBnd"] == flags["CapEff"] == "0"*16
+                ids.add(state["id"])
+                data.add(state["data"])
+        assert len(ids) == len(data) == 6
+        completed = (base/"browser.txt").read_text().splitlines()
+        for scenario in "max records files create invite existing remove deals acl usability restart restoredFiles".split():
+            assert "PASS "+scenario in completed
+    elif final:
         pair = read("service-images.json")
         assert pair["candidate"] == revision and pair["active_changed"] is False
         assert pair["db_updated"] == scans_meta[-1]["db_updated"]

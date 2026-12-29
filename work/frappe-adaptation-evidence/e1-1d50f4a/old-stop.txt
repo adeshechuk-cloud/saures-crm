@@ -1,0 +1,8 @@
+saures-frappe-bc7c325bd11d-frontend-1 Exited (0) 6 seconds ago
+saures-frappe-bc7c325bd11d-websocket-1 Exited (143) 6 seconds ago
+saures-frappe-bc7c325bd11d-scheduler-1 Exited (143) 6 seconds ago
+saures-frappe-bc7c325bd11d-backend-1 Exited (0) 5 seconds ago
+saures-frappe-bc7c325bd11d-worker-1 Exited (0) 2 seconds ago
+saures-frappe-bc7c325bd11d-redis-queue-1 Exited (0) Less than a second ago
+saures-frappe-bc7c325bd11d-db-1 Exited (0) Less than a second ago
+saures-frappe-bc7c325bd11d-redis-cache-1 Exited (0) Less than a second ago

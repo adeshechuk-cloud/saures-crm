@@ -1,0 +1,59 @@
+{
+  "image": "sha256:767f74533a0519dc88558a5496649d0f78a4e09045ac3a32e3390faa4e0d383d",
+  "project": "saures-frappe-bbc8aea754d5",
+  "app": {
+    "backend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "websocket": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "frontend": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "worker": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    },
+    "scheduler": {
+      "CapEff": "0000000000000000",
+      "CapBnd": "0000000000000000",
+      "NoNewPrivs": "1",
+      "Seccomp": "2",
+      "x11": false,
+      "locale": "UTF-8"
+    }
+  },
+  "binaries": {
+    "mount": "absent",
+    "nsenter": "present",
+    "krb5kdc": "absent",
+    "kadmind": "absent",
+    "systemd-homed": "absent",
+    "dpkg-source": "absent",
+    "sqlite3": "absent",
+    "infocmp": "present",
+    "thunderbird": "absent",
+    "curl": "absent",
+    "kadmin.local": "absent"
+  }
+}

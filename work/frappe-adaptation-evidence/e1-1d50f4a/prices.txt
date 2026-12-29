@@ -1,0 +1,3 @@
+Non-RUB currency rejected
+MariaDB PASS synthetic partial prices including zero, replay, atomic rollback
+Currency restored
