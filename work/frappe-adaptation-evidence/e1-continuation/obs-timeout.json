@@ -1,0 +1,10 @@
+{
+  "revision": "bb8bfdead20c1606b5a89d7da7b83ab4e96a36c7",
+  "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+  "project": "saures-frappe-c86254e74dc9",
+  "failed_epoch": 1798537380,
+  "operation": "pre-stage11-obs.py health / outbox read-only docker exec",
+  "timeout_s": 45,
+  "error": "subprocess.TimeoutExpired",
+  "assessment": null
+}

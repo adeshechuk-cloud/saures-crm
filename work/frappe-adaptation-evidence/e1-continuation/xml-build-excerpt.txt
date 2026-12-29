@@ -1,0 +1,67 @@
+dpkg-source: warning: cannot verify inline signature for ./libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3.dsc: no acceptable signature found
+dpkg-source: info: applying install-html.patch
+dpkg-source: info: applying xml2-config-fix.patch
+dpkg-source: info: applying python3-unicode-errors.patch
+dpkg-source: info: applying CVE-2022-40303-Fix-integer-overflows-with-XML_PARSE_.patch
+dpkg-source: info: applying CVE-2022-40304-Fix-dict-corruption-caused-by-entity-.patch
+dpkg-source: info: applying schemas-Fix-null-pointer-deref-in-xmlSchemaCheckCOSS.patch
+dpkg-source: info: applying CVE-2023-28484-Fix-null-deref-in-xmlSchemaFixupCompl.patch
+dpkg-source: info: applying CVE-2023-29469-Hashing-of-empty-dict-strings-isn-t-d.patch
+dpkg-source: info: applying Reset-nsNr-in-xmlCtxtReset.patch
+dpkg-source: info: applying Also-reset-nsNr-in-htmlCtxtReset.patch
+dpkg-source: info: applying python3.13.patch
+dpkg-source: info: applying CVE-2022-49043.patch
+dpkg-source: info: applying CVE-2024-34459.patch
+dpkg-source: info: applying CVE-2024-56171.patch
+dpkg-source: info: applying CVE-2025-24928-pre1.patch
+dpkg-source: info: applying CVE-2025-24928.patch
+dpkg-source: info: applying CVE-2025-27113.patch
+dpkg-source: info: applying CVE-2023-39615_1.patch
+dpkg-source: info: applying CVE-2023-39615_2.patch
+dpkg-source: info: applying CVE-2023-45322.patch
+dpkg-source: info: applying CVE-2024-25062.patch
+dpkg-source: info: applying CVE-2025-32414-bug-889-v2.10.4-and-below.patch
+dpkg-source: info: applying CVE-2025-32415.patch
+dpkg-source: info: applying CVE-2025-6021.patch
+dpkg-source: info: applying CVE-2025-49794_49796.patch
+dpkg-source: info: applying CVE-2025-6170.patch
+dpkg-source: info: applying CVE-2025-7425.patch
+dpkg-source: info: applying CVE-2025-9714.patch
+dpkg-source: info: applying CVE-2026-1757.patch
+dpkg-source: info: applying 0030-Fix-memory-leak-of-prefix-in-xmlTextWriterStartEleme.patch
+dpkg-source: info: applying CVE-2025-8732.patch
+dpkg-source: info: applying CVE-2026-0990.patch
+dpkg-source: info: applying CVE-2026-0992/01-4af23b523.patch
+dpkg-source: info: applying CVE-2026-0992/02-096402c94.patch
+dpkg-source: info: applying 0035-testcatalog-Add-new-tests-for-catalog.c.patch
+dpkg-source: info: applying CVE-2026-0989.patch
+dpkg-source: info: applying 0037-use-duplicating-variant-in-relaxng-to-mitigate-UAF.patch
+dpkg-source: info: applying 0038-fix-memory-leak-in-issue-1054.patch
+dpkg-source: info: applying 0039-schematron-fix-additional-memory-leaks-on-error-path.patch
+dpkg-source: info: applying 0040-catalog-fix-stack-overflow-from-self-referencing-SGM.patch
+dpkg-source: info: applying CVE-2026-6653.patch
+dpkg-source: info: applying CVE-2026-86140.patch
+dpkg-source: info: applying CVE-2026-74860.patch
+dpkg-source: info: applying CVE-2026-76781.patch
+dpkg-source: info: applying CVE-2026-86138.patch
+dpkg-source: info: applying CVE-2026-86142.patch
+dpkg-source: info: applying CVE-2026-86143.patch
+dpkg-source: info: applying CVE-2026-86144.patch
+CVE-2026-6653.patch
+CVE-2026-86140.patch
+CVE-2026-74860.patch
+CVE-2026-76781.patch
+CVE-2026-86138.patch
+CVE-2026-86142.patch
+CVE-2026-86143.patch
+CVE-2026-86144.patch
+dpkg-buildpackage: info: source package libxml2
+dpkg-buildpackage: info: source version 2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1
+dpkg-buildpackage: info: source distribution trixie
+dpkg-buildpackage: info: host architecture amd64
+dpkg-deb: building package 'libxml2-utils-dbgsym' in '../libxml2-utils-dbgsym_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb'.
+dpkg-deb: building package 'libxml2' in '../libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb'.
+dpkg-deb: building package 'libxml2-dev' in '../libxml2-dev_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb'.
+dpkg-deb: building package 'libxml2-dbgsym' in '../libxml2-dbgsym_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb'.
+dpkg-deb: building package 'libxml2-utils' in '../libxml2-utils_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb'.
+dpkg-buildpackage: info: binary-only upload (no source included)

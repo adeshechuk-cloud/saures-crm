@@ -119,18 +119,27 @@ def read_parts(archive, lock):
 
 
 def deadlines(folder, image):
-    # A complete set, one image and one key are required. Never combine generations.
+    # Rank by capture time, never by the order directories were copied.
+    # Only a fully authenticated generation can supply either deadline.
     lock = dict(app_id=image, app_tag=image)
-    candidates = sorted((p for p in folder.glob("restore-*") if not p.is_symlink()),
-                        key=lambda p: p.stat().st_mtime, reverse=True)
     now = int(time.time())
-    for archive in candidates:
+    candidates = []
+    for archive in folder.glob("restore-*"):
         try:
-            mtimes = [int((archive / (n + ".sfrappe")).stat().st_mtime) for n in PARTS]
-            if max(mtimes) > now or min(mtimes) + 900 < now:
+            if archive.is_symlink() or not archive.is_dir():
                 continue
+            meta = capture_lock(archive, lock)
+            if meta["snapshot"] + 900 <= now:
+                continue
+            mtimes = [int((archive / (n + ".sfrappe")).stat().st_mtime) for n in PARTS]
+            if max(mtimes) <= now <= min(mtimes) + 900:
+                candidates.append((meta["snapshot"], meta["cutoff"], archive))
+        except (OSError, ValueError, local.Blocked):
+            continue
+    for start, end, archive in sorted(candidates, reverse=True):
+        try:
             _, snapshot, cutoff = read_parts(archive, lock)
-            if snapshot + 900 > time.time():
+            if (start, end) == (snapshot, cutoff) and snapshot + 900 > time.time():
                 return snapshot + 900, cutoff + 900
         except (OSError, ValueError, local.Blocked):
             continue

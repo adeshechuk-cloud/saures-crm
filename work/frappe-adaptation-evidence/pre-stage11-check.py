@@ -287,7 +287,12 @@ if security2:
                 "e1-outbox.py", "pre-stage11-obs.py", "e1-service-drill.py", "e1-obs-check.py",
                 "e1-obs-receipt.py", "e1-res-check.py", "b01_archive.py"}
             for script, digest in receipt["probes_sha256"].items():
-                assert hashlib.sha256((root/script).read_bytes()).hexdigest() == digest
+                # This receipt covers the probes used for bb8bfde, before the
+                # separate read-only outbox path was introduced.
+                original = subprocess.check_output(
+                    ["git", "show", "543df1af31dd4a636f19e6db5ce701b11a5070be:work/frappe-adaptation-evidence/" + script],
+                    cwd=root)
+                assert hashlib.sha256(original).hexdigest() == digest
             assert receipt["probes_sha256"]["e1-obs-check.py"] == qa["script_sha256"]
             assert not receipt["operator_notified"] and receipt["received"]["pending"] == ["OUTBOX_LAG"]
             assert receipt["received"]["recovered"] == []

@@ -1,0 +1,137 @@
+{
+  "revision": "bb8bfdead20c1606b5a89d7da7b83ab4e96a36c7",
+  "project": "saures-frappe-c86254e74dc9",
+  "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+  "ping_status": 200,
+  "warmup_ms": 1380,
+  "prior": {
+    "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+    "project": "saures-frappe-c86254e74dc9",
+    "now": 1798536044,
+    "backup_due": 1798536537,
+    "binlog_due": 1798536553
+  },
+  "started": 1798537921,
+  "outbox_read_timeout_s": 45,
+  "outbox_read_ms": 5743,
+  "outbox_matches_543df1a": false,
+  "newest_part_epoch": 1798535657,
+  "deadlines_before_and_after": [
+    0,
+    0
+  ],
+  "expiry_threshold_s": 900,
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801127177,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "minutes": [
+    {
+      "end": 1798538040,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 1021
+    },
+    {
+      "end": 1798538100,
+      "requests": 12,
+      "errors_5xx": 0,
+      "p95_ms": 1066
+    },
+    {
+      "end": 1798538160,
+      "requests": 9,
+      "errors_5xx": 0,
+      "p95_ms": 7079
+    },
+    {
+      "end": 1798538220,
+      "requests": 6,
+      "errors_5xx": 0,
+      "p95_ms": 11924
+    },
+    {
+      "end": 1798538280,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 4437
+    }
+  ],
+  "health": {
+    "mysql": "11.8.10-MariaDB-ubu2404-log\t1\t1\t0",
+    "queue": "PONG",
+    "cache": "PONG",
+    "worker_jobs_ok": 1,
+    "scheduled_log_entries": 1,
+    "worker_running": true,
+    "scheduler_running": true
+  },
+  "report": {
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING",
+        "LATENCY"
+      ],
+      "operation": "read"
+    },
+    "messenger_outbox_age_s": 0,
+    "operator_notified": false,
+    "transport_errors": 0,
+    "health_epoch": 1798538236,
+    "window_epoch": 1798538280,
+    "scope": "ping, one worker, messenger outbox; no offsite evidence",
+    "latency_ms": {
+      "p50": 698,
+      "p95": 7079,
+      "p99": 11924
+    }
+  },
+  "receiver": {
+    "replay": true,
+    "first": {
+      "transport": "private Unix socketpair / datagram",
+      "acknowledged": 1,
+      "alert_frames": 1,
+      "operator_notified": false,
+      "received": {
+        "expired": [
+          "BACKUP_MISSING",
+          "BINLOG_MISSING",
+          "LATENCY"
+        ]
+      }
+    },
+    "disconnected": {
+      "detected": "TimeoutError",
+      "elapsed_ms": 3004
+    },
+    "new_pair": {
+      "transport": "private Unix socketpair / datagram",
+      "acknowledged": 1,
+      "alert_frames": 1,
+      "operator_notified": false,
+      "received": {
+        "expired": [
+          "BACKUP_MISSING",
+          "BINLOG_MISSING",
+          "LATENCY"
+        ]
+      }
+    }
+  },
+  "probes_sha256": {
+    "pre-stage11-obs.py": "a020de5ac437959f2c7cc4e07cedcb22c37ad62173a00ca30e6a09f9834cef00",
+    "b01_archive.py": "b78781805887ca3ef1b2273b684f3e5f6912adb75a4760931445d6b28252674e",
+    "e1-outbox.py": "13260f30fcbf0c1f297d86640b2748f7b6229d9950d3700f39541a5799f8c328",
+    "e1-obs-check.py": "fa036e18acddbf7f3f8b5b78e06d6bbf4170fcf7b4c5fab66d71facee52952c7",
+    "monitoring.py": "04f8623d455e8756322b096977c5ceba66a71d9e32b75a824c42c8ee443f7282",
+    "e1-obs-expiry.py": "a9ccd1522af453d1a3065894af3698bdec21b19135c58d62388a7182888b98b4"
+  }
+}

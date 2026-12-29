@@ -55,6 +55,37 @@ class ArchiveTest(unittest.TestCase):
         with patch.object(local, "MAX_PAYLOAD", len(DUMP) - 1), self.assertRaises(ValueError):
             archive.verify_replay(parts)
 
+    def test_latest_complete_capture_survives_copy_and_lost_key(self):
+        with TemporaryDirectory(dir=local.INFRA, prefix=".test-b01-") as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+            root = Path(tmp) / "synthetic"
+            old, new = root / "restore-0000000001", root / "restore-0000000002"
+            lock = dict(app_id="image", app_tag="image")
+            parts = dict(files=b"files", rdb=b"rdb", dump=gzip.compress(DUMP), binlog=gzip.compress(REPLAY))
+            now = int(time.time())
+            for folder, age in ((old, 600), (new, 120)):
+                folder.mkdir(parents=True)
+                archive.write_parts(folder, lock, parts, now-age, now-age+10)
+            # Copying or touching an older directory must not move its recovery point.
+            os.utime(new, (now-10, now-10))
+            os.utime(old, (now, now))
+            latest, previous = (now+780, now+790), (now+300, now+310)
+            self.assertEqual(archive.deadlines(root, "image"), latest)
+            key = archive.key_file(new)
+            saved = key.with_suffix(".saved")
+            key.rename(saved)
+            self.assertEqual(archive.deadlines(root, "image"), previous)
+            with key.open("xb") as out:
+                out.write(archive.key_file(old).read_bytes())
+            key.chmod(0o600)
+            with self.assertRaises(local.Blocked):
+                archive.read_parts(new, lock)
+            self.assertEqual(archive.deadlines(root, "image"), previous)
+            with patch.object(time, "time", return_value=now+301):
+                self.assertEqual(archive.deadlines(root, "image"), (0, 0))
+                saved.replace(key)
+                self.assertEqual(archive.deadlines(root, "image"), latest)
+                self.assertEqual(archive.read_parts(new, lock), (parts, now-120, now-110))
+
     def test_complete_generation_only(self):
         with TemporaryDirectory(dir=local.INFRA, prefix=".test-b01-") as tmp, patch.object(Path, "home", return_value=Path(tmp)):
             root = Path(tmp) / "synthetic"

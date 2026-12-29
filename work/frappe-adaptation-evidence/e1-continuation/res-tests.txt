@@ -1,0 +1,7 @@
+test_binlog_chain (test_b01_archive.ArchiveTest.test_binlog_chain) ... ok
+test_complete_generation_only (test_b01_archive.ArchiveTest.test_complete_generation_only) ... ok
+test_latest_complete_capture_survives_copy_and_lost_key (test_b01_archive.ArchiveTest.test_latest_complete_capture_survives_copy_and_lost_key) ... ok
+----------------------------------------------------------------------
+Ran 3 tests in 8.222s
+
+OK

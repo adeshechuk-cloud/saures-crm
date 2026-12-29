@@ -1,0 +1,153 @@
+{
+  "source_revision": "543df1af31dd4a636f19e6db5ce701b11a5070be",
+  "candidate": "bb8bfdead20c1606b5a89d7da7b83ab4e96a36c7",
+  "candidate_image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+  "filename": "libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+  "base_image": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+  "start_utc": "2026-12-29T09:36:59Z",
+  "end_utc": "2026-12-29T09:53:38Z",
+  "exit_code": 0,
+  "network": "none",
+  "pull": "never",
+  "cpu_limit": 2,
+  "memory_limit_mib": 1350,
+  "platform": "linux/amd64",
+  "source_files": 4,
+  "tool_debs": 75,
+  "inputs_sha256": "ae50971d0b999fb6adeb62f6da046d2b635d20279767911d57b6e2da4d8525cd",
+  "script_sha256": "74b272d1d2ff0306428a3107734f443b468ef3dda6097da4c09c4d8cae3750db",
+  "lock_sha256": "d156a4606877535e67459c266a19adca927b5afa49a23726a32dae18f3d3fbd0",
+  "log_sha256": "5b5639993cc421cc2e210756dde8f915d33c1bb78a9fcc77a148518ce0d0373b",
+  "library_from_candidate_report": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+  "patches": [
+    "CVE-2026-6653.patch",
+    "CVE-2026-86140.patch",
+    "CVE-2026-74860.patch",
+    "CVE-2026-76781.patch",
+    "CVE-2026-86138.patch",
+    "CVE-2026-86142.patch",
+    "CVE-2026-86143.patch",
+    "CVE-2026-86144.patch"
+  ],
+  "patch_count": 48,
+  "dsc_signature_warning": true,
+  "reference": {
+    "deb_sha256": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "deb_size": 700020,
+    "elf_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "elf_size": 1799288,
+    "members": {
+      "debian-binary": "d526eb4e878a23ef26ae190031b4efd2d58ed66789ac049ea3dbaf74c9df7402",
+      "control.tar.xz": "6d187d4a7352cf7d15911d37c6d90b85da493f47156e40c8b0026678b15dd5cc",
+      "data.tar.xz": "a148f0b352e47345e2e0bf9e65ebe26215c9c8176814f6b025b463957b052d8f"
+    }
+  },
+  "independent": {
+    "deb_sha256": "8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8",
+    "deb_size": 700020,
+    "elf_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "elf_size": 1799288,
+    "members": {
+      "debian-binary": "d526eb4e878a23ef26ae190031b4efd2d58ed66789ac049ea3dbaf74c9df7402",
+      "control.tar.xz": "6d187d4a7352cf7d15911d37c6d90b85da493f47156e40c8b0026678b15dd5cc",
+      "data.tar.xz": "a148f0b352e47345e2e0bf9e65ebe26215c9c8176814f6b025b463957b052d8f"
+    }
+  },
+  "deb_byte_equal": true,
+  "elf_byte_equal": true,
+  "entry_comparison_equal": true,
+  "buildinfo_ref_sha256": "ccd26cf42857deef951c6f65cd99fe77f54c8677e1c7595d54a11f236c9b7708",
+  "buildinfo_rebuild_sha256": "b923348ec949bb52e58076feb9792489a9df7ae7575958baaf58e7965c55567c",
+  "buildinfo_fields_changed": [
+    "Build-Date"
+  ],
+  "buildinfo_sha256_list_equal": true,
+  "buildinfo_packages": 5,
+  "buildinfo_flags": [
+    "usr-local-has-includes",
+    "usr-local-has-libraries",
+    "usr-local-has-programs"
+  ],
+  "buildinfo_sde": "1798459200",
+  "entries": {
+    "control.tar.xz/control": [
+      "0o644",
+      879,
+      "de430bd1aee0ea9a7548afeb0b9e46aeb4f3935c9decf93cc24ec817b85ae0fe"
+    ],
+    "control.tar.xz/md5sums": [
+      "0o644",
+      494,
+      "e6abf5bbc29b700220cc2ef86f982e101a616890d18236b3e55721a3ee97efe3"
+    ],
+    "control.tar.xz/shlibs": [
+      "0o644",
+      30,
+      "006c8729bdac9fe39cf2f3af4ab685c94302d4f16b936412c0bc157449fb1327"
+    ],
+    "control.tar.xz/symbols": [
+      "0o644",
+      74332,
+      "2e190e08c23617b7e2ab6f8bee138f5cbe7822a017dc85334ef83b5a2ed2ddbe"
+    ],
+    "control.tar.xz/triggers": [
+      "0o644",
+      68,
+      "c67ab4558a59eb1e96d899a5bdbb153d6a2ab0e580f4acf5bfb1e4e6150ad2f4"
+    ],
+    "data.tar.xz/usr/lib/x86_64-linux-gnu/libxml2.so.2.9.14": [
+      "0o644",
+      1799288,
+      "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/README.Debian": [
+      "0o644",
+      629,
+      "42ec45bb6edef369a47084c309ad257753d2d44fff1bbca6037fb6cc23007678"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/README.md": [
+      "0o644",
+      3744,
+      "163a54f9593b6a7ef39caca031a9b9899dd60b3bb943527e71d699fabf5564ea"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/changelog.Debian.gz": [
+      "0o644",
+      5678,
+      "5115cb9b40926f10c808a177f48652eeb77f5b1ad8c087d9c4bf8068271da4ca"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/changelog.gz": [
+      "0o644",
+      57135,
+      "54459094848d99fda477a7bb2d52004a4609c649ce28a0ad38bfaf82863c0ae0"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/copyright": [
+      "0o644",
+      3067,
+      "ee746b96cfa5be73c3ea3e4cfb1285e9b315d4c9267f99b2ee9c5d911d9fe3f4"
+    ],
+    "data.tar.xz/usr/share/lintian/overrides/libxml2": [
+      "0o644",
+      43,
+      "ed5c762bc0ed14e0d4a9fd7cb5e72b425a46a007f8c7501d0ce25cd3a34d6be3"
+    ],
+    "data.tar.xz/usr/lib/x86_64-linux-gnu/libxml2.so.2": [
+      "0o777",
+      0,
+      "libxml2.so.2.9.14"
+    ],
+    "data.tar.xz/usr/share/doc/libxml2/NEWS.gz": [
+      "0o777",
+      0,
+      "changelog.gz"
+    ]
+  },
+  "reference_build_date": "Tue, 29 Dec 2026 06:51:18 +0000",
+  "repeat_build_date": "Tue, 29 Dec 2026 09:53:10 +0000",
+  "package_hashes_sha256": [
+    "2e14230d8916c7fab7222af79f8c84fabc8728cabae6ef909d39a7d6af272ac2 1897512 libxml2-dbgsym_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+    " ecdeed3e8fa12450d50e982c41b8e013ab31a4844b17484ad94791471a25b2d8 795424 libxml2-dev_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+    " 21966ab77de1faa5eee5c55dbadb8d872b7fce0334dfa3c8a6f04d2e805c9a41 77792 libxml2-utils-dbgsym_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+    " 798e41deed2d34cecc2470febfe4db4cd29842c0ec646682ff9c206092c4a16b 101284 libxml2-utils_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb",
+    " 8a840d14cf1456e57dc672fdf2320321fa855994c62eb7a584d2e1a1141b5dc8 700020 libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3+saures1_amd64.deb"
+  ]
+}

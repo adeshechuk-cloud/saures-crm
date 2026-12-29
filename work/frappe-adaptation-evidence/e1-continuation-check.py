@@ -1,0 +1,99 @@
+"""Verify the follow-up evidence against the tested bb8bfde build, without a running site."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+if not __debug__:
+    raise SystemExit("Enable assertions")
+
+root = Path(__file__).resolve().parent
+run = root / "e1-continuation"
+prior = root / "e1-bb8bfde"
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def read(file, folder=run):
+    return json.loads((folder / file).read_bytes())
+
+
+subprocess.run([sys.executable, "-B", str(root / "pre-stage11-check.py"), "--runtime"], check=True)
+files = {}
+for line in (run / "checksums.sha256").read_text().splitlines():
+    checksum, name = line.split("  ")
+    assert Path(name).name == name and name not in files and not (run / name).is_symlink()
+    assert digest(run / name) == checksum
+    files[name] = checksum
+assert set(files) == {p.name for p in run.iterdir() if p.name != "checksums.sha256"}
+build = read("build.json", prior)
+image = build["local_build"]["image"]
+rec, elf = read("recovery.json", prior), read("elf.json", prior)
+xml = read("xml-reproduction.json")
+assert xml["candidate_image"] == image and xml["candidate"] == build["revision"]
+assert xml["network"] == "none" and xml["exit_code"] == 0 and xml["patch_count"] == 48
+assert xml["source_files"] == 4 and xml["tool_debs"] == 75
+for file, key in (("libxml2-inputs.sha256","inputs"), ("libxml2-rebuild.sh","script"), ("xml-patches.lock","lock")):
+    assert xml[key+"_sha256"] == build["controls_sha256"]["SAURES-CRM-frappe/infra/"+file]
+assert xml["deb_byte_equal"] and xml["elf_byte_equal"] and xml["entry_comparison_equal"]
+for name in ("independent", "reference"):
+    assert xml[name]["deb_sha256"] == elf["sha256"] and xml[name]["elf_sha256"] == elf["libxml2_sha256"]
+assert xml["buildinfo_fields_changed"] == ["Build-Date"] and xml["buildinfo_sha256_list_equal"]
+assert files["xml-reproduction.buildinfo"] == xml["buildinfo_rebuild_sha256"]
+info = (run / "xml-reproduction.buildinfo").read_text().splitlines()
+assert len(xml["package_hashes_sha256"]) == 5
+assert all(" "+h.strip() in info for h in xml["package_hashes_sha256"])
+
+queue = read("res-queue.json")
+assert all(queue[k] == rec[k] for k in ("image","snapshot","cutoff"))
+assert queue["redis_image"] == read("storage-before.json", prior)["storage"]["redis-queue"]["image"]
+assert queue["network"] == "none" and queue["method"] == rec["restored_queue"]["method"] == "frappe.ping"
+assert queue["redis_restarted"] and queue["temporary_redis_removed"] and queue["original_rdb_unchanged"]
+assert queue["first"]["response"] == "pong"
+assert set(queue["first"]["rejected"]) == {"trailing_data","method","site","duplicate"}
+for stage, count in (("first",1), ("restart",0)):
+    sample = queue[stage]
+    assert sample["calls"] == count and sample["status"] == "finished"
+    assert sample["pending"] == sample["intermediate"] == 0
+
+failure = read("obs-timeout.json")
+assert failure["image"] == image and failure["timeout_s"] == 45 and failure["assessment"] is None
+assert failure["error"] == "subprocess.TimeoutExpired"
+old = read("receiver.json", prior)["probes_sha256"]
+cases = read("obs-fast-cases.json")
+assert cases["probe_sha256"] == digest(root/"e1-outbox.py") and not cases["network"]
+assert len(set(cases["passed"])) == 12
+last = failure["failed_epoch"]
+for name in ("expiry", "fast", "quiet"):
+    data = read("obs-"+name+".json")
+    assert data["image"] == image and data["project"] == rec["source"]
+    assert data["revision"] == build["revision"] and data["prior"] == read("age.json", prior)
+    assert data["started"] >= last and data["started"] > data["newest_part_epoch"]+900
+    assert data["deadlines_before_and_after"] == [0, 0]
+    probes = data["probes_sha256"]
+    assert probes["e1-outbox.py"] == (old["e1-outbox.py"] if name=="expiry" else cases["probe_sha256"])
+    assert probes["b01_archive.py"] == (digest(root/"b01_archive.py") if name=="quiet" else old["b01_archive.py"])
+    assert probes["monitoring.py"] == build["controls_sha256"]["SAURES-CRM-frappe/gates/monitoring.py"]
+    assert data["outbox_read_timeout_s"] == (90 if name=="expiry" else 45)
+    assert 0 < data["outbox_read_ms"] < data["outbox_read_timeout_s"]*1000
+    report, minutes, receiver = data["report"], data["minutes"], data["receiver"]
+    last = report["window_epoch"]
+    end = last//60*60
+    assert [m["end"] for m in minutes] == list(range(end-240, end+1, 60))
+    assert all(m["requests"] and not m["errors_5xx"] for m in minutes)
+    assert report["transport_errors"] == report["messenger_outbox_age_s"] == 0
+    assert data["health"]["worker_running"] and data["health"]["scheduler_running"]
+    alerts = ["BACKUP_MISSING","BINLOG_MISSING"]
+    if all(m["p95_ms"] > 1000 for m in minutes):
+        alerts.append("LATENCY")
+    assert report["assessment"] == dict(live=True, readiness="READY", operation="read", alerts=alerts)
+    assert "LATENCY" in read("obs-fast.json")["report"]["assessment"]["alerts"]
+    assert receiver["disconnected"]["detected"] and receiver["replay"]
+    for key in ("first","new_pair"):
+        event = receiver[key]
+        assert event["received"]["expired"] == alerts and event["acknowledged"] == 1 and not event["operator_notified"]
+    print(name, sum(m["requests"] for m in minutes), report["latency_ms"], alerts)
+print("Reproduction, recovery probe and monitoring evidence consistent. G-E1 OPEN.")

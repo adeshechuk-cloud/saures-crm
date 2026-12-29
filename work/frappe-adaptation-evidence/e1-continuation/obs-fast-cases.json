@@ -1,0 +1,19 @@
+{
+  "probe_sha256": "13260f30fcbf0c1f297d86640b2748f7b6229d9950d3700f39541a5799f8c328",
+  "mode": "offline mock database cursor and synthetic site settings",
+  "passed": [
+    "empty",
+    "local_305s",
+    "fallback_305s",
+    "invalid_zone",
+    "future",
+    "missing_stamp",
+    "deny_db_host",
+    "deny_db_user",
+    "deny_db_type",
+    "deny_saures_messenger_network",
+    "deny_saures_local_owner",
+    "deny_saures_b01"
+  ],
+  "network": false
+}

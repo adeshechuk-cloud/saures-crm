@@ -1,0 +1,1 @@
+PASS synthetic timestamps agree with Framework at initial, delayed and rollback states
