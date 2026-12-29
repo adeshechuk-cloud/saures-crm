@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 TZ=UTC
 )
 mkdir /tmp/u; cd /tmp/u
 cp /inputs/util-linux_2.42* .
-apt-get install -y --no-download --no-install-recommends /inputs/tools/*.deb >/tmp/install.log 2>&1 || { tail -20 /tmp/install.log;exit 1; }
+apt-get -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts=- install -y --no-remove --no-install-recommends /inputs/tools/*.deb >/tmp/install.log 2>&1 || { tail -20 /tmp/install.log;exit 1; }
 apt-get check
 dpkg-source -x ./*.dsc src
 cd src
@@ -20,6 +20,12 @@ sed -i '/^ debhelper (>= 14.1~),/d;s/debhelper-compat (= 14)/debhelper-compat (=
 # No installer images in B01. Skip the unrelated second udeb toolchain.
 sed -i '/^\s*dh_auto_configure -- $(CONFOPTS_UDEB)/,/^\s*rm -rf debian\/\*-udeb\/usr\/share\/doc/d' debian/rules
 sed -i 's/dh_auto_configure -- $(CONFOPTS)$/dh_auto_configure -- $(CONFOPTS) --disable-poman/' debian/rules
+# The login package lists localized pages separately from the English originals.
+test "$(grep -cF 'man/*/' debian/login.install)" = 2
+sed -i '\|usr/share/man/\*/man1/login\.1$|d;\|usr/share/man/\*/man8/nologin\.8$|d' debian/login.install
+test "$(grep -cF 'man/*/' debian/login.install)" = 0
+grep -Fq 'usr/share/man/man1/login.1' debian/login.install
+grep -Fq 'usr/share/man/man8/nologin.8' debian/login.install
 python3 - <<'PY'
 from pathlib import Path
 import re
@@ -71,5 +77,5 @@ rm /tmp/retest.tar
 cd /tmp/nonroot
 mkdir -p tmpuser
 chown -R nobody:nogroup .
-setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs env HOME=/tmp/nonroot/tmpuser PATH=/usr/sbin:/usr/bin:/sbin:/bin ./tests/run.sh --srcdir=/tmp/nonroot --builddir=/tmp/nonroot --nonroot --show-diff --verbose --parallel=2 > /out/suite.log 2>&1 || { tail -10 /out/suite.log; exit 1; }
+setpriv --reuid=nobody --regid=nogroup --clear-groups --no-new-privs env SHELL=/bin/sh HOME=/tmp/nonroot/tmpuser PATH=/usr/sbin:/usr/bin:/sbin:/bin ./tests/run.sh --srcdir=/tmp/nonroot --builddir=/tmp/nonroot --nonroot --show-diff --verbose --parallel=2 > /out/suite.log 2>&1 || { tail -10 /out/suite.log; exit 1; }
 tail -10 /out/suite.log

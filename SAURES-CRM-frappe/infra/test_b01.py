@@ -11,6 +11,22 @@ import local
 
 
 class B01(unittest.TestCase):
+    def test_util_linux_packages_match_b01(self):
+        self.assertIn("util-patches.lock", local.FILES)
+        rows = (local.INFRA / "util-patches.lock").read_text().splitlines()
+        packages = {"bsdutils", "libblkid1", "liblastlog2-2", "libmount1",
+                    "libsmartcols1", "libuuid1", "login", "util-linux"}
+        self.assertEqual(len(rows), len(packages))
+        for row in rows:
+            checksum, filename = row.split()
+            self.assertRegex(checksum, r"^[a-f0-9]{64}$")
+            name, version, arch = filename.split("_")
+            packages.remove(name)
+            prefix = "4.16.0-2+really" if name == "login" else ""
+            self.assertEqual(version, prefix + "2.42.4-1~bpo13+saures1")
+            self.assertEqual(arch, "amd64.deb")
+        self.assertFalse(packages)
+
     def test_render(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings = dict(PATH=os.environ["PATH"], HOME=os.environ["HOME"],

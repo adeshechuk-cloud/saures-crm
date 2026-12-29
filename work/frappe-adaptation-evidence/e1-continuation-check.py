@@ -31,6 +31,18 @@ for line in (run / "checksums.sha256").read_text().splitlines():
 assert set(files) == {p.name for p in run.iterdir() if p.name != "checksums.sha256"}
 build = read("build.json", prior)
 image = build["local_build"]["image"]
+baseline, rescan = read("scans.json", prior), read("rescan.json")
+assert (baseline["trivy"], baseline["profile"]) == (rescan["trivy"], rescan["profile"])
+reference = {s["service"]: s for s in baseline["scans"]}
+assert sorted(r["service"] for r in rescan["scans"]) == ["app", "cache", "db"]
+for row in rescan["scans"]:
+    old = reference[row["service"]]
+    assert all(old[k] == row[k] for k in ("image", "counts", "layers"))
+    assert old["sha256"] == row["previous_sha256"] and old["db_updated"] == rescan["db_updated"]
+    assert old["scan"] < row["scan"] and row["sha256"] != old["sha256"]
+    assert len(bytes.fromhex(row["sha256"])) == 32 and row["identical_finding_keys"] is True
+    assert row["unique_cve"] == (39 if row["service"] == "app" else 0)
+    assert row["sha256"] in (root / "e1-interrupt-audit.md").read_text()
 rec, elf = read("recovery.json", prior), read("elf.json", prior)
 xml = read("xml-reproduction.json")
 assert xml["candidate_image"] == image and xml["candidate"] == build["revision"]

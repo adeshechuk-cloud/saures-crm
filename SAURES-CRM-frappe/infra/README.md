@@ -20,6 +20,24 @@ sh js-patches.sh
 sh libxml2-prepare.sh
 ```
 
+Восемь пакетов util-linux для B01 собираются отдельно из [закреплённых исходников и инструментов](../../work/frappe-adaptation-evidence/e1-continuation/util-inputs.sha256). [Автономный рецепт](../../work/frappe-adaptation-evidence/e1-continuation/util-build.sh) запускается в изолированном контейнере по [инструкции](../../work/frappe-adaptation-evidence/e1-continuation.md). Папка с результатами сборки содержит и другие пакеты. Для импорта проверенного комплекта задайте `UTIL_DEBS` как абсолютный путь к папке с результатами и из `infra` выполните
+
+```sh
+set -eu
+test -n "${UTIL_DEBS:?}"
+lock="$PWD/util-patches.lock"
+(cd "$UTIL_DEBS" && shasum -a 256 -c "$lock")
+test ! -L .runtime && test ! -L .runtime/util-patches || exit 1
+mkdir -p .runtime/util-patches
+while read -r hash name; do
+    test ! -L "$UTIL_DEBS/$name" && test ! -e ".runtime/util-patches/$name" && test ! -L ".runtime/util-patches/$name" || exit 1
+    cp "$UTIL_DEBS/$name" ".runtime/util-patches/$name"
+done < "$lock"
+(cd .runtime/util-patches && shasum -a 256 -c "$lock")
+```
+
+При повторном использовании уже заполненного каталога достаточно последней проверки с абсолютным путём к lock. Несовпадение хешей блокирует сборку. Сохраняются запрет внешней сети, нулевой набор полномочий и запрет получения привилегий в B01. Открытые результаты сканера остаются в SEC-01.
+
 Каталог `.runtime` остаётся за пределами Git. Скрипт для XML сверяет 79 файлов с `libxml2-inputs.sha256` до распаковки и сборки. Debian APT проверяет подписанные индексы. SHA-256 исходного архива Ubuntu сверялся по подписанному индексу noble-security. В пакет Debian 13 перенесены восемь исправлений из исходников версии 2.9.14+dfsg-1.3ubuntu3.10. Для CVE-2026-76781 адаптирована одна строка контекста. Изменяемые строки патча сохранены. Компиляция идёт без сети. Готовый пакет допускается к сборке приложения только при совпадении с `xml-patches.lock`. Если зеркало изменилось, используйте проверенный кеш либо отдельно проверьте новые входы и повторите квалификацию.
 
 Сборка рассчитана на MariaDB. Драйвер PostgreSQL с вложенными библиотеками Kerberos, клиент PostgreSQL и цепочка iproute2 → libtirpc удалены. Для печати используется PlutoPrint 0.24.0 из renderer.lock для CPython 3.14 и linux/amd64. В отличие от 0.23.0 этот wheel не содержит отдельных библиотек libkrb5. При сборке проверяются отсутствие таких библиотек в виртуальном окружении, создание и чтение PDF. Для MariaDB сохранены mysqlclient и утилиты дампа. Используется [стабильный пакет NGINX для Debian 13](https://nginx.org/en/linux_packages.html) 1.30.9 с закреплённым SHA-256. Сохранены конфигурация Frappe, типы MIME, защитные заголовки и журналы контейнера. Штатный сервер по умолчанию удалён. Для обновления сверить подпись Release ключом NGINX, SHA-256 Packages и пакета, обновить os-patches.lock и повторить TLS, WebSocket, проверку прав и восстановления. При несовпадении хеша сборка прерывается.

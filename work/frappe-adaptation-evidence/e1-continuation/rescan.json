@@ -1,0 +1,43 @@
+{
+  "trivy": "0.77.0",
+  "profile": "image --image-src docker --offline-scan --skip-db-update --skip-java-db-update --skip-files **/*.jar --skip-files **/*.war --scanners vuln --severity HIGH,CRITICAL",
+  "db_updated": "2026-12-29T01:15:59.26942473Z",
+  "scans": [
+    {
+      "service": "app",
+      "image": "sha256:fb6277d5f1256428d90da95003a5417d40424fefc9177a05e4b50ab4accc56d0",
+      "scan": "2026-12-29T14:46:23.530389+03:00",
+      "sha256": "ec0e0690e42777e1be02bb2c76e976f9730eed4084697fdec5632c51dc57aab9",
+      "layers": 47,
+      "counts": {
+        "HIGH": 77,
+        "CRITICAL": 1
+      },
+      "unique_cve": 39,
+      "identical_finding_keys": true,
+      "previous_sha256": "1777448e8f1e1b4d16fc21bd5116eb24907e17f1bb8870e92e7afa01a15ba703"
+    },
+    {
+      "service": "db",
+      "image": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+      "scan": "2026-12-29T14:46:07.44574+03:00",
+      "sha256": "da696d1df6d2bf9098659bc9f5e64f648b9d888156b5d51db34be4a3db88f94d",
+      "layers": 10,
+      "counts": {},
+      "unique_cve": 0,
+      "identical_finding_keys": true,
+      "previous_sha256": "0a940ca5bd956adbed3227808f9c02493aab16c8c9c7c0069334ac439bdaa63f"
+    },
+    {
+      "service": "cache",
+      "image": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "scan": "2026-12-29T14:46:14.0649+03:00",
+      "sha256": "623d9bb501c4e30642b1bcdf4d4a05c87e9a1f67d626f1fbee48a295a961883e",
+      "layers": 8,
+      "counts": {},
+      "unique_cve": 0,
+      "identical_finding_keys": true,
+      "previous_sha256": "83f0f190e5db1e271e95ea2f386a8a51a2d1ca4f1a9d39ef59242978d7388aac"
+    }
+  ]
+}
