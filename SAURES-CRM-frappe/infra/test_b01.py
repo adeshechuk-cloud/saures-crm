@@ -11,6 +11,27 @@ import local
 
 
 class B01(unittest.TestCase):
+    def test_container_name_collision_without_compose_labels(self):
+        project = "saures-frappe-0123456789ab"
+        record = dict(project=project, token="a" * 64, subnet="172.16.0.0/24",
+                      ingress_subnet="172.16.1.0/24")
+        engine = Mock(spec=local.Docker)
+        engine.resource_list.return_value = []
+        query = ("ps", "-a", "--filter", "name=" + project, "--format", "{{.Names}}")
+        for suffix in ("-db-1", "_worker_1", "x-test"):
+            with self.subTest(suffix=suffix):
+                engine.call.reset_mock()
+                engine.call.side_effect = lambda *args: project + suffix if args == query else ""
+                if suffix.startswith(("-", "_")):
+                    with self.assertRaisesRegex(local.Blocked, "foreign name collision"):
+                        local.Docker.ownership(engine, record, fresh=True)
+                else:
+                    local.Docker.ownership(engine, record, fresh=True)
+                engine.call.assert_any_call(*query)
+        engine.call.side_effect = local.Blocked("timeout")
+        with self.assertRaisesRegex(local.Blocked, "timeout"):
+            local.Docker.ownership(engine, record)
+
     def test_util_linux_packages_match_b01(self):
         self.assertIn("util-patches.lock", local.FILES)
         rows = (local.INFRA / "util-patches.lock").read_text().splitlines()
