@@ -126,10 +126,17 @@ class MonitoringTests(unittest.TestCase):
 
     def test_thresholds_and_gaps(self):
         samples = [Minute(t, 100, 2, 1600) for t in range(60, 301, 60)]
-        def observe(rows):
+        def observe(rows, backup_due=301, binlog_due=301):
             return evaluate(now=300, live=True, db=True, queue=True, optional=True, outbox_seconds=300,
-                            backup_due=300, binlog_due=300, tls_expires=300+14*86400, operation="write", minutes=rows)
+                            backup_due=backup_due, binlog_due=binlog_due, tls_expires=300+14*86400,
+                            operation="write", minutes=rows)
         self.assertEqual(observe(samples)["alerts"], [])
+        for due in (300, 299, 0):
+            with self.subTest(due=due):
+                self.assertEqual(observe(samples, backup_due=due)["alerts"], ["BACKUP_MISSING"])
+                self.assertEqual(observe(samples, binlog_due=due)["alerts"], ["BINLOG_MISSING"])
+                self.assertEqual(observe(samples, backup_due=due, binlog_due=due)["alerts"],
+                                 ["BACKUP_MISSING", "BINLOG_MISSING"])
         self.assertEqual(observe(iter(samples)), observe(samples))
         with self.assertRaises(ValueError):
             observe(iter(samples + samples))

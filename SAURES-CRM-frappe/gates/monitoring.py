@@ -44,8 +44,8 @@ def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binl
 
     alerts = {
         "OUTBOX_LAG": outbox_seconds > 300,
-        "BACKUP_MISSING": now > backup_due,
-        "BINLOG_MISSING": now > binlog_due,
+        "BACKUP_MISSING": backup_due <= now,
+        "BINLOG_MISSING": binlog_due <= now,
         "TLS_EXPIRING": tls_expires - now < 14 * 86400,
         "HTTP_5XX": all(m.errors_5xx * 100 > 2 * m.requests for m in minutes),
         "LATENCY": all(m.p95_ms > 2 * SLO_MS[operation] for m in minutes),

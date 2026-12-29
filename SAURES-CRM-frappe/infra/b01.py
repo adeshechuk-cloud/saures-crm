@@ -63,11 +63,18 @@ def provision(d, lock):
     with (folder/"admin").open("xb") as f:
         f.write(password)
     record = local.new_record(d, lock, folder/"owner.json", "b01")
-    print("Provisioning", record["project"], flush=True)
-    local.bootstrap_db(d, record, lock)
-    print("Database ready", flush=True)
-    local.ops(d, record, lock, "init", password)
-    print("Site ready", flush=True)
+    try:
+        print("Provisioning", record["project"], flush=True)
+        local.bootstrap_db(d, record, lock)
+        print("Database ready", flush=True)
+        local.ops(d, record, lock, "init", password)
+        print("Site ready", flush=True)
+    except BaseException:
+        # start() has not yet been reached. Preserve the partial site and its
+        # provisioning marker, and stop only services verified by ownership().
+        local.stop(d, record)
+        local.stopped(d, record)
+        raise
     return record
 
 

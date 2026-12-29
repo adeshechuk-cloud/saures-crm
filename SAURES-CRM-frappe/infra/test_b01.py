@@ -5,13 +5,41 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import b01
 import local
 
 
 class B01(unittest.TestCase):
+    @patch("builtins.print")
+    def test_provision_stops_only_after_ownership_and_preserves_partial_site(self, _print):
+        for step in ("new_record", "bootstrap_db", "ops", "after_init", "success"):
+            with self.subTest(step=step), tempfile.TemporaryDirectory() as tmp:
+                _print.side_effect = (None, None, BrokenPipeError("interrupted")) if step == "after_init" else None
+                engine = Mock(directory=Path(tmp) / "fresh")
+                record = dict(project="saures-frappe-0123456789ab", stage="provisioning", kind="b01")
+                lock = {"app_id": "sha256:" + "a" * 64}
+                with patch.object(b01, "certificate"), patch.object(b01, "local", autospec=True) as api:
+                    api.new_record.return_value = record
+                    if step == "success":
+                        self.assertIs(b01.provision(engine, lock), record)
+                    else:
+                        error = {"bootstrap_db": KeyboardInterrupt, "after_init": BrokenPipeError}.get(step, local.Blocked)
+                        if step != "after_init":
+                            getattr(api, step).side_effect = error("interrupted")
+                        with self.assertRaisesRegex(error, "interrupted"):
+                            b01.provision(engine, lock)
+                    if step in ("bootstrap_db", "ops", "after_init"):
+                        api.stop.assert_called_once_with(engine, record)
+                        api.stopped.assert_called_once_with(engine, record)
+                        self.assertEqual(record["stage"], "provisioning")
+                        self.assertTrue((engine.directory / "admin").is_file())
+                    else:
+                        api.stop.assert_not_called()
+                        api.stopped.assert_not_called()
+                    api.mark_ready.assert_not_called()
+
     @unittest.skipUnless(os.name == "posix", "POSIX cache preparation")
     def test_patch_cache_rejects_non_regular_files_before_download(self):
         with tempfile.TemporaryDirectory() as tmp:
