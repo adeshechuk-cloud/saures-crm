@@ -1,0 +1,632 @@
+{
+  "stage": "5.1",
+  "port": 18811,
+  "source": "4fd3321f3683a998789c1628eb8aa977888787b4",
+  "image": "sha256:0c3005c81d4ba2fb27322b5b94b0d2c99e1f110852b9594cd1f5ef6d7e0c9c56",
+  "code": "5196862f2c95b16d23b37e04d46738468b156742",
+  "prior": "86acf21bed60b7c3b0a35c08e62fd79e655787da",
+  "status": "OPEN",
+  "review": "REVIEW_PENDING",
+  "import_allowed": false,
+  "promotion_allowed": false,
+  "deployment_allowed": false,
+  "plan": {
+    "sha256": "0133e32d3b483492b5271020e2dfe6312fa550b528105ab5403746d4ef5e409d",
+    "unique_ids": 133,
+    "by_category": {
+      "fr_at": 85,
+      "additional": 10,
+      "early_contract": 5,
+      "related_regression": 33
+    },
+    "w1_dependencies": 151,
+    "related_ids": 34,
+    "also_additional": [
+      "OWN-11"
+    ],
+    "blocks": [
+      "E1-B01",
+      "E1-CI",
+      "E1-PRIOR",
+      "E1-REVIEW",
+      "E1-TEST"
+    ]
+  },
+  "original_offline_ci": {
+    "source": "4fd3321f3683a998789c1628eb8aa977888787b4",
+    "sha256": "f19e6cbe4f92aa4bd8724cde671ce90f51f650c46072b5dbb4a1b40af603ffa4",
+    "foundation": "OPEN",
+    "e1": "OPEN"
+  },
+  "tests": {
+    "total": 281,
+    "by_suite": {
+      "e1-b01-coverage-test.py": 4,
+      "e1-b01-export-test.py": 7,
+      "e1-b01-idle-backup-test.py": 22,
+      "e1-b01-read-latency-test.py": 5,
+      "e1-b01-restore-test.py": 12,
+      "e1-b01-workflow-test.py": 7,
+      "e1-connector-test.py": 10,
+      "e1-migration-test.py": 10,
+      "e1-obs-4fd3321-test.py": 6,
+      "e1-obs-current-test.py": 12,
+      "e1-obs-freshness-test.py": 11,
+      "e1-obs-gap.py": 8,
+      "e1-obs-partial-test.py": 12,
+      "e1-obs-window-test.py": 10,
+      "e1-res-batch-4fd3321-test.py": 7,
+      "e1-res-fresh-test.py": 28,
+      "e1-res-guard.py": 9,
+      "e1-res-interrupt.py": 1,
+      "e1-res-stale.py": 2,
+      "gates": 38,
+      "infra": 24,
+      "test_b01_archive.py": 5,
+      "test_catalog.py": 10,
+      "test_gateway.py": 8,
+      "test_interactions.py": 4,
+      "test_price_merge.py": 9
+    },
+    "outbox_cases": 12,
+    "prior_files": 34
+  },
+  "lab_cards": {
+    "history_sha256": "6057d374872e19676e6fc6bb465a92e186341b4c5fcc7cae11262d509d2f1ee5",
+    "scripts_sha256": {
+      "e1-b01-workflow.py": "65bba15976e8695e95e4fcd7ed6be039382226692161cec001e35e58de9bd6f5",
+      "e1-b01-read-latency.py": "72199086363bdf1077f0ee5a8a50f55f8155419c7648271271481a51b21af0bf",
+      "e1-migration.py": "53bbd92298bc517036eeb23003b3a8149d68096dce17181d95ec8775040e7525",
+      "e1-migration-site.py": "334fc3ce562b90355cb5e08bd6407bd45b16a82b9d5c6d5a86a712ec753ceb9a"
+    },
+    "reads": {
+      "event": "read_latency",
+      "time": 1798661068,
+      "queue_order_unchanged": true,
+      "completed": true,
+      "scope": "synthetic clone, warm server methods only, no HTTP or serialization",
+      "full_nfr": false,
+      "warmup_per_operation": 1,
+      "page_limit": 50,
+      "rows": 2,
+      "list": {
+        "attempts": 100,
+        "samples": 100,
+        "errors": 0,
+        "p50_ms": 4.628833,
+        "p95_ms": 9.218416,
+        "p99_ms": 20.442208
+      },
+      "card": {
+        "attempts": 100,
+        "samples": 100,
+        "errors": 0,
+        "p50_ms": 19.728209,
+        "p95_ms": 34.382334,
+        "p99_ms": 107.3595
+      }
+    },
+    "transaction": {
+      "event": "workflow",
+      "time": 1798661119,
+      "queue_order_unchanged": true,
+      "role_policy": {
+        "role_applied": true,
+        "roles_match": true,
+        "policy_enabled": false,
+        "otp_app": true,
+        "staff_role_mfa": false
+      },
+      "timings": {
+        "create": {
+          "attempts": 25,
+          "samples": 25,
+          "errors": 0,
+          "p50_ms": 17.854459,
+          "p95_ms": 29.615792,
+          "p99_ms": 816.977042
+        },
+        "retry": {
+          "attempts": 25,
+          "samples": 25,
+          "errors": 0,
+          "p50_ms": 2.59575,
+          "p95_ms": 3.901584,
+          "p99_ms": 4.443541
+        },
+        "edit": {
+          "attempts": 25,
+          "samples": 25,
+          "errors": 0,
+          "p50_ms": 6.840083,
+          "p95_ms": 15.7785,
+          "p99_ms": 20.032292
+        },
+        "search": {
+          "attempts": 25,
+          "samples": 25,
+          "errors": 0,
+          "p50_ms": 4.627292,
+          "p95_ms": 9.625375,
+          "p99_ms": 36.910292
+        }
+      },
+      "rolled_back": true,
+      "full_nfr": false
+    },
+    "earlier_reads": {
+      "completed": true,
+      "scope": "synthetic clone, warm server methods only, no HTTP or serialization",
+      "full_nfr": false,
+      "warmup_per_operation": 1,
+      "page_limit": 50,
+      "rows": 2,
+      "list": {
+        "attempts": 100,
+        "samples": 100,
+        "errors": 0,
+        "p50_ms": 5.51475,
+        "p95_ms": 12.456083,
+        "p99_ms": 17.8095
+      },
+      "card": {
+        "attempts": 100,
+        "samples": 100,
+        "errors": 0,
+        "p50_ms": 23.356125,
+        "p95_ms": 41.729958,
+        "p99_ms": 48.4585
+      }
+    }
+  },
+  "obs": {
+    "window": {
+      "version": "86acf21bed60b7c3b0a35c08e62fd79e655787da",
+      "source": "af952ceef5b4a6b56968454117636965717a5a4ea6b611ba327e7747131f723f",
+      "completed": true,
+      "end_utc": "2026-12-30T19:47:00+00:00",
+      "tls": "TLSv1.3",
+      "websocket": 101,
+      "requests": [
+        9,
+        12,
+        12,
+        12,
+        12
+      ],
+      "total": 57,
+      "errors_5xx": 0,
+      "per_minute_p95_ms": [
+        6657,
+        634,
+        238,
+        241,
+        324
+      ],
+      "client_latency_ms": {
+        "p50": 104,
+        "p95": 1898,
+        "p99": 6657
+      },
+      "services": 8,
+      "jobs": 44,
+      "scheduled": 44,
+      "redis": [
+        "PONG",
+        "PONG"
+      ],
+      "database": "11.8.10-MariaDB-ubu2404-log",
+      "current": true,
+      "readiness": "READY",
+      "alerts": [],
+      "checks_exit_codes": [
+        0,
+        0,
+        0
+      ],
+      "messenger_outbox_age_s": 0,
+      "invalid_replies": 0,
+      "transport_errors": 0,
+      "operator_notified": false
+    },
+    "freshness_after": {
+      "now": 1798660805,
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING"
+      ],
+      "qa": {
+        "transport": "private Unix socketpair / datagram",
+        "acknowledged": 1,
+        "alert_frames": 1,
+        "operator_notified": false,
+        "received": {
+          "freshness": [
+            "BACKUP_MISSING",
+            "BINLOG_MISSING"
+          ]
+        }
+      }
+    },
+    "outbox": {
+      "initial_s": 0,
+      "delayed_s": 305,
+      "elapsed_s": 305.352,
+      "after_rollback_s": 0,
+      "transport_enabled": false
+    },
+    "lag_and_dependency_receipt": {
+      "transport": "private Unix socketpair / datagram",
+      "acknowledged": 8,
+      "alert_frames": 6,
+      "operator_notified": false,
+      "received": {
+        "before": [
+          "BACKGROUND"
+        ],
+        "db": [
+          "LIVENESS",
+          "DATABASE",
+          "BACKGROUND"
+        ],
+        "db_restored": [
+          "BACKGROUND"
+        ],
+        "redis-queue": [
+          "QUEUE",
+          "BACKGROUND"
+        ],
+        "redis-queue_restored": [
+          "BACKGROUND"
+        ],
+        "initial_s": [],
+        "delayed_s": [
+          "OUTBOX_LAG"
+        ],
+        "after_rollback_s": []
+      }
+    },
+    "local_scenarios": {
+      "transport": "private Unix socketpair / datagram",
+      "acknowledged": 5,
+      "alert_frames": 4,
+      "operator_notified": false,
+      "received": {
+        "expiring": [
+          "TLS_EXPIRING"
+        ],
+        "expired": [
+          "LIVENESS",
+          "TLS_EXPIRING"
+        ],
+        "renewed": [],
+        "http": [
+          "HTTP_5XX",
+          "LATENCY"
+        ],
+        "expired_archive": [
+          "BACKUP_MISSING",
+          "BINLOG_MISSING"
+        ]
+      }
+    },
+    "window_sha256": "0ab63227581b03bf897be858d263c0f97a12c6aecd3e0150471729934a472250",
+    "tls_sha256": "18da90a2eda5ae9c05f66bf43e4d3f87f3194f46bd117a42adde26723e75a4fb"
+  },
+  "backup": {
+    "snapshot": {
+      "snapshot": 1798659507,
+      "backup_due": 1798660407,
+      "binlog_archived": false,
+      "read_back": true,
+      "source_return_s": 94.691,
+      "sizes": {
+        "files": 943,
+        "rdb": 35782,
+        "dump": 377068
+      }
+    },
+    "journal": {
+      "snapshot": 1798659507,
+      "backup_due": 1798660407,
+      "binlog_due": 1798660560,
+      "cutoff": 1798659660,
+      "segments": 1,
+      "transactions": 5,
+      "read_back": true,
+      "bytes": 2523
+    },
+    "events_sha256": "f641a95c0c1a3e1c4dd651abfaa6652ef8d307cb2e96e749ea8c7d3804dc51ce",
+    "restore": {
+      "history_sha256": "ccce9915fe757919406ad8f21a6c5e61b6a391cdf7c136bd41b9d3b008179b17",
+      "scripts_sha256": {
+        "e1-b01-restore.py": "68a7c003705e595436225cd021afbf1911dae53846614fd0c7983e6219173dee",
+        "pre-stage11-recovery.py": "83b17b50baba25192f6a88cf8c97aa2a04f9232bf6f5f5a93a4629162b607e37",
+        "e1-migration.py": "0bba03895d2c0f48eb7cd7f3ce8a52ce731dcf233675f980b34e82bd0a26b986",
+        "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700"
+      },
+      "events": [
+        {
+          "event": "verified_backup",
+          "time": 1798660036,
+          "snapshot": 1798659507,
+          "cutoff": 1798659660,
+          "transactions": 5,
+          "backup_sha256": {
+            "files": "5417443dabde0c5a0cb0459c8792034e7ddc9a3d18238811719cf47b2d0be7ef",
+            "rdb": "f6e24314e83aec910895b99c41a14f9b1143e6d856c7b83f9fa5bbc8f99835a2",
+            "dump": "ea15bbdebf7b65271adfb90051a75842be0d1854b8dae5eaf55438413e94cf37"
+          },
+          "journal_sha256": "ee17c8c746c09f1915f50535937c6bd900297a96e90a9ee89245c1a15a60e42d"
+        },
+        {
+          "event": "journal_applied",
+          "time": 1798660131,
+          "final_sequence": 2402
+        },
+        {
+          "event": "compared",
+          "time": 1798660179,
+          "groups": 24,
+          "queue_idle": true
+        },
+        {
+          "event": "backend_ready",
+          "time": 1798660210,
+          "http": 200,
+          "attempts": 6,
+          "published": false,
+          "seconds": 178.552
+        },
+        {
+          "event": "stopped",
+          "time": 1798660223
+        },
+        {
+          "event": "source_inventory_verified",
+          "time": 1798660227,
+          "services": 8
+        },
+        {
+          "event": "finished",
+          "time": 1798660227
+        }
+      ]
+    },
+    "faults": {
+      "history_sha256": "833431a8dc42b9830cebf0c56178b6f574e74233fae987c9f008a9cd380379d7",
+      "scripts_sha256": {
+        "e1-b01-restore.py": "afde5fb04590f954cfdd9e1da6f14e4ec0845d047ce74ec4e1d59b7d54f4fc2e",
+        "pre-stage11-recovery.py": "83b17b50baba25192f6a88cf8c97aa2a04f9232bf6f5f5a93a4629162b607e37",
+        "e1-migration.py": "18dbb4ef7243ae8cea381c63fcf5f64aa3f6afc37bcdd63933e94ba85075fb1c",
+        "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700"
+      },
+      "events": [
+        {
+          "event": "verified_backup",
+          "time": 1798660915,
+          "snapshot": 1798659507,
+          "cutoff": 1798659660,
+          "transactions": 5,
+          "backup_sha256": {
+            "files": "5417443dabde0c5a0cb0459c8792034e7ddc9a3d18238811719cf47b2d0be7ef",
+            "rdb": "f6e24314e83aec910895b99c41a14f9b1143e6d856c7b83f9fa5bbc8f99835a2",
+            "dump": "ea15bbdebf7b65271adfb90051a75842be0d1854b8dae5eaf55438413e94cf37"
+          },
+          "journal_sha256": "ee17c8c746c09f1915f50535937c6bd900297a96e90a9ee89245c1a15a60e42d"
+        },
+        {
+          "event": "journal_applied",
+          "time": 1798660940,
+          "final_sequence": 2402
+        },
+        {
+          "event": "compared",
+          "time": 1798660954,
+          "groups": 24,
+          "queue_idle": true
+        },
+        {
+          "event": "backend_ready",
+          "time": 1798660965,
+          "http": 200,
+          "attempts": 3,
+          "published": false,
+          "seconds": 51.497
+        },
+        {
+          "event": "health",
+          "time": 1798660968,
+          "step": "before",
+          "db": true,
+          "queue": true,
+          "http": 200,
+          "live": true,
+          "readiness": "DEGRADED",
+          "alerts": [
+            "BACKGROUND"
+          ]
+        },
+        {
+          "event": "health",
+          "time": 1798660979,
+          "step": "db",
+          "db": false,
+          "queue": true,
+          "http": null,
+          "live": false,
+          "readiness": "NOT_READY",
+          "alerts": [
+            "LIVENESS",
+            "DATABASE",
+            "BACKGROUND"
+          ]
+        },
+        {
+          "event": "health",
+          "time": 1798660987,
+          "step": "db_restored",
+          "db": true,
+          "queue": true,
+          "http": 200,
+          "live": true,
+          "readiness": "DEGRADED",
+          "alerts": [
+            "BACKGROUND"
+          ]
+        },
+        {
+          "event": "health",
+          "time": 1798660992,
+          "step": "redis-queue",
+          "db": true,
+          "queue": false,
+          "http": 200,
+          "live": true,
+          "readiness": "NOT_READY",
+          "alerts": [
+            "QUEUE",
+            "BACKGROUND"
+          ]
+        },
+        {
+          "event": "health",
+          "time": 1798660997,
+          "step": "redis-queue_restored",
+          "db": true,
+          "queue": true,
+          "http": 200,
+          "live": true,
+          "readiness": "DEGRADED",
+          "alerts": [
+            "BACKGROUND"
+          ]
+        },
+        {
+          "event": "stopped",
+          "time": 1798661001
+        },
+        {
+          "event": "source_inventory_verified",
+          "time": 1798661003,
+          "services": 8
+        },
+        {
+          "event": "finished",
+          "time": 1798661003
+        }
+      ]
+    }
+  },
+  "offsite": {
+    "sha256": "306dce9e26a7435eaa6e790348cf9e35046462934ab17d6dfc0622c9ee3e1e59",
+    "bytes": 418065,
+    "sealed": true,
+    "authenticated": true,
+    "snapshot": 1798659507,
+    "cutoff": 1798659660,
+    "owner_only": true,
+    "google_drive_sha256_matches": true,
+    "local_key_only": true,
+    "restore_from_drive_tested": false
+  },
+  "trial": {
+    "history_sha256": "0ee6a6e3a4ecaa8140dcf21056a60ef1014aec13cac3e068c77e9be45a825ea9",
+    "scripts_sha256": {
+      "e1-b01-idle-backup.py": "9745698834bfbc0b5282f2487a8c267c5c4b2edf5e26d5c9da16cffbceaceefd",
+      "pre-stage11-recovery.py": "0e03c0bd03a3ef3d5e5aa39a9b77010809e734a6c117015e7950d8e33c775d54",
+      "e1-migration.py": "53bbd92298bc517036eeb23003b3a8149d68096dce17181d95ec8775040e7525",
+      "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700"
+    },
+    "events": [
+      {
+        "event": "snapshot",
+        "attempt": 1,
+        "snapshot": 1798661628,
+        "backup_due": 1798662528,
+        "read_back": true,
+        "services": 8,
+        "starts_unchanged": true,
+        "sizes": {
+          "files": 943,
+          "rdb": 28756,
+          "dump": 377427
+        }
+      },
+      {
+        "event": "complete",
+        "poll": 5,
+        "https": true,
+        "trial": true,
+        "snapshot": 1798661628,
+        "cutoff": 1798661772,
+        "binlog_due": 1798662672,
+        "segments": 1,
+        "transactions": 11,
+        "read_back": true
+      }
+    ],
+    "official_deadlines": false,
+    "restore": {
+      "history_sha256": "c61486ddabc267b2bc9dc5bca41a6c26515fca2c513d202d381bbc11837d4d3f",
+      "scripts_sha256": {
+        "e1-b01-restore.py": "ae512a36563541209abc218b6deb261391e42ce135a68fe419c2a393c55be277",
+        "pre-stage11-recovery.py": "0e03c0bd03a3ef3d5e5aa39a9b77010809e734a6c117015e7950d8e33c775d54",
+        "e1-migration.py": "53bbd92298bc517036eeb23003b3a8149d68096dce17181d95ec8775040e7525",
+        "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700"
+      },
+      "events": [
+        {
+          "event": "selected",
+          "time": 1798661894,
+          "trial": true
+        },
+        {
+          "event": "verified_backup",
+          "time": 1798661895,
+          "snapshot": 1798661628,
+          "cutoff": 1798661772,
+          "transactions": 11,
+          "backup_sha256": {
+            "files": "05fd6ec030c4458a40c56979bd334cb120e440094e6810e77ec53a4fa69a62de",
+            "rdb": "37ef50b200f8d4d589ff6710ea1d94dae3b0385bf2733d61ef6652fe0248e0ea",
+            "dump": "0bc8ec4368ac4a7032427b6f131564acc38401d8ad0e562b85473f18276e1a68"
+          },
+          "journal_sha256": "1794db03a934a7d3c111a49781d330a2f1071723bf09df2ce91e950627d5afc2"
+        },
+        {
+          "event": "journal_applied",
+          "time": 1798662019,
+          "final_sequence": 2708
+        },
+        {
+          "event": "compared",
+          "time": 1798662047,
+          "groups": 24,
+          "queue_idle": true
+        },
+        {
+          "event": "backend_ready",
+          "time": 1798662061,
+          "http": 200,
+          "attempts": 4,
+          "published": false,
+          "seconds": 169.914
+        },
+        {
+          "event": "stopped",
+          "time": 1798662068
+        },
+        {
+          "event": "source_inventory_verified",
+          "time": 1798662070,
+          "services": 8
+        },
+        {
+          "event": "finished",
+          "time": 1798662070
+        }
+      ]
+    }
+  }
+}
