@@ -332,6 +332,73 @@ def rehearse(name, lock, project, *, replay=False, stage=False):
         emit("stopped", project=record["project"])
 
 
+def queue_stamp(target, redis):
+    """Compare only counts and hashes of queued job IDs. Workers are absent on fixture copies."""
+    script = """
+if redis.call('DBSIZE') > 2048 then return redis.error_reply('unexpected fixture size') end
+local keys = redis.call('KEYS', 'rq:queue:*')
+table.sort(keys)
+local result = {}
+for _,k in ipairs(keys) do
+    local n = redis.call('LLEN', k)
+    if n > 256 then return redis.error_reply('unexpected queue size') end
+    table.insert(result, redis.sha1hex(k..':'..table.concat(redis.call('LRANGE', k, 0, -1),'|')))
+end
+return redis.sha1hex(table.concat(result, ','))
+"""
+    stamp = target.call("exec", redis, "redis-cli", "--raw", "EVAL_RO", script, "0", timeout=10)
+    require(re.fullmatch(r"[a-f0-9]{40}", stamp), "Unconfirmed queue")
+    return stamp
+
+
+def exercise_fixture(lock, project, *, copy=None, outbox=None):
+    """Reuse an offline project. The check never creates, migrates or adopts a live site."""
+    if copy:
+        name, expected = copy
+        require(re.fullmatch("e033-copy-[a-f0-9]{16}", name)
+                and re.fullmatch("saures-frappe-[0-9a-f]{12}", expected)
+                and expected != project, "Expected a distinct migration copy")
+        target = b01.Docker(local.checked(local.STATE / name))
+        record = local.read_json(target.directory / "owner.json")
+        require(record["project"] == expected and record["kind"] == "b01"
+                and record["image_id"] == lock["app_id"] and record["stage"] == "provisioning",
+                "Unexpected migration copy")
+        ids = check_storage(target, record)
+    else:
+        target, record = seed_project(outbox, lock, project)
+        marker = local.read_json(target.directory / MARKER)
+        require(local.read_json(target.directory / REPLAY) == dict(marker, purpose="RES-02"),
+                "Expected a prepared RES-02 seed")
+        ids = marker["storage"]
+    recovery["require_stopped"](target, record, ids)
+    try:
+        local.db_start(target, record, lock)
+        require(check_storage(target, record) == ids, "Changed storage")
+        if copy:
+            stamp = queue_stamp(target, ids["redis-queue"])
+            script = "\n".join((HERE / f).read_text() for f in
+                               ("e1-migration-site.py", "e1-b01-read-latency.py", "e1-b01-workflow.py"))
+            for entry in ("read_latency", "workflow"):
+                outcome = probe(target, record, lock, script + f"\n{entry}()\n", entry, timeout=600)
+                require(queue_stamp(target, ids["redis-queue"]) == stamp, "Queue changed during fixture check")
+                emit(entry, queue_order_unchanged=True, **outcome)
+                require(outcome.get("completed" if entry == "read_latency" else "rolled_back") is True
+                        and check_storage(target, record) == ids, "Incomplete fixture exercise")
+        else:
+            recovery["pending_probe"](target, ids["redis-queue"])
+            script = 'import sys\nsys.argv=["e1-outbox","--drill"]\n' + (HERE / "e1-outbox.py").read_text()
+            result = probe(target, record, lock, script, "outbox", timeout=485)
+            recovery["pending_probe"](target, ids["redis-queue"])
+            require(result["elapsed_s"] >= 305 and result["after_rollback_s"] == 0
+                    and result["delayed_s"] > 300 and result["transport_enabled"] is False
+                    and check_storage(target, record) == ids, "Incomplete outbox drill")
+            emit("outbox", **result)
+    finally:
+        local.stop(target, record)
+        recovery["require_stopped"](target, record, ids)
+        emit("stopped", project=record["project"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
@@ -341,6 +408,8 @@ def main():
     action.add_argument("--rehearse", metavar="SEED")
     action.add_argument("--stage-replay", metavar="SEED")
     action.add_argument("--replay", metavar="SEED")
+    action.add_argument("--check-copy", nargs=2, metavar=("COPY", "COPY_PROJECT"))
+    action.add_argument("--outbox", metavar="RES_SEED")
     args = parser.parse_args()
     require(__debug__ and re.fullmatch("sha256:[a-f0-9]{64}", args.image)
             and re.fullmatch("saures-frappe-[0-9a-f]{12}", args.project), "Expected pinned B01")
@@ -356,7 +425,9 @@ def main():
             live = active_site(args.image, args.project)
         emit("verified", project=args.project, image=args.image)
         try:
-            if args.prepare:
+            if args.check_copy or args.outbox:
+                exercise_fixture(lock, args.project, copy=args.check_copy, outbox=args.outbox)
+            elif args.prepare:
                 prepare(lock, args.project)
             elif args.stage_replay:
                 rehearse(args.stage_replay, lock, args.project, stage=True)

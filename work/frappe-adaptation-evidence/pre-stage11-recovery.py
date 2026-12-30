@@ -245,12 +245,13 @@ def database_dump(source, database, dbname, **options):
                '--single-transaction --master-data=2 --hex-blob --databases '+dbname, **options)
 
 
-def archive_binlog(source, record, lock, snapshot):
+def archive_binlog(source, record, lock, snapshot, *, trial=False):
     """Read a bounded prefix of existing local logs, without stopping writers or rotating logs."""
     require(record["kind"] == "b01" and record["stage"] == "ready" and record["restricted"]
             and record["image_id"] == lock["app_id"] == lock["app_tag"], "Wrong B01")
+    base = local.checked(source.directory / "idle-trials") if trial else source.directory
     folder, parts, _, _ = b01_archive.read_snapshot(
-        source.directory, lock["app_id"], snapshot, backup_only=True, owner=record["token"])
+        base, lock["app_id"], snapshot, backup_only=True, owner=record["token"])
     suffix, pos, previous = b01_archive.checkpoint(b01_archive.unpack(parts["dump"]))
     require(re.fullmatch(rb"\d{6}", suffix) and int(pos) >= 4, "Invalid base binlog position")
     resources = source.ownership(record)
@@ -305,7 +306,7 @@ def archive_binlog(source, record, lock, snapshot):
             "MariaDB restarted during binlog read")
     header = b"-- B01 cutoff %s %d %s\n" % (end[0], stop, bounds[1])
     payload = gzip.compress(header + proof + replay)
-    require(b01_archive.read_snapshot(source.directory, lock["app_id"], snapshot, backup_only=True,
+    require(b01_archive.read_snapshot(base, lock["app_id"], snapshot, backup_only=True,
                                       owner=record["token"]) == (folder, parts, snapshot, snapshot),
             "Base backup changed")
     transactions = b01_archive.publish_tail(folder, lock, parts, snapshot, cutoff, payload)
@@ -563,7 +564,13 @@ def restore_storage(target, dst, lock, hosts, restored, dbname, marker):
     sql(target, db, gzip.decompress(restored["dump"]))
     sql(target, db, gzip.decompress(restored["binlog"]))
     require(sql(target, db, f"USE {dbname}; SELECT id FROM {marker} ORDER BY id;") == b"1\n2\n", "PITR marker")
-    op(target, dst, lock, RESTORE, restored["files"])
+    restore_site_queue(target, dst, lock, hosts, restored, dbname)
+
+
+def restore_site_queue(target, dst, lock, hosts, restored, dbname, *, script=RESTORE):
+    """Populate only an empty rehearsal site and its dedicated queue."""
+    db = hosts["db"]
+    op(target, dst, lock, script, restored["files"])
     with tarfile.open(fileobj=io.BytesIO(restored["files"])) as tar:
         cfg = json.load(tar.extractfile(CONFIG))
     user = cfg.get("db_user") or cfg["db_name"]
