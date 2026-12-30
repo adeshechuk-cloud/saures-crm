@@ -1,6 +1,6 @@
 # Состояние SAURES CRM
 
-30.12.2026 · GitHub и Drive · обе ветки f55e0f2 · CI в очереди на 22:04 UTC во второй попытке.
+30.12.2026 · GitHub и Drive · обе ветки f55e0f2 · CI в очереди на 22:23 UTC во второй попытке.
 
 G-E0 ранее подтверждался для cbfad811. Повторная проверка не выполнялась. G-E1 OPEN / REVIEW_PENDING. Общего кандидата с CI и независимой приёмкой нет. Этап 11 закрыт.
 
@@ -14,4 +14,4 @@ G-E0 ранее подтверждался для cbfad811. Повторная �
 
 [Матрица](https://github.com/adeshechuk-cloud/saures-crm/blob/4fd3321f3683a998789c1628eb8aa977888787b4/work/frappe-adaptation-evidence/stage10-matrix.md) · [Последние испытания](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/e1-b01-closure-20261230.md) · [Первый отчёт B01](https://github.com/adeshechuk-cloud/saures-crm/blob/86acf21bed60b7c3b0a35c08e62fd79e655787da/work/frappe-adaptation-evidence/e1-b01-18811-20261230.md) · [Протокол сеанса](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/report.md) · [Открытые вопросы](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/pre-stage11-open-issues.md).
 
-18800 и B01 в этом сеансе не запускались. Состояние уже работавших на Mac служб не проверялось. В этом сеансе изменены только документы и добавлены резервные копии истории Git.
+18800 и B01 в этом сеансе не запускались. Состояние уже работавших на Mac служб не проверялось. Сохранены сводки, дополнения к истории Git и [комплект для runner](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/ci/README.md). Нативные проверки и регистрация ещё не выполнялись. Код CRM и workflow не менялись.
