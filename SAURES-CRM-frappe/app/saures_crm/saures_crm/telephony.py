@@ -15,7 +15,7 @@ from frappe.utils import get_datetime, get_system_timezone, now_datetime
 from frappe.utils.password import encrypt, set_encrypted_password
 
 from .integration_log import post
-from . import mail_transport, westcall
+from . import antivirus, mail_transport, westcall
 from .counterparty import api
 from .counterparty.archive import ensure_active
 from .mail_accounts import _admin, _flag, _staff
@@ -606,6 +606,7 @@ def _record(cfg, doc, url):
         return
     try:
         raw = westcall.recording(https, cfg.host, url)
+        antivirus.scan(raw)
         seconds, channels = westcall.wav(raw)
     except Exception:
         doc.saures_audio_error = "Запись недоступна или формат не поддерживается"
@@ -663,6 +664,7 @@ def audio_bytes(doc):
             raise ValueError
     except Exception:
         raise frappe.ValidationError("Запись повреждена или недоступна") from None
+    antivirus.scan(data)
     return data
 
 

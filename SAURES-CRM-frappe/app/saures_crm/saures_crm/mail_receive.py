@@ -10,7 +10,7 @@ import frappe
 from bs4 import BeautifulSoup
 from frappe.utils import getdate, now_datetime
 
-from . import mail, mail_accounts, mail_transport
+from . import antivirus, mail, mail_accounts, mail_transport
 from .counterparty.api import CP, internal_write
 from .counterparty.archive import archived
 
@@ -117,18 +117,19 @@ def store(box, validity, uid, raw):
                                   if date.tzinfo else date)
     mail.content(doc, str(msg.get("Subject", ""))[:140], plain(msg))
     thread(doc, msg)
+    attachments = [(part.get_filename(), part.get_payload(decode=True))
+                   for part in msg.walk() if part.get_filename() or part.get_content_disposition() == "attachment"]
+    mail.check_attachments(attachments)
     doc.flags.in_receive = True
     with internal_write("saures_mail_write"):
         doc.insert(ignore_permissions=True)
-        for part in msg.iter_attachments():
-            filename = part.get_filename()
-            if filename:
-                mail.save_attachment(doc, filename, part.get_payload(decode=True))
+        if attachments:
+            mail.store_attachments(doc, attachments)
     return 1
 
 
 def receive(box):
-    count = 0
+    count = blocked = 0
     with mail_transport.imap(box) as client:
         response(client.select("INBOX", readonly=True))
         validity = client.response("UIDVALIDITY")[1][0]
@@ -153,7 +154,12 @@ def receive(box):
         for uid in sorted({int(value) for value in hits.split() if int(value) > cursor})[:mail.BATCH]:
             if uid > 4294967295:
                 raise mail_transport.MailError("Неверный UID")
-            count += store(box, validity, uid, fetch(client, uid))
+            try:
+                count += store(box, validity, uid, fetch(client, uid))
+            except antivirus.Threat:
+                # Keep the original in IMAP and do not stall the following UIDs.
+                mail_accounts.log_error(box, "sync", "attachment")
+                blocked += 1
             cursor = uid
         box.db_set({"saures_uid": cursor, "saures_validity": validity, "saures_last_sync": now_datetime()})
-    return dict(count=count)
+    return dict(count=count, blocked=blocked) if blocked else dict(count=count)

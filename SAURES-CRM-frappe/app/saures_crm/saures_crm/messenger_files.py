@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet
 import frappe
 from frappe.utils.password import decrypt, encrypt, get_encryption_key
 
-from . import bots
+from . import antivirus, bots
 from .telephony import writing
 
 MIME = {
@@ -94,6 +94,7 @@ def outgoing(filename, content):
         raw = b64decode(content, validate=True)
     except ValueError:
         raise frappe.ValidationError("Некорректное вложение") from None
+    antivirus.scan(raw)
     return validate(filename, raw)
 
 
@@ -149,6 +150,7 @@ def read(doc):
             raise ValueError
     except Exception:
         raise frappe.ValidationError("Вложение повреждено или недоступно") from None
+    antivirus.scan(raw)
     return raw
 
 
@@ -166,6 +168,7 @@ def fetch(doc, channel, token):
         raise frappe.ValidationError("Не удалось получить вложение") from None
     if doc.size and doc.size != len(raw):
         raise frappe.ValidationError("Размер вложения изменился")
+    antivirus.scan(raw)
     return validate(doc.filename, raw)
 
 

@@ -11,7 +11,7 @@ from frappe.utils import now_datetime
 from frappe.utils.password import set_encrypted_password, remove_encrypted_password
 
 from .integration_log import post
-from . import bots, tasks, messenger_files
+from . import antivirus, bots, tasks, messenger_files
 from .counterparty import api
 from .counterparty.archive import ensure_active
 from .mail_accounts import _admin, _staff, _text, _flag
@@ -678,9 +678,16 @@ def send(name, body, operation, reply="", filename="", content=""):
             _failure(account, exc)
             _store(doc)
             return _result(doc)
-    try:
-        if file:
+    if file:
+        try:
             file = (doc.filename, messenger_files.read(doc), doc.mime)
+        except antivirus.Blocked as exc:
+            doc.status = "Ошибка отправки"
+            account.error = str(exc)
+            _store(account)
+            _store(doc)
+            return _result(doc)
+    try:
         mid = bots.transmit(account.channel, token, dialog.peer, body, parent.external_id if reply else "", file,
                             business_id=account.business_id or None)
         doc.external_id = mid

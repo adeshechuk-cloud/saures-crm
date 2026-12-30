@@ -3,6 +3,7 @@ import base64
 import hashlib
 import re
 from email.message import EmailMessage
+from email.parser import BytesParser
 from email.policy import SMTP
 from email.utils import formatdate, formataddr
 from html import escape
@@ -14,7 +15,7 @@ import frappe
 from frappe.utils import now_datetime, validate_email_address
 
 from .integration_log import post
-from . import mail_accounts, mail_transport
+from . import antivirus, mail_accounts, mail_transport
 from .fields import _lock_name
 from .counterparty.api import CP, internal_write, site_gate
 from .counterparty.archive import ensure_active
@@ -349,16 +350,30 @@ def references(parent):
     return " ".join((parent.saures_references or "").split()[-10:] + [(parent.message_id or "").strip("<>")]).strip()
 
 
-def save_attachment(doc, filename, raw):
-    if (not isinstance(filename, str) or not re.fullmatch(r"[\w .()-]{1,120}", filename)
-            or filename.startswith(".") or filename.endswith((" ", ".")) or not raw
-            or re.search(r"\.(?:html?|svg|js|exe|cmd|bat|sh|ps1|com|scr|jar|vbs|lnk)$", filename, re.I)
-            or sum(f.size for f in files(doc)) + len(raw) > MAX_FILES):
-        raise frappe.ValidationError("Недопустимое имя, тип или размер вложения")
+def check_attachments(attachments, total=0):
+    # Validate the whole batch before Frappe writes any private files to disk.
+    for filename, raw in attachments:
+        if (not isinstance(filename, str) or not re.fullmatch(r"[\w .()-]{1,120}", filename)
+                or filename.startswith(".") or filename.endswith((" ", ".")) or not raw
+                or re.search(r"\.(?:html?|svg|js|exe|cmd|bat|sh|ps1|com|scr|jar|vbs|lnk)$", filename, re.I)
+                or total + len(raw) > MAX_FILES):
+            raise frappe.ValidationError("Недопустимое имя, тип или размер вложения")
+        total += len(raw)
+        antivirus.scan(raw)
+
+
+def store_attachments(doc, attachments):
     with internal_write("saures_mail_write"):
-        frappe.get_doc(dict(doctype="File", file_name=filename, is_private=1, content=raw,
-                            attached_to_doctype=COMM, attached_to_name=doc.name)).insert(ignore_permissions=True)
+        for filename, raw in attachments:
+            frappe.get_doc(dict(doctype="File", file_name=filename, is_private=1, content=raw,
+                                attached_to_doctype=COMM, attached_to_name=doc.name)).insert(ignore_permissions=True)
     doc.db_set("has_attachment", 1, notify=False)
+
+
+def save_attachment(doc, filename, raw):
+    attachments = [(filename, raw)]
+    check_attachments(attachments, sum(f.size for f in files(doc)))
+    store_attachments(doc, attachments)
 
 
 @post
@@ -385,7 +400,10 @@ def attachment(doc, file):
     if not item.file_url.startswith("/private/files/") or item.file_size > MAX_FILES:
         raise frappe.PermissionError
     item.validate_file_path()
-    return item.file_name, Path(item.get_full_path()).read_bytes()
+    with Path(item.get_full_path()).open("rb") as stream:
+        raw = stream.read(MAX_FILES + 1)
+    antivirus.scan(raw)
+    return item.file_name, raw
 
 
 @post
@@ -471,6 +489,14 @@ def transmit(queue, box):
     # One SMTP transaction for all recipients. Never send a partial envelope.
     phase = "Error"
     try:
+        # The queue may predate scanning. Check the actual MIME payload at dispatch.
+        message = queue.message.encode("ascii")
+        parsed = BytesParser(policy=SMTP).parsebytes(message)
+        for part in parsed.walk():
+            if part.is_multipart():
+                continue
+            if part.get_content_type() != "text/plain" or part.get_filename() or part.get_content_disposition():
+                antivirus.scan(part.get_payload(decode=True))
         with mail_transport.smtp(box) as client:
             code, _ = client.mail(queue.sender)
             if code != 250:
@@ -480,11 +506,14 @@ def transmit(queue, box):
                 if code not in (250, 251):
                     raise SMTPResponseException(code, b"")
             phase = "Unknown"
-            code, _ = client.data(queue.message.encode("ascii"))
+            code, _ = client.data(message)
             if code == 250:
                 return "Sent"
             if code >= 400:
                 phase = "Error"
+    except antivirus.Blocked:
+        mail_accounts.log_error(box, "SMTP", "attachment")
+        return "Error"
     except SMTPResponseException:
         phase = "Error"
     except Exception as exc:
@@ -561,6 +590,10 @@ def sync(account):
     frappe.db.savepoint("mail_batch")
     try:
         return receive(box)
+    except antivirus.Blocked as exc:
+        frappe.db.rollback(save_point="mail_batch")
+        mail_accounts.log_error(box, "sync", "attachment")
+        return dict(count=0, error=str(exc))
     except Exception as exc:
         frappe.db.rollback(save_point="mail_batch")
         mail_accounts.log_error(box, "sync", exc)
