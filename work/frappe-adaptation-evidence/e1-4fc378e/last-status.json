@@ -1,0 +1,19 @@
+{
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "scope": "B01 HTTPS ping only",
+  "samples": [
+    {
+      "epoch": 1798609758,
+      "error": "ConnectionResetError"
+    },
+    {
+      "epoch": 1798609761,
+      "error": "ConnectionRefusedError"
+    }
+  ],
+  "desktop_status": "stopped",
+  "engine_message": "Docker Desktop is unable to start",
+  "docker_running": false,
+  "available": false,
+  "probe_sha256": "fdd806a4d264113e30fb5e51490ac6a19ee67aa254faaa005b8aa6176da0a628"
+}

@@ -111,9 +111,16 @@ def check():
     assert pings["image"] == data["image"] and pings["scope"] == "B01 HTTPS ping only"
     assert [(r["status"],r["ms"]) for r in pings["samples"]] == [(200,15894),(200,7909),(200,1350)]
     assert all(r["epoch"] > parallel["observed"] for r in pings["samples"])
+    final = load("last-status")
+    assert final["image"] == data["image"] and final["desktop_status"] == "stopped"
+    assert final["available"] is False and final["docker_running"] is False
+    assert [s["error"] for s in final["samples"]] == ["ConnectionResetError","ConnectionRefusedError"]
+    assert final["samples"][0]["epoch"] > pings["samples"][-1]["epoch"]
     if len(sys.argv) == 3:
         gateway, fresh = map(Path, sys.argv[1:])
         assert keys["reference_inventory"] == digest(gateway / "site.json")
+        assert final["probe_sha256"] == digest(fresh / "after-stop.json")
+        assert load("after-stop", fresh)["samples"] == final["samples"]
         assert digest(fresh / "ping-final.json") == digest(folder / "ping.json")
         assert load("current5", fresh) == dict(current=False, operator_notified=False, reason="incomplete",
                                               assessment=parallel["assessment"])
