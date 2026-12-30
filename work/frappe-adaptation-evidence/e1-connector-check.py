@@ -1,7 +1,7 @@
 """Read-only E0-33 observation. Run as frappe inside the verified synthetic B01 backend.
 
 env/bin/python -I -B - < e1-connector-check.py
-Exit 1 for a gateway indicator or missing denial hook, 2 for an incomplete probe.
+Exit 1 for a gateway indicator or a changed hook contract, 2 for an incomplete probe.
 No OAuth flow is exercised.
 """
 import json
@@ -33,9 +33,15 @@ def inspect_site(frappe):
     hooks = {}
     for name in ("after_install", "after_migrate"):
         methods = frappe.get_hooks(name)
+        if not isinstance(methods, (list, tuple)) or not all(isinstance(m, str) for m in methods):
+            raise ValueError("Invalid lifecycle hooks")
+        # Observe hook names only. Never invoke the upstream registration.
+        upstream = CONNECTOR + "ensure_gateway_client"
+        selected = [m for m in methods if m == upstream or m.startswith("saures_crm.")]
         hooks[name] = {
-            "gateway_registrations": methods.count(CONNECTOR + "ensure_gateway_client"),
+            "gateway_registrations": methods.count(upstream),
             "saures_handlers": sum(m.startswith("saures_crm.") for m in methods),
+            "ordered": selected == [upstream, "saures_crm.install." + name],
         }
     hooks["override_counts"] = {}
     hooks["denial_overrides"] = {}
@@ -113,4 +119,5 @@ if __name__ == "__main__":
     print(json.dumps(result, sort_keys=True))
     blocked = result["gateway_observed"] or not all(
         all(result["hooks"][group].values()) for group in ("denial_overrides", "guards"))
-    raise SystemExit(int(blocked))
+    lifecycle = all(result["hooks"][name]["ordered"] for name in ("after_install", "after_migrate"))
+    raise SystemExit(int(blocked or not lifecycle))

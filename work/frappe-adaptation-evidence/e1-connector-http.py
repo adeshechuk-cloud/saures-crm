@@ -77,6 +77,12 @@ def preflight(folder):
             and all(type(counts[k]) is int and counts[k] == 0 for k in (
                 "gateway_id", "gateway_all_scopes", "gateway_skip_authorization",
                 "gateway_default_callback", "gateway_indicators")), "require verified gateway absence")
+    for name in ("after_install", "after_migrate"):
+        lifecycle = probe["hooks"].get(name)
+        require(isinstance(lifecycle, dict) and lifecycle.get("ordered") is True
+                and all(type(lifecycle.get(key)) is int and lifecycle[key] == 1
+                        for key in ("gateway_registrations", "saures_handlers")),
+                "require exact lifecycle hooks")
     overrides = probe["hooks"]["override_counts"]
     denials = probe["hooks"].get("denial_overrides", {})
     guards = probe["hooks"].get("guards", {})

@@ -30,7 +30,8 @@ class Connector(unittest.TestCase):
         self.hooks = dict(override_whitelisted_methods=self.methods,
                           doc_events={"OAuth Client": {"validate": self.client}},
                           before_request=raw["before_request"], before_migrate=[raw["before_migrate"]],
-                          after_install=[raw["after_install"]], after_migrate=[raw["after_migrate"]])
+                          after_install=["crm.api.connector.ensure_gateway_client", raw["after_install"]],
+                          after_migrate=["crm.api.connector.ensure_gateway_client", raw["after_migrate"]])
         conf = dict(ops.SAFETY, saures_b01=1, pause_scheduler=0, disable_scheduler=0,
                     saures_telephony_network=0, db_host="db", saures_local_owner="synthetic",
                     redis_queue="redis://redis-queue:6379", redis_cache="redis://redis-cache:6379")
@@ -79,6 +80,35 @@ class Connector(unittest.TestCase):
         self.preflight()
         del report["gateway_configured"]
         self.preflight("gateway absence")
+
+    def test_lifecycle_requires_exact_handlers(self):
+        for event in ("after_install", "after_migrate"):
+            upstream, local = self.hooks[event]
+            for invalid in ([], [upstream], [local], [upstream, upstream, local],
+                            [upstream, local, local], [upstream, "saures_crm.other." + event],
+                            [upstream, "saures_crm.install.after_other"], [local, upstream]):
+                with self.subTest(event=event, handlers=invalid), patch.dict(self.hooks, {event: invalid}):
+                    self.probe(1)
+                    self.preflight("lifecycle")
+
+    def test_lifecycle_evidence_must_be_complete(self):
+        for event in ("after_install", "after_migrate"):
+            for key, invalid in (("saures_handlers", True), ("gateway_registrations", 1.0),
+                                 ("ordered", 1), ("ordered", False), ("ordered", None)):
+                with self.subTest(event=event, field=key, bad=invalid):
+                    hooks = self.probe()["hooks"][event]
+                    if invalid is None:
+                        hooks.pop(key, None)
+                    else:
+                        hooks[key] = invalid
+                    self.preflight("lifecycle")
+
+    def test_lifecycle_preserves_unrelated_handlers(self):
+        for event in ("after_install", "after_migrate"):
+            upstream, local = self.hooks[event]
+            self.hooks[event] = ["crm.install.setup", upstream, "frappe.search.index", local]
+        self.probe()
+        self.preflight()
 
     def test_config_presence_regardless_of_value(self):
         for value in ("", None, "synthetic-url"):
