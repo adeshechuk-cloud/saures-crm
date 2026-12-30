@@ -318,6 +318,7 @@ def measure(engine, record, minutes, *, partial=None, progress=None):
                   scope="ping, one worker, messenger outbox; no offsite evidence")
     if partial is not None:
         partial.update(report)
+        require("NO_TRAFFIC" not in result["alerts"], "Incomplete observation")
     progress.enter("stats")
     raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values(),
                       timeout=remaining(window_deadline))
@@ -389,14 +390,17 @@ def observe(directory, record, minutes):
     try:
         return measure(b01.Docker(directory), record, minutes, partial=partial, progress=progress)
     except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
-        alerts = partial.get("assessment", {}).get("alerts", [])
+        assessment = partial.get("assessment", {})
+        alerts = assessment.get("alerts", [])
+        if not assessment and any(not row["requests"] for row in partial.get("minutes", ())):
+            alerts = ["NO_TRAFFIC"]
         failure = {
             **partial,
             "project": record["project"], "image": record["image_id"],
             "observed": int(time.time()), "operator_notified": False,
             "failure": type(error).__name__, "complete_window": False,
             "diagnostic": progress.failure(partial),
-            "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED", *alerts]},
+            "assessment": {**assessment, "readiness": "NOT_READY", "alerts": ["PROBE_FAILED", *alerts]},
         }
     publish(directory / f"obs-failed-{time.time_ns()}.json", failure)
     raise SystemExit(1) from None

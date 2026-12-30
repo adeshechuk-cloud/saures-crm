@@ -122,6 +122,49 @@ class Partial(unittest.TestCase):
         self.assertEqual(report["latency_ms"], {"p50": 10, "p95": 10, "p99": 10})
         return report
 
+    def test_missing_second_minute_cannot_publish_ready_after_recovery(self):
+        for fault in (None, "health", "archives"):
+            with self.subTest(fault=fault):
+                report = self.missing_minute(fault)
+                if fault is None:
+                    self.assertTrue(report["assessment"]["live"])
+                    self.assertEqual(report["assessment"]["operation"], "read")
+                else:
+                    self.assertNotIn("live", report["assessment"])
+
+    def missing_minute(self, fault):
+        clock = gap["Clock"]()
+        clock.time_ns = lambda: int(clock.now * 1e9)
+        engine = Mock(directory=Path("fixture"))
+        engine.call.return_value = "\n".join(gap["STATS"])
+        store = {}
+
+        def ping(_):
+            if 120 <= clock.now < 180:
+                raise TimeoutError
+            return 200, 10
+
+        with patch.dict(state, time=clock, ping=ping, test_tls=lambda _: (None, 30 * 86400),
+                        health=Mock(side_effect=TimeoutError if fault == "health" else None,
+                                    return_value=(True, "PONG", "PONG", True, True, 0, 300)),
+                        archive_deadlines=Mock(side_effect=ValueError if fault == "archives" else None,
+                                               return_value=(900, 900))), \
+             patch.object(state["b01"], "Docker", return_value=engine), \
+             patch.object(state["b01"], "verify_inventory", return_value=gap["IDS"]), \
+             patch.object(state["local"], "save_new", store.__setitem__), \
+             patch.object(state["local"], "read_json", store.__getitem__), \
+             redirect_stdout(StringIO()), self.assertRaises(SystemExit) as stopped:
+            observe(engine.directory, dict(project=gap["PROJECT"], image_id="fixture", token=gap["OWNER"]), 5)
+        self.assertEqual(stopped.exception.code, 1)
+        (path, report), = store.items()
+        self.assertTrue(path.name.startswith("obs-failed-"))
+        self.assertFalse(report["complete_window"])
+        self.assertEqual(report["assessment"]["readiness"], "NOT_READY")
+        self.assertCountEqual(report["assessment"]["alerts"], ["PROBE_FAILED", "NO_TRAFFIC"])
+        self.assertEqual([m["requests"] for m in report["minutes"]], [12, 0, 12, 12, 12])
+        self.assertEqual(report["transport_errors"], 12)
+        return report
+
     def test_health_failure(self):
         report = self.collect("health")
         self.assertEqual(report["failure"], "TimeoutError")

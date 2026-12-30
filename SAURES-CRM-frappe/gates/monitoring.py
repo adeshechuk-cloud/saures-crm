@@ -52,6 +52,9 @@ def evaluate(*, now, live, db, queue, optional, outbox_seconds, backup_due, binl
         "NO_TRAFFIC": any(not m.requests for m in minutes),
     }
     health["operation"] = operation
+    # A recovered last ping cannot validate an earlier minute with no replies.
+    if alerts["NO_TRAFFIC"]:
+        health["readiness"] = "NOT_READY"
     health["alerts"].extend(key for key, active in alerts.items() if active)
     return health
 

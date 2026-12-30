@@ -143,7 +143,13 @@ class MonitoringTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             observe(iter(samples[:-1]+[Minute(300, 1, 2, 10)]))
         self.assertEqual(observe(samples[:-1]+[Minute(300, 100, 99, 10000)])["alerts"], [])
-        self.assertEqual(observe(samples[:-1]+[Minute(300, 0, 0, 0)])["alerts"], ["NO_TRAFFIC"])
+        for i, minute in enumerate(samples):
+            with self.subTest(missing=minute.end):
+                empty = Minute(minute.end, 0, 0, 0)
+                status = observe(samples[:i] + [empty] + samples[i+1:])
+                self.assertEqual(status["alerts"], ["NO_TRAFFIC"])
+                self.assertTrue(status["live"])
+                self.assertEqual(status["readiness"], "NOT_READY")
         for replacement in ([], [samples[0]], [Minute(300, 1, 2, 50)], [Minute(300, True, 0, 0)]):
             with self.assertRaises(ValueError):
                 observe(samples[:-1] + replacement)
