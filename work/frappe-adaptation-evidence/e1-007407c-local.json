@@ -1,0 +1,138 @@
+{
+  "checked_revision": "007407ce00bc554c7b435f69578c026b99ccb280",
+  "checked_tree": "96be6a5e1973b64d69994d76619722018dfb7778",
+  "baseline": "4fd3321f3683a998789c1628eb8aa977888787b4",
+  "component_tree": "3820609715bab88801046e5ea64f2dbe19a6dcd2",
+  "verified_inputs": 215,
+  "application": {
+    "image": "sha256:0c3005c81d4ba2fb27322b5b94b0d2c99e1f110852b9594cd1f5ef6d7e0c9c56",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "101cd53fac75638314c011058020b58224135dbd0df2af44502a007951fc5a52",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.2",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 117,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  },
+  "offline_hooks": {
+    "profile": "offline build without site",
+    "crm_registration_each": 1,
+    "saures_handler_each": 1,
+    "guards": 3,
+    "denials": 8,
+    "migrations_run": 0,
+    "migration_supports_skip_search": true
+  },
+  "services": {
+    "verified_files": 5,
+    "locked_packages": 7,
+    "db": {
+      "image": "sha256:569e30d1f6e84d101210758d020cf22348346d906ba45d98570205304d44ae8e",
+      "historical": "sha256:c76d5cb8a49e5c1dd9a440f01722cea3972f789d031a9ba94afaf99033e045e7",
+      "pin_match": false,
+      "tests": 2,
+      "base_layers": 8,
+      "layers": 10,
+      "base_match": true,
+      "uid": 999,
+      "version": "mariadbd  Ver 11.8.10-MariaDB-ubu2404 for debian-linux-gnu on x86_64 (mariadb.org binary distribution)",
+      "packages": 150,
+      "inventory_sha256": "751c90735ea8226fc5b25700645490a98faedb6b1c1bd60e9875aa306f4249a5",
+      "cycles": [
+        "MariaDB first health, committed row, binlog and clean shutdown OK",
+        "MariaDB second health, committed row, binlog and clean shutdown OK"
+      ]
+    },
+    "cache": {
+      "image": "sha256:334abeb720942ccffe4e16557666a2f1ff474a547522ac50bca3f65b75fde626",
+      "historical": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+      "pin_match": false,
+      "tests": 2,
+      "base_layers": 7,
+      "layers": 8,
+      "base_match": true,
+      "uid": 999,
+      "version": "Redis server v=7.2.17 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=78143de4b56fc5bb",
+      "packages": 20,
+      "inventory_sha256": "bd3bd468c04c468494dbbe203a89a108586b27923c78f5e4efe38b77e34eb458",
+      "cycles": [
+        "Redis first ping, pending item, RDB and clean shutdown OK",
+        "Redis second ping, pending item, RDB and clean shutdown OK"
+      ]
+    }
+  },
+  "disposable_redis": {
+    "profile": "isolated rebuild only, no site",
+    "candidate": "sha256:334abeb720942ccffe4e16557666a2f1ff474a547522ac50bca3f65b75fde626",
+    "b01_pin": "sha256:d1a3d5eea0be70419c4fb7c1e4603e0bda2ade62203101da3fc26cda0c63ef09",
+    "configured_for_b01": false,
+    "replies": 53,
+    "checks": 20,
+    "result": "PASS",
+    "network": "none",
+    "storage": "tmpfs"
+  },
+  "tests": {
+    "unittests": {
+      "e1-connector-test": 10,
+      "e1-obs-4fd3321-test": 6,
+      "e1-obs-current-test": 12,
+      "e1-obs-freshness-test": 11,
+      "e1-obs-partial-test": 11,
+      "e1-obs-window-test": 10,
+      "e1-res-batch-4fd3321-test": 7,
+      "e1-res-fresh-test": 28,
+      "gates": 38,
+      "infra": 24,
+      "test_b01_archive": 5
+    },
+    "passed": 162,
+    "outbox": 12,
+    "historical": 34
+  },
+  "previous_evidence_replayed_with_private_files": false,
+  "review": {
+    "scope": "diagnostics and regression tests only",
+    "independent_qa": true,
+    "blocking_review_findings": 0
+  },
+  "b01_live": false,
+  "service_pins_changed": false,
+  "approval": false,
+  "gates": {
+    "foundation": "OPEN",
+    "e1": "OPEN",
+    "review": "REVIEW_PENDING",
+    "pending": [
+      "E1-B01",
+      "E1-CI",
+      "E1-PRIOR",
+      "E1-REVIEW",
+      "E1-TEST"
+    ],
+    "cases": 85,
+    "additional": 10,
+    "early": 5,
+    "deployment_allowed": false
+  },
+  "changed_files_sha256": {
+    "work/frappe-adaptation-evidence/e1-4fc378e-check.py": "1d1b42f0ddc017c6caea9eacb4ee6033978b0f2643e81b01ef595a3d615a01ab",
+    "work/frappe-adaptation-evidence/e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779",
+    "work/frappe-adaptation-evidence/e1-connector-http.py": "9ece068bdebabe3b720a609c6ea6ff2358980a2ff982ef4005557739d69fc065",
+    "work/frappe-adaptation-evidence/e1-connector-test.py": "3269840d59736fcd040a2dbf5a494d6a1e9d8f8c94397fdd5e2ba387faab6167",
+    "work/frappe-adaptation-evidence/e1-obs-4fd3321-test.py": "4e814ee7bd044f30403d1fb238992ac1c3575545ab99576cd967c1ca6692b2e7",
+    "work/frappe-adaptation-evidence/e1-res-batch-4fd3321-test.py": "0b3e395051d9c4cd0f86082bc8ad4e39454baebff3547ccebcf13235fe2b23d3",
+    "work/frappe-adaptation-evidence/pre-stage11-obs.py": "6f282db09707b4e248be22d93c124c4b69ded9443f3810298f981db3139baf7d",
+    "work/frappe-adaptation-evidence/pre-stage11-recovery.py": "18a0c0a9bbd41b9db10913e851c75881d92c91e5ae97379c151345d39541364d"
+  }
+}
