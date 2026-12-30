@@ -29,7 +29,7 @@ def manifest():
     contents = index.read_text().splitlines()
     revision = "4fd3321f3683a998789c1628eb8aa977888787b4"
     archived = {"e1-4fc378e-check.py", "pre-stage11-obs.py", "pre-stage11-recovery.py",
-                "e1-colcrt-4fc378e.sh", "e1-pty-4fc378e.py"}
+                "e1-obs-partial-test.py", "e1-colcrt-4fc378e.sh", "e1-pty-4fc378e.py"}
     paths = set()
     for row in contents:
         key, filename = row.split("  ")
