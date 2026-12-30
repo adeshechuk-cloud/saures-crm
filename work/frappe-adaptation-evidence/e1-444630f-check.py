@@ -10,6 +10,7 @@ if not __debug__:
 HERE = Path(__file__).resolve().parent
 NEW = HERE / "e1-444630f"
 REV = "444630f1b3b7b11dc70555cec576687b1d1b6978"
+EVIDENCE_REV = "4fc378ef2a2a0fc15d7d00504e38f787ef2a4c22"
 IMAGE = "sha256:0c2725cf14f0a26208054f58b4e32f4e8011673a1f6ebe8ebb2ed9a0e4881710"
 last = runpy.run_path(str(HERE / "e1-lastlog-check.py"))
 OLD, read, git = last["NEW"], last["read"], last["git"]
@@ -214,7 +215,9 @@ def successors():
     assert after["report"]["transport_errors"] == after["report"]["invalid_replies"] == 0
     for group in (live["scripts"], backups["checked_files"]):
         for name, digest in group.items():
-            assert name == Path(name).name and sha256((HERE / name).read_bytes()).hexdigest() == digest
+            assert name == Path(name).name
+            original = git("show", EVIDENCE_REV + ":work/frappe-adaptation-evidence/" + name)
+            assert sha256(original).hexdigest() == digest, name
 
 
 def experiments():

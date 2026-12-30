@@ -49,7 +49,7 @@ class Fresh(unittest.TestCase):
                            image_id=IMAGE, storage_ids={k: self.ids[k] for k in b01.STORAGE})
         local.save_new(self.folder / "owner.json", self.record)
 
-    def engine(self, fault=None):
+    def engine(self, fault=None, *, rq_replies=None):
         rows = {}
         for name, cid in self.ids.items():
             image, user = b01.STORAGE.get(name, (IMAGE, "frappe"))
@@ -75,6 +75,7 @@ class Fresh(unittest.TestCase):
             if args[-1] == b01.CHECK:
                 return b""
             self.assertEqual(args[-1], recovery["SNAPSHOT"])
+            self.events.append("snapshot")
             if fault in ("timeout", "foreign"):
                 labels = {SERVICE: "ops", local.LABEL: record["token"],
                           "com.docker.compose.project": PROJECT, "com.docker.compose.oneoff": "True"}
@@ -119,9 +120,19 @@ class Fresh(unittest.TestCase):
                 self.assertIn("--single-transaction --master-data=2 --hex-blob --databases saures_test_aaaaaaaaaaaa", args[-1])
                 return gzip.decompress(self.parts["dump"])
             self.assertEqual(args[0], self.ids["redis-queue"])
-            if "--scan" in args:
-                return "rq:queue:short" if fault == "busy" else ""
+            if "EVAL_RO" in args:
+                self.assertEqual(args[1:], ("redis-cli", "--raw", "EVAL_RO", recovery["RQ_PROBE"], "0", ""))
+                self.assertTrue(kw["raw"])
+                self.assertTrue(0 < kw["timeout"] <= 10)
+                self.events.append("rq")
+                if rq_replies is not None:
+                    reply = next(rq_replies)
+                    if isinstance(reply, Exception):
+                        raise reply
+                    return reply
+                return b"BUSY\n" if fault == "busy" else b"IDLE\n"
             if args[-1] == "SAVE":
+                self.events.append("save")
                 return "ERR" if fault == "save" else "OK"
             if args[1] == "redis-check-rdb":
                 if fault == "rdb":
@@ -140,6 +151,9 @@ class Fresh(unittest.TestCase):
         result = backup(self.engine("retry"), self.record, LOCK)
         self.ping.assert_called_once()
         self.assertEqual(self.events.count("start"), 3)
+        self.assertEqual([e for e in self.events if e != "exec"],
+                         ["rq", "stop", "rq", "stop", "rq", "save", "checked", "rq", "snapshot", "rq",
+                          "start", "start", "start"])
         now = result["snapshot"]
         self.assertFalse(result["binlog_archived"])
         folder, parts, start, cutoff = archive.read_snapshot(self.folder, IMAGE, now, backup_only=True)
@@ -158,6 +172,45 @@ class Fresh(unittest.TestCase):
             self.assertEqual(archive.deadlines(self.folder, IMAGE), (0, 0))
         (folder / "rdb.sfrappe").write_bytes(b"damaged")
         self.assertEqual(archive.deadlines(self.folder, IMAGE), (now+840, now+850))
+
+    def test_rq_failure_at_each_backup_boundary(self):
+        for step in range(5):
+            for failure in (b"BUSY\n", b"LIMIT\n", b"", b"ERR unavailable\n", local.Blocked("timeout")):
+                with self.subTest(step=step, failure=failure):
+                    source = self.engine(rq_replies=iter([b"IDLE\n"] * step + [failure]))
+                    with self.assertRaises((ValueError, local.Blocked)):
+                        backup(source, self.record, LOCK)
+                    self.assertEqual(self.events.count("rq"), step + 1)
+                    self.assertEqual(self.events.count("stop"), min(step, 2))
+                    self.assertEqual("save" in self.events, step >= 3)
+                    self.assertEqual("snapshot" in self.events, step == 4)
+                    self.assertTrue(all(r["State"]["Running"] for r in self.rows.values()))
+                    self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
+
+    def test_rq_drill_requires_exact_probe(self):
+        check = recovery["pending_probe"]
+        job = b01.SITE + "||restore-" + "a"*20
+        queue = self.ids["redis-queue"]
+        engine = Mock(spec=b01.Docker)
+        engine.call.return_value = b"PROBE\n"
+        self.assertTrue(check(engine, queue, job))
+        engine.call.assert_called_once_with("exec", queue, "redis-cli", "--raw", "EVAL_RO",
+                                            recovery["RQ_PROBE"], "0", job, raw=True, timeout=10)
+        for reply in (b"IDLE\n", b"BUSY\n", b"MISSING\n", b"PROBE\nPROBE\n", b"NOAUTH\n", b""):
+            engine.call.return_value = reply
+            with self.subTest(reply=reply), self.assertRaises(ValueError):
+                check(engine, queue, job)
+        engine.call.return_value = b"BUSY\n"
+        self.assertFalse(check(engine, queue, draining=True))
+        engine.call.return_value = b""
+        with self.assertRaises(ValueError):
+            check(engine, queue, draining=True)
+        for reply in (b"PROBE\n", b"BUSY\n", b"ERR\n"):
+            source = self.engine(rq_replies=iter([reply]))
+            with self.assertRaises(ValueError):
+                recovery["drill"](source, self.record, LOCK)
+            self.assertNotIn("stop", self.events)
+            self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
 
     def test_failures_return_originals(self):
         for fault in ("busy", "partial", "late", "save", "rdb", "drift", "killed", "timeout", "interrupt"):
@@ -191,6 +244,50 @@ class Fresh(unittest.TestCase):
             backup(self.engine(), self.record, LOCK)
         self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
 
+    def test_return_checks_one_final_inventory(self):
+        source = self.engine()
+        snapshots = []
+
+        def inspect(record):
+            current = {"container": list(self.rows.values())}
+            if self.ping.called:
+                snapshots.append(current)
+            return current
+
+        source.ownership.side_effect = inspect
+        with patch.object(b01, "verify_inventory", wraps=b01.verify_inventory) as verify, \
+                patch.object(archive, "publish_backup", return_value="synthetic"):
+            backup(source, self.record, LOCK)
+        self.assertEqual(len(snapshots), 1)
+        self.assertIs(verify.call_args.args[0], snapshots[0])
+
+    def test_return_rejects_service_change_after_start(self):
+        for service, change in (
+                ("worker", dict(Paused=True, Status="paused")),
+                ("worker", dict(Restarting=True)),
+                ("worker", dict(Paused=None)),
+                ("worker", dict(policy="always")),
+                ("worker", dict(StartedAt="2026-12-29T10:02:00Z")),
+                ("db", dict(StartedAt="2026-12-29T10:02:00Z")),
+                ("frontend", dict(replacement=True))):
+            with self.subTest(service=service, change=change), patch.object(archive, "publish_backup") as publish:
+                source = self.engine()
+                row = self.rows[self.ids[service]]
+
+                def alter(*args, **kwargs):
+                    if "policy" in change:
+                        row["HostConfig"]["RestartPolicy"]["Name"] = change["policy"]
+                    elif "replacement" in change:
+                        row["Id"] = "f"*64
+                    else:
+                        row["State"].update(change)
+
+                self.ping.side_effect = alter
+                with self.assertRaises((ValueError, local.Blocked)):
+                    backup(source, self.record, LOCK)
+                publish.assert_not_called()
+                self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
+
     def test_strict_tls_response(self):
         good = b'{"message":"pong"}'
         with patch.object(local, "run") as run:
@@ -203,10 +300,112 @@ class Fresh(unittest.TestCase):
             query = recovery["wait_ping"](self.folder, attempts=1)
             self.assertNotIn("--write-out", query)
 
+    def test_bounded_docker_calls(self):
+        cls = recovery["BackupDocker"]
+        engine = cls.__new__(cls)
+        engine.deadline = 45
+        with patch.object(local.Docker, "call") as call, \
+                patch.dict(backup.__globals__, monotonic=Mock(side_effect=[30, 34, 45])):
+            engine.call("ps")
+            call.assert_called_with("ps", timeout=15)
+            engine.call("exec", timeout=10)
+            call.assert_called_with("exec", timeout=10)
+            with self.assertRaisesRegex(local.Blocked, "budget expired"):
+                engine.call("start")
+            self.assertEqual(call.call_count, 2)
+
+    def test_preflight_failure_before_stop(self):
+        for fault in ("CHECK", "slow_check", "slow_probe"):
+            with self.subTest(fault=fault):
+                source = self.engine()
+                if fault == "CHECK":
+                    source.compose.side_effect = local.Blocked("CHECK failed")
+
+                def clock():
+                    if fault == "slow_check" and source.compose.called:
+                        return 45
+                    return 15 if "rq" in self.events else 0
+
+                with patch.dict(backup.__globals__, monotonic=clock), self.assertRaises((ValueError, local.Blocked)):
+                    backup(source, self.record, LOCK)
+                self.assertFalse({"stop", "start", "save"} & set(self.events))
+                self.assertTrue(all(row["State"]["Running"] for row in self.rows.values()))
+                self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
+
     def test_budget(self):
-        with patch.dict(backup.__globals__, monotonic=Mock(side_effect=[0, 1, 1, 181])), \
-             self.assertRaisesRegex(ValueError, "budget expired"):
-            backup(self.engine(), self.record, LOCK)
+        for when in ("stop", "ping"):
+            with self.subTest(when=when):
+                self.ping.reset_mock()
+                def clock():
+                    expired = "stop" in self.events if when == "stop" else self.ping.called
+                    return 180 if expired else 0
+                with patch.dict(backup.__globals__, monotonic=clock), self.assertRaisesRegex(ValueError, "budget expired"):
+                    backup(self.engine(), self.record, LOCK)
+                self.assertIn("start", self.events)
+                self.assertTrue(all(row["State"]["Running"] for row in self.rows.values()))
+                self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
+
+    def test_start_timeouts_are_independent(self):
+        for group, front in (("before", "before"), ("after", "before"), ("before", "after"), ("after", "after")):
+            with self.subTest(group=group, front=front), patch.object(archive, "publish_backup") as publish:
+                source = self.engine()
+                call = source.call.side_effect
+                attempts = [0, 0]
+
+                def timeout(action, *args, **kwargs):
+                    if action != "start":
+                        return call(action, *args, **kwargs)
+                    i = int(args == (self.ids["frontend"],))
+                    attempts[i] += 1
+                    if i:
+                        self.assertTrue(all(self.rows[cid]["State"]["Running"]
+                                            for name, cid in self.ids.items() if name != "frontend"))
+                    if attempts[i] == 1:
+                        if (group, front)[i] == "after":
+                            call(action, *args, **kwargs)
+                        raise local.Blocked("Start timed out")
+                    return call(action, *args, **kwargs)
+
+                source.call.side_effect = timeout
+                backup(source, self.record, LOCK)
+                self.assertEqual(attempts, [1 + (x == "before") for x in (group, front)])
+                self.assertTrue(all(row["State"]["Running"] for row in self.rows.values()))
+                publish.assert_called_once()
+
+    def test_unconfirmed_start_has_no_receipt(self):
+        for front in (False, True):
+            with self.subTest(front=front), patch.object(archive, "publish_backup") as publish:
+                source = self.engine()
+                call = source.call.side_effect
+
+                def unavailable(action, *args, **kwargs):
+                    if action == "start" and front == (args == (self.ids["frontend"],)):
+                        return ""  # Even exit zero is not a confirmed start.
+                    return call(action, *args, **kwargs)
+
+                source.call.side_effect = unavailable
+                with self.assertRaisesRegex(ValueError, "still stopped"):
+                    backup(source, self.record, LOCK)
+                self.assertEqual(sum(c.args[0] == "start" for c in source.call.call_args_list), 2 + front)
+                self.ping.assert_not_called()
+                publish.assert_not_called()
+
+    def test_late_stop_and_unavailable_return_inspections(self):
+        source = self.engine("late")
+        inspect = source.ownership.side_effect
+        failures = []
+
+        def delayed(record):
+            if "stop" in self.events and len(failures) < 2:
+                self.sleep.assert_called_once()
+                failures.append(True)
+                raise local.Blocked("Docker timed out")
+            return inspect(record)
+
+        source.ownership.side_effect = delayed
+        with self.assertRaisesRegex(local.Blocked, "Stop pending"):
+            backup(source, self.record, LOCK)
+        self.assertEqual(len(failures), 2)
         self.assertTrue(all(row["State"]["Running"] for row in self.rows.values()))
         self.assertEqual(list(self.folder.iterdir()), [self.folder / "owner.json"])
 

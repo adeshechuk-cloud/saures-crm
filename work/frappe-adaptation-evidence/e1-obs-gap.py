@@ -45,7 +45,8 @@ def window(outcomes, *, directory=HERE, record=None, archive=None):
             raise outcome
         return outcome, 10
 
-    def deadlines(folder, image, *, owner):
+    def deadlines(folder, image, *, owner, for_window):
+        assert for_window is True
         if owner != OWNER:
             raise AssertionError("Missing owner binding")
         return 900, 900

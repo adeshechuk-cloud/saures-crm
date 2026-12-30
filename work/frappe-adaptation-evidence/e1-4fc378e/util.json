@@ -1,0 +1,58 @@
+{
+  "workspace_base": "4fc378ef2a2a0fc15d7d00504e38f787ef2a4c22",
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "source_sha256": {
+    "util-end.log": "304ec1259fd7607c9fcce25776a6c294888074398fa7381e3e4782fadfb96ca3",
+    "colcrt.log": "45e6f1a6ff5fad8c35dc8b3f0a241494660e85c5e4744370101be5b204a9ea58",
+    "colcrt-tcg.log": "c1941c06af21414ab8af795e9786cb24b9da3c6f81f9d080d27901e4bc23536d",
+    "tcg-short.log": "756b5c05a57a3f0c182bb245890c0926a65e57abee2fbb611db935f046659573"
+  },
+  "full": {
+    "scripts": 368,
+    "failed": [
+      "colcrt/regressions",
+      "script/options"
+    ],
+    "exit": 1,
+    "hang1_exit": 124,
+    "options_lines": [
+      7,
+      9
+    ]
+  },
+  "colcrt": {
+    "jobs": [
+      2,
+      1
+    ],
+    "passed": [
+      7,
+      7
+    ],
+    "total": 14,
+    "check_exit": 0
+  },
+  "tcg": {
+    "started_jobs": [],
+    "completed_jobs": [],
+    "subtests": 0,
+    "guest_exit": null,
+    "check_exit": 1,
+    "reason": "initramfs_write_error_then_sigterm",
+    "init_sha256": "25fffb30cde0584eec2642dc1417760cb354f94751c14a9d66d5a002457ebccc",
+    "replay_sha256": "2614bd3a5f9a44ef05dcabef568a2aa76c6468d940ba801da27bdce40790edf5"
+  },
+  "tcg_short": {
+    "started_jobs": [
+      2
+    ],
+    "completed_jobs": [],
+    "subtests": 0,
+    "guest_exit": null,
+    "check_exit": 1,
+    "reason": "rcu_stall_then_killed",
+    "init_sha256": "187d11cf12df825e2314a9000a71f9bb80016ab0c785748c348e8a3face66b34",
+    "replay_sha256": "61584a6bb50b0b03590014ab3bc3dbbc2a89d327c6098f35116ea99a5b84af05",
+    "exec_exit": 137
+  }
+}

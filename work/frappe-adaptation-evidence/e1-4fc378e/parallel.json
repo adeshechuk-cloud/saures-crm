@@ -1,0 +1,66 @@
+{
+  "transport_errors": 0,
+  "invalid_replies": 0,
+  "operator_notified": false,
+  "latency_ms": {
+    "p50": 1115,
+    "p95": 7067,
+    "p99": 16572
+  },
+  "minutes": [
+    {
+      "end": 1798608840,
+      "requests": 9,
+      "errors_5xx": 0,
+      "p95_ms": 7067
+    },
+    {
+      "end": 1798608900,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 3374
+    },
+    {
+      "end": 1798608960,
+      "requests": 10,
+      "errors_5xx": 0,
+      "p95_ms": 5543
+    },
+    {
+      "end": 1798609020,
+      "requests": 8,
+      "errors_5xx": 0,
+      "p95_ms": 16572
+    },
+    {
+      "end": 1798609080,
+      "requests": 8,
+      "errors_5xx": 0,
+      "p95_ms": 8995
+    }
+  ],
+  "observed": 1798609110,
+  "failure": "TimeoutError",
+  "complete_window": false,
+  "assessment": {
+    "readiness": "NOT_READY",
+    "alerts": [
+      "PROBE_FAILED"
+    ]
+  },
+  "attempt": 5,
+  "sha256": "31679f118c31ca2595125b07f40004d2b0868d971c488d4fb89f255211e4e6c0",
+  "tls": {
+    "tls": "TLSv1.3",
+    "expires": 1801176413,
+    "wrong_name": "rejected",
+    "untrusted": "rejected",
+    "plaintext": 400,
+    "websocket": 101
+  },
+  "ping_status": 200,
+  "warmup_ms": 10813,
+  "requests": 45,
+  "errors_5xx": 0,
+  "reported_after_last_minute_s": 30
+}

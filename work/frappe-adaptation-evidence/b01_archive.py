@@ -506,11 +506,16 @@ def _deadlines(folder, image, *, backup_only, owner):
             continue
 
 
-def deadlines(folder, image, *, owner=None):
+def deadlines(folder, image, *, owner=None, for_window=False):
     # A fresh full snapshot says nothing about continuous binlog coverage.
     owner = expected_owner(folder, image, owner)
     verified = [*_deadlines(folder, image, backup_only=True, owner=owner),
                 *_deadlines(folder, image, backup_only=False, owner=owner)]
     now = time.time()
+    # A reusable observation cannot reauthenticate the archive at read time.
+    # Limit each tail by its own base *before* comparing generations. A point
+    # measurement (--freshness) still reports the original capture deadlines.
+    if for_window:
+        verified = [(base, min(base, due)) for base, due in verified]
     return (max((base for base, _ in verified if base > now), default=0),
             max((due for base, due in verified if base > now), default=0))

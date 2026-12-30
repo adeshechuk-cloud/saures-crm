@@ -1,0 +1,21 @@
+{
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "scope": "B01 HTTPS ping only",
+  "samples": [
+    {
+      "epoch": 1798609480,
+      "status": 200,
+      "ms": 15894
+    },
+    {
+      "epoch": 1798609495,
+      "status": 200,
+      "ms": 7909
+    },
+    {
+      "epoch": 1798609503,
+      "status": 200,
+      "ms": 1350
+    }
+  ]
+}

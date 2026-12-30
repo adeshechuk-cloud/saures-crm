@@ -148,12 +148,57 @@ def require_stopped(engine, record, expected, previous=None):
     return starts
 
 
-def pending_probe(engine, redis, job):
-    def cli(*args):
-        return engine.call("exec", redis, "redis-cli", "--raw", *args)
-    queue = cli("HGET", "rq:job:" + job, "origin")
-    require(queue and cli("HGET", "rq:job:" + job, "status") == "queued", "Missing pending job")
-    require(cli("LRANGE", "rq:queue:" + queue, "0", "-1") == job, "Unexpected pending queue")
+# Redis 7.2 / RQ 2.6.1 on the dedicated B01 queue. Read one atomic view: a
+# dequeue can move work between the list, the intermediate list and the worker.
+# Bound both the keyspace and SCAN iterations while Redis runs this script.
+RQ_PROBE = """
+if redis.call('DBSIZE') > 4096 then return 'LIMIT' end
+local job = ARGV[1]
+local origin = 'home-frappe-frappe-bench:short'
+local queue = 'rq:queue:' .. origin
+local probe = 'rq:job:' .. job
+if job ~= '' and (redis.call('HGET', probe, 'origin') ~= origin
+    or redis.call('HGET', probe, 'status') ~= 'queued'
+    or redis.call('LLEN', queue) ~= 1 or redis.call('LINDEX', queue, 0) ~= job)
+then return 'MISSING' end
+local cursor = '0'
+for page = 1, 64 do
+    local scan = redis.call('SCAN', cursor, 'MATCH', 'rq:*', 'COUNT', 128)
+    cursor = scan[1]
+    for _, key in ipairs(scan[2]) do
+        local group = string.match(key, '^rq:([^:]+)')
+        if group == 'wip' or group == 'execution' or group == 'executions' or group == 'intermediate'
+            or (group == 'queue' and (job == '' or key ~= queue)) then
+            return 'BUSY'
+        elseif group == 'worker' then
+            local current = redis.call('HGET', key, 'current_job')
+            if (current and current ~= '') or redis.call('HGET', key, 'state') == 'busy' then
+                return 'BUSY'
+            end
+        elseif group == 'job' and redis.call('TYPE', key).ok == 'hash' then
+            local status = redis.call('HGET', key, 'status')
+            if status == 'started' or (status == 'queued' and (job == '' or key ~= probe)) then
+                return 'BUSY'
+            end
+        end
+    end
+    if cursor == '0' then return job == '' and 'IDLE' or 'PROBE' end
+end
+return 'LIMIT'
+"""
+
+
+def pending_probe(engine, redis, job=None, *, timeout=10, draining=False):
+    """Only the drill may retain its single queued ping. Never expose job contents."""
+    if job is not None:
+        require(re.fullmatch(r"saures-test\.localhost\|\|restore-[a-f0-9]{20}", job), "Invalid recovery job")
+    reply = engine.call("exec", redis, "redis-cli", "--raw", "EVAL_RO", RQ_PROBE, "0", job or "",
+                        raw=True, timeout=timeout)
+    if reply == b"BUSY\n" and draining:
+        return False
+    require(reply != b"BUSY\n", "Queue or worker busy")
+    require(reply == (b"IDLE\n" if job is None else b"PROBE\n"), "RQ state not confirmed")
+    return True
 
 
 def queue_snapshot(source, cache, *, timeout=120, check=False):
@@ -269,10 +314,24 @@ def archive_binlog(source, record, lock, snapshot):
                 cutoff=cutoff, segments=len(names), transactions=transactions, read_back=True, bytes=len(payload))
 
 
+class BackupDocker(b01.Docker):
+    """Bound nested Docker CLI calls, including ownership checks inside Compose."""
+    deadline = None
+
+    def call(self, *args, **kwargs):
+        if self.deadline is not None:
+            remaining = self.deadline - monotonic()
+            if remaining <= 0:
+                raise local.Blocked("Backup command budget expired")
+            kwargs["timeout"] = min(remaining, kwargs.get("timeout", 120))
+        return super().call(*args, **kwargs)
+
+
 def backup_only(source, record, lock):
     """One planned interruption of application writers. No standby or replay."""
     require(record["kind"] == "b01" and record["stage"] == "ready" and record["restricted"]
             and record["image_id"] == lock["app_id"] == lock["app_tag"], "Wrong B01")
+    source.deadline = monotonic() + 45
     resources = source.ownership(record)
     ids = b01.verify_inventory(resources, record)
     writers = ("frontend", "backend", "websocket", "scheduler", "worker")
@@ -283,8 +342,8 @@ def backup_only(source, record, lock):
     db, queue = ids["db"], ids["redis-queue"]
     dbname = "saures_test_" + record["token"][:12]
 
-    def stopped_writers(*, returning=False):
-        rows = source.ownership(record)["container"]
+    def stopped_writers(resources=None, *, returning=False):
+        rows = (source.ownership(record) if resources is None else resources)["container"]
         if returning and snapshot_requested and len(rows) == len(ids)+1:
             # Only our exact read-only one-off may still be exiting after timeout.
             rows = list(rows)
@@ -304,7 +363,7 @@ def backup_only(source, record, lock):
         for row in rows:
             name = row["Config"]["Labels"]["com.docker.compose.service"]
             state = row["State"]
-            require(not state["Paused"] and not state["Restarting"]
+            require(state.get("Paused") is False and state.get("Restarting") is False
                     and row["HostConfig"]["RestartPolicy"]["Name"] in ("", "no")
                     and re.fullmatch(r"[1-9]\d{3}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z", state["StartedAt"] or "")
                     and (state["StartedAt"] == started[row["Id"]]
@@ -316,25 +375,64 @@ def backup_only(source, record, lock):
                 require(state["Status"] == "running" and state["Running"] is True, "Backup service unavailable")
         return stopped
 
+    def return_state():
+        # Ambiguous CLI timeouts require a new, independently bounded inspection.
+        for attempt in range(3):
+            source.deadline = monotonic() + 15
+            try:
+                current = source.ownership(record)
+                if monotonic() >= source.deadline:
+                    raise local.Blocked("Source return inspection timed out")
+                break
+            except local.Blocked:
+                if attempt == 2:
+                    raise
+        stopped = stopped_writers(current, returning=True)
+        for row in current["container"]:
+            name = row["Config"]["Labels"]["com.docker.compose.service"]
+            if name in resumed and name not in stopped:
+                require(row["State"]["StartedAt"] != started[row["Id"]], "Source start unconfirmed")
+                started[row["Id"]] = row["State"]["StartedAt"]
+                resumed.remove(name)
+        return current, stopped
+
+    def resume_group(names, stopped, timeout):
+        for _ in range(2):
+            pending = [name for name in names if name in stopped]
+            if not pending:
+                return stopped
+            resumed.update(pending)
+            source.deadline = monotonic() + timeout
+            try:
+                source.call("start", *(ids[name] for name in pending), timeout=timeout)
+            except local.Blocked:
+                pass  # Only the daemon's observed state can confirm a start.
+            _, stopped = return_state()
+        require(not stopped.intersection(names), "Source services still stopped")
+        return stopped
+
     def budget(limit):
-        left = int(180 - (monotonic() - pause))
+        left = int(source.deadline - monotonic())
         require(left > 0, "Backup pause budget expired")
         return min(limit, left)
-
-    def empty(timeout=10):
-        return not source.call("exec", queue, "redis-cli", "--scan", "--pattern", "rq:queue:*", timeout=timeout)
 
     def position():
         return sql(source, db, "SHOW MASTER STATUS;", timeout=budget(10)).split()[:2]
 
-    require(not stopped_writers(), "Expected a running B01")
-    op(source, record, lock, b01.CHECK, timeout=60)
-    require(empty(), "Queue busy; retry during a quiet window")
+    require(not stopped_writers(resources), "Expected a running B01")
+    op(source, record, lock, b01.CHECK, timeout=45)
+    # Reject overloaded engines before stopping anything.
+    source.deadline = min(source.deadline, monotonic() + 15)
+    pending_probe(source, queue)
     require(not stopped_writers(), "B01 changed during preflight")
     pause = monotonic()
+    require(pause < source.deadline, "Backup preflight budget expired")
+    source.deadline = pause + 180
     print("B01 backup: pausing application writers", flush=True)
     try:
         for names, grace in ((writers[:-1], 30), (writers[-1:], 60)):
+            if names == writers[-1:]:
+                pending_probe(source, queue, timeout=budget(10))
             require(budget(grace + 15) == grace + 15, "Insufficient shutdown budget")
             attempted.update(names)
             sent = monotonic()
@@ -342,42 +440,37 @@ def backup_only(source, record, lock):
                 source.call("stop", "-t", str(grace), *(ids[name] for name in names), timeout=grace+15)
             except BaseException:
                 # A killed CLI does not cancel the daemon's pending stop.
-                if not set(names) <= stopped_writers(returning=True):
-                    sleep(max(1, grace + 1 - (monotonic() - sent)))
+                # An unavailable first inspection must not skip this wait.
+                sleep(max(1, grace + 1 - (monotonic() - sent)))
                 raise
-        require(stopped_writers() == set(writers) and empty(budget(10)), "Writers or queue still active")
+        require(stopped_writers() == set(writers), "Writers still active")
+        pending_probe(source, queue, timeout=budget(10))
         snapshot = int(time())
         before = position()
         rdb = queue_snapshot(source, queue, timeout=max(1, budget(45)//3), check=True)
+        pending_probe(source, queue, timeout=budget(10))
         snapshot_requested = True
         files = op(source, record, lock, SNAPSHOT, timeout=budget(60))
         snapshot_requested = False
         data = database_dump(source, db, dbname, timeout=budget(60))
         suffix, offset, _ = b01_archive.checkpoint(data)
         require(before == [b"b01-bin." + suffix, offset] == position(), "Database changed during backup")
-        require(empty(budget(10)) and stopped_writers() == set(writers), "Writers changed during backup")
+        pending_probe(source, queue, timeout=budget(10))
+        require(stopped_writers() == set(writers), "Writers changed during backup")
         budget(1)
     finally:
-        # Even a partial stop must return the original containers, never replacements.
-        for attempt in range(2):
-            try:
-                stopped = stopped_writers(returning=True)
-                services = [name for name in writers[1:] if name in stopped]
-                if services:
-                    resumed.update(services)
-                    source.call("start", *(ids[name] for name in services), timeout=60)
-                # Nginx resolves upstream names at startup. Start it last.
-                if "frontend" in stopped:
-                    resumed.add("frontend")
-                    source.call("start", ids["frontend"], timeout=30)
-                break
-            except local.Blocked:
-                if attempt:
-                    raise
+        # Always try to return the same services, even after the collection
+        # budget expires. Nginx resolves upstream names at startup, so it is last.
+        _, stopped = return_state()
+        stopped = resume_group(writers[1:], stopped, 60)
+        stopped = resume_group(writers[:1], stopped, 30)
+        require(not stopped, "Source services still stopped")
         wait_ping(source.directory, timeout=5, attempts=10)
-        require(not stopped_writers(returning=True), "Source services still stopped")
-        require(b01.verify_inventory(source.ownership(record), record) == ids, "Source return unconfirmed")
+        final, stopped = return_state()
+        require(not stopped, "Backup service changed during return")
+        require(b01.verify_inventory(final, record) == ids, "Source return unconfirmed")
     downtime = round(monotonic() - pause, 3)
+    require(downtime < 180, "Source return budget expired")
     require(b01_archive.site_config(files)["saures_local_owner"] == record["token"], "Wrong backup site")
     parts = dict(files=files, rdb=rdb, dump=gzip.compress(data))
     name = b01_archive.publish_backup(source.directory, lock, parts, snapshot)
@@ -387,16 +480,17 @@ def backup_only(source, record, lock):
 
 
 def drill(source, record, lock, qa=False):
+    ids = b01.verify_inventory(source.ownership(record), record)
+    cache = ids["redis-queue"]
+    pending_probe(source, cache)
     target_path = source.directory/("restore-" + secrets.token_hex(5))
     target_path.mkdir(mode=0o700)
     target = b01.Docker(target_path)
     b01.certificate(target_path)
     dst = local.new_record(target, lock, target_path/"owner.json", "b01")
-    ids = b01.verify_inventory(source.ownership(record), record)
     result = dict(source=record["project"], target=dst["project"], image=lock["app_id"])
     print("Backup preparation", flush=True)
     database = ids["db"]
-    cache = ids["redis-queue"]
     # Empty before bootstrap. None while Compose may have only partly succeeded.
     expected_target = {}
     source_starts = None
@@ -423,12 +517,13 @@ def drill(source, record, lock, qa=False):
         source.call("stop", "-t", "180", *[ids[s] for s in ("frontend","backend","scheduler","websocket")],
                     timeout=240)
         for _ in range(45):
-            if not source.call("exec",cache,"redis-cli","--scan","--pattern","rq:queue:*"):
+            if pending_probe(source, cache, draining=True):
                 break
             sleep(2)
+        else:
+            raise ValueError("Queue or worker did not drain")
         source.call("stop", "-t", "180", ids["worker"], timeout=240)
-        require(not source.call("exec", cache, "redis-cli", "--scan", "--pattern", "rq:queue:*"),
-                "Queue must be drained before recovery")
+        pending_probe(source, cache)
         op(source, record, lock, b01.CHECK)
         # No workers on either site. Back up exactly one harmless read-only job.
         probe = "restore-" + secrets.token_hex(10)
@@ -447,6 +542,7 @@ finally:
         pending_probe(source, cache, job)
         snapshot = int(time())
         rdb = queue_snapshot(source, cache)
+        pending_probe(source, cache, job)
         before = json.loads(op(source, record, lock, INVENTORY))
         print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
         files = op(source, record, lock, SNAPSHOT)
@@ -465,6 +561,7 @@ finally:
                      f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
         require(b"BINLOG" in replay, "Empty binlog replay")
         parts = {"files": files, "rdb": rdb, "dump": gzip.compress(data), "binlog": gzip.compress(replay)}
+        pending_probe(source, cache, job)
         phrase = b01_archive.write_parts(target_path, lock, parts, snapshot, cutoff)
         result["sizes"] = {name:len(block) for name, block in parts.items()}
         outage = monotonic()
@@ -607,7 +704,8 @@ if __name__ == "__main__":
     require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
     os.umask(0o077)
     with local.operation_lock():
-        d = b01.Docker(local.STATE/("b01-"+args.image[7:19]))
+        engine = BackupDocker if args.backup_only else b01.Docker
+        d = engine(local.STATE/("b01-"+args.image[7:19]))
         r = local.read_json(d.directory/"owner.json")
         require(r["kind"] == "b01" and r["stage"] == "ready" and r["image_id"] == args.image, "Wrong B01")
         lock = {"app_id":args.image,"app_tag":args.image}

@@ -10,6 +10,7 @@ if not __debug__:
     raise SystemExit("Assertions required")
 root = Path(__file__).resolve().parent
 folder = root / "e1-e62d093"
+EVIDENCE_REV = "588e22eaee0a78806e9c327d5a5f48f229ccd435"
 
 
 def read(name):
@@ -53,7 +54,10 @@ image = local["image"]
 installed, suite = read("installed"), read("suite")
 probes = read("probes")
 assert probes["image"] == image
-for filename in ("e1-util-files.py","e1-framework-smoke.py","e1-e62d093/installed.json","e1-e62d093/framework.txt"):
+for filename in ("e1-util-files.py", "e1-framework-smoke.py"):
+    original = git("show", EVIDENCE_REV + ":work/frappe-adaptation-evidence/" + filename)
+    assert sha256(original).hexdigest() == probes["files"][filename]
+for filename in ("e1-e62d093/installed.json", "e1-e62d093/framework.txt"):
     assert sha256((root / filename).read_bytes()).hexdigest() == probes["files"][filename]
 assert [sum(p[k] for p in installed.values()) for k in ("files","links","excluded_documentation")] == [134,11,156]
 lock = git("show", first+":SAURES-CRM-frappe/infra/util-patches.lock").decode().splitlines()

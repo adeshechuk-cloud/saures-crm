@@ -4,6 +4,7 @@ from io import StringIO
 import json
 from pathlib import Path
 import runpy
+from threading import Barrier, get_ident
 import unittest
 from unittest.mock import Mock, patch
 
@@ -41,14 +42,14 @@ class Partial(unittest.TestCase):
         store = {}
         engine = Mock(directory=Path("fixture"))
         ids = gap["IDS"]
-        engine.inspect.return_value = {"State": dict(Running=True, Paused=False, Restarting=False)}
-        if fault == "missing":
-            engine.inspect.return_value = {}
-        if fault == "wrong_type":
-            engine.inspect.return_value["State"]["Running"] = "private"
+        elapsed = 0
 
         def call(command, *args, **kwargs):
+            nonlocal elapsed
             if command == "stats":
+                if fault == "stats_timeout":
+                    elapsed = 120
+                    return "\n".join(gap["STATS"])
                 if stats is not None:
                     return "\n".join(stats)
                 if fault == "receiver":
@@ -56,6 +57,20 @@ class Partial(unittest.TestCase):
                 raise state["local"].Blocked("private")
             if command == "logs":
                 return b"scheduled_job Job OK"
+            if command == "container":
+                self.assertEqual(args[0], "inspect")
+                row = dict(Id=args[1], State=dict(Running=True, Paused=False, Restarting=False))
+                if fault == "deadline":
+                    elapsed = 90
+                if fault == "missing":
+                    return "[]"
+                if fault == "wrong_type":
+                    row["State"]["Running"] = "private"
+                if fault == "replaced":
+                    row["Id"] = "private"
+                if fault == "duplicate_flag":
+                    return json.dumps([row]).replace('"Running": true', '"Running": false, "Running": true')
+                return json.dumps([row, row] if fault == "duplicate" else [row])
             if args[0] == "db":
                 if fault == "health":
                     raise TimeoutError("private")
@@ -79,7 +94,7 @@ class Partial(unittest.TestCase):
             return (503 if clock.now % 60 == 15 else 200), 10
 
         engine.call.side_effect = call
-        with patch.dict(state, time=clock, ping=ping, test_tls=lambda _: (None, 30*86400)), \
+        with patch.dict(state, time=clock, monotonic=lambda: elapsed, ping=ping, test_tls=lambda _: (None, 30*86400)), \
              patch.object(state["b01"], "Docker", return_value=engine), \
              patch.object(state["b01"], "verify_inventory", return_value=ids), \
              patch.object(state["b01_archive"], "deadlines", return_value=(900, 900)), \
@@ -113,11 +128,60 @@ class Partial(unittest.TestCase):
         self.assertNotIn("health_epoch", report)
         self.assertEqual(report["assessment"]["alerts"], ["PROBE_FAILED"])
 
+    def test_parallel_health_preserves_order_and_budget(self):
+        # The log, DB and outbox readers must all enter before any can return.
+        clock = [0]
+        first = Barrier(3, action=lambda: clock.__setitem__(0, 30), timeout=5)
+        calls = {}
+        order = []
+        engine = Mock()
+
+        def call(command, *args, timeout, **kwargs):
+            name = args[-1] if command == "container" else ("logs" if command == "logs" else args[0])
+            calls[name] = (get_ident(), timeout)
+            if name in ("logs", "-i", "db"):
+                first.wait()
+            if name == "logs":
+                order.append(name)
+                return b"scheduled_job Job OK"
+            if command == "container":
+                order.append(name)
+                return json.dumps([dict(Id=name, State=dict(Running=name != "worker", Paused=False, Restarting=False))])
+            if name == "db":
+                return "11.8.10-MariaDB-ubu2404-log\t1\t1\t0"
+            return "301" if name == "-i" else "PONG"
+
+        engine.call.side_effect = call
+        with patch.dict(state, monotonic=lambda: clock[0]), redirect_stdout(StringIO()) as output:
+            result = state["health"](engine, gap["IDS"], 90)
+        self.assertEqual(result[:-1], (True, "PONG", "PONG", False, 1, 301))
+        self.assertFalse(json.loads(output.getvalue())["worker_running"])
+        self.assertEqual(order, ["logs", "worker", "scheduler"])
+        self.assertEqual(len({tid for tid, _ in calls.values()}), 3)
+        self.assertEqual({name: limit for name, (_, limit) in calls.items()},
+                         {"-i": 45, "db": 90, "logs": 90, "redis-queue": 60, "redis-cache": 60,
+                          "worker": 60, "scheduler": 60})
+
+    def test_deadlines_keep_all_five_minutes(self):
+        for fault in ("deadline", "stats_timeout"):
+            with self.subTest(fault=fault):
+                report = self.collect(fault)
+                self.assertEqual(report["failure"], "TimeoutError")
+                self.assertEqual("health_epoch" in report, fault == "stats_timeout")
+                self.assertIn("PROBE_FAILED", report["assessment"]["alerts"])
+
+    def test_sample_line_is_indivisible(self):
+        stream = Mock()
+        with redirect_stdout(stream):
+            state["emit_sample"]({"end": 360})
+        stream.write.assert_called_once_with('{"end": 360}\n')
+        stream.flush.assert_called_once()
+
     def test_outbox_failure(self):
         self.assertEqual(self.collect("outbox")["failure"], "ValueError")
 
     def test_invalid_service_state(self):
-        for fault in ("missing", "wrong_type"):
+        for fault in ("missing", "wrong_type", "duplicate", "replaced", "duplicate_flag"):
             with self.subTest(fault=fault):
                 report = self.collect(fault)
                 self.assertEqual(report["failure"], "ValueError")

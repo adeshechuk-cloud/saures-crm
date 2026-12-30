@@ -10,6 +10,7 @@ import unittest
 HERE = Path(__file__).resolve().parent
 PREV = HERE / "e1-e62d093"
 RUN = HERE / "e1-588e22e"
+EVIDENCE_REV = "192cb6d69865780c23e2a9fa694461b80839ea64"
 
 
 def read(filename, directory=RUN):
@@ -101,7 +102,9 @@ class Evidence(unittest.TestCase):
 
     def test_obs(self):
         obs = read("obs.json")
-        self.assertEqual(obs["collector"], digest(HERE / "pre-stage11-obs.py"))
+        collector = subprocess.check_output(
+            ["git", "show", EVIDENCE_REV + ":work/frappe-adaptation-evidence/pre-stage11-obs.py"], cwd=HERE)
+        self.assertEqual(obs["collector"], hashlib.sha256(collector).hexdigest())
         self.assertEqual(obs["ping"]["image"], read("util-provenance.json")["image"])
         self.assertEqual(obs["ping"]["project"], read("end.json", PREV)["project"])
         report = obs["report"]

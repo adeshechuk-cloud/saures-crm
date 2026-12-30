@@ -1,0 +1,127 @@
+{
+  "workspace_base": "4fc378ef2a2a0fc15d7d00504e38f787ef2a4c22",
+  "image_revision": "ebb25f77734bc4f5dabe1329bcf77c0c2942235e",
+  "image": "sha256:adec5519565d0e0fbc51fc07ef647ec72c297bd8df77b071092c02e6df1e17cd",
+  "source_sha256": {
+    "reference_inventory": "bb06b6757d71530d597b86ac52f1c684128ae7d487f0eaab6fcffdfdd4b2ade1",
+    "inventory": "bb06b6757d71530d597b86ac52f1c684128ae7d487f0eaab6fcffdfdd4b2ade1",
+    "after": "bb06b6757d71530d597b86ac52f1c684128ae7d487f0eaab6fcffdfdd4b2ade1",
+    "runtime": "b89b9d94a55166bc8bb650c5ff12141a4c6f64ab43aa262421c65afb875168e3",
+    "xml": "22d0df7079708fdd94654dacbc732bd6f30fe6112a006c5d5152a6f84dd64f02",
+    "reference_live": "8dfbb2f2ce9a9cee31769b35891d71d16a432e5442c37a7eb8cd880460fbeafd",
+    "reference_elf": "40a77a91543a3ebe98428481832f3881dcb1600f3d63a7f579b7c1abf4c62991"
+  },
+  "b01": {
+    "identical_inventories": 3,
+    "service_ids_matched": 8,
+    "app_processes": 5,
+    "cap_eff_zero": 5,
+    "cap_bnd_zero": 5,
+    "no_new_privs": 5,
+    "seccomp_filter": 5,
+    "utf8": 5,
+    "binary_states_matched": 11,
+    "absent": 9,
+    "present": 2,
+    "display_verified": false,
+    "libxml2_sha256": "3ffa1ff75cb823b8a965d7b10a16917787953e994fbd3c81b0d686094ec1a603",
+    "process_xml_hash_matches": 5,
+    "xml_log_match": true,
+    "reference_elf_same_image": false,
+    "reference_linked_fields_match_except_image": true
+  },
+  "backup": {
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_sha256": "a11dc60f7aa970427f922a67a2d5e623a73ce6728574fc496f4866dddf499e2e",
+    "status": "preflight_aborted",
+    "step": "CHECK",
+    "check_timeout_s": 45,
+    "command_timeout_s": 20.624874,
+    "failure": "TimeoutExpired",
+    "result": "Blocked",
+    "pause_reached": false,
+    "receipt": false
+  },
+  "observations": [
+    {
+      "attempt": 1,
+      "sha256": "d5666b786605064562f95d9698682c776048ad549540b0566e6e37eb5bb44b55",
+      "observed": 1798605427,
+      "failure": "TimeoutError",
+      "complete_window": false,
+      "operator_notified": false,
+      "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]},
+      "tls": {
+        "tls": "TLSv1.3",
+        "expires": 1801176413,
+        "wrong_name": "rejected",
+        "untrusted": "rejected",
+        "plaintext": 400,
+        "websocket": 101
+      }
+    },
+    {
+      "attempt": 2,
+      "sha256": "1ce8cf795eafb572c9a3e1187324801acaade25a6cc8add9a0339637e8a64b7e",
+      "observed": 1798605890,
+      "failure": "Blocked",
+      "complete_window": false,
+      "operator_notified": false,
+      "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]}
+    },
+    {
+      "attempt": 3,
+      "sha256": "39d5b13b2ea38ce9753e2c6851829de63fa0e3664d9ddc4e42f46affc273583a",
+      "observed": 1798607823,
+      "failure": "ValueError",
+      "complete_window": false,
+      "operator_notified": false,
+      "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]},
+      "tls": {
+        "tls": "TLSv1.3",
+        "expires": 1801176413,
+        "wrong_name": "rejected",
+        "untrusted": "rejected",
+        "plaintext": 400,
+        "websocket": 101
+      },
+      "ping_status": 200,
+      "warmup_ms": 26394,
+      "services": {
+        "db": true,
+        "queue": true,
+        "cache": true,
+        "worker_running": true,
+        "scheduler_running": true,
+        "worker_jobs_ok": 21,
+        "scheduled_log_entries": 21
+      },
+      "requests": 49,
+      "errors_5xx": 0,
+      "transport_errors": 0,
+      "invalid_replies": 0,
+      "latency_ms": {
+        "p50": 1180,
+        "p95": 2853,
+        "p99": 6388
+      },
+      "minutes": [
+        {"end": 1798607520, "requests": 9, "errors_5xx": 0, "p95_ms": 6388},
+        {"end": 1798607580, "requests": 10, "errors_5xx": 0, "p95_ms": 1915},
+        {"end": 1798607640, "requests": 10, "errors_5xx": 0, "p95_ms": 1743},
+        {"end": 1798607700, "requests": 10, "errors_5xx": 0, "p95_ms": 2236},
+        {"end": 1798607760, "requests": 10, "errors_5xx": 0, "p95_ms": 2853}
+      ],
+      "reported_after_last_minute_s": 63
+    },
+    {
+      "attempt": 4,
+      "sha256": "dfc1f28e4717623967770fbb53d606260d6ff523d07eb6545898c54ca68c0953",
+      "observed": 1798608488,
+      "failure": "Blocked",
+      "complete_window": false,
+      "operator_notified": false,
+      "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED"]}
+    }
+  ]
+}

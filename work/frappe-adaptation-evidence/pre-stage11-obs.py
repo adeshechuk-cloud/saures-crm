@@ -1,7 +1,10 @@
 """B01-only TLS, liveness, latency and internal service probes. No user traffic capture."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import base64
+import fcntl
+from hashlib import sha256
 import http.client
 import json
 import math
@@ -11,8 +14,10 @@ import re
 import runpy
 import socket
 import ssl
+import stat
 import sys
 import time
+from time import monotonic
 
 sys.path[:0] = [str(Path("infra").resolve()), str(Path("gates").resolve())]
 import b01
@@ -86,35 +91,66 @@ def ping(ctx):
         conn.close()
 
 
-def health(engine,ids):
-    db = engine.call("exec",ids["db"],"mariadb","--defaults-extra-file=/var/lib/mysql/.my-healthcheck.cnf",
-                     "-NB","-e","SELECT @@version,@@log_bin,@@sync_binlog,@@read_only")
-    queue = engine.call("exec",ids["redis-queue"],"redis-cli","ping")
-    cache = engine.call("exec",ids["redis-cache"],"redis-cli","ping")
-    worker_log = engine.call("logs", "--since", "5m", "--tail", "600", ids["worker"], raw=True)
-    worker = worker_log.count(b"Job OK")
-    scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
+def unique(pairs):
+    data = dict(pairs)
+    require(len(data) == len(pairs), "Duplicate key")
+    return data
+
+
+def remaining(deadline):
+    seconds = deadline - monotonic()
+    if seconds <= 0:
+        raise TimeoutError("Probe deadline expired")
+    return seconds
+
+
+def emit_sample(data):
+    # HTTP and health can finish together. Keep each JSON line in a single write.
+    sys.stdout.write(json.dumps(data) + "\n")
+    sys.stdout.flush()
+
+
+def health(engine, ids, deadline):
+    def read(*args, timeout=90, **kwargs):
+        return engine.call(*args, timeout=min(timeout, remaining(deadline)), **kwargs)
+
     # Logs can predate a stop. Require both live containers as well as recent completions.
     def running(name):
         try:
-            state = engine.inspect("container", ids[name])["State"]
-        except (IndexError, KeyError, TypeError):
+            rows = json.loads(read("container", "inspect", ids[name]), object_pairs_hook=unique)
+            require(isinstance(rows, list) and len(rows) == 1 and rows[0]["Id"] == ids[name],
+                    "Unexpected service inspection")
+            state = rows[0]["State"]
+        except (IndexError, KeyError, TypeError, RecursionError):
             raise ValueError("Missing service state") from None
         require(isinstance(state, dict) and all(type(state.get(flag)) is bool
                 for flag in ("Running", "Paused", "Restarting")), "Invalid service state")
         return state["Running"] and not state["Paused"] and not state["Restarting"]
 
-    worker_up, scheduler_up = running("worker"), running("scheduler")
-    age = int(engine.call("exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
-                          "env/bin/python", "-B", "-", payload=Path(__file__).with_name("e1-outbox.py").read_bytes(),
-                          timeout=45))
+    # The existing health thread reads logs and inspects both services in order.
+    # Two more readers share its absolute deadline, including time spent queued.
+    with ThreadPoolExecutor(max_workers=2) as readers:
+        outbox = readers.submit(read, "exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
+                                "env/bin/python", "-B", "-", timeout=45,
+                                payload=Path(__file__).with_name("e1-outbox.py").read_bytes())
+        mysql = readers.submit(read, "exec", ids["db"], "mariadb",
+                               "--defaults-extra-file=/var/lib/mysql/.my-healthcheck.cnf",
+                               "-NB", "-e", "SELECT @@version,@@log_bin,@@sync_binlog,@@read_only")
+        redis = [readers.submit(read, "exec", ids[name], "redis-cli", "ping")
+                 for name in ("redis-queue", "redis-cache")]
+        worker_log = read("logs", "--since", "5m", "--tail", "600", ids["worker"], raw=True)
+        worker = worker_log.count(b"Job OK")
+        scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
+        worker_up, scheduler_up = running("worker"), running("scheduler")
+        db = mysql.result()
+        queue, cache = (probe.result() for probe in redis)
+        age = int(outbox.result())
+    remaining(deadline)
     # Never echo unexpected command output (including Redis authentication errors).
     ready = db_ready(db)
-    print(json.dumps(dict(mysql=db if ready else "INVALID",
-                          queue="PONG" if queue == "PONG" else "INVALID",
-                          cache="PONG" if cache == "PONG" else "INVALID", worker_jobs_ok=worker,
-                          scheduled_log_entries=scheduled, worker_running=worker_up,
-                          scheduler_running=scheduler_up)), flush=True)
+    emit_sample(dict(mysql=db if ready else "INVALID", queue="PONG" if queue == "PONG" else "INVALID",
+                     cache="PONG" if cache == "PONG" else "INVALID", worker_jobs_ok=worker,
+                     scheduled_log_entries=scheduled, worker_running=worker_up, scheduler_running=scheduler_up))
     return ready, queue, cache, worker_up and worker, scheduler_up and scheduled, age, int(time.time())
 
 
@@ -139,11 +175,11 @@ def stats_snapshot(raw, project):
     return rows
 
 
-def archive_deadlines(directory, record):
+def archive_deadlines(directory, record, *, for_window=False):
     # Pin the owner observed at startup, even if the same image is reused.
     owner = record.get("token")
     require(isinstance(owner, str) and re.fullmatch("[0-9a-f]{64}", owner), "Invalid B01 owner")
-    return b01_archive.deadlines(directory, record["image_id"], owner=owner)
+    return b01_archive.deadlines(directory, record["image_id"], owner=owner, for_window=for_window)
 
 
 def measure(engine, record, minutes, *, partial=None):
@@ -169,7 +205,11 @@ def measure(engine, record, minutes, *, partial=None):
         if sleep>0:
             time.sleep(sleep)
         if end == first+minutes*60:
-            services = ThreadPoolExecutor(max_workers=1).submit(health,engine,ids)
+            # The next minute boundary expires this window. Reserve the final
+            # 30 seconds for archive verification, stats and publication.
+            window_deadline = monotonic() + min(120, end + 60 - time.time())
+            health_deadline = window_deadline - 30
+            services = ThreadPoolExecutor(max_workers=1).submit(health, engine, ids, health_deadline)
         values = []
         last_status = None
         while time.time() < end:
@@ -186,7 +226,7 @@ def measure(engine, record, minutes, *, partial=None):
         totals.extend(times)
         p95 = times[math.ceil(0.95*len(times))-1] if times else 0
         sample = monitoring.Minute(end,len(times),sum(code is not None and code>=500 for code,_ in values),p95)
-        print(json.dumps(vars(sample)), flush=True)
+        emit_sample(vars(sample))
         samples.append(sample)
     # Preserve measured aggregates before awaiting independent service probes.
     report = dict(transport_errors=errors, invalid_replies=invalid, operator_notified=False)
@@ -195,25 +235,30 @@ def measure(engine, record, minutes, *, partial=None):
         report["latency_ms"] = {"p"+str(p):totals[math.ceil(p/100*len(totals))-1] for p in (50,95,99)}
     if partial is not None:
         partial.update(report, minutes=[vars(sample) for sample in samples])
-    db, queue, cache, worker, scheduled, age, checked = services.result()
+    db, queue, cache, worker, scheduled, age, checked = services.result(timeout=max(0, health_deadline - monotonic()))
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
-    backup_due, binlog_due = archive_deadlines(engine.directory, record)
-    result = monitoring.evaluate(now=observed, live=last_status == 200, db=bool(db),
+    backup_due, binlog_due = archive_deadlines(engine.directory, record, for_window=True)
+    inputs = dict(live=last_status == 200, db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
-            outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires,
-            operation="read",minutes=samples)
+            outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires)
+    result = monitoring.evaluate(now=observed, operation="read", minutes=samples, **inputs)
     # No archived binlog or backup before the first restoration exercise.
     report.update(assessment=result, messenger_outbox_age_s=age, health_epoch=checked, window_epoch=observed,
                   scope="ping, one worker, messenger outbox; no offsite evidence")
     if partial is not None:
         partial.update(report)
-    raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values())
+    raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values(),
+                      timeout=remaining(window_deadline))
     report["docker_stats_snapshot"] = stats_snapshot(raw, record["project"])
+    remaining(window_deadline)
     path = engine.directory / ("obs-"+str(observed)+".json")
     local.save_new(path,report)
     require(local.read_json(path)==report,"Local receiver failed")
-    print(json.dumps(report))
+    if partial is None:
+        print(json.dumps(report))
+    return report, dict(inputs=inputs, minutes=[vars(m) for m in samples], stats=report["docker_stats_snapshot"],
+                        health_epoch=checked, window_epoch=observed)
 
 
 def publish(path, report):
@@ -269,8 +314,7 @@ def observe(directory, record, minutes):
     # window as the only local signal. Never log response bodies or CLI output.
     partial = {}
     try:
-        measure(b01.Docker(directory), record, minutes, partial=partial)
-        return
+        return measure(b01.Docker(directory), record, minutes, partial=partial)
     except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
         alerts = partial.get("assessment", {}).get("alerts", [])
         failure = {
@@ -284,19 +328,138 @@ def observe(directory, record, minutes):
     raise SystemExit(1) from None
 
 
+LIMIT = 16 * 1024
+
+
+@contextmanager
+def local_file(path, write=False):
+    flags = (os.O_RDWR | os.O_CREAT) if write else os.O_RDONLY
+    fd = os.open(local.checked(path), flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    with os.fdopen(fd, "r+b" if write else "rb", buffering=0) as stream:
+        meta = os.fstat(fd)
+        require(stat.S_ISREG(meta.st_mode) and meta.st_nlink == 1 and meta.st_uid == os.getuid(),
+                "Unexpected observation file")
+        yield stream
+
+
+def bounded_json(stream, *, published=False):
+    stream.seek(0)
+    raw = stream.read(LIMIT + 1)
+    if not raw:
+        raise EOFError
+    require(len(raw) <= LIMIT, "Oversized observation")
+    if published:
+        require(raw.endswith(b"\n"), "Unconfirmed observation")
+    return json.loads(raw.decode(), object_pairs_hook=unique)
+
+
+def window_owner(directory, image):
+    with local_file(directory / "owner.json") as stream:
+        record = bounded_json(stream)
+    require(record["kind"] == "b01" and record["stage"] == "ready" and record["image_id"] == image
+            and re.fullmatch("saures-frappe-[0-9a-f]{12}", record["project"])
+            and re.fullmatch("[0-9a-f]{64}", record["token"]), "Unexpected observation owner")
+    return record
+
+
+def assess_current(data, owner):
+    require(set(data) == {"image", "project", "owner_sha256", "started", "clock_ns", "window_epoch",
+                          "health_epoch", "inputs", "minutes", "stats"} and
+            data["image"] == owner["image_id"] and data["project"] == owner["project"] and
+            data["owner_sha256"] == sha256(owner["token"].encode()).hexdigest(), "Wrong observation")
+    started, clock, observed, checked = (data[k] for k in ("started", "clock_ns", "window_epoch", "health_epoch"))
+    now = int(time.time())
+    elapsed = time.monotonic_ns() - clock
+    require(all(type(t) is int and t > 0 for t in (started, clock, observed, checked))
+            and elapsed >= 0 and abs((now - started) * 10**9 - elapsed) <= 10**9
+            and started <= observed - observed % 60 - 300
+            and observed - observed % 60 - 60 <= checked <= observed <= now, "Invalid clock")
+    # monitoring.evaluate requires the last five complete UTC minutes. Do not
+    # slide the saved window forward or extend it by touching the file.
+    if now // 60 != observed // 60 or now - checked > 120:
+        raise TimeoutError
+    rows = data["minutes"]
+    require(isinstance(rows, list) and len(rows) == 5 and all(m["requests"] > 0 for m in rows),
+            "Incomplete observation")
+    require(isinstance(data["stats"], list) and len(data["stats"]) == 8, "Missing statistics")
+    stats_snapshot("\n".join(data["stats"]), owner["project"])
+    require(data["inputs"]["binlog_due"] <= data["inputs"]["backup_due"] <= observed + b01_archive.FRESH_SECONDS,
+            "Invalid archive deadlines")
+    return monitoring.evaluate(now=now, operation="read", minutes=[monitoring.Minute(**m) for m in rows],
+                               **data["inputs"])
+
+
+def window_status(directory, image, minutes):
+    """None reads the latest window. An interrupted writer leaves no previous READY to reuse."""
+    try:
+        writing = minutes is not None
+        owner = window_owner(directory, image)
+        with local_file(directory / "obs-current.json", writing) as stream:
+            fd = stream.fileno()
+            fcntl.flock(fd, (fcntl.LOCK_EX if writing else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+            require(not os.fstat(fd).st_mode & 0o077, "Public observation file")
+            if writing:
+                stream.truncate(0)
+                os.fsync(fd)
+                started, clock = int(time.time()), time.monotonic_ns()
+                result = observe(directory, owner, minutes)
+                if minutes == 0:
+                    return  # TLS and warm-up only.
+                report, data = result
+                data.update(image=image, project=owner["project"], started=started, clock_ns=clock,
+                            owner_sha256=sha256(owner["token"].encode()).hexdigest())
+                require(window_owner(directory, image) == owner, "Owner changed")
+                assess_current(data, owner)
+                raw = json.dumps(data).encode()
+                try:
+                    require(len(raw) < LIMIT and stream.write(raw) == len(raw), "Incomplete publication")
+                    os.fsync(fd)
+                    require(bounded_json(stream) == data, "Observation read-back failed")
+                    # The capture can expire while stats or fsync are in progress.
+                    report["assessment"] = assess_current(data, owner)
+                    # A killed writer releases flock even if the JSON is complete.
+                    # Commit only after durability, read-back and a fresh assessment.
+                    require(stream.write(b"\n") == 1, "Missing publication marker")
+                    os.fsync(fd)
+                    print(json.dumps(report), flush=True)
+                except BaseException:
+                    stream.truncate(0)
+                    raise
+                return
+            data = bounded_json(stream, published=True)
+            require(window_owner(directory, image) == owner, "Owner changed")
+            assessment = assess_current(data, owner)
+            print(json.dumps(dict(current=True, image=image, project=owner["project"], operator_notified=False,
+                                  window_epoch=data["window_epoch"], health_epoch=data["health_epoch"],
+                                  assessment=assessment)), flush=True)
+            if assessment["alerts"]:
+                raise SystemExit(1)
+    except (OSError, local.Blocked, ValueError, TypeError, LookupError, RecursionError, EOFError, KeyboardInterrupt) as exc:
+        reason = {TimeoutError: "stale", BlockingIOError: "busy", FileNotFoundError: "missing",
+                  EOFError: "incomplete", KeyboardInterrupt: "interrupted"}.get(type(exc), "invalid")
+        try:
+            print(json.dumps(dict(current=False, operator_notified=False, reason=reason,
+                                  assessment=dict(readiness="NOT_READY", alerts=["PROBE_FAILED"]))), flush=True)
+        except (OSError, ValueError):
+            pass
+        raise SystemExit(1) from None
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--minutes", choices=(0,5), type=int, default=5)
+    mode.add_argument("--current", action="store_true", help="Check the latest B01 window without Docker or network")
     mode.add_argument("--freshness", action="store_true",
                       help="Check local backup and binlog deadlines now and require a private QA receipt")
     args = parser.parse_args()
-    require(re.fullmatch("sha256:[0-9a-f]{64}", args.image), "Exact image required")
-    directory = local.checked(local.STATE/("b01-"+args.image[7:19]))
-    r = local.read_json(directory/"owner.json")
-    require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
+    if not re.fullmatch("sha256:[0-9a-f]{64}", args.image):
+        parser.error("Exact image required")
+    directory = local.STATE/("b01-"+args.image[7:19])
     if args.freshness:
+        r = local.read_json(directory/"owner.json")
+        require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
         freshness(directory, r)
     else:
-        observe(directory,r,args.minutes)
+        window_status(directory,args.image,None if args.current else args.minutes)
