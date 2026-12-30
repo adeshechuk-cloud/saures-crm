@@ -1,0 +1,195 @@
+{
+  "stage": "5.1",
+  "port": 18811,
+  "source": "f55e0f22dd7a119bda2e2d2548338e1f481762e6",
+  "tree": "69e1808e5845910c07b9b4567b3ba3b0339f1506",
+  "status": "OPEN",
+  "review": "REVIEW_PENDING",
+  "import_allowed": false,
+  "promotion_allowed": false,
+  "deployment_allowed": false,
+  "foundation": {
+    "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+    "proof": "14c529b5ff04660ef4af55add28b2bc84d4cf73e",
+    "run_id": 52361828640,
+    "review": "REVIEW_PASS",
+    "G-E0-FOUNDATION": "GATE_PASS_TECH",
+    "profile": "frappe-e0-synthetic-design-v1"
+  },
+  "outstanding": [
+    "E1-B01",
+    "E1-CI",
+    "E1-REVIEW",
+    "E1-TEST"
+  ],
+  "tests": {
+    "total": 331,
+    "suites": {
+      "e1-b01-ci-evidence-test.py": 6,
+      "e1-b01-closure-test.py": 6,
+      "e1-b01-coverage-test.py": 4,
+      "e1-b01-export-test.py": 7,
+      "e1-b01-idle-backup-test.py": 22,
+      "e1-b01-matrix-test.py": 6,
+      "e1-b01-offsite-test.py": 6,
+      "e1-b01-read-latency-test.py": 5,
+      "e1-b01-restore-test.py": 12,
+      "e1-b01-verified-cycle-test.py": 26,
+      "e1-b01-workflow-test.py": 7,
+      "e1-connector-test.py": 10,
+      "e1-migration-test.py": 10,
+      "e1-obs-4fd3321-test.py": 6,
+      "e1-obs-current-test.py": 12,
+      "e1-obs-freshness-test.py": 11,
+      "e1-obs-gap.py": 8,
+      "e1-obs-partial-test.py": 12,
+      "e1-obs-window-test.py": 10,
+      "e1-res-batch-4fd3321-test.py": 7,
+      "e1-res-fresh-test.py": 28,
+      "e1-res-guard.py": 9,
+      "e1-res-interrupt.py": 1,
+      "e1-res-stale.py": 2,
+      "gates": 38,
+      "infra": 24,
+      "test_b01_archive.py": 5,
+      "test_catalog.py": 10,
+      "test_gateway.py": 8,
+      "test_interactions.py": 4,
+      "test_price_merge.py": 9
+    },
+    "image_tests": 117
+  },
+  "matrix": {
+    "sha256": "a4b336ec891bd32c4afeb4a94a22ed79f52b66cc4994fb87b50c240946ac097f",
+    "ids": 133,
+    "PARTIAL": 41,
+    "NOT_TESTED": 92,
+    "independent_pass": 0
+  },
+  "local_ci": {
+    "checked": true,
+    "hook_sha256": "9404ba91ee2ef3a13db90940fdf375226d2bf333c9f080c049132f9ecdbcbf75",
+    "on": "origin dev/frappe-crm [frappe-ci]",
+    "network": "none",
+    "docker_host_mounts": false,
+    "runner_image": "sha256:71c85d901ceb27bb15b7e70e8109dcbb304f29d8a6fdec66e88de2e22317d4c6",
+    "log_sha256": [
+      "68ca5fb6146f1a91fe1d2ed5f089dca0524f21b7882f14e873aabb5dd573ff5e",
+      "0106e4651c4a7053d7dda0974e7f64a1c9c68d916c4d5e043dba61bf5c61b7ba"
+    ],
+    "outputs": {
+      "frappe-e1-plan.json": "75e42bd5e6184f79905b8001d1ded1204c4a41873efe2845b02bf94f40b172e8",
+      "frappe-candidate.json": "c2730f6c136c207222da50df675ea4d5e7f29707c978c84cc3b34436eb9736af",
+      "frappe-environment.json": "85372b76577fef7843879adcf52dc0c7283676bae8e59a39a341c99a72b8f857",
+      "frappe-offline.zip": "442cb7b7ae61e57a6d1a40d15456d812f0a46000edc55d798fb50f664c4d691e"
+    }
+  },
+  "github": {
+    "observed_utc": "2026-12-30T23:02:42Z",
+    "run_id": 52833579662,
+    "job_id": 163602172643,
+    "attempt": 2,
+    "status": "queued",
+    "conclusion": null,
+    "runner_id": null,
+    "registered_runners": 0,
+    "hosted_jobs_started": 0,
+    "checks": [
+      {
+        "version": "2.339.1",
+        "job_id": 163549178314,
+        "runner_id": 46,
+        "outcome": "timeout",
+        "removed": true
+      },
+      {
+        "version": "2.339.1",
+        "job_id": 163549178314,
+        "runner_id": 48,
+        "outcome": "timeout",
+        "removed": true
+      },
+      {
+        "version": "2.339.1",
+        "job_id": 163602172643,
+        "runner_id": 49,
+        "outcome": "timeout",
+        "removed": true
+      },
+      {
+        "version": "2.338.2",
+        "job_id": 163602172643,
+        "runner_id": 50,
+        "outcome": "timeout",
+        "removed": true
+      }
+    ]
+  },
+  "freshness": {
+    "measured": 1798671757,
+    "backup_due": 0,
+    "binlog_due": 0,
+    "regular_schedule": false
+  },
+  "rehearsal": {
+    "snapshot": 1798667431,
+    "cutoff": 1798667484,
+    "transactions": 26,
+    "final_sequence": 3532,
+    "backup_sha256": {
+      "files": "976cc9a20bd33239da3e8b9817dc3a50af00aebd0bca9902e2421840b95d5358",
+      "rdb": "6a33e3f5862c1ffb4b8f2d118fc149304f6ffcdb173444bd002562525f05a7ab",
+      "dump": "cae057bd07debed5d5492759cbf1f2638470910377fdcd763fce7cf8bd4fa965"
+    },
+    "journal_sha256": "8e3a64d666c976e5702617ba783d6ce0ccc4a54230093d989da6855fc0482eba",
+    "groups": 24,
+    "services": 8,
+    "backend_http": 200,
+    "seconds": 440.923,
+    "trial": true,
+    "promoted": false,
+    "starts_unchanged": true,
+    "copy_stopped": true,
+    "queue_idle": true,
+    "https": true,
+    "image": "sha256:0c3005c81d4ba2fb27322b5b94b0d2c99e1f110852b9594cd1f5ef6d7e0c9c56",
+    "project": "saures-frappe-0400619c11ae"
+  },
+  "history_sha256": "fc399f4c5af34c422d221b7a279ff82b2b16fbeedb92636e63bb03e6b4e8be9a",
+  "returned": {
+    "backend_http": 200,
+    "bytes": 418065,
+    "copy_stopped": true,
+    "cutoff": 1798659660,
+    "event": "returned_verified",
+    "final_sequence": 2402,
+    "groups": 24,
+    "live_differences": 1,
+    "parts": 5,
+    "promoted": false,
+    "queue_idle": true,
+    "reference_stopped": true,
+    "seconds": 390.801,
+    "sha256": "306dce9e26a7435eaa6e790348cf9e35046462934ab17d6dfc0622c9ee3e1e59",
+    "snapshot": 1798659507,
+    "transactions": 5,
+    "trial": true
+  },
+  "returned_history_sha256": "ba388568f3d13db6c894c96645246cb1074324c1943162119443b84edd8e2527",
+  "original_required_for_comparison": true,
+  "independent_device_loss_tested": false,
+  "sources": {
+    "e1-b01-idle-backup.py": "04097da9946cb3e908c418c701dffd187f7c638342983383798cd83fee47f643",
+    "e1-b01-restore.py": "8ba937c13043bfb52b1f1f36317358954432c2cf80b20385765d9e55b8644f63",
+    "e1-b01-ci-evidence-test.py": "4d7ababc2c5496c7a0eafe8470f766526ae70432a8fee6132df6749ffcd7a637",
+    "e1-b01-closure-test.py": "748c2d38d8c8724609612cc79f6531eb46f345a237dd563f220677c4aa43d037",
+    "e1-b01-matrix-test.py": "c58635b25fe2ab39f94309a89f3ab40c101e41378f5a16647820a779e78d6f5e",
+    "e1-b01-matrix.py": "632e80cc075bf6c71d4a5e3e801324499b1a933165de81733ca0cab02acd17de",
+    "e1-b01-offsite-test.py": "03c3388abde3673a42213268428bd3dae70af392de9d24c1f96da9b6d8462f30",
+    "e1-b01-offsite.py": "6d37c716eeec0237b30c965904ebf537b3142a51a8d768f4d1e8172c455947a5",
+    "e1-b01-pre-push.sh": "9404ba91ee2ef3a13db90940fdf375226d2bf333c9f080c049132f9ecdbcbf75",
+    "e1-b01-verified-cycle-test.py": "99303ba71dfe577e41ba243d9bcaad5d8593006ce976520fb8918ab703e9ddc5",
+    "e1-b01-verified-cycle.py": "38005bd8bea2b165639705911ebf415f592a2e7eb8e9cdd77db3095377e8120c",
+    "e1_b01_ci_evidence.py": "29898df04f182173c325e06b8605274ac6d64c1a0636b8c62b62ffe482a9fd1c"
+  }
+}

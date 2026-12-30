@@ -91,7 +91,7 @@ def replay_sql(blob, db):
     return data, int(boundary[1])
 
 
-def select(directory, owner, lock, snapshot, cutoff):
+def select(directory, owner, lock, snapshot, cutoff, *, proof=None):
     path, parts, start, end = archive.read_snapshot(
         directory, lock["app_id"], snapshot, backup_only=True, owner=owner)
     require(start == end == snapshot, "Wrong recovery snapshot")
@@ -101,9 +101,12 @@ def select(directory, owner, lock, snapshot, cutoff):
     dump = archive.unpack(parts["dump"])
     base = archive.checkpoint(dump)[2]
     require(final > base, "Empty journal")
-    emit("verified_backup", snapshot=snapshot, cutoff=cutoff, transactions=final-base,
-         backup_sha256={k: hashlib.sha256(v).hexdigest() for k,v in parts.items()},
-         journal_sha256=hashlib.sha256(tail).hexdigest())
+    checked = dict(snapshot=snapshot, cutoff=cutoff, transactions=final-base,
+                   backup_sha256={k: hashlib.sha256(v).hexdigest() for k, v in parts.items()},
+                   journal_sha256=hashlib.sha256(tail).hexdigest())
+    if proof is not None:
+        proof.update(checked, archive=path.name, final_sequence=final)
+    emit("verified_backup", **checked)
     return db, dump, replay, final, parts
 
 
@@ -183,7 +186,25 @@ def exercise_dependencies(target, dst, lock, storage, hosts):
     r["pending_probe"](target, hosts["redis-queue"])
 
 
-def restore(lock, project, snapshot, cutoff, *, exercise=False, trial=False):
+def restore_storage(target, dst, ids, lock, db, dump, replay, final, parts):
+    database, queue = ids["db"], ids["redis-queue"]
+    # The dump is a baseline, not a series of new application transactions.
+    sql(target, database, b"SET SESSION sql_log_bin=0;\n" + dump)
+    sql(target, database, replay)
+    pos = sql(target, database, "SELECT @@global.gtid_binlog_pos;").strip()
+    require(pos == b"0-11-%d" % final, "Final journal position mismatch")
+    emit("journal_applied", final_sequence=final)
+    r["restore_site_queue"](target, dst, lock, ids, parts, db, script=r["RESTORE"] + ISOLATE)
+    require(lab["check_storage"](target, dst) == ids, "Changed storage")
+    require(target.call("exec", queue, "cat", "/data/dump.rdb", raw=True) == parts["rdb"],
+            "Changed Redis file")
+    r["pending_probe"](target, queue)
+    require(lab["probe"](target, dst, lock, CHECK, "safety") == {"closed":True}, "Unconfirmed profile")
+    return lab["probe"](target, dst, lock, r["INVENTORY"], "inventory")
+
+
+
+def restore(lock, project, snapshot, cutoff, *, exercise=False, trial=False, verify_trial=None, detached=None):
     image = lock["app_id"]
     started = time.monotonic()
     with local.operation_lock():
@@ -192,26 +213,39 @@ def restore(lock, project, snapshot, cutoff, *, exercise=False, trial=False):
         owner = local.read_json(source.directory / "owner.json")
         require(owner["project"] == project and owner["image_id"] == image, "Source drift")
         base = local.checked(source.directory / "idle-trials") if trial else source.directory
+        if detached is not None:
+            require(trial and not exercise and verify_trial is not None
+                    and local.checked(detached).parent == local.STATE
+                    and detached.name.startswith(".returned-") and detached.is_dir(),
+                    "Expected a temporary returned bundle")
+            base = detached
         emit("selected", trial=trial)
-        db, dump, replay, final, parts = select(base, owner["token"], lock, snapshot, cutoff)
-        before = lab["probe"](source, owner, lock, r["INVENTORY"], "source_inventory")
+        proof = {}
+        db, dump, replay, final, parts = select(base, owner["token"], lock, snapshot, cutoff, proof=proof)
+        if verify_trial is not None:
+            require(trial and not exercise, "Only a passive trial can be verified")
+            verify_trial(proof, owner, live)
+        live_groups = lab["probe"](source, owner, lock, r["INVENTORY"], "source_inventory")
+        before = live_groups
+        if detached is not None:
+            # Compare a returned generation to its original at the same cutoff.
+            # The live site may have accrued new transactions in the meantime.
+            original_proof = {}
+            original = select(source.directory, owner["token"], lock, snapshot, cutoff, proof=original_proof)
+            require(original_proof == proof, "Returned generation differs from original")
         require(lab["active_site"](image, project) == live, "Source changed during inventory")
     try:
-        with lab["disposable"](lock, "recovery", {project}) as (target, dst, ids):
-            database, queue = ids["db"], ids["redis-queue"]
-            # The dump is a baseline, not a series of new application transactions.
-            sql(target, database, b"SET SESSION sql_log_bin=0;\n" + dump)
-            sql(target, database, replay)
-            pos = sql(target, database, "SELECT @@global.gtid_binlog_pos;").strip()
-            require(pos == b"0-11-%d" % final, "Final journal position mismatch")
-            emit("journal_applied", final_sequence=final)
-            r["restore_site_queue"](target, dst, lock, ids, parts, db, script=r["RESTORE"] + ISOLATE)
-            require(lab["check_storage"](target, dst) == ids, "Changed storage")
-            require(target.call("exec", queue, "cat", "/data/dump.rdb", raw=True) == parts["rdb"],
-                    "Changed Redis file")
-            r["pending_probe"](target, queue)
-            require(lab["probe"](target, dst, lock, CHECK, "safety") == {"closed":True}, "Unconfirmed profile")
-            after = lab["probe"](target, dst, lock, r["INVENTORY"], "inventory")
+        excluded = {project}
+        if detached is not None:
+            with lab["disposable"](lock, "reference", excluded) as (ref, rec, volumes):
+                excluded.add(rec["project"])
+                before = restore_storage(ref, rec, volumes, lock, *original)
+                require(len(before) == 24 and before.keys() == live_groups.keys(),
+                        "Incomplete reference inventory")
+            r["require_stopped"](ref, rec, volumes)
+        with lab["disposable"](lock, "recovery", excluded) as (target, dst, ids):
+            queue = ids["redis-queue"]
+            after = restore_storage(target, dst, ids, lock, db, dump, replay, final, parts)
             require(len(before) == 24 and before == after, "Inventory mismatch: " +
                     ", ".join(k for k in before if before[k] != after.get(k)))
             emit("compared", groups=len(after), counts={k:v[0] for k,v in after.items()}, queue_idle=True)
@@ -224,12 +258,18 @@ def restore(lock, project, snapshot, cutoff, *, exercise=False, trial=False):
             emit("backend_ready", **reply, published=False, seconds=round(time.monotonic()-started, 3))
             if exercise:
                 exercise_dependencies(target, dst, lock, ids, hosts)
-        r["require_stopped"](target, dst, hosts)
+        r["require_stopped"](target, dst, hosts, previous=starts if verify_trial is not None else None)
     finally:
         with local.operation_lock():
             require(lab["active_site"](image, project) == live, "B01 changed during restore")
             emit("source_inventory_verified", services=len(live))
     emit("finished")
+    if verify_trial is not None:
+        result = dict(groups=len(after), queue_idle=True, backend_http=reply["http"], copy_stopped=True,
+                      final_sequence=final)
+        if detached is not None:
+            result.update(reference_stopped=True, live_differences=sum(after[k] != live_groups[k] for k in after))
+        return result
 
 
 if __name__ == "__main__":
