@@ -8,7 +8,7 @@ import runpy
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 HERE = Path(__file__).resolve().parent
 site = runpy.run_path(str(HERE / "e1-migration-site.py"))
@@ -168,6 +168,110 @@ class Host(unittest.TestCase):
         for i, change in enumerate(wrong):
             with self.subTest(case=i), patch.dict(rows, change), self.assertRaises(ValueError):
                 check(engine, case.record)
+
+    def test_fixture_changes(self):
+        verify = host["verify_fixture_changes"]
+        fixed = ("Has Role", "File", "private/files", "public/files", "decoded_audio", "CRM Lead", "User")
+        rows = {key: [1, "a"*64] for key in (*fixed, "Contact", "CRM Deal")}
+        before = dict(rows=rows, contract={"guards": 3})
+        after = dict(before, rows=rows | {"Contact": [3, "b"*64], "CRM Deal": [1, "b"*64]})
+        verify(before, after)
+        for key in fixed:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Changed fixture group: " + key):
+                verify(before, dict(after, rows=after["rows"] | {key: [1, "c"*64]}))
+
+    def test_replay_copy(self):
+        fixture = batch["fixture"]
+        case = fixture["Fresh"]()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        replay = host["replay_copy"]
+        archive = host["recovery"]["b01_archive"]
+        source = case.record["storage_ids"]
+        ids = {k: "f" + v[1:] for k, v in source.items()}
+        dst = dict(project="saures-frappe-" + "c"*12)
+        baseline = dict(rows={"qa_cards": [2, "a"*64]})
+
+        def source_call(*args, **kw):
+            if "SET" in args:
+                self.assertNotIn("save", case.events)
+                self.assertEqual(args[-4:], ("planned", "NX", "EX", "7200"))
+                saved[args[-5]] = args[-4]
+                return "" if fault == "set" else "OK"
+            if kw.get("payload", b"").startswith(b"USE "):
+                return b"b01-bin.000014 500" if fault == "gap" else b"b01-bin.000013 500"
+            if "mariadb-binlog " in args[-1]:
+                return fixture["REPLAY"]
+            return original(*args, **kw)
+
+        def target_call(*args, **kw):
+            if "EVAL_RO" in args:
+                busy = fault == "target_busy" or (fault == "late_busy" and inventory.called)
+                return b"BUSY\n" if busy else b"IDLE\n"
+            if args[0] == "run":
+                saved["rdb"] = kw["payload"]
+            if "cat" in args:
+                return b"changed" if fault == "bad_rdb" else saved["rdb"]
+            if "GET" in args:
+                return "" if fault == "get" else saved[args[-1]]
+            if b"SELECT id FROM" in kw.get("payload", b""):
+                return b"1\n2\n3\n" if fault == "markers" else b"1\n2\n"
+
+        def storage(engine, record):
+            if engine is seed:
+                return source
+            return {} if fault == "late_storage" and inventory.called else ids
+
+        def stop(engine, record):
+            self.assertIs(engine, seed)
+            for row in rows:
+                row["State"].update(Status="exited", Running=False)
+
+        def read(*args, **kw):
+            _, _, parts, start, end = write.call_args.args
+            if fault == "restart":
+                rows[0]["State"]["StartedAt"] = "2026-12-30T00:00:00Z"
+            return (parts | {"rdb": b"changed"} if fault == "archive" else parts), start, end
+
+        cases = {"busy": "Queue or worker busy", "drift": "Changed during snapshot",
+                 "set": "Redis marker not saved", "get": "Redis marker not restored", "gap": "Binlog sequence",
+                 "archive": "Recovery archive mismatch", "restart": "restarted while fenced",
+                 "late_busy": "Queue or worker busy", "late_storage": "Changed storage after verification",
+                 "markers": "PITR marker", "bad_rdb": "RDB mismatch", "target_busy": "Queue or worker busy",
+                 "data": "Changed groups: qa_cards", None: None}
+        for fault, message in cases.items():
+            saved = {}
+            seed = case.engine(fault)
+            rows = [case.rows[v] for v in source.values()]
+            seed.ownership.side_effect = lambda _: dict(container=rows)
+            original = seed.call.side_effect
+            seed.call.side_effect = source_call
+            target = Mock()
+            target.inspect.return_value = {"State": {"ExitCode": 0}}
+            target.ownership.return_value = dict(container=[
+                dict(row, Id=ids[k], State=dict(row["State"], Status="exited", Running=False))
+                for k, row in zip(source, rows)])
+            target.call.side_effect = target_call
+            copy = Mock(return_value=nullcontext((target, dst, ids)))
+            inventory = Mock(return_value=dict(rows={"qa_cards": [2, "b"*64]}) if fault == "data" else baseline)
+            emit = Mock()
+            with self.subTest(fault=fault), patch.object(host["local"], "stop", stop), \
+                 patch.object(archive, "write_parts") as write, patch.object(archive, "read_parts", read), \
+                 patch.dict(replay.__globals__, disposable=copy, inventory=inventory, emit=emit,
+                            check_storage=storage):
+                outcome = self.assertRaisesRegex(ValueError, message) if message else nullcontext()
+                with outcome:
+                    replay(seed, case.record, fixture["LOCK"], "live", baseline, case.parts["files"],
+                           "saures_test_aaaaaaaaaaaa")
+                if fault in ("busy", "set", "drift", "gap", "archive", "restart"):
+                    copy.assert_not_called()
+                else:
+                    copy.assert_called_once_with(fixture["LOCK"], "replay", {"live", case.record["project"]})
+                self.assertEqual("storage_verified" in [c.args[0] for c in emit.call_args_list], fault is None)
+                if not fault:
+                    inventory.assert_called_once_with(target, dst, fixture["LOCK"], True)
+                    readback, = (c.kwargs for c in emit.call_args_list if c.args[0] == "read_back")
+                    self.assertEqual(readback["point"], dict(file="b01-bin.000013", position=500))
 
     def test_compare_drift(self):
         compare = host["compare"]

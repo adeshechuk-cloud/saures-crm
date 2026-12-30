@@ -3,10 +3,13 @@
 Run from the *test* SAURES-CRM-frappe folder with the pinned image and project.
 prepare installs the same build with only storage and fresh synthetic fixtures.
 rehearse copies that offline seed and runs two migrations on the copy, without
-an HTTP listener. The original seed remains available for rollback checks.
+an HTTP listener. For RES-02, prepare a second seed, run --stage-replay to
+finish its fixture jobs, then --replay to verify a point-in-time restore.
+No application listeners are started during either rehearsal.
 """
 import argparse
 import fcntl
+import gzip
 from contextlib import contextmanager
 import hashlib
 import io
@@ -26,6 +29,7 @@ recovery = runpy.run_path(str(HERE / "pre-stage11-recovery.py"))
 b01, local, require = (recovery[key] for key in ("b01", "local", "require"))
 sql, op = recovery["sql"], recovery["op"]
 MARKER = "migration-seed.json"
+REPLAY = "res02-seed.json"
 
 
 def emit(event, **fields):
@@ -164,20 +168,142 @@ def compare(expected, actual, phase):
     emit(phase, matched=len(actual["rows"]), roles=True, hooks=True, gateway=False)
 
 
-def rehearse(name, lock, project):
+def verify_fixture_changes(before, after):
+    require(before["contract"] == after["contract"] and before["rows"].keys() == after["rows"].keys()
+            and all(after["rows"][k][0] >= v[0] for k, v in before["rows"].items()), "Fixture data lost")
+    # Only the contacts and the two deals are touched by these fixture jobs.
+    for key in before["rows"].keys() - {"Contact", "CRM Deal"}:
+        require(after["rows"][key] == before["rows"][key], "Changed fixture group: " + key)
+
+
+def stage_replay(seed, record, lock, baseline):
+    """Finish the five known install/fixture jobs only, before taking a new baseline."""
+    ids = check_storage(seed, record)
+
+    def redis(*args):
+        return seed.call("exec", ids["redis-queue"], "redis-cli", "--raw", *args, timeout=30)
+
+    expected = {"default": ["frappe.core.doctype.user.user.create_contact"] * 2 +
+                           ["crm.utils.update_modified_background"] * 2,
+                "long": ["frappe.search.sqlite_search.build_index"]}
+    jobs = []
+    for queue, methods in expected.items():
+        key = "rq:queue:home-frappe-frappe-bench:" + queue
+        batch = redis("LRANGE", key, "0", str(len(methods))).splitlines()
+        require(len(batch) == len(methods), "Unexpected fixture queue length")
+        actual = []
+        for job in batch:
+            ref = "rq:job:" + job
+            description = redis("HGET", ref, "description")
+            method = (re.search(r"\bmethod='([\w.]+)'", description)
+                      or re.search(r"\bjob_name='([\w.]+)'", description)
+                      or re.match(r"([\w.]+)\(", description))
+            require(method and redis("HGET", ref, "status") == "queued", "Unexpected fixture job")
+            actual.append(method[1])
+            jobs.append(ref)
+        require(sorted(actual) == sorted(methods), "Unexpected fixture jobs")
+    require(len(set(jobs)) == 5, "Duplicate fixture job")
+    emit("fixture_jobs", default=4, long=1)
+    seed.compose(record, lock, "run", "--rm", "-T", "--no-deps", "worker",
+                 "bench", "worker", "--queue", "default,long", "--burst", timeout=600)
+    require(check_storage(seed, record) == ids, "Changed storage after fixture jobs")
+    recovery["pending_probe"](seed, ids["redis-queue"])
+    require(all(redis("HGET", ref, "status") == "finished" for ref in jobs), "Unconfirmed job result")
+    after = inventory(seed, record, lock, False)
+    verify_fixture_changes(baseline, after)
+    recovery["pending_probe"](seed, ids["redis-queue"])
+    marker = local.read_json(seed.directory / MARKER)
+    local.save_new(seed.directory / REPLAY, dict(marker, purpose="RES-02"))
+    emit("fixture_ready", completed=len(jobs), queue_idle=True,
+         changed=[k for k, v in baseline["rows"].items() if v != after["rows"][k]])
+
+
+def replay_copy(seed, record, lock, project, baseline, files, db):
+    """RES-02 storage rehearsal. No source writers, published ports or live backup claims."""
+    archive = recovery["b01_archive"]
+    idle, stopped = recovery["pending_probe"], recovery["require_stopped"]
+    source = check_storage(seed, record)
+    queue = source["redis-queue"]
+    idle(seed, queue)
+    sentinel = "res02-" + secrets.token_hex(12)
+    require(seed.call("exec", queue, "redis-cli", "--raw", "SET", sentinel, "planned", "NX", "EX", "7200")
+            == "OK", "Redis marker not saved")
+    snapshot = int(time.time())
+    rdb = recovery["queue_snapshot"](seed, queue, check=True)
+    idle(seed, queue)
+
+    def position():
+        return sql(seed, source["db"], "SHOW MASTER STATUS;").split()[:2]
+
+    before = position()
+    data = recovery["database_dump"](seed, source["db"], db)
+    suffix, offset, _ = archive.checkpoint(data)
+    require(before == [b"b01-bin." + suffix, offset] == position(), "Changed during snapshot")
+    emit("full_snapshot")
+    marker, cutoff, cut, replay, point = recovery["marker_interval"](seed, source["db"], db, data)
+    parts = dict(files=files, rdb=rdb, dump=gzip.compress(data), binlog=gzip.compress(replay))
+    path = local.checked(seed.directory / ("restore-" + secrets.token_hex(5)))
+    path.mkdir(mode=0o700)
+    archive.verify_parts(path, parts, owner=record["token"])
+    archive.write_parts(path, lock, parts, snapshot, cutoff)
+    idle(seed, queue)
+    require(source == check_storage(seed, record), "Changed source")
+    outage = time.monotonic()
+    local.stop(seed, record)
+    starts = stopped(seed, record, source)
+    interval = round(time.monotonic() - cut, 3)
+    emit("fenced", interval_s=interval)
+    restored, start, end = archive.read_parts(path, lock, owner=record["token"])
+    require((start, end) == (snapshot, cutoff) and restored == parts, "Recovery archive mismatch")
+    emit("read_back", snapshot=snapshot, cutoff=cutoff, segments=2, transactions=3, point=point,
+         sha256={k: hashlib.sha256(v).hexdigest() for k, v in restored.items()})
+    stopped(seed, record, source, starts)
+    with disposable(lock, "replay", {project, record["project"]}) as (target, dst, ids):
+        stopped(seed, record, source, starts)
+        recovery["restore_storage"](target, dst, lock, ids, restored, db, marker)
+        require(check_storage(target, dst) == ids, "Changed restore target")
+        redis = ids["redis-queue"]
+        require(target.call("exec", redis, "cat", "/data/dump.rdb", raw=True) == rdb, "RDB mismatch")
+        idle(target, redis)
+        require(target.call("exec", redis, "redis-cli", "--raw", "GET", sentinel) == "planned",
+                "Redis marker not restored")
+        emit("replayed", markers=[1, 2], excluded=3, queue_idle=True, redis_loaded=True)
+        compare(baseline, inventory(target, dst, lock, True), "after_replay")
+        stopped(seed, record, source, starts)
+        require(check_storage(target, dst) == ids, "Changed storage after verification")
+        idle(target, redis)
+        elapsed = round(time.monotonic()-outage, 3)
+    stopped(target, dst, ids)
+    stopped(seed, record, source, starts)
+    emit("storage_verified", elapsed_s=elapsed, site_opened=False)
+
+
+def rehearse(name, lock, project, *, replay=False, stage=False):
     seed, record = seed_project(name, lock, project)
+    status = local.checked(seed.directory / REPLAY)
+    if replay:
+        require(local.read_json(status) == dict(local.read_json(seed.directory / MARKER), purpose="RES-02"),
+                "Expected a prepared RES-02 seed")
+    else:
+        require(not status.exists(), "Use a fresh seed for this operation")
     try:
         local.db_start(seed, record, lock)
         database = check_storage(seed, record)["db"]
         baseline = inventory(seed, record, lock, False)
         emit("baseline", counts={key: row[0] for key, row in baseline["rows"].items()},
              contract=baseline["contract"])
+        if stage:
+            stage_replay(seed, record, lock, baseline)
+            return
         files = op(seed, record, lock, recovery["SNAPSHOT"])
         with tarfile.open(fileobj=io.BytesIO(files)) as archive:
             cfg = json.load(archive.extractfile(recovery["CONFIG"]))
         db = cfg["db_name"]
         require(db == "saures_test_" + record["token"][:12] and (cfg.get("db_user") or db) == db
                 and re.fullmatch("[a-zA-Z0-9]+", cfg["db_password"]), "Wrong disposable database")
+        if replay:
+            replay_copy(seed, record, lock, project, baseline, files, db)
+            return
         dump = sql(seed, database, b"", 'mariadb-dump --defaults-extra-file="$cnf" '
                    '--single-transaction --quick --skip-lock-tables --hex-blob --databases '+db)
         require(0 < len(dump) <= local.MAX_PAYLOAD, "Empty or oversized seed")
@@ -213,6 +339,8 @@ def main():
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--prepare", action="store_true")
     action.add_argument("--rehearse", metavar="SEED")
+    action.add_argument("--stage-replay", metavar="SEED")
+    action.add_argument("--replay", metavar="SEED")
     args = parser.parse_args()
     require(__debug__ and re.fullmatch("sha256:[a-f0-9]{64}", args.image)
             and re.fullmatch("saures-frappe-[0-9a-f]{12}", args.project), "Expected pinned B01")
@@ -230,6 +358,10 @@ def main():
         try:
             if args.prepare:
                 prepare(lock, args.project)
+            elif args.stage_replay:
+                rehearse(args.stage_replay, lock, args.project, stage=True)
+            elif args.replay:
+                rehearse(args.replay, lock, args.project, replay=True)
             else:
                 rehearse(args.rehearse, lock, args.project)
         finally:

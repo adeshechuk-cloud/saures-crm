@@ -535,6 +535,52 @@ def backup_only(source, record, lock):
                 read_back=True, source_return_s=downtime, sizes={k: len(v) for k, v in parts.items()})
 
 
+def marker_interval(source, database, dbname, data):
+    """Emit three synthetic markers on a dedicated rehearsal DB across two binary logs."""
+    require(re.fullmatch("saures_test_[a-f0-9]{12}", dbname),
+            "Wrong rehearsal database")
+    first, start = re.search(rb"MASTER_LOG_FILE='(b01-bin\.\d+)', MASTER_LOG_POS=(\d+)", data).groups()
+    marker = "b01_" + secrets.token_hex(8)
+    cutoff = int(time())
+    cut = monotonic()
+    last, end = sql(source, database, f"USE {dbname}; CREATE TABLE {marker} (id INT PRIMARY KEY);"
+                   f"INSERT INTO {marker} VALUES (1); FLUSH BINARY LOGS;"
+                   f"INSERT INTO {marker} VALUES (2); SHOW MASTER STATUS;").split()[:2]
+    require(first.startswith(b"b01-bin.") and int(last.split(b".")[-1]) == int(first.split(b".")[-1])+1
+            and re.fullmatch(rb"b01-bin\.\d+", last) and end.isdigit(), "Binlog sequence")
+    sql(source, database, f"USE {dbname}; INSERT INTO {marker} VALUES (3); FLUSH BINARY LOGS; DROP TABLE {marker};")
+    replay = sql(source, database, b"", "cd /var/lib/mysql; mariadb-binlog --no-defaults --verify-binlog-checksum "
+                 f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
+    require(b"BINLOG" in replay, "Empty binlog replay")
+    return marker, cutoff, cut, replay, dict(file=last.decode(), position=int(end))
+
+
+def restore_storage(target, dst, lock, hosts, restored, dbname, marker):
+    """Restore a sealed drill to empty storage without starting an application server."""
+    require(re.fullmatch("saures_test_[a-f0-9]{12}", dbname) and re.fullmatch("b01_[a-f0-9]{16}", marker),
+            "Invalid recovery database or marker")
+    db = hosts["db"]
+    sql(target, db, gzip.decompress(restored["dump"]))
+    sql(target, db, gzip.decompress(restored["binlog"]))
+    require(sql(target, db, f"USE {dbname}; SELECT id FROM {marker} ORDER BY id;") == b"1\n2\n", "PITR marker")
+    op(target, dst, lock, RESTORE, restored["files"])
+    with tarfile.open(fileobj=io.BytesIO(restored["files"])) as tar:
+        cfg = json.load(tar.extractfile(CONFIG))
+    user = cfg.get("db_user") or cfg["db_name"]
+    require(user == dbname == cfg["db_name"] and re.fullmatch("[a-zA-Z0-9]+",cfg["db_password"]), "DB identity")
+    sql(target, db, f"CREATE USER '{user}'@'%' IDENTIFIED BY '{cfg['db_password']}';"
+                    f"GRANT ALL ON `{dbname}`.* TO '{user}'@'%';")
+    queue = hosts["redis-queue"]
+    target.call("stop", "-t", "180", queue, timeout=240)
+    require(target.inspect("container", queue)["State"]["ExitCode"] == 0, "Unclean Redis stop")
+    target.call("run","--rm","-i","--pull","never","--network","none","--platform","linux/amd64",
+                "--user","redis","--cap-drop","ALL","--security-opt","no-new-privileges","--read-only",
+                "--mount",f"type=volume,src={dst['project']}_redis-queue,dst=/data",
+                "--entrypoint","sh",b01.REDIS,"-c","cat >/data/dump.rdb",
+                payload=restored["rdb"])
+    target.call("start",queue)
+
+
 def drill(source, record, lock, qa=False):
     ids = b01.verify_inventory(source.ownership(record), record)
     cache = ids["redis-queue"]
@@ -603,19 +649,7 @@ finally:
         print("Source inventory",json.dumps({k:v[0] for k,v in before.items()}),flush=True)
         files = op(source, record, lock, SNAPSHOT)
         data = database_dump(source, database, dbname)
-        first, start = re.search(rb"MASTER_LOG_FILE='(b01-bin\.\d+)', MASTER_LOG_POS=(\d+)", data).groups()
-        marker = "b01_" + secrets.token_hex(8)
-        cutoff = int(time())
-        cut = monotonic()
-        last, end = sql(source, database, f"USE {dbname}; CREATE TABLE {marker} (id INT PRIMARY KEY);"
-                       f"INSERT INTO {marker} VALUES (1); FLUSH BINARY LOGS;"
-                       f"INSERT INTO {marker} VALUES (2); SHOW MASTER STATUS;").split()[:2]
-        require(first.startswith(b"b01-bin.") and int(last.split(b".")[-1]) == int(first.split(b".")[-1])+1
-                and re.fullmatch(rb"b01-bin\.\d+", last) and end.isdigit(), "Binlog sequence")
-        sql(source, database, f"USE {dbname}; INSERT INTO {marker} VALUES (3); FLUSH BINARY LOGS; DROP TABLE {marker};")
-        replay = sql(source, database, b"", "cd /var/lib/mysql; mariadb-binlog --no-defaults --verify-binlog-checksum "
-                     f"--start-position={int(start)} --stop-position={int(end)} {first.decode()} {last.decode()}")
-        require(b"BINLOG" in replay, "Empty binlog replay")
+        marker, cutoff, cut, replay, _ = marker_interval(source, database, dbname, data)
         parts = {"files": files, "rdb": rdb, "dump": gzip.compress(data), "binlog": gzip.compress(replay)}
         pending_probe(source, cache, job)
         phrase = b01_archive.write_parts(target_path, lock, parts, snapshot, cutoff)
@@ -647,27 +681,10 @@ finally:
         hosts = containers(target, dst)
         require(hosts.keys() == b01.STORAGE.keys(), "Unexpected recovery storage")
         expected_target = hosts
-        db = hosts["db"]
-        sql(target, db, gzip.decompress(restored["dump"]))
-        sql(target, db, gzip.decompress(restored["binlog"]))
-        require(sql(target, db, f"USE {dbname}; SELECT id FROM {marker} ORDER BY id;") == b"1\n2\n", "PITR marker")
+        restore_storage(target, dst, lock, hosts, restored, dbname, marker)
         result["pitr_rows"] = [1, 2]
         print("PITR markers 1, 2 present and 3 excluded", flush=True)
-        op(target, dst, lock, RESTORE, restored["files"])
-        with tarfile.open(fileobj=io.BytesIO(restored["files"])) as tar:
-            cfg = json.load(tar.extractfile(CONFIG))
-        user = cfg.get("db_user") or cfg["db_name"]
-        require(user == dbname == cfg["db_name"] and re.fullmatch("[a-zA-Z0-9]+",cfg["db_password"]), "DB identity")
-        sql(target, db, f"CREATE USER '{user}'@'%' IDENTIFIED BY '{cfg['db_password']}';"
-                        f"GRANT ALL ON `{dbname}`.* TO '{user}'@'%';")
         queue = hosts["redis-queue"]
-        target.call("stop", "-t", "180", queue, timeout=240)
-        require(target.inspect("container", queue)["State"]["ExitCode"] == 0, "Unclean Redis stop")
-        target.call("run","--rm","-i","--pull","never","--network","none","--platform","linux/amd64",
-                    "--mount",f"type=volume,src={dst['project']}_redis-queue,dst=/data",
-                    "--entrypoint","sh",b01.REDIS,"-c","cat >/data/dump.rdb && chown redis:redis /data/dump.rdb",
-                    payload=restored["rdb"])
-        target.call("start",queue)
         op(target, dst, lock, b01.CHECK)
         pending_probe(target, queue, job)
         after = json.loads(op(target, dst, lock, INVENTORY))
