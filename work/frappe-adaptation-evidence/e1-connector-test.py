@@ -81,6 +81,25 @@ class Connector(unittest.TestCase):
         del report["gateway_configured"]
         self.preflight("gateway absence")
 
+    def test_probe_must_be_fresh_when_last_response_arrives(self):
+        check = HTTP["check"]
+        for finish in (1120, 1121, 999):
+            now = [1000]
+
+            def answer(name, cert, pin):
+                if name == list(HTTP["ROUTES"])[-1]:
+                    now[0] = finish
+                return 200 if name == "ping" else 403
+
+            with self.subTest(finish=finish), patch.dict(check.__globals__,
+                    preflight=lambda folder: ("image", 1000, "cert"), public_pin=lambda cert: "pin",
+                    request=answer, time=NS(time=lambda: now[0])):
+                if finish == 1120:
+                    self.assertEqual(len(check(HERE)["status"]), len(HTTP["ROUTES"]))
+                else:
+                    with self.assertRaisesRegex(HTTP["Refused"], "stale probe"):
+                        check(HERE)
+
     def test_lifecycle_requires_exact_handlers(self):
         for event in ("after_install", "after_migrate"):
             upstream, local = self.hooks[event]

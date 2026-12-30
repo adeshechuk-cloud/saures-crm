@@ -145,14 +145,19 @@ def request(name, cert, pin):
     return code
 
 
+def require_fresh(observed):
+    require(type(observed) is int and 0 <= time.time() - observed <= 120, "stale probe")
+
+
 def check(folder):
     image, observed, cert = preflight(folder)
     pin = public_pin(cert)
     results = {}
     for name in ROUTES:
         for attempt in range(6 if name == "ping" else 1):
-            require(type(observed) is int and 0 <= time.time() - observed <= 120, "stale probe")
+            require_fresh(observed)
             code = request(name, cert, pin)
+            require_fresh(observed)
             if code is not None:
                 results[name] = code
                 break
