@@ -16,6 +16,7 @@ import socket
 import ssl
 import stat
 import sys
+from threading import Lock
 import time
 from time import monotonic
 
@@ -110,9 +111,69 @@ def emit_sample(data):
     sys.stdout.flush()
 
 
-def health(engine, ids, deadline):
+class ProbeProgress:
+    """Failure-only snapshot. A reader may still be blocked when the collector times out."""
+    names = ("outbox", "db", "redis-queue", "redis-cache", "worker_logs", "worker", "scheduler")
+
+    def __init__(self):
+        self.lock = Lock()
+        self.calls = {}
+        self.enter("engine")
+
+    def enter(self, stage):
+        self.stage = stage
+        self.start = monotonic()
+
+    def run(self, name, probe, *args, **kwargs):
+        # Only a fixed label and monotonic timestamps cross the thread boundary.
+        with self.lock:
+            start = monotonic()
+            self.calls[name] = ("running", start, None)
+        status = "failed"
+        try:
+            result = probe(*args, **kwargs)
+            status = "done"
+            return result
+        finally:
+            with self.lock:
+                self.calls[name] = (status, start, monotonic())
+
+    def failure(self, partial):
+        def ms(seconds):
+            return round(1000 * min(120, max(0, seconds)))
+
+        with self.lock:
+            now = monotonic()
+            info = dict(stage=self.stage, timing="late" if "minutes" in partial else "early",
+                        elapsed_ms=ms(now - self.start))
+            if self.stage == "health":
+                info["deadline_reached"] = now >= self.deadline
+                probes = {}
+                for name in self.names:
+                    if name not in self.calls:
+                        probes[name] = dict(status="not_started")
+                        continue
+                    status, start, end = self.calls[name]
+                    if start >= self.deadline:
+                        status = "no_budget"
+                    elif end is not None and end >= self.deadline and status == "done":
+                        status = "late"
+                    probes[name] = dict(status=status, start_ms=ms(start - self.start),
+                                        elapsed_ms=ms((now if end is None else end) - start))
+                info["probes"] = probes
+            return info
+
+
+def health(engine, ids, deadline, progress=None):
+    progress = progress or ProbeProgress()
+
     def read(*args, timeout=90, **kwargs):
         return engine.call(*args, timeout=min(timeout, remaining(deadline)), **kwargs)
+
+    def outbox_age():
+        return int(read("exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
+                        "env/bin/python", "-B", "-", timeout=45,
+                        payload=Path(__file__).with_name("e1-outbox.py").read_bytes()))
 
     # Logs can predate a stop. Require both live containers as well as recent completions.
     def running(name):
@@ -130,21 +191,21 @@ def health(engine, ids, deadline):
     # The existing health thread reads logs and inspects both services in order.
     # Two more readers share its absolute deadline, including time spent queued.
     with ThreadPoolExecutor(max_workers=2) as readers:
-        outbox = readers.submit(read, "exec", "-i", "-w", "/home/frappe/frappe-bench", ids["backend"],
-                                "env/bin/python", "-B", "-", timeout=45,
-                                payload=Path(__file__).with_name("e1-outbox.py").read_bytes())
-        mysql = readers.submit(read, "exec", ids["db"], "mariadb",
+        outbox = readers.submit(progress.run, "outbox", outbox_age)
+        mysql = readers.submit(progress.run, "db", read, "exec", ids["db"], "mariadb",
                                "--defaults-extra-file=/var/lib/mysql/.my-healthcheck.cnf",
                                "-NB", "-e", "SELECT @@version,@@log_bin,@@sync_binlog,@@read_only")
-        redis = [readers.submit(read, "exec", ids[name], "redis-cli", "ping")
+        redis = [readers.submit(progress.run, name, read, "exec", ids[name], "redis-cli", "ping")
                  for name in ("redis-queue", "redis-cache")]
-        worker_log = read("logs", "--since", "5m", "--tail", "600", ids["worker"], raw=True)
+        worker_log = progress.run("worker_logs", read, "logs", "--since", "5m", "--tail", "600",
+                                  ids["worker"], raw=True)
         worker = worker_log.count(b"Job OK")
         scheduled = sum(b"scheduled_job" in line and b"Job OK" in line for line in worker_log.splitlines())
-        worker_up, scheduler_up = running("worker"), running("scheduler")
+        worker_up = progress.run("worker", running, "worker")
+        scheduler_up = progress.run("scheduler", running, "scheduler")
         db = mysql.result()
         queue, cache = (probe.result() for probe in redis)
-        age = int(outbox.result())
+        age = outbox.result()
     remaining(deadline)
     # Never echo unexpected command output (including Redis authentication errors).
     ready = db_ready(db)
@@ -182,19 +243,24 @@ def archive_deadlines(directory, record, *, for_window=False):
     return b01_archive.deadlines(directory, record["image_id"], owner=owner, for_window=for_window)
 
 
-def measure(engine, record, minutes, *, partial=None):
+def measure(engine, record, minutes, *, partial=None, progress=None):
+    progress = progress or ProbeProgress()
+    progress.enter("inventory")
     try:
         ids = b01.verify_inventory(engine.ownership(record), record)
     except (LookupError, AttributeError, TypeError):
         # Docker inspect may exit successfully with empty or malformed JSON.
         raise ValueError("Invalid service inventory") from None
+    progress.enter("tls")
     ctx, expires = test_tls(engine.directory)
+    progress.enter("warmup")
     status, warmup = ping(ctx)
     print(json.dumps(dict(project=record["project"], image=record["image_id"], ping_status=status, warmup_ms=warmup)),
           flush=True)
     require(status == 200, "No HTTPS ping")
     if not minutes:
         return
+    progress.enter("http")
     first = int(time.time()//60)*60 + 60
     samples = []
     totals = []
@@ -209,7 +275,9 @@ def measure(engine, record, minutes, *, partial=None):
             # 30 seconds for archive verification, stats and publication.
             window_deadline = monotonic() + min(120, end + 60 - time.time())
             health_deadline = window_deadline - 30
-            services = ThreadPoolExecutor(max_workers=1).submit(health, engine, ids, health_deadline)
+            progress.deadline = health_deadline
+            progress.enter("health")
+            services = ThreadPoolExecutor(max_workers=1).submit(health, engine, ids, health_deadline, progress)
         values = []
         last_status = None
         while time.time() < end:
@@ -238,20 +306,24 @@ def measure(engine, record, minutes, *, partial=None):
     db, queue, cache, worker, scheduled, age, checked = services.result(timeout=max(0, health_deadline - monotonic()))
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
+    progress.enter("archives")
     backup_due, binlog_due = archive_deadlines(engine.directory, record, for_window=True)
     inputs = dict(live=last_status == 200, db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
             outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires)
+    progress.enter("assessment")
     result = monitoring.evaluate(now=observed, operation="read", minutes=samples, **inputs)
     # No archived binlog or backup before the first restoration exercise.
     report.update(assessment=result, messenger_outbox_age_s=age, health_epoch=checked, window_epoch=observed,
                   scope="ping, one worker, messenger outbox; no offsite evidence")
     if partial is not None:
         partial.update(report)
+    progress.enter("stats")
     raw = engine.call("stats","--no-stream","--format","{{.Name}} {{.CPUPerc}} {{.MemUsage}}", *ids.values(),
                       timeout=remaining(window_deadline))
     report["docker_stats_snapshot"] = stats_snapshot(raw, record["project"])
     remaining(window_deadline)
+    progress.enter("receiver")
     path = engine.directory / ("obs-"+str(observed)+".json")
     local.save_new(path,report)
     require(local.read_json(path)==report,"Local receiver failed")
@@ -313,8 +385,9 @@ def observe(directory, record, minutes):
     # A failed preflight or a lost service probe must not leave the last READY
     # window as the only local signal. Never log response bodies or CLI output.
     partial = {}
+    progress = ProbeProgress()
     try:
-        return measure(b01.Docker(directory), record, minutes, partial=partial)
+        return measure(b01.Docker(directory), record, minutes, partial=partial, progress=progress)
     except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
         alerts = partial.get("assessment", {}).get("alerts", [])
         failure = {
@@ -322,6 +395,7 @@ def observe(directory, record, minutes):
             "project": record["project"], "image": record["image_id"],
             "observed": int(time.time()), "operator_notified": False,
             "failure": type(error).__name__, "complete_window": False,
+            "diagnostic": progress.failure(partial),
             "assessment": {"readiness": "NOT_READY", "alerts": ["PROBE_FAILED", *alerts]},
         }
     publish(directory / f"obs-failed-{time.time_ns()}.json", failure)
@@ -421,6 +495,10 @@ def window_status(directory, image, minutes):
                     # Commit only after durability, read-back and a fresh assessment.
                     require(stream.write(b"\n") == 1, "Missing publication marker")
                     os.fsync(fd)
+                    # The final sync can outlast a window or an owner change.
+                    # Reject and clear the record while we still hold the lock.
+                    require(window_owner(directory, image) == owner, "Owner changed")
+                    report["assessment"] = assess_current(data, owner)
                     print(json.dumps(report), flush=True)
                 except BaseException:
                     stream.truncate(0)

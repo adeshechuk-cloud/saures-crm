@@ -43,14 +43,19 @@ done
     time timeout 2 env LC_ALL=C.UTF-8 ./colcrt <tests/ts/colcrt/hang1 >"$d/o" 2>"$d/e"
     echo "hang1 rc=$?"
     wc -c "$d/o" "$d/e"
-    export SCRIPT_TEST_SECOND_SINCE_EPOCH=1432489398 TZ=GMT SCRIPT_DEBUG=8 ULPTY_DEBUG=16
+    export SCRIPT_TEST_SECOND_SINCE_EPOCH=1432489398 TZ=GMT SCRIPT_DEBUG=8
+    unset ULPTY_DEBUG
     for i in 1 2; do
         opt=; [ "$i" = 2 ] && opt=-a
         TIMEFORMAT="pty$i wall=%3R user=%3U sys=%3S"
-        time ./test_script $opt --output-limit 9 --command "echo $i:1234567890" "$d/log" </dev/null >/dev/null 2>"$d/t$i"
+        time ./test_script $opt --quiet --output-limit 9 --command "echo $i:1234567890" "$d/log" </dev/null >"$d/o$i" 2>"$d/t$i"
         r=$?
         echo "pty$i rc=$r"
-        grep -Eo "master --> stdout [0-9]+ bytes|append [0-9]+ bytes" "$d/t$i"
+        printf "%s:1234567890\r\n" "$i" >"$d/want$i"
+        if cmp "$d/want$i" "$d/o$i"; then
+            echo "stdout$i $(wc -c <"$d/o$i") bytes"
+        fi
+        grep -Eo "append [0-9]+ bytes" "$d/t$i"
     done
     echo "$r" >>"$d/log"
     wc -c "$d/log"

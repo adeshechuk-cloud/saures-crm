@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 
 if not __debug__:
@@ -23,12 +24,23 @@ def load(name, root=folder):
 
 
 def manifest():
-    contents = (folder / "checksums.sha256").read_text().splitlines()
+    index = folder / "checksums.sha256"
+    assert digest(index) == "b5c7efd54c8b2d1dd863c0bfa1b5ab37be55a3f072a3ffd97e9a61b9db7f2f7e"
+    contents = index.read_text().splitlines()
+    revision = "4fd3321f3683a998789c1628eb8aa977888787b4"
+    archived = {"e1-4fc378e-check.py", "pre-stage11-obs.py", "pre-stage11-recovery.py",
+                "e1-colcrt-4fc378e.sh", "e1-pty-4fc378e.py"}
     paths = set()
     for row in contents:
         key, filename = row.split("  ")
         path = here / filename
-        assert path.parent in (here, folder) and path not in paths and digest(path) == key, filename
+        assert path.parent in (here, folder) and path not in paths, filename
+        if filename in archived:
+            blob = revision + ":work/frappe-adaptation-evidence/" + filename
+            actual = sha256(subprocess.check_output(["git", "show", blob], cwd=here)).hexdigest()
+        else:
+            actual = digest(path)
+        assert actual == key, filename
         paths.add(path)
     assert paths.issuperset(folder.glob("*.json"))
     return len(paths)

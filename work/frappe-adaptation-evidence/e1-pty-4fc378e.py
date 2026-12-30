@@ -16,7 +16,9 @@ HERE = Path(__file__).resolve().parent
 COLCRT = runpy.run_path(str(HERE / "e1-colcrt-4fc378e.py"))
 GROUP = {"script/options": COLCRT["TCG"]["script/options"]}
 ARCHIVE = "181e504368ee2480dcdb09ac5fe56e3d23a91a7b3e2c6c05cc853a63e658fded"
-TRACE = "e1a3fa3a3cdf5c65440cb0ee2073fe6fc9e691038c101e7c611db456b52c8b87"
+# PTY debug also writes setup messages into the slave after dup2. Keep only
+# SCRIPT_DEBUG_IO and compare the two quiet stdout streams against exact bytes.
+TRACE = "aa41c324c113c54142dc40457e0deef231cf67c831185aa7fe3bd42e4b72f0ef"
 PINNED = {
     "test_script": "6d21a4852d935b6837741d29c050e41bf7b4c9ecd2e18c78115769905b8d0a15",
     "tests/ts/script/options": "634d61cf4493ab35b0f248f6289825c4f9dc57e4bff3d6a74f412ae0af793035",
@@ -125,14 +127,15 @@ def analyze(raw, code):
         ok = end == f"END-OPTIONS jobs={n} rc=0" and COLCRT["passed"](body, n, GROUP)
         runs.append(dict(jobs=n, passed=ok, failures=re.findall(r"FAILED \(([\w/-]+)\)", body)))
     diag = sections[10]
-    counts = [int(v) for v in re.findall(r"(?m)^master --> stdout (\d+) bytes$", diag)]
+    outputs = re.findall(r"(?m)^stdout(\d+) +(\d+) bytes$", diag)
     logged = [int(v) for v in re.findall(r"(?m)^append (\d+) bytes$", diag)]
     sizes = [int(v) for v in re.findall(r"(?m)^ *(\d+) tests/output/diag\.\w+/log$", diag)]
     rc = re.findall(r"(?m)^pty(\d+) rc=(\d+)$", diag)
     matched = sections[11] == "END-PTY cmp=0"
-    return dict(exit=code, sha256=sha256(raw).hexdigest(), runs=runs, read_bytes=counts, written_bytes=logged,
+    return dict(exit=code, sha256=sha256(raw).hexdigest(), runs=runs, stdout_bytes=[int(v) for _, v in outputs], written_bytes=logged,
                 log_size=sizes, matches_fixture=matched,
-                trace_ok=matched and rc == [("1", "1"), ("2", "1")] and counts == logged == [14, 14] and sizes == [374])
+                trace_ok=matched and rc == [("1", "1"), ("2", "1")] and outputs == [("1", "14"), ("2", "14")]
+                and logged == [14, 14] and sizes == [374])
 
 
 if __name__ == "__main__":

@@ -326,6 +326,62 @@ class BackupDocker(b01.Docker):
             kwargs["timeout"] = min(remaining, kwargs.get("timeout", 120))
         return super().call(*args, **kwargs)
 
+    def ownership(self, record, *, fresh=False):
+        # The shared checker also handles provisioning, when some resources
+        # may be absent. Backups require the complete B01 compose inventory.
+        try:
+            resources = super().ownership(record, fresh=fresh)
+        except (AttributeError, KeyError, TypeError):
+            local.refuse("Malformed backup ownership")
+        if fresh:
+            return resources
+        prefix = record["project"] + "_"
+        volumes = {prefix + name for name in ("sites", "logs", "db-data", "db-secret", "redis-queue")}
+        if {row["Name"] for row in resources["volume"]} != volumes:
+            local.refuse("Unexpected backup volumes")
+        expected = {"local": True, "ingress": False}
+        for row in resources["network"]:
+            role = row["Labels"]["com.docker.compose.network"]
+            if (role not in expected or row.get("Name") != prefix + role
+                    or row.get("Internal") is not expected[role]):
+                local.refuse("Unexpected backup network")
+            del expected[role]
+        if expected:
+            local.refuse("Missing backup network")
+        return resources
+
+    def resource_list(self, kind, project):
+        # Keep local.Docker.ownership's label, subnet and name collision checks.
+        # One inspect per type, with fresh full IDs even when prefixes coincide.
+        args = {"container": ("ps", "-a", "--no-trunc"), "network": ("network", "ls", "--no-trunc"),
+                "volume": ("volume", "ls")}[kind]
+        field, fmt, valid = (("Name", "{{.Name}}", r"[A-Za-z0-9][A-Za-z0-9_.-]*") if kind == "volume"
+                             else ("Id", "{{.ID}}", r"[a-f0-9]{64}"))
+        keys = self.call(*args, "--filter", "label=com.docker.compose.project=" + project,
+                         "--format", fmt).splitlines()
+        if not keys:
+            return []
+        if len(set(keys)) != len(keys) or any(not re.fullmatch(valid, key) for key in keys):
+            local.refuse("Invalid or duplicate backup resource")
+
+        def unique(pairs):
+            row = dict(pairs)
+            if len(row) != len(pairs):
+                local.refuse("Duplicate backup inspection field")
+            return row
+
+        try:
+            rows = json.loads(self.call(kind, "inspect", *keys), object_pairs_hook=unique)
+        except (ValueError, RecursionError):
+            local.refuse("Invalid backup inspection")
+        if not isinstance(rows, list) or len(rows) != len(keys) or not all(
+                isinstance(row, dict) and isinstance(row.get(field), str) for row in rows):
+            local.refuse("Incomplete backup inspection")
+        by_key = {row[field]: row for row in rows}
+        if by_key.keys() != set(keys):
+            local.refuse("Backup resource identity changed")
+        return [by_key[key] for key in keys]
+
 
 def backup_only(source, record, lock):
     """One planned interruption of application writers. No standby or replay."""
