@@ -183,7 +183,7 @@ def exercise_dependencies(target, dst, lock, storage, hosts):
     r["pending_probe"](target, hosts["redis-queue"])
 
 
-def restore(lock, project, snapshot, cutoff, *, exercise=False):
+def restore(lock, project, snapshot, cutoff, *, exercise=False, trial=False):
     image = lock["app_id"]
     started = time.monotonic()
     with local.operation_lock():
@@ -191,7 +191,9 @@ def restore(lock, project, snapshot, cutoff, *, exercise=False):
         source = b01.Docker(local.STATE / ("b01-" + image[7:19]))
         owner = local.read_json(source.directory / "owner.json")
         require(owner["project"] == project and owner["image_id"] == image, "Source drift")
-        db, dump, replay, final, parts = select(source.directory, owner["token"], lock, snapshot, cutoff)
+        base = local.checked(source.directory / "idle-trials") if trial else source.directory
+        emit("selected", trial=trial)
+        db, dump, replay, final, parts = select(base, owner["token"], lock, snapshot, cutoff)
         before = lab["probe"](source, owner, lock, r["INVENTORY"], "source_inventory")
         require(lab["active_site"](image, project) == live, "Source changed during inventory")
     try:
@@ -237,10 +239,11 @@ if __name__ == "__main__":
     parser.add_argument("--snapshot", type=int, required=True)
     parser.add_argument("--cutoff", type=int, required=True)
     parser.add_argument("--exercise-dependencies", action="store_true")
+    parser.add_argument("--trial", action="store_true", help="Read only the separate idle-trials folder")
     args = parser.parse_args()
     require(__debug__ and re.fullmatch("sha256:[a-f0-9]{64}", args.image)
             and re.fullmatch("saures-frappe-[0-9a-f]{12}", args.project)
             and 0 < args.snapshot <= args.cutoff <= time.time(), "Expected an exact B01 backup")
     os.umask(0o077)
     restore(dict(app_id=args.image, app_tag=args.image), args.project, args.snapshot, args.cutoff,
-            exercise=args.exercise_dependencies)
+            exercise=args.exercise_dependencies, trial=args.trial)
