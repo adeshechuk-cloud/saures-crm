@@ -449,6 +449,32 @@
       "pre-stage11-recovery.py": "5960ade7264d8919137f658ae210e4222b175c59c846aaa452ae8d4bdd56c3ee",
       "pre-stage11-fixtures.py": "811805a2f94a8356e0cff53714bfe2b2a021c2c626a04c959e3bb3dc326cb7c5",
       "e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779"
+    },
+    "before_jobs_counts": {
+      "CRM Call Log": 1,
+      "CRM Deal": 2,
+      "CRM Invitation": 0,
+      "CRM Lead": 1,
+      "CRM Task": 1,
+      "Comment": 40,
+      "Communication": 1,
+      "Contact": 2,
+      "FCRM Note": 0,
+      "File": 4,
+      "Has Role": 58,
+      "Saures Counterparty": 2,
+      "Saures Creation Receipt": 29,
+      "Saures Lead Conversion": 1,
+      "Saures Messenger Account": 3,
+      "Saures Messenger Dialog": 3,
+      "Saures Messenger Message": 3,
+      "User": 4,
+      "Version": 13,
+      "decoded_audio": 1,
+      "private/files": 2,
+      "public/files": 0,
+      "qa_cards": 2,
+      "qa_events": 37
     }
   },
   "final_check": {
