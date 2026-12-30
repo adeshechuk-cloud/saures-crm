@@ -1,0 +1,459 @@
+{
+  "date": "2026-12-30",
+  "stage": "5.1",
+  "port": 18811,
+  "source": "4fd3321f3683a998789c1628eb8aa977888787b4",
+  "image": "sha256:0c3005c81d4ba2fb27322b5b94b0d2c99e1f110852b9594cd1f5ef6d7e0c9c56",
+  "plan": {
+    "revision": "4fd3321f3683a998789c1628eb8aa977888787b4",
+    "gate": "OPEN",
+    "cases": 85,
+    "additional": 10,
+    "early": 5,
+    "outstanding": [
+      "E1-B01",
+      "E1-CI",
+      "E1-PRIOR",
+      "E1-REVIEW",
+      "E1-TEST"
+    ],
+    "source": "b465ca10fabc091faa8acd036922ff4a460fc983976faa01621b4b1e8a1ce16e"
+  },
+  "connector": {
+    "source": "0c6ff6f5b3ebd1a22e81b1270dd11633bcf969b79d8c5f1d8b3bd44a2df93205",
+    "observed": 1798647338,
+    "oauth_clients": 0,
+    "guards": 3,
+    "denials": 8,
+    "authorization_tested": false
+  },
+  "migration": {
+    "version": "0f66947813ef624731c5b19df62a3ccc202319a2",
+    "prepare": "d4d686b523d4c1105b96a7f7b8c0ccdc3ea007983a3dbc761c73edbf3a190ea4",
+    "seed_inputs": {
+      "e1-migration-site.py": "72ed6715d23c9768e1f4936872d07bede4dba4602cdac140af97dc3f3df729c5",
+      "e1-migration.py": "f91773738ee385972e1df4add2ee3f731f0141e812ebe81bbc288a9c9934a86a",
+      "pre-stage11-recovery.py": "18a0c0a9bbd41b9db10913e851c75881d92c91e5ae97379c151345d39541364d",
+      "pre-stage11-fixtures.py": "811805a2f94a8356e0cff53714bfe2b2a021c2c626a04c959e3bb3dc326cb7c5",
+      "e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779"
+    },
+    "rehearsal_inputs": {
+      "e1-migration-site.py": "334fc3ce562b90355cb5e08bd6407bd45b16a82b9d5c6d5a86a712ec753ceb9a",
+      "e1-migration.py": "bb582972efbad80b679ba0ea494e89193746a1d14f717f230376ad7f5b70b13c",
+      "pre-stage11-recovery.py": "18a0c0a9bbd41b9db10913e851c75881d92c91e5ae97379c151345d39541364d",
+      "pre-stage11-fixtures.py": "811805a2f94a8356e0cff53714bfe2b2a021c2c626a04c959e3bb3dc326cb7c5",
+      "e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779"
+    },
+    "attempts": [
+      {
+        "history": "8dfc7233f8448872274cd1ed84b611b1e78cb1a6c9fcf33d9c38ad732eb511d6",
+        "events": [
+          "verified",
+          "baseline",
+          "snapshot",
+          "copy",
+          "stopped",
+          "stopped",
+          "checked_live"
+        ],
+        "live_inventory_unchanged": true,
+        "disposables_stopped": 2,
+        "exit_code": 1
+      },
+      {
+        "history": "82c1d0b0a0b02f23cf7ea2f1347e29ed9051ac4bc0383f3bf8ce3d54ae7331b7",
+        "events": [
+          "verified",
+          "baseline",
+          "snapshot",
+          "copy",
+          "restored",
+          "copied",
+          "migration",
+          "after_1",
+          "migration",
+          "after_2",
+          "stopped",
+          "fallback_seed",
+          "stopped",
+          "checked_live",
+          "finished"
+        ],
+        "live_inventory_unchanged": true,
+        "disposables_stopped": 2,
+        "exit_code": 0
+      }
+    ],
+    "baseline_counts": {
+      "CRM Call Log": 1,
+      "CRM Deal": 2,
+      "CRM Invitation": 0,
+      "CRM Lead": 1,
+      "CRM Task": 1,
+      "Comment": 40,
+      "Communication": 1,
+      "Contact": 2,
+      "FCRM Note": 0,
+      "File": 4,
+      "Has Role": 58,
+      "Saures Counterparty": 2,
+      "Saures Creation Receipt": 29,
+      "Saures Lead Conversion": 1,
+      "Saures Messenger Account": 3,
+      "Saures Messenger Dialog": 3,
+      "Saures Messenger Message": 3,
+      "User": 4,
+      "Version": 13,
+      "decoded_audio": 1,
+      "private/files": 2,
+      "public/files": 0,
+      "qa_cards": 2,
+      "qa_events": 37
+    },
+    "permissions": [
+      [
+        true,
+        true,
+        true
+      ],
+      [
+        false,
+        false,
+        false
+      ]
+    ],
+    "checked_hook_order": [
+      "saures_crm.gateway.protect_migration",
+      "crm.fcrm.doctype.fcrm_settings.fcrm_settings.after_migrate",
+      "crm.api.whatsapp.add_roles",
+      "crm.install.add_default_scripts",
+      "crm.install.add_web_form_custom_fields",
+      "crm.domain_enrichment.install.seed_default_rules_and_mappings",
+      "crm.install.add_assignment_index",
+      "saures_crm.install.after_migrate"
+    ],
+    "ordinary_migration_blocked": true,
+    "clients": 0,
+    "guards": 3,
+    "denials": 8,
+    "runs": [
+      {
+        "number": 1,
+        "completed": true,
+        "elapsed_s": 386.33
+      },
+      {
+        "number": 2,
+        "completed": true,
+        "elapsed_s": 359.15
+      }
+    ],
+    "groups_matched": 24,
+    "checksums": 23,
+    "events_aggregate": "qa_events",
+    "fallback_seed_matched": true,
+    "synthetic_only": true
+  },
+  "offline": {
+    "revision": "ba5c2a12ab4a1e46b8eb0ea97c25b6408683695f",
+    "tests": {
+      "e1-connector-test.py": 10,
+      "e1-migration-test.py": 10,
+      "e1-obs-4fd3321-test.py": 6,
+      "e1-obs-current-test.py": 12,
+      "e1-obs-freshness-test.py": 11,
+      "e1-obs-gap.py": 8,
+      "e1-obs-partial-test.py": 12,
+      "e1-obs-window-test.py": 10,
+      "e1-res-batch-4fd3321-test.py": 7,
+      "e1-res-fresh-test.py": 28,
+      "e1-res-guard.py": 9,
+      "e1-res-interrupt.py": 1,
+      "e1-res-stale.py": 2,
+      "gates": 38,
+      "infra": 24,
+      "test_b01_archive.py": 5,
+      "test_catalog.py": 10,
+      "test_gateway.py": 8,
+      "test_interactions.py": 4,
+      "test_price_merge.py": 9
+    },
+    "passed": 224,
+    "outbox": 12,
+    "archived_files": 34
+  },
+  "monitoring": [
+    {
+      "version": "7b6661552ffe6fa9c2416a6ccf31155fd9361b63",
+      "source": "ae49364b87493e7f34aa15489ba9b758ff88cef97b793aa1c97565f1b5aef92c",
+      "completed": true,
+      "end_utc": "2026-12-30T15:57:00+00:00",
+      "tls": "TLSv1.3",
+      "websocket": 101,
+      "requests": [
+        10,
+        11,
+        10,
+        10,
+        8
+      ],
+      "total": 49,
+      "errors_5xx": 0,
+      "per_minute_p95_ms": [
+        4836,
+        1773,
+        2328,
+        2166,
+        5552
+      ],
+      "client_latency_ms": {
+        "p50": 966,
+        "p95": 5158,
+        "p99": 5552
+      },
+      "services": 8,
+      "jobs": 5,
+      "scheduled": 5,
+      "redis": [
+        "PONG",
+        "PONG"
+      ],
+      "database": "11.8.10-MariaDB-ubu2404-log",
+      "current": true,
+      "readiness": "READY",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING",
+        "LATENCY"
+      ],
+      "checks_exit_codes": [
+        0,
+        1,
+        1
+      ],
+      "messenger_outbox_age_s": 0,
+      "invalid_replies": 0,
+      "transport_errors": 0,
+      "operator_notified": false
+    },
+    {
+      "version": "0f66947813ef624731c5b19df62a3ccc202319a2",
+      "source": "2fff3ebbe9cbb6d0ae1744be6dbffbc1bef96287fb25bd190b9431788217c845",
+      "completed": true,
+      "end_utc": "2026-12-30T17:39:00+00:00",
+      "tls": "TLSv1.3",
+      "websocket": 101,
+      "requests": [
+        11,
+        11,
+        11,
+        10,
+        10
+      ],
+      "total": 53,
+      "errors_5xx": 0,
+      "per_minute_p95_ms": [
+        1506,
+        2938,
+        2089,
+        3339,
+        3393
+      ],
+      "client_latency_ms": {
+        "p50": 425,
+        "p95": 2938,
+        "p99": 3393
+      },
+      "services": 8,
+      "jobs": 5,
+      "scheduled": 5,
+      "redis": [
+        "PONG",
+        "PONG"
+      ],
+      "database": "11.8.10-MariaDB-ubu2404-log",
+      "current": true,
+      "readiness": "READY",
+      "alerts": [
+        "BACKUP_MISSING",
+        "BINLOG_MISSING",
+        "LATENCY"
+      ],
+      "checks_exit_codes": [
+        0,
+        1,
+        1
+      ],
+      "messenger_outbox_age_s": 0,
+      "invalid_replies": 0,
+      "transport_errors": 0,
+      "operator_notified": false
+    }
+  ],
+  "expired_window_rejected": true,
+  "restore": {
+    "preparation": {
+      "history": "4bf7eec720742d0575a0bbcb0fa70276c00afea93a0ddc305e34f655f6be05d6",
+      "events": [
+        "verified",
+        "seed",
+        "installed",
+        "seed_ready",
+        "stopped",
+        "checked_live",
+        "finished"
+      ],
+      "live_inventory_unchanged": true,
+      "disposables_stopped": 1,
+      "exit_code": 0
+    },
+    "staging": [
+      {
+        "history": "c06ed604eaceeaabd1c7053752994ac9d7ee02a39ee2872778ff45fcd14802df",
+        "events": [
+          "verified",
+          "baseline",
+          "stopped",
+          "checked_live"
+        ],
+        "live_inventory_unchanged": true,
+        "disposables_stopped": 1,
+        "exit_code": 1
+      },
+      {
+        "history": "460c37799136ec68473d6bae15740e037e41be9b20e60554bb6cbcb35a799eac",
+        "events": [
+          "verified",
+          "baseline",
+          "fixture_jobs",
+          "fixture_ready",
+          "stopped",
+          "checked_live",
+          "finished"
+        ],
+        "live_inventory_unchanged": true,
+        "disposables_stopped": 1,
+        "exit_code": 0
+      }
+    ],
+    "jobs": {
+      "event": "fixture_ready",
+      "time": 1798655494,
+      "completed": 5,
+      "queue_idle": true,
+      "changed": [
+        "CRM Deal",
+        "Contact"
+      ]
+    },
+    "attempts": [
+      {
+        "history": "c6b1dcabaabd1f79320855ca6be21f99a678289ecba0fc997b6aad2597f2cc8f",
+        "events": [
+          "verified",
+          "baseline",
+          "full_snapshot",
+          "fenced",
+          "read_back",
+          "replay",
+          "replayed",
+          "after_replay",
+          "stopped",
+          "storage_verified",
+          "stopped",
+          "checked_live",
+          "finished"
+        ],
+        "live_inventory_unchanged": true,
+        "disposables_stopped": 2,
+        "exit_code": 0
+      }
+    ],
+    "inputs": {
+      "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700",
+      "e1-migration-site.py": "334fc3ce562b90355cb5e08bd6407bd45b16a82b9d5c6d5a86a712ec753ceb9a",
+      "e1-migration.py": "0bba03895d2c0f48eb7cd7f3ce8a52ce731dcf233675f980b34e82bd0a26b986",
+      "pre-stage11-recovery.py": "5960ade7264d8919137f658ae210e4222b175c59c846aaa452ae8d4bdd56c3ee",
+      "pre-stage11-fixtures.py": "811805a2f94a8356e0cff53714bfe2b2a021c2c626a04c959e3bb3dc326cb7c5",
+      "e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779"
+    },
+    "source_counts": {
+      "CRM Call Log": 1,
+      "CRM Deal": 2,
+      "CRM Invitation": 0,
+      "CRM Lead": 1,
+      "CRM Task": 1,
+      "Comment": 40,
+      "Communication": 1,
+      "Contact": 4,
+      "FCRM Note": 0,
+      "File": 4,
+      "Has Role": 58,
+      "Saures Counterparty": 2,
+      "Saures Creation Receipt": 29,
+      "Saures Lead Conversion": 1,
+      "Saures Messenger Account": 3,
+      "Saures Messenger Dialog": 3,
+      "Saures Messenger Message": 3,
+      "User": 4,
+      "Version": 13,
+      "decoded_audio": 1,
+      "private/files": 2,
+      "public/files": 0,
+      "qa_cards": 2,
+      "qa_events": 37
+    },
+    "cut_to_fence_s": 73.106,
+    "archive": {
+      "event": "read_back",
+      "time": 1798656684,
+      "snapshot": 1798656534,
+      "cutoff": 1798656609,
+      "segments": 2,
+      "transactions": 3,
+      "point": {
+        "file": "b01-bin.000006",
+        "position": 641
+      },
+      "sha256": {
+        "files": "cd70d6667d5101325abcc0643bdedc2d835d9616489f8482791b3d310c0c9e3b",
+        "rdb": "c1d123d72a6152001473679b7a3bd77c6893987654b47f4ec380c246b29cf103",
+        "dump": "13025843098b6b6f6f8bb2a910b4a8d7c4f330e414b4ce8ca9b62d6836d0af44",
+        "binlog": "d383e50a18f7eec0d5f8de10bf1b32209939478e92ffe5829f4e2655a9fddc0f"
+      }
+    },
+    "restore": {
+      "event": "replayed",
+      "time": 1798656886,
+      "markers": [
+        1,
+        2
+      ],
+      "excluded": 3,
+      "queue_idle": true,
+      "redis_loaded": true
+    },
+    "verified": {
+      "event": "storage_verified",
+      "time": 1798657059,
+      "elapsed_s": 389.434,
+      "site_opened": false
+    },
+    "groups_matched": 24,
+    "offsite": false,
+    "service_rto_proven": false,
+    "stage_inputs": {
+      "b01_archive.py": "6ee879caec4bea44772bb1117c2642b0a74c6ea9e918cc074e94617b7e18f700",
+      "e1-migration-site.py": "334fc3ce562b90355cb5e08bd6407bd45b16a82b9d5c6d5a86a712ec753ceb9a",
+      "e1-migration.py": "3ca19f3e22745e01b1ea00d6bc4459c476ebcc8c12ae934cef4496edad3ac3c6",
+      "pre-stage11-recovery.py": "5960ade7264d8919137f658ae210e4222b175c59c846aaa452ae8d4bdd56c3ee",
+      "pre-stage11-fixtures.py": "811805a2f94a8356e0cff53714bfe2b2a021c2c626a04c959e3bb3dc326cb7c5",
+      "e1-connector-check.py": "8dde9657fba1a2da37c1ddbb1c7d24cc9327ae6336b443446b627dbf18325779"
+    }
+  },
+  "final_check": {
+    "services": 8,
+    "https": true,
+    "mode": "--check"
+  }
+}
