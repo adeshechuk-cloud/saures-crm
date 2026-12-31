@@ -67,6 +67,12 @@ def match_customer(incoming, candidates):
         if ((phone and candidate.get("phone") and normalize_phone(candidate["phone"]) == phone)
                 or (email and candidate.get("email") and _email(candidate["email"]) == email)):
             matches.add(candidate["name"])
+    # A shared contact cannot override a conflicting legal INN.
+    if inn and matches:
+        for candidate in scoped:
+            if candidate["name"] in matches and candidate.get("inn"):
+                if normalize_inn(candidate["inn"]) != inn:
+                    return ("review", None)
     if len(matches) > 1:
         return ("review", None)
     if len(matches) == 1:
