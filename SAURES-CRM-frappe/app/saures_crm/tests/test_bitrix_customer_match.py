@@ -9,6 +9,16 @@ class MatchTests(unittest.TestCase):
                       {"name":"B","kind":"Организация","inn":"7801234567","phone":"+79990000000"}]
         self.assertEqual(match_customer({"kind":"Организация","inn":"7701234567","phone":"+79990000000"},candidates),("match","A"))
 
+    def test_different_inn_never_matches_by_shared_phone(self):
+        candidates = [{"name":"A","kind":"Организация","inn":"7701234567","phone":"+79990000000"}]
+        self.assertEqual(match_customer({"kind":"Организация","inn":"7801234567",
+                                         "phone":"+79990000000"},candidates),("review",None))
+
+    def test_different_inn_never_matches_by_shared_email(self):
+        candidates = [{"name":"A","kind":"ИП","inn":"770123456789","email":"shared@example.org"}]
+        self.assertEqual(match_customer({"kind":"ИП","inn":"780123456789",
+                                         "email":"shared@example.org"},candidates),("review",None))
+
     def test_ambiguous_inn(self):
         candidates = [{"name":"A","kind":"Организация","inn":"7701234567"},
                       {"name":"B","kind":"Организация","inn":"7701234567"}]
