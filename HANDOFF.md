@@ -1,10 +1,12 @@
 # SAURES CRM · Передача работ
 
-30.12.2026 · G-E1 OPEN / REVIEW_PENDING · Этап 11 закрыт.
+31.12.2026 · G-E1 OPEN / REVIEW_PENDING · Этап 11 закрыт.
 
-Первоочередной шаг — подключить одноразовый исполнитель к уже созданной проверке GitHub Actions. Проверена история в частном GitHub и копии на Google Drive. На новом компьютере ещё не было запуска. Сначала подключить доверенный компьютер вне Mac. Для штатного запуска B01 подходят Windows с нативным Python и локальный Docker Desktop с WSL2 и контейнерами linux/amd64. До испытаний мониторинга и миграций потребуется проверить совместимость с Windows.
+[CI № 52833579662](https://github.com/adeshechuk-cloud/saures-crm/actions/runs/52833579662/job/163602172643) · попытка 2, задание offline № 163602172643, runner № 51. GitHub подтвердил success в 01:32 UTC 31.12.2026. Сверены обязательные шаги и четыре SHA-256. Повторно не запускать.
 
-[Подготовка runner и проверка CI](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/ci/README.md) · рецепт Dockerfile и проверки для попытки 2. Регистрация ожидает подключения доверенного хоста.
+[Инструкция и протокол 31 декабря](work/frappe-adaptation-evidence/checkpoint-20261231-38cba61/report.md) · [Сводки на Drive](https://docs.google.com/document/d/18VOmfLTEH9c_XLErMYhTC4R5nJsKs9a98jZ1h7rOHvM/edit).
+
+В отдельной среде Codex Cloud с репозиторием ID 1490004428 проверить чистую dev/frappe-crm, выполнить e1_review.inventory и сверить подтверждение одноразовой регистрации и её снятия у оператора. На Mac не выполнять команд и не подключать его каталоги. Для B01 отдельно нужен доверенный хост с локальным Docker. До испытаний проверить совместимость ОС, в том числе блокировки и владельца файлов.
 
 ## С чего продолжить
 
@@ -19,9 +21,9 @@ git rev-parse HEAD
 git ls-remote origin refs/heads/dev/frappe-crm refs/heads/work/b01-recovery-20261230
 ```
 
-Обе ветки dev/frappe-crm и work/b01-recovery-20261230 при последней сверке · f55e0f22dd7a119bda2e2d2548338e1f481762e6
+dev/frappe-crm · f55e0f22dd7a119bda2e2d2548338e1f481762e6
 
-[CI № 52833579662](https://github.com/adeshechuk-cloud/saures-crm/actions/runs/52833579662) · попытка 2, задание offline № 163602172643. При проверке в 22:23 UTC 30.12.2026 исполнитель не назначен. Попытка 1 отменена без выполненных шагов. До регистрации проверять текущее состояние и исключать параллельный запуск. Единственная метка — `saures-e0-f55e0f22dd7a119bda2e2d2548338e1f481762e6`.
+work/b01-recovery-20261230 · 38cba615f25bb369a9d5415897bb55b10cdf5be3 · [один новый коммит, 16 файлов](https://github.com/adeshechuk-cloud/saures-crm/compare/f55e0f22dd7a119bda2e2d2548338e1f481762e6...38cba615f25bb369a9d5415897bb55b10cdf5be3). Сверять отдельно от целевого кандидата.
 
 При новых коммитах изучить разницу. Не сбрасывать существующие изменения. Ветка work/verification-20261230-f55e0f2 содержит сводки, протоколы и комплект отдельного runner. Её нельзя использовать как кандидата для допуска.
 
@@ -35,6 +37,6 @@ git ls-remote origin refs/heads/dev/frappe-crm refs/heads/work/b01-recovery-2026
 
 [Состояние](PROJECT-STATUS.md) · [Очередь](NEXT-TASKS.md) · [Блокеры](BLOCKERS.md) · [Решения](DECISIONS.md) · [Протокол](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/report.md) · [Опись и восстановление](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/manifest.md) · [QA](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/qa.md) · [Аудит](work/frappe-adaptation-evidence/checkpoint-20261230-f55e0f2/audit.md) · [Журнал](docs/TECH-222.md) · [Контрольная точка Drive](https://drive.google.com/drive/folders/1K7liuo81L-bNtkCy5WTJzAnmPNCnieCw).
 
-Для B01 на 18811 есть также [новый протокол](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/e1-b01-closure-20261230.md). По нему код испытаний — 5196862, образ приложения прежний. [План из 133 проверок](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/e1-b01-coverage.json) требует подтверждений. [Все сводки в Drive](https://docs.google.com/document/d/17VQ4sFKdiNeu7EOK58iLHNs-F-RPy33Rlj6lNTI4EI0/edit?usp=drivesdk).
+Для B01 на 18811 есть также [предыдущий протокол](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/e1-b01-closure-20261230.md). По нему код испытаний — 5196862, образ приложения прежний. [План из 133 проверок](https://github.com/adeshechuk-cloud/saures-crm/blob/f55e0f22dd7a119bda2e2d2548338e1f481762e6/work/frappe-adaptation-evidence/e1-b01-coverage.json) требует подтверждений. [Возврат с Drive и проверка G-E0](https://github.com/adeshechuk-cloud/saures-crm/blob/38cba615f25bb369a9d5415897bb55b10cdf5be3/work/frappe-adaptation-evidence/e1-b01-run-20261231.md). По протоколу 41 частичный результат и 92 без индивидуальных подтверждений, независимых PASS нет.
 
-До начала правок прочитать AGENTS.md и docs/GRAPHIFY-PONYTAIL.md. Для прогона G-E0 использовать внешний доверенный источник подтверждения. Текущее окно CI заканчивается 11.01.2027 в 18:48:54 UTC.
+До начала правок прочитать AGENTS.md и docs/GRAPHIFY-PONYTAIL.md. Для прогона G-E0 использовать внешний доверенный источник подтверждения. Окно G-E0 заканчивается 11.01.2027 в 18:48:54 UTC, окно CI для f55e0f2 заканчивается 13.01.2027 в 20:27:25 UTC.

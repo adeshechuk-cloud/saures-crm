@@ -1,0 +1,48 @@
+{
+  "project": "adeshechuk-cloud/saures-crm",
+  "revision": "f55e0f22dd7a119bda2e2d2548338e1f481762e6",
+  "tree": "69e1808e5845910c07b9b4567b3ba3b0339f1506",
+  "reference_commit": "38cba615f25bb369a9d5415897bb55b10cdf5be3",
+  "reference_path": "work/frappe-adaptation-evidence/e1-b01-run-20261231.json",
+  "reference_sha256": "12f64f68322993681434cb79fcdc596196edc6bfae742c8d357927bfd1a833e6",
+  "workflow": ".github/workflows/frappe-checks.yml",
+  "branch": "dev/frappe-crm",
+  "event": "push",
+  "run_id": 52833579662,
+  "run_created": "2026-12-30T20:27:25Z",
+  "run_updated": "2026-12-31T01:32:11Z",
+  "attempt": 2,
+  "job_id": 163602172643,
+  "job": "offline",
+  "runner_id": 51,
+  "group_id": 1,
+  "labels": [
+    "saures-e0-f55e0f22dd7a119bda2e2d2548338e1f481762e6"
+  ],
+  "started": "2026-12-31T01:31:28Z",
+  "completed": "2026-12-31T01:32:10Z",
+  "conclusion": "success",
+  "required_steps": [
+    [
+      "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+      "success"
+    ],
+    [
+      "Check trace, Compose, regressions and gate refusals",
+      "success"
+    ]
+  ],
+  "observed_lines": [
+    "2026-12-31T01:32:03.7650405Z E1 inventory SHA256 75e42bd5e6184f79905b8001d1ded1204c4a41873efe2845b02bf94f40b172e8",
+    "2026-12-31T01:32:03.7655642Z E0 revision f55e0f22dd7a119bda2e2d2548338e1f481762e6 tree 69e1808e5845910c07b9b4567b3ba3b0339f1506",
+    "2026-12-31T01:32:03.7659639Z E0 SHA256 c2730f6c136c207222da50df675ea4d5e7f29707c978c84cc3b34436eb9736af frappe-candidate.json",
+    "2026-12-31T01:32:03.7662243Z E0 SHA256 85372b76577fef7843879adcf52dc0c7283676bae8e59a39a341c99a72b8f857 frappe-environment.json",
+    "2026-12-31T01:32:03.7665675Z E0 SHA256 442cb7b7ae61e57a6d1a40d15456d812f0a46000edc55d798fb50f664c4d691e frappe-offline.zip"
+  ],
+  "observed_matches_reference": true,
+  "verified_ephemeral_registration": null,
+  "verified_deregistration": null,
+  "inventory_rebuilt_in_this_session": false,
+  "independent_review_pass": false,
+  "gate": "OPEN / REVIEW_PENDING"
+}
