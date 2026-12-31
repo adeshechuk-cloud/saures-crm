@@ -1,0 +1,214 @@
+{
+  "application_revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+  "drive": {
+    "bytes": 418240,
+    "key_uploaded": false,
+    "one_time": true,
+    "owner_only": true,
+    "sealed": true,
+    "sha256": "72603c30de87ebcfdb5d5305ab04a90d5c76f47c4109a3afeeedb20f12b6a069"
+  },
+  "gate": "OPEN",
+  "image": "sha256:7191b9e02483cb3095cb090a1596e55034f34f6496c9875c13a7430307b9d8b3",
+  "local_backup": [
+    {
+      "cutoff": 1798700406,
+      "expires": 1798701268,
+      "ok": true,
+      "snapshot": 1798700368,
+      "transactions": 8
+    },
+    {
+      "cutoff": 1798701020,
+      "expires": 1798701813,
+      "ok": true,
+      "snapshot": 1798700913,
+      "transactions": 26
+    }
+  ],
+  "local_schedule_s": 480,
+  "mfa": {
+    "builtin_has_system_manager": true,
+    "builtin_role_mfa": false,
+    "enrollment_checked": false,
+    "global_enabled": false,
+    "login_checked": false,
+    "otp_app_configured": true,
+    "outbound_email_muted": true,
+    "port": 18811,
+    "status": "REVIEW_PENDING",
+    "system_manager_enabled": true,
+    "system_manager_mfa": false
+  },
+  "monitor": {
+    "acknowledged": false,
+    "checked": 1798700939,
+    "failures": [],
+    "interval_s": 120,
+    "samples": [
+      {
+        "end": 1798700640,
+        "errors_5xx": 0,
+        "p95_ms": 139,
+        "requests": 12
+      },
+      {
+        "end": 1798700700,
+        "errors_5xx": 0,
+        "p95_ms": 66,
+        "requests": 12
+      },
+      {
+        "end": 1798700760,
+        "errors_5xx": 0,
+        "p95_ms": 58,
+        "requests": 12
+      },
+      {
+        "end": 1798700820,
+        "errors_5xx": 0,
+        "p95_ms": 55,
+        "requests": 12
+      },
+      {
+        "end": 1798700880,
+        "errors_5xx": 0,
+        "p95_ms": 80,
+        "requests": 12
+      }
+    ],
+    "status": {
+      "alerts": [],
+      "live": true,
+      "operation": "read",
+      "readiness": "READY"
+    }
+  },
+  "partial_including_history": 49,
+  "port": 18811,
+  "promotion_allowed": false,
+  "restore": {
+    "groups": 24,
+    "http": 200,
+    "published": false,
+    "seconds": 49.575
+  },
+  "review": "REVIEW_PENDING",
+  "stage": "5.1",
+  "switch": {
+    "groups_matched": 24,
+    "https_checked": 1798700343,
+    "previous_writers_frozen": 1798700308,
+    "services": 8,
+    "source_preserved": true,
+    "stopped_old_project": true
+  },
+  "tests": {
+    "ci-5b19d0406f11b17ab2bcc96563c62330bef13982.log": [
+      38,
+      10,
+      14,
+      10,
+      9,
+      4,
+      8
+    ],
+    "e1-alert-test.py.log": [
+      10
+    ],
+    "e1-b01-acceptance-test.py.log": [
+      6
+    ],
+    "e1-b01-ci-evidence-test.py.log": [
+      6
+    ],
+    "e1-b01-closure-test.py.log": [
+      6
+    ],
+    "e1-b01-continuity-test.py.log": [
+      17
+    ],
+    "e1-b01-continuity-window-test.py.log": [
+      12
+    ],
+    "e1-b01-coverage-test.py.log": [
+      4
+    ],
+    "e1-b01-export-test.py.log": [
+      7
+    ],
+    "e1-b01-idle-backup-test.py.log": [
+      22
+    ],
+    "e1-b01-matrix-test.py.log": [
+      6
+    ],
+    "e1-b01-offsite-test.py.log": [
+      6
+    ],
+    "e1-b01-read-latency-test.py.log": [
+      5
+    ],
+    "e1-b01-restore-test.py.log": [
+      12
+    ],
+    "e1-b01-verified-cycle-test.py.log": [
+      26
+    ],
+    "e1-b01-workflow-test.py.log": [
+      7
+    ],
+    "e1-connector-test.py.log": [
+      10
+    ],
+    "e1-mfa-status-test.py.log": [
+      7
+    ],
+    "e1-migration-test.py.log": [
+      17
+    ],
+    "e1-obs-4fd3321-test.py.log": [
+      6
+    ],
+    "e1-obs-current-test.py.log": [
+      12
+    ],
+    "e1-obs-freshness-test.py.log": [
+      11
+    ],
+    "e1-obs-gap.py.log": [
+      8
+    ],
+    "e1-obs-partial-test.py.log": [
+      12
+    ],
+    "e1-obs-window-test.py.log": [
+      10
+    ],
+    "e1-res-batch-4fd3321-test.py.log": [
+      7
+    ],
+    "e1-res-fresh-test.py.log": [
+      28
+    ],
+    "e1-res-guard.py.log": [
+      9
+    ],
+    "e1-res-interrupt.py.log": [
+      1
+    ],
+    "e1-res-stale.py.log": [
+      2
+    ],
+    "e1-scheduled-backup-test.py.log": [
+      13
+    ],
+    "e1-workspace-qa.py.log": [
+      1
+    ],
+    "test_b01_archive.py.log": [
+      5
+    ]
+  },
+  "without_protocol": 84
+}
