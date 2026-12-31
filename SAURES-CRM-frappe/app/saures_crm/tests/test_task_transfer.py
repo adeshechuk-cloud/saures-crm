@@ -103,6 +103,15 @@ class TaskTransferTests(TestCase):
         self.assertEqual((repeated["moved"], repeated["already"], repeated["conflicts"]), (0, 1, 0))
         task.save.assert_called_once_with()
 
+    def test_numeric_document_name_round_trips_as_text(self):
+        self.add("123")
+        self.tasks["123"].name = 123
+        self.frappe.get_list.return_value = [self.tasks["123"]]
+        preview = self.rpc.preview(SOURCE, TARGET)
+        self.assertEqual(preview["items"][0]["name"], "123")
+        result = self.rpc.transfer(SOURCE, TARGET, json.dumps(preview["items"]))
+        self.assertEqual(result["moved"], 1)
+
     def test_mixed_batch_only_moves_current_open_task(self):
         items = [self.add("late"), self.add("done", "Done"), self.add("canceled", "Canceled"),
                  self.add("other", assignee="other@example.com"), self.add("active")]

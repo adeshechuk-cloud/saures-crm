@@ -75,7 +75,7 @@ def preview(source: str, target: str):
         )
         total = int(counts[0].total)
     return {"total": total, "items": [
-        {"name": row.name, "title": row.title, "modified": str(row.modified)} for row in rows
+        {"name": str(row.name), "title": row.title, "modified": str(row.modified)} for row in rows
     ]}
 
 
@@ -113,7 +113,7 @@ def transfer(source: str, target: str, items):
         except frappe.DoesNotExistError:
             conflicts += 1
             continue
-        if task.name != name or task.status in CLOSED_STATUSES:
+        if str(task.name) != name or task.status in CLOSED_STATUSES:
             conflicts += 1
             conflict_names.append(name)
         elif task.assigned_to == target:
