@@ -119,6 +119,6 @@ class GatewayPolicy(unittest.TestCase):
 
     def test_site_scope(self):
         self.frappe.local.site = "other.invalid"
-        self.assertIsNone(self.request("/api/v2/mcp", auth="Bearer synthetic"))
-        self.assertIsNone(self.gateway.reject_gateway_client({"name": "mcp-gateway"}))
-        self.assertIsNone(self.gateway.protect_migration())
+        self.assertRaises(PermissionError, self.request, "/api/v2/mcp", auth="Bearer synthetic")
+        self.assertRaises(PermissionError, self.gateway.reject_gateway_client, {"name": "mcp-gateway"})
+        self.assertRaises(RuntimeError, self.gateway.protect_migration)
