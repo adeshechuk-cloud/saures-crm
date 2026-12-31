@@ -327,11 +327,11 @@ def replay_copy(seed, record, lock, project, baseline, files, db):
     emit("storage_verified", elapsed_s=elapsed, site_opened=False)
 
 
-def candidate_lock(image, original, seed):
+def candidate_lock(image, original, seed, *, copy=None):
     if image is None:
         return None
-    require(seed and re.fullmatch("sha256:[a-f0-9]{64}", image) and image != original,
-            "Only --rehearse with a distinct pinned candidate is supported")
+    require(bool(seed) != bool(copy) and re.fullmatch("sha256:[a-f0-9]{64}", image) and image != original,
+            "Expected --rehearse or --check-copy with a distinct pinned candidate")
     return dict(app_id=image, app_tag=image)
 
 
@@ -437,9 +437,11 @@ return redis.sha1hex(table.concat(result, ','))
     return stamp
 
 
-def exercise_fixture(lock, project, *, copy=None, outbox=None):
+def exercise_fixture(lock, project, *, copy=None, outbox=None, candidate=None):
     """Reuse an offline project. The check never creates, migrates or adopts a live site."""
+    require(candidate is None or (copy and not outbox), "Candidate requires an isolated copy")
     if copy:
+        lock = candidate or lock
         name, expected = copy
         require(re.fullmatch("e033-copy-[a-f0-9]{16}", name)
                 and re.fullmatch("saures-frappe-[0-9a-f]{12}", expected)
@@ -461,6 +463,8 @@ def exercise_fixture(lock, project, *, copy=None, outbox=None):
         local.db_start(target, record, lock)
         require(check_storage(target, record) == ids, "Changed storage")
         if copy:
+            if candidate:
+                before = inventory(target, record, lock, True, migrated=True)
             stamp = queue_stamp(target, ids["redis-queue"])
             script = "\n".join((HERE / f).read_text() for f in
                                ("e1-migration-site.py", "e1-b01-read-latency.py", "e1-b01-workflow.py"))
@@ -470,6 +474,8 @@ def exercise_fixture(lock, project, *, copy=None, outbox=None):
                 emit(entry, queue_order_unchanged=True, **outcome)
                 require(outcome.get("completed" if entry == "read_latency" else "rolled_back") is True
                         and check_storage(target, record) == ids, "Incomplete fixture exercise")
+            if candidate:
+                compare(before, inventory(target, record, lock, True, migrated=True), "after_rollback")
         else:
             recovery["pending_probe"](target, ids["redis-queue"])
             script = 'import sys\nsys.argv=["e1-outbox","--drill"]\n' + (HERE / "e1-outbox.py").read_text()
@@ -489,7 +495,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
     parser.add_argument("--project", required=True)
-    parser.add_argument("--candidate-image", help="Pinned local UTC build for --rehearse copy only")
+    parser.add_argument("--candidate-image", help="Pinned local UTC build for --rehearse or --check-copy only")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--prepare", action="store_true")
     action.add_argument("--rehearse", metavar="SEED")
@@ -500,7 +506,7 @@ def main():
     args = parser.parse_args()
     require(__debug__ and re.fullmatch("sha256:[a-f0-9]{64}", args.image)
             and re.fullmatch("saures-frappe-[0-9a-f]{12}", args.project), "Expected pinned B01")
-    candidate = candidate_lock(args.candidate_image, args.image, args.rehearse)
+    candidate = candidate_lock(args.candidate_image, args.image, args.rehearse, copy=args.check_copy)
     os.umask(0o077)
     lock = dict(app_id=args.image, app_tag=args.image)
     # Only B01 inventory reads need its lifecycle lock. Serialize the offline
@@ -514,7 +520,7 @@ def main():
         emit("verified", project=args.project, image=args.image)
         try:
             if args.check_copy or args.outbox:
-                exercise_fixture(lock, args.project, copy=args.check_copy, outbox=args.outbox)
+                exercise_fixture(lock, args.project, copy=args.check_copy, outbox=args.outbox, candidate=candidate)
             elif args.prepare:
                 prepare(lock, args.project)
             elif args.stage_replay:

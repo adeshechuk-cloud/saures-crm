@@ -1,0 +1,292 @@
+{
+  "build": {
+    "config_match": true,
+    "image": "sha256:7191b9e02483cb3095cb090a1596e55034f34f6496c9875c13a7430307b9d8b3",
+    "inputs": 216,
+    "layers": 49,
+    "rebuilt": "sha256:7892a4c4f96b6c1d6ef08b498443eb7ca0cfb978b53514f83d327c33dd6372e7",
+    "revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+    "rootfs_match": true,
+    "tests": {
+      "passed": 126,
+      "skipped": 0
+    }
+  },
+  "card_checks": [
+    {
+      "card": {
+        "attempts": 100,
+        "errors": 0,
+        "p50_ms": 17.590292,
+        "p95_ms": 23.801542,
+        "p99_ms": 25.900667,
+        "samples": 100
+      },
+      "completed": true,
+      "event": "read_latency",
+      "full_nfr": false,
+      "list": {
+        "attempts": 100,
+        "errors": 0,
+        "p50_ms": 4.153042,
+        "p95_ms": 5.953083,
+        "p99_ms": 6.994417,
+        "samples": 100
+      },
+      "page_limit": 50,
+      "queue_order_unchanged": true,
+      "rows": 2,
+      "scope": "synthetic clone, warm server methods only, no HTTP or serialization",
+      "time": 1798699658,
+      "warmup_per_operation": 1
+    },
+    {
+      "event": "workflow",
+      "full_nfr": false,
+      "queue_order_unchanged": true,
+      "role_policy": {
+        "otp_app": true,
+        "policy_enabled": false,
+        "role_applied": true,
+        "roles_match": true,
+        "staff_role_mfa": false
+      },
+      "rolled_back": true,
+      "time": 1798699665,
+      "timings": {
+        "create": {
+          "attempts": 25,
+          "errors": 0,
+          "p50_ms": 15.56125,
+          "p95_ms": 22.7225,
+          "p99_ms": 239.372334,
+          "samples": 25
+        },
+        "edit": {
+          "attempts": 25,
+          "errors": 0,
+          "p50_ms": 6.391291,
+          "p95_ms": 10.835,
+          "p99_ms": 11.194291,
+          "samples": 25
+        },
+        "retry": {
+          "attempts": 25,
+          "errors": 0,
+          "p50_ms": 2.353667,
+          "p95_ms": 3.207792,
+          "p99_ms": 3.46225,
+          "samples": 25
+        },
+        "search": {
+          "attempts": 25,
+          "errors": 0,
+          "p50_ms": 4.347291,
+          "p95_ms": 6.235708,
+          "p99_ms": 6.373708,
+          "samples": 25
+        }
+      }
+    },
+    {
+      "event": "after_rollback",
+      "gateway": false,
+      "hooks": true,
+      "matched": 24,
+      "roles": true,
+      "time": 1798699672
+    }
+  ],
+  "cards_log_sha256": "b3e96779bc9cee05c693c697119deed4dfb19fdbbd054517e6be70b89b4b445d",
+  "ci": {
+    "attempt": 1,
+    "hashes": {
+      "frappe-candidate.json": "bb743f6beae05c462674de5839ebdd38af1515e2f6cb517a4088684458af0213",
+      "frappe-e1-plan.json": "ad60c8996b50370cf1417149eeec2c4b43528d5ba5897537c2c2e59921cc97cf",
+      "frappe-environment.json": "dd4f83dad2dcc32debb88015c58cc9250f150a642ca2358e9b0c8ae4831d7801",
+      "frappe-offline.zip": "7375b4462ed70c5d85a722ccb347973d008056a611fe558b896c9bad4d2188e4"
+    },
+    "job_id": 163808054965,
+    "revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+    "run_id": 52910967916,
+    "runner_id": 52,
+    "tree": "0293cff6f061646bbdbddf3ed841db6a378e5381",
+    "verified": true
+  },
+  "deployment_allowed": false,
+  "foundation": {
+    "G-E0-FOUNDATION": "GATE_PASS_TECH",
+    "profile": "frappe-e0-synthetic-design-v1",
+    "proof": "14c529b5ff04660ef4af55add28b2bc84d4cf73e",
+    "review": "REVIEW_PASS",
+    "revision": "cbfad811067dc4364cf16269276fb6e874148e7e",
+    "run_id": 52361828640
+  },
+  "migrations": [
+    {
+      "flow_matches": true,
+      "log_sha256": "9efd934829f3976b7a45d6f9aefbb53e1e2bfd003e5ba009f3e1d839c8d8be59",
+      "matched": [
+        24,
+        24
+      ],
+      "old_call_preserved": true,
+      "original_unchanged": true,
+      "passes_s": [
+        11.89,
+        10.41
+      ],
+      "seed_matched": 24,
+      "unchanged_roles": 58
+    },
+    {
+      "flow_matches": true,
+      "log_sha256": "58671fb9cd7fd7a3be1ff816aa05e36781015bb5ae8d7170326dadd1f73f286c",
+      "matched": [
+        24,
+        24
+      ],
+      "old_call_preserved": true,
+      "original_unchanged": true,
+      "passes_s": [
+        13.7,
+        10.3
+      ],
+      "seed_matched": 24,
+      "unchanged_roles": 58
+    }
+  ],
+  "not_tested": 86,
+  "outstanding": [
+    "E1-B01",
+    "E1-TEST",
+    "E1-REVIEW"
+  ],
+  "partial_including_history": 47,
+  "port": 18811,
+  "review": "REVIEW_PENDING",
+  "revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+  "role_sample": {
+    "case": "AT-04-06",
+    "deployment_allowed": false,
+    "inputs_sha256": {
+      "SAURES-CRM-frappe/app/saures_crm/saures_crm/counterparty/install.py": "052c4f7e1ee99eed79fd34981550ddb69855722b10762d33a6d8e520f949f8c8",
+      "SAURES-CRM-frappe/app/saures_crm/saures_crm/hooks.py": "457a1f3e9d8879343c2a80a4b35b4726dcdf5727df1971eba88b01aaebed18b0",
+      "SAURES-CRM-frappe/app/saures_crm/saures_crm/users.py": "c94dd8b0d5a3f385b519b8b4fd54d8d69dd8ad7bd5da289be3483a331cf98416"
+    },
+    "remaining": "Frappe authorization, scope, expiry, audit and active sessions",
+    "review": "REVIEW_PENDING",
+    "revision": "90b195805160de05dd728497dfd52bfa4ad49545",
+    "scope": "User validation and automatic role defaults only",
+    "status": "PARTIAL",
+    "synthetic": true,
+    "worktree": true
+  },
+  "scope": "B01 isolated rehearsal only",
+  "stage": "5.1",
+  "status": "OPEN",
+  "tests": {
+    "ci-5b19d0406f11b17ab2bcc96563c62330bef13982.log": [
+      38,
+      10,
+      14,
+      10,
+      9,
+      4,
+      8
+    ],
+    "e1-b01-acceptance-test.py.log": [
+      6
+    ],
+    "e1-b01-ci-evidence-test.py.log": [
+      6
+    ],
+    "e1-b01-closure-test.py.log": [
+      6
+    ],
+    "e1-b01-continuity-test.py.log": [
+      17
+    ],
+    "e1-b01-continuity-window-test.py.log": [
+      12
+    ],
+    "e1-b01-coverage-test.py.log": [
+      4
+    ],
+    "e1-b01-export-test.py.log": [
+      7
+    ],
+    "e1-b01-idle-backup-test.py.log": [
+      22
+    ],
+    "e1-b01-matrix-test.py.log": [
+      6
+    ],
+    "e1-b01-offsite-test.py.log": [
+      6
+    ],
+    "e1-b01-read-latency-test.py.log": [
+      5
+    ],
+    "e1-b01-restore-test.py.log": [
+      12
+    ],
+    "e1-b01-verified-cycle-test.py.log": [
+      26
+    ],
+    "e1-b01-workflow-test.py.log": [
+      7
+    ],
+    "e1-connector-test.py.log": [
+      10
+    ],
+    "e1-migration-test.py.log": [
+      17
+    ],
+    "e1-obs-4fd3321-test.py.log": [
+      6
+    ],
+    "e1-obs-current-test.py.log": [
+      12
+    ],
+    "e1-obs-freshness-test.py.log": [
+      11
+    ],
+    "e1-obs-gap.py.log": [
+      8
+    ],
+    "e1-obs-partial-test.py.log": [
+      12
+    ],
+    "e1-obs-window-test.py.log": [
+      10
+    ],
+    "e1-res-batch-4fd3321-test.py.log": [
+      7
+    ],
+    "e1-res-fresh-test.py.log": [
+      28
+    ],
+    "e1-res-guard.py.log": [
+      9
+    ],
+    "e1-res-interrupt.py.log": [
+      1
+    ],
+    "e1-res-stale.py.log": [
+      2
+    ],
+    "e1-workspace-qa.py.log": [
+      1
+    ],
+    "test_b01_archive.py.log": [
+      5
+    ]
+  },
+  "tools": {
+    "e1-migration-site.py": "6c9a3e25f786d424ef1a24253f7c45def6d9b53a0473bfc8754820621185d331",
+    "e1-migration-test.py": "cc484978ae1822b964a93afb144c3eba381873ac15914b2eb2138c4e8e0b9cc1",
+    "e1-migration.py": "ab4c59a6bec2a67d833537f4bdfb88978b20cc7604d0c58153b8f162c2c72415",
+    "e1-workspace-qa.py": "b954869222e2ad5d5ce687bd61a249a4b4960d79a6b3c1ce77f65b608a34afa8"
+  }
+}

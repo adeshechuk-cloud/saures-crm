@@ -33,11 +33,62 @@ class Migration(unittest.TestCase):
         with self.assertRaises(ValueError):
             host["compare"](before, after, "strict")
 
+    def test_flow_comparison(self):
+        diff = site["flow_difference"]
+        doc = dict(roles=[dict(role="Flow User"), dict(role="System Manager")], for_user="", standard=1)
+        self.assertIsNone(diff(doc, dict(doc, for_user=None, modified="date")))
+        for roles in ([], doc["roles"][::-1], doc["roles"] * 2, [dict(role="changed"), doc["roles"][1]]):
+            self.assertTrue(diff(doc, dict(doc, roles=roles)))
+        self.assertTrue(diff(doc, dict(doc, standard=0)))
+        self.assertTrue(diff(doc, {}))
+
+    def test_flow_content_is_exact(self):
+        diff = site["flow_difference"]
+        block = dict(id="a", data=dict(text="hello", col=12))
+        original = dict(content=[block])
+        self.assertIsNone(diff(original, dict(content=[dict(data=block["data"], id="a")])))
+        for extra in (dict(block, hidden=True), dict(block, data=dict(block["data"], extra=1))):
+            self.assertEqual(diff(original, dict(content=[extra])), "Flow.content")
+
+    def test_stable_flow_scoped(self):
+        import tempfile
+        fn = site["stable_flow"]
+        doc = dict(name="Flow", doctype="Workspace", content="[]", roles=[dict(role="Flow User")])
+        raw = json.dumps(doc).encode()
+        saved = dict(doc, modified="2026-01-01")
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "flow/workspace/flow/flow.json"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(raw)
+            app = SimpleNamespace(__file__=str(Path(tmp)/"__init__.py"),
+                                  get_doc=lambda *a: SimpleNamespace(as_dict=lambda: saved))
+            original = lambda path: doc
+            importer = SimpleNamespace(read_doc_from_file=original)
+            modules = {"frappe.modules": SimpleNamespace(import_file=importer),
+                       "frappe.desk.doctype.workspace.workspace": SimpleNamespace(sanitize_content=lambda x:x)}
+            with patch.dict(sys.modules, modules), patch.dict(fn.__globals__, FLOW_SHA256=sha256(raw).hexdigest()):
+                with self.assertRaises(RuntimeError), fn(app, {}):
+                    self.assertIs(importer.read_doc_from_file(target.parent / "other.json"), doc)
+                    self.assertEqual(importer.read_doc_from_file(target), saved)
+                    self.assertNotIn("modified", doc)
+                    saved["roles"] = []
+                    importer.read_doc_from_file(target)
+                self.assertIs(importer.read_doc_from_file, original)
+                target.write_bytes(raw+b" ")
+                with self.assertRaises(RuntimeError), fn(app, {}):
+                    importer.read_doc_from_file(target)
+                self.assertIs(importer.read_doc_from_file, original)
+
     def test_candidate_scope(self):
         old, new = ("sha256:" + c * 64 for c in "ab")
         select = host["candidate_lock"]
         self.assertIsNone(select(None, old, None))
         self.assertEqual(select(new, old, "seed"), dict(app_id=new, app_tag=new))
+        self.assertEqual(select(new, old, None, copy=("copy", "project")), dict(app_id=new, app_tag=new))
+        with self.assertRaises(ValueError):
+            select(new, old, "seed", copy=("copy", "project"))
+        with self.assertRaises(ValueError):
+            host["exercise_fixture"]({}, "project", outbox="seed", candidate={"app_id":new})
         for digest, seed in ((new, None), (old, "seed"), ("app:latest", "seed"), ("", "seed")):
             with self.assertRaises(ValueError):
                 select(digest, old, seed)
@@ -149,7 +200,8 @@ class Migration(unittest.TestCase):
 
         modules = {"frappe": frappe, "crm": SimpleNamespace(__version__="16.10.0", hooks=hooks),
                    "frappe.migrate": SimpleNamespace(SiteMigration=lambda: SimpleNamespace(run=run))}
-        with patch.dict(sys.modules, modules), patch.dict(migrate.__globals__, checked_site=lambda _: (ops, "")):
+        with patch.dict(sys.modules, modules), patch.dict(migrate.__globals__, checked_site=lambda _: (ops, ""),
+                stable_flow=lambda app, audit: nullcontext(audit.update(matched=True))):
             for order in (expected[:-1], expected[::-1], [site["REGISTER"]], expected + expected[:1], expected):
                 output = io.StringIO()
                 with redirect_stdout(output):

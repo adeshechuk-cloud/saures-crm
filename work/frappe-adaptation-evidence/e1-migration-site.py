@@ -113,6 +113,69 @@ def local_migration_hooks(hooks):
         hooks.after_migrate = original
 
 
+FLOW_SHA256 = "ff3d70d224ea5434c01815b7d1ee717fb44fe4847d0186a79cd870bd8629b303"
+
+
+def flow_difference(expected, actual, path="Flow"):
+    """Check every published field, including child order and multiplicity."""
+    if path == "Flow.content":
+        # Unlike child documents, JSON blocks have no extra database metadata.
+        return None if json.dumps(expected, sort_keys=True) == json.dumps(actual, sort_keys=True) else path
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return path
+        for key, value in expected.items():
+            field = path + "." + key
+            if key not in actual:
+                return field
+            mismatch = flow_difference(value, actual[key], field)
+            if mismatch:
+                return mismatch
+    elif isinstance(expected, list):
+        if not isinstance(actual, list) or len(expected) != len(actual):
+            return path
+        for i, (value, existing) in enumerate(zip(expected, actual)):
+            mismatch = flow_difference(value, existing, f"{path}[{i}]")
+            if mismatch:
+                return mismatch
+    elif expected != actual and not (expected == "" and actual is None):
+        return path
+    return None
+
+
+@contextmanager
+def stable_flow(frappe, audit):
+    """B01 copy only. Supply the missing timestamp to Frappe's normal freshness check."""
+    from pathlib import Path
+    from frappe.modules import import_file
+    target = Path(frappe.__file__).resolve().parent / "flow/workspace/flow/flow.json"
+    original = import_file.read_doc_from_file
+
+    def read(path):
+        doc = original(path)
+        if Path(path).resolve() != target:
+            return doc
+        raw = target.read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == FLOW_SHA256 and json.loads(raw) == doc
+                and doc["doctype"] == "Workspace" and doc["name"] == "Flow" and "modified" not in doc,
+                "Unexpected Flow definition")
+        existing = frappe.get_doc("Workspace", "Flow").as_dict()
+        expected = dict(doc)
+        from frappe.desk.doctype.workspace.workspace import sanitize_content
+        expected["content"] = json.loads(sanitize_content(doc["content"]))
+        saved = dict(existing, content=json.loads(existing["content"]))
+        audit["difference"] = flow_difference(expected, saved)
+        require(not audit["difference"] and existing.get("modified"), "Flow differs from standard")
+        audit["matched"] = True
+        return dict(doc, modified=existing["modified"])
+
+    import_file.read_doc_from_file = read
+    try:
+        yield
+    finally:
+        import_file.read_doc_from_file = original
+
+
 def migrate_copy():
     ops, _ = checked_site(True)
     import frappe
@@ -134,9 +197,10 @@ def migrate_copy():
                 return None
         return sys.monitoring.DISABLE
 
+    flow = {}
     stage = "migrate"
     try:
-        with redirect_stdout(io.StringIO()), local_migration_hooks(hooks):
+        with redirect_stdout(io.StringIO()), local_migration_hooks(hooks), stable_flow(frappe, flow):
             monitor = sys.monitoring
             tool = monitor.PROFILER_ID
             monitor.use_tool_id(tool, "E0-33 hook order")
@@ -149,6 +213,7 @@ def migrate_copy():
                 monitor.register_callback(tool, monitor.events.PY_START, None)
                 monitor.free_tool_id(tool)
         stage = "validate"
+        require(flow.get("matched"), "Missing Flow sync")
         require(calls == ORDER, "Unexpected migration calls")
         # A fresh process must see the original application hook declaration.
         frappe = ops.connect()
@@ -160,10 +225,10 @@ def migrate_copy():
     except (Exception, SystemExit) as exc:
         # Keep database contents, exception messages and configuration out of the report.
         frames = traceback.extract_tb(exc.__traceback__)[-6:]
-        print(json.dumps(dict(completed=False, stage=stage, error=type(exc).__name__, hooks=calls,
+        print(json.dumps(dict(completed=False, stage=stage, flow=flow, error=type(exc).__name__, hooks=calls,
                               lines=[f.lineno for f in frames])))
         return
-    print(json.dumps(dict(completed=True, hooks=calls)))
+    print(json.dumps(dict(completed=True, hooks=calls, flow=flow)))
 
 
 def legacy_calls(db, values, migrated):
