@@ -22,4 +22,13 @@ def get_context(context):
     context.can_crm = bool(check_app_permission())
     context.can_create = frappe.has_permission("Saures Counterparty", "create")
     context.can_catalog = frappe.has_permission("CRM Product", "read")
+    context.can_transfer = False
+    if context.can_manage:
+        from saures_crm.task_transfer import transfer_enabled
+
+        context.can_transfer = (
+            transfer_enabled() and frappe.has_permission("User", "read")
+            and frappe.has_permission("CRM Task", "read")
+            and frappe.has_permission("CRM Task", "write")
+        )
     return context

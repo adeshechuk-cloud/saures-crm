@@ -715,7 +715,133 @@
     void refresh();
   }
 
+  async function showTaskTransfer(){
+    detail.hidden=true;
+    const heading=el('h1','Передача задач');
+    if(!$('sc-transfer-link')){
+      list.replaceChildren(heading,errorNode('Раздел доступен только системному администратору.'));
+      return;
+    }
+    const call=(method,args={})=>request('saures_crm.task_transfer.'+method,args,true);
+    const status=el('p','Загрузка сотрудников…');
+    status.setAttribute('role','status');
+    status.tabIndex=-1;
+    const body=el('div',undefined,'sc-stack');
+    list.replaceChildren(heading,el('p','Передавайте открытые задачи по 50 за раз. Закрытые задачи и авторы записей сохранятся.'),status,body);
+    let employees;
+    try{
+      const data=await call('employees');
+      if(!Array.isArray(data?.items)||!data.items.every(x=>hasName(x)&&[true,false,1,0].includes(x.enabled))){
+        throw new Error('Не удалось проверить список сотрудников.');
+      }
+      employees=data.items;
+    }catch(e){
+      readFailure(status,e,showTaskTransfer);
+      return;
+    }
+    const label=u=>(u.full_name && u.full_name!==u.name ? u.full_name+' · ' : '')+u.name+(u.enabled?'':' (отключён)');
+    const staffOptions=[['','Выберите сотрудника'],...employees.map(u=>[u.name,label(u)])];
+    const from=input('От кого','source','',staffOptions,true);
+    const to=input('Кому','target','',[['','Выберите получателя']],true);
+    const source=from.querySelector('select'),target=to.querySelector('select');
+    const preview=button('Показать задачи',review,'sc-primary');
+    const result=el('div',undefined,'sc-stack');
+    const refresh=button('Обновить сотрудников',showTaskTransfer);
+    const panel=append(el('div',undefined,'sc-panel'),append(el('div',undefined,'sc-form-grid'),from,to),
+      append(el('div',undefined,'sc-actions'),preview,refresh));
+    body.append(panel,status,result);
+    let busy=false;
+    function lock(value){
+      busy=value;
+      source.disabled=busy;
+      target.disabled=busy||!source.value;
+      preview.disabled=busy||!source.value||!target.value;
+      refresh.disabled=busy;
+      panel.setAttribute('aria-busy',String(busy));
+    }
+    function reset(){
+      result.replaceChildren();
+      preview.textContent='Показать задачи';
+      status.className='';
+      status.textContent=!employees.length?'В списке нет доступных сотрудников.':
+        !source.value?'Можно выбрать и отключённого сотрудника.':
+        target.options.length===1?'Нет другого активного сотрудника для передачи.':'';
+      lock(false);
+    }
+    source.addEventListener('change',()=>{
+      target.replaceChildren(new Option('Выберите получателя',''));
+      for(const u of employees)if(u.enabled&&u.name!==source.value)target.append(new Option(label(u),u.name));
+      reset();
+    });
+    target.addEventListener('change',reset);
+    reset();
+
+    async function review(){
+      if(busy||!source.value||!target.value||source.value===target.value)return;
+      const pair={source:source.value,target:target.value};
+      lock(true);
+      result.replaceChildren();
+      status.className='';
+      status.textContent='Проверяю открытые задачи…';
+      try{
+        const {items,total}=await call('preview',pair);
+        if(!Number.isSafeInteger(total)||total<0||!Array.isArray(items)||items.length!==Math.min(50,total)||
+            !items.every(t=>hasName(t)&&typeof t.title==='string'&&typeof t.modified==='string'&&t.modified)||
+            new Set(items.map(t=>t.name)).size!==items.length){
+          throw new Error('Список задач не подтверждён. Обновите его перед передачей.');
+        }
+        status.textContent=total?'К передаче показано '+items.length+' из '+total+'.':'Открытых задач нет.';
+        if(!total)return;
+        const tasks=el('ul',undefined,'sc-linked');
+        tasks.setAttribute('aria-label','Открытые задачи для передачи');
+        for(const t of items){
+          tasks.append(append(el('li'),append(el('div',t.title),el('small',t.name+' · '+t.modified))));
+        }
+        const confirm=button('Передать задачи ('+items.length+')',()=>move(pair,items),'sc-primary');
+        result.append(append(el('section',undefined,'sc-panel'),el('h2','Проверьте список'),tasks,
+          append(el('div',undefined,'sc-actions'),confirm)));
+      }catch(e){
+        status.className='sc-error';
+        status.textContent=e.message;
+      }finally{
+        lock(false);
+        status.focus();
+      }
+    }
+    async function move(pair,items){
+      if(busy||pair.source!==source.value||pair.target!==target.value)return;
+      if(!window.confirm('Передать задачи ('+items.length+') от '+pair.source+' сотруднику '+pair.target+'?'))return;
+      lock(true);
+      result.replaceChildren();
+      status.textContent='Передаю задачи…';
+      preview.textContent='Проверить оставшиеся задачи';
+      try{
+        const versions=items.map(({name,modified})=>({name,modified}));
+        const {moved,already,conflicts,conflict_names=[]}=await call('transfer',{...pair,items:JSON.stringify(versions)});
+        if(![moved,already,conflicts].every(n=>Number.isSafeInteger(n)&&n>=0)||moved+already+conflicts!==items.length||
+            !Array.isArray(conflict_names)||conflict_names.length>conflicts||
+            !conflict_names.every(id=>items.some(t=>t.name===id)))throw new Error('Ответ не подтверждён.');
+        status.textContent='Передано задач — '+moved+'. Уже передано — '+already+'. Конфликтов — '+conflicts+'.';
+        if(conflicts){
+          status.className='sc-warning';
+          result.append(el('p','Проверьте изменившиеся задачи перед повторной передачей.'+
+            (conflict_names.length?' ID задач — '+conflict_names.join(', ')+'.':'')));
+        }
+      }catch(e){
+        status.className='sc-error';
+        status.textContent=e.message+' Проверьте оставшиеся задачи перед повторной передачей.';
+      }finally{
+        lock(false);
+        status.focus();
+      }
+    }
+  }
+
   const params = new URLSearchParams(location.search);
+  if(params.get('tab')==='transfer'){
+    void showTaskTransfer();
+    return;
+  }
   const messengers = messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canCreate});
   if(params.get('tab')==='messengers'){
     void messengers.open(params.get('dialog'),params.get('message'));

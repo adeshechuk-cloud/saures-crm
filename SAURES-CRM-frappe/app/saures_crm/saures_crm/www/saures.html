@@ -13,7 +13,7 @@
       <a href="/saures?tab=deals">Сделки</a>
       <a href="/saures?tab=messengers">Мессенджеры</a>
       <a href="/saures?tab=dashboard">Статистика</a>
-      {% if can_manage %}<details><summary>Настройки</summary><a href="/saures?tab=pipelines">Воронки CRM</a> · <a href="/saures?tab=fields">Поля CRM</a></details>{% endif %}{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
+      {% if can_manage %}<details><summary>Настройки</summary><a href="/saures?tab=pipelines">Воронки CRM</a> · <a href="/saures?tab=fields">Поля CRM</a>{% if can_transfer %} · <a id="sc-transfer-link" href="/saures?tab=transfer">Передача задач</a>{% endif %}</details>{% endif %}{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
   </header>
   <div id="sc-list" class="sc-region">
     <div class="sc-title"><div><h1>Контрагенты</h1><p>Единый реестр физических лиц, ИП и организаций</p></div><button id="sc-new" class="sc-primary" type="button" hidden>Создать контрагента</button></div>
@@ -46,5 +46,5 @@
 <script src="/assets/saures_crm/js/pipelines.js" defer></script>
 <script src="/assets/saures_crm/js/messengers.js" defer></script>
 <script src="/assets/saures_crm/js/timeline.js" defer></script>
-<script src="/assets/saures_crm/js/counterparties.js" defer></script>
+<script src="/assets/saures_crm/js/counterparties.js?v=70921621fe41" defer></script>
 {% endblock %}
