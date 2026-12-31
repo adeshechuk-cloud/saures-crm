@@ -1,0 +1,99 @@
+{
+  "doctype": "DocType",
+  "name": "Saures Bitrix Order",
+  "module": "SAURES CRM",
+  "engine": "InnoDB",
+  "autoname": "field:source_key",
+  "allow_rename": 0,
+  "allow_import": 0,
+  "track_changes": 1,
+  "field_order": [
+    "source_key",
+    "external_id",
+    "order_number",
+    "modified_at",
+    "status",
+    "payment_status",
+    "shipment_status",
+    "counterparty",
+    "assigned_to",
+    "needs_review",
+    "payload_hash"
+  ],
+  "fields": [
+    {
+      "fieldname": "source_key",
+      "fieldtype": "Data",
+      "label": "Source Key",
+      "reqd": 1,
+      "unique": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "external_id",
+      "fieldtype": "Data",
+      "label": "Bitrix ID",
+      "reqd": 1,
+      "read_only": 1,
+      "no_copy": 1
+    },
+    {
+      "fieldname": "order_number",
+      "fieldtype": "Data",
+      "label": "Order Number",
+      "read_only": 1
+    },
+    {
+      "fieldname": "modified_at",
+      "fieldtype": "Datetime",
+      "label": "Source Modified",
+      "read_only": 1
+    },
+    {
+      "fieldname": "status",
+      "fieldtype": "Data",
+      "label": "Order Status",
+      "read_only": 1
+    },
+    {
+      "fieldname": "payment_status",
+      "fieldtype": "Data",
+      "label": "Payment Status",
+      "read_only": 1
+    },
+    {
+      "fieldname": "shipment_status",
+      "fieldtype": "Data",
+      "label": "Shipment Status",
+      "read_only": 1
+    },
+    {
+      "fieldname": "counterparty",
+      "fieldtype": "Link",
+      "options": "Saures Counterparty",
+      "label": "Counterparty",
+      "read_only": 1
+    },
+    {
+      "fieldname": "assigned_to",
+      "fieldtype": "Link",
+      "options": "User",
+      "label": "Assigned To",
+      "read_only": 1
+    },
+    {
+      "fieldname": "needs_review",
+      "fieldtype": "Check",
+      "label": "Needs Review",
+      "read_only": 1
+    },
+    {
+      "fieldname": "payload_hash",
+      "fieldtype": "Data",
+      "label": "Payload Hash",
+      "read_only": 1
+    }
+  ],
+  "permissions": []
+}
