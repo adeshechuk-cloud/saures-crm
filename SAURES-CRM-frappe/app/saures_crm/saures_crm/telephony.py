@@ -36,7 +36,7 @@ FIELDS = {
     "counterparty": "Link", "result": "Data", "duration": "Data", "handled": "Check",
     "task": "Link", "record": "Check", "audio": "Link", "sha": "Data", "seconds": "Int",
     "channels": "Int", "speech_status": "Data", "transcript": "Long Text", "cost": "Int",
-    "received": "Datetime", "audio_error": "Data", "source": "Data", "match": "Data",
+    "start_utc": "Datetime", "received": "Datetime", "audio_error": "Data", "source": "Data", "match": "Data",
 }
 LINKS = {"employee": "User", "counterparty": CP, "task": "CRM Task", "audio": "File"}
 
@@ -130,7 +130,7 @@ def ensure_schema():
 
     fields = [dict(fieldname="saures_" + key, label="SAURES " + key, fieldtype=kind,
                    insert_after="medium", options=LINKS.get(key), read_only=1, no_copy=1,
-                   hidden=int(key in ("transcript", "sha", "cost", "audio")),
+                   hidden=int(key in ("transcript", "sha", "cost", "audio", "start_utc")),
                    in_standard_filter=int(key in ("result", "employee", "counterparty", "record",
                                                   "speech_status", "handled", "audio_error")))
               for key, kind in FIELDS.items()]
@@ -371,7 +371,7 @@ class CallViews:
         native["columns"] = [dict(key=k, label=label, type=kind, options=options, width="10rem")
                              for k, label, kind, options in columns]
         native["rows"] += ["start_time", *("saures_" + k for k in FIELDS if k not in
-                           ("transcript", "cost", "sha", "audio"))]
+                           ("transcript", "cost", "sha", "audio", "start_utc"))]
         return native
 
 
@@ -388,6 +388,34 @@ def _key(host, uid):
     return "WC-" + sha256(json.dumps([host, uid]).encode()).hexdigest()
 
 
+def source_start(doc):
+    """WestCall sends naive UTC. A legacy site-local Datetime alone is insufficient."""
+    value = doc.get("saures_start_utc")
+    return get_datetime(value) if value else None
+
+
+def _same_start(doc, utc):
+    stored = source_start(doc)
+    if stored is not None:
+        return stored == utc
+    # Learn a legacy instant only from a matching provider event. Reject both
+    # occurrences of a repeated local hour when the original fold is unknown.
+    wall = get_datetime(doc.start_time)
+    if wall != site_time(utc):
+        return False
+    local = wall.replace(tzinfo=ZoneInfo(get_system_timezone()))
+    return local.replace(fold=0).utcoffset() == local.replace(fold=1).utcoffset()
+
+
+def _display_time(data):
+    """Project the time for a response without rewriting the native record."""
+    instant = source_start(data)
+    data.pop("saures_start_utc", None)
+    if instant is not None:
+        data["start_time"] = site_time(instant)
+    return data
+
+
 def _apply(cfg, row, mapping, accounts, historical):
     name = _key(cfg.host, row["UID"])
     existing = frappe.db.get_value(CALL, name, "name", for_update=True)
@@ -398,8 +426,8 @@ def _apply(cfg, row, mapping, accounts, historical):
     if employee:
         _staff(employee)
     out = row["type"] == "out"
-    start = site_time(row["start"])
     if not existing:
+        doc.start_time = site_time(row["start"])
         doc.id = name
         doc.saures_uid = row["UID"]
         doc.saures_client = row["client"]
@@ -411,13 +439,16 @@ def _apply(cfg, row, mapping, accounts, historical):
         if len(matches) == 1:
             _bind(doc, CP, matches[0])
             doc.saures_match = "matched"
-    elif doc.start_time != start or doc.get("to" if doc.type == "Outgoing" else "from") != row["client"]:
+    elif (not _same_start(doc, row["start"])
+          or doc.get("to" if doc.type == "Outgoing" else "from") != row["client"]):
         raise frappe.ValidationError("Изменились исходные данные звонка")
     doc.type = "Outgoing" if out else "Incoming"
     doc.status = "No Answer" if row["type"] == "missed" else "Unspecified"
     doc.set("from", row["via"] if out else row["client"])
     doc.to = row["client"] if out else row["via"]
-    doc.start_time = start
+    doc.saures_start_utc = row["start"]
+    # Preserve the original wall time used by the existing automation cutoffs.
+    start = get_datetime(doc.start_time)
     doc.saures_duration = row["duration"]
     doc.duration = int(row["duration"]) if row["duration"] else None
     doc.saures_result = row["type"]
@@ -633,8 +664,9 @@ def download(name):
     if not (cfg.consent and cfg.retention and cfg.west_enabled and cfg.west_verified
             and cfg.west_confirmed and cfg.host == doc.saures_source and doc.saures_record):
         raise frappe.PermissionError
-    stamp = get_datetime(doc.start_time).replace(tzinfo=ZoneInfo(get_system_timezone()))
-    start = stamp.astimezone(timezone.utc).replace(tzinfo=None)
+    start = source_start(doc)
+    if start is None:
+        raise frappe.ValidationError("Сначала подтвердите время звонка повторной синхронизацией с WestCall")
     try:
         rows, full = westcall.history(https, cfg, start, start + timedelta(seconds=1))
         url = next(row["record"] for row in rows if row["UID"] == doc.saures_uid and row["start"] == start)
@@ -694,10 +726,10 @@ def detail(name):
                                          order_by="creation desc", limit=50)
     for item in comments:
         item.content = api.unescape(api.strip_html(item.content or ""))
-    return dict(call=doc.as_dict(), speech=speech.detail(doc), changes=history, comments=comments,
+    return dict(call=_display_time(doc.as_dict()), speech=speech.detail(doc), changes=history, comments=comments,
                 can_edit=frappe.session.user == "Administrator",
                 can_download=bool(frappe.session.user == "Administrator" and network() and doc.saures_record
-                                  and not doc.saures_audio and settings().consent))
+                                  and not doc.saures_audio and source_start(doc) is not None and settings().consent))
 
 
 def history(doctype, name):
@@ -719,7 +751,9 @@ def history(doctype, name):
     fields = ["name", "start_time", "type", "from", "to", "status", "creation", "caller", "receiver",
               "duration", "saures_uid", "saures_client", "saures_result", "saures_duration", "saures_employee",
               "saures_record", "saures_speech_status", "saures_counterparty", "saures_audio"]
-    return frappe.get_list(CALL, filters=filters, fields=fields, order_by="start_time desc", limit=50)
+    fields.append("saures_start_utc")
+    rows = frappe.get_list(CALL, filters=filters, fields=fields, order_by="start_time desc", limit=50)
+    return [_display_time(row) for row in rows]
 
 
 @frappe.whitelist()
