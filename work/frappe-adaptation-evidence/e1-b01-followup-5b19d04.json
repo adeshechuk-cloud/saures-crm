@@ -1,0 +1,400 @@
+{
+  "revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+  "stage": "5.1",
+  "port": 18811,
+  "status": "OPEN",
+  "review": "REVIEW_PENDING",
+  "deployment_allowed": false,
+  "ci": {
+    "revision": "5b19d0406f11b17ab2bcc96563c62330bef13982",
+    "tree": "0293cff6f061646bbdbddf3ed841db6a378e5381",
+    "hashes": {
+      "frappe-candidate.json": "bb743f6beae05c462674de5839ebdd38af1515e2f6cb517a4088684458af0213",
+      "frappe-environment.json": "dd4f83dad2dcc32debb88015c58cc9250f150a642ca2358e9b0c8ae4831d7801",
+      "frappe-offline.zip": "7375b4462ed70c5d85a722ccb347973d008056a611fe558b896c9bad4d2188e4",
+      "frappe-e1-plan.json": "ad60c8996b50370cf1417149eeec2c4b43528d5ba5897537c2c2e59921cc97cf"
+    },
+    "run_id": 52910967916,
+    "attempt": 1,
+    "job_id": 163808054965,
+    "runner_id": 52,
+    "verified": true
+  },
+  "previous_ci": {
+    "revision": "f55e0f22dd7a119bda2e2d2548338e1f481762e6",
+    "tree": "69e1808e5845910c07b9b4567b3ba3b0339f1506",
+    "hashes": {
+      "frappe-candidate.json": "c2730f6c136c207222da50df675ea4d5e7f29707c978c84cc3b34436eb9736af",
+      "frappe-environment.json": "85372b76577fef7843879adcf52dc0c7283676bae8e59a39a341c99a72b8f857",
+      "frappe-offline.zip": "442cb7b7ae61e57a6d1a40d15456d812f0a46000edc55d798fb50f664c4d691e",
+      "frappe-e1-plan.json": "75e42bd5e6184f79905b8001d1ded1204c4a41873efe2845b02bf94f40b172e8"
+    },
+    "run_id": 52833579662,
+    "attempt": 2,
+    "job_id": 163602172643,
+    "runner_id": 51,
+    "verified": true,
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-30T20:27:25Z",
+    "updated_at": "2026-12-31T01:32:11Z",
+    "label": "saures-e0-f55e0f22dd7a119bda2e2d2548338e1f481762e6",
+    "private": true,
+    "cleanup": true,
+    "required_steps": true
+  },
+  "prior_reverified": false,
+  "tests": {
+    "e1-b01-acceptance-test.py": [
+      6
+    ],
+    "e1-b01-ci-evidence-test.py": [
+      6
+    ],
+    "e1-b01-closure-test.py": [
+      6
+    ],
+    "e1-b01-continuity-test.py": [
+      17
+    ],
+    "e1-b01-continuity-window-test.py": [
+      12
+    ],
+    "e1-b01-coverage-test.py": [
+      4
+    ],
+    "e1-b01-export-test.py": [
+      7
+    ],
+    "e1-b01-idle-backup-test.py": [
+      22
+    ],
+    "e1-b01-matrix-test.py": [
+      6
+    ],
+    "e1-b01-offsite-test.py": [
+      6
+    ],
+    "e1-b01-read-latency-test.py": [
+      5
+    ],
+    "e1-b01-restore-test.py": [
+      12
+    ],
+    "e1-b01-verified-cycle-test.py": [
+      26
+    ],
+    "e1-b01-workflow-test.py": [
+      7
+    ],
+    "e1-connector-test.py": [
+      10
+    ],
+    "e1-migration-test.py": [
+      14
+    ],
+    "e1-obs-4fd3321-test.py": [
+      6
+    ],
+    "e1-obs-current-test.py": [
+      12
+    ],
+    "e1-obs-freshness-test.py": [
+      11
+    ],
+    "e1-obs-gap.py": [
+      8
+    ],
+    "e1-obs-partial-test.py": [
+      12
+    ],
+    "e1-obs-window-test.py": [
+      10
+    ],
+    "e1-res-batch-4fd3321-test.py": [
+      7
+    ],
+    "e1-res-fresh-test.py": [
+      28
+    ],
+    "e1-res-guard.py": [
+      9
+    ],
+    "e1-res-interrupt.py": [
+      1
+    ],
+    "e1-res-stale.py": [
+      2
+    ],
+    "test_b01_archive.py": [
+      5
+    ],
+    "ci-5b19d0406f11b17ab2bcc96563c62330bef13982": [
+      38,
+      10,
+      14,
+      10,
+      9,
+      4,
+      8
+    ]
+  },
+  "local_build": {
+    "image": "sha256:7191b9e02483cb3095cb090a1596e55034f34f6496c9875c13a7430307b9d8b3",
+    "base": "ghcr.io/frappe/crm@sha256:c27868f8d1e9974247452f52839791835121c8984b1c9e3ba70fa968f7511a55",
+    "source_sha256": "9e4028456537f5939ece6fc5f9c3bf099af6f821214c0180d6b8b508f43d79e8",
+    "versions": {
+      "crm": "16.10.0",
+      "frappe": "16.67.1+saures.2",
+      "python": "3.14.11",
+      "crm_commit": "3f710ff8f656032a52e9ba7a582d760d78df0d2a",
+      "verified_files": 1264
+    },
+    "tests": {
+      "passed": 126,
+      "skipped": 0
+    },
+    "pip_check": true,
+    "site_started": false,
+    "platform": "linux/amd64",
+    "network": "none"
+  },
+  "inputs": 216,
+  "acceptance": {
+    "AT-28-04": {
+      "title": "Матрица источников истины",
+      "implementation": "SAURES-CRM-frappe/app/saures_crm/saures_crm/catalog_import/planner.py, SAURES-CRM-frappe/app/saures_crm/saures_crm/catalog_import/line_policy.py",
+      "test": "e1-b01-acceptance.py / pricing",
+      "expected": "Не использовать безусловный last-write-wins; конфликт виден.",
+      "measurements": {
+        "strict_refusal": true,
+        "issues": [
+          "conflict"
+        ],
+        "changes": 0,
+        "original_unchanged": true,
+        "approved_rate": "120.00",
+        "historical_rate": 100,
+        "stale_refusal": true
+      },
+      "status": "PARTIAL",
+      "actual": "Одинаковый артикул с другим названием. Конфликты 1, изменений 0. Ставка исходной строки 100, новая цена 120.00.",
+      "remaining": "Проверить матрицу владения полями, остальные адаптеры и хранение внешних ID.",
+      "independent": "REVIEW_PENDING"
+    },
+    "AT-31-07": {
+      "title": "Локализация и календари",
+      "implementation": "SAURES-CRM-frappe/app/saures_crm/saures_crm/telephony.py",
+      "test": "e1-b01-acceptance.py / timezone_change",
+      "expected": "Изменение timezone не меняет историческое UTC-время.",
+      "measurements": {
+        "source_utc": "2026-01-01T21:30:00",
+        "before_utc": "2026-01-01T21:30:00",
+        "after_utc": "2026-01-01T21:30:00",
+        "shift_s": 0,
+        "replayed": true,
+        "recording_matches": [
+          true,
+          true
+        ]
+      },
+      "status": "PARTIAL",
+      "actual": "После смены Europe/Moscow на UTC смещение запроса истории 0 с. Повтор принят.",
+      "remaining": "Проверить запись в БД, старые звонки, отображение, календари и историю SLA.",
+      "independent": "REVIEW_PENDING"
+    },
+    "AT-34-02": {
+      "title": "Метрики API",
+      "implementation": "work/frappe-adaptation-evidence/pre-stage11-obs.py, SAURES-CRM-frappe/gates/monitoring.py",
+      "test": "e1-b01-acceptance.py / monitoring",
+      "expected": "Не включать ID клиентов в labels; нагрузочный тест воспроизводим.",
+      "measurements": {
+        "requests": 60,
+        "errors": 5,
+        "latency_ms": {
+          "p50": 30,
+          "p95": 57,
+          "p99": 60
+        },
+        "fields": [
+          "end",
+          "errors_5xx",
+          "p95_ms",
+          "requests"
+        ],
+        "operation": "read",
+        "alerts": [
+          "HTTP_5XX"
+        ],
+        "four_minutes_alerts": []
+      },
+      "status": "PARTIAL",
+      "actual": "За пять виртуальных минут 60 ответов, из них 5 с HTTP 503. p95 57 мс. Проверены поля минутных агрегатов.",
+      "remaining": "Проверить метки маршрутов и гистограммы на реальном трафике нагрузочного профиля.",
+      "independent": "REVIEW_PENDING"
+    },
+    "AT-34-05": {
+      "title": "Очереди и outbox",
+      "implementation": "work/frappe-adaptation-evidence/pre-stage11-obs.py, SAURES-CRM-frappe/gates/monitoring.py",
+      "test": "e1-b01-acceptance.py / monitoring",
+      "expected": "Остановленный worker вызывает алерт; повторная обработка отслеживается.",
+      "measurements": [
+        {
+          "live": true,
+          "readiness": "READY",
+          "alerts": [],
+          "operation": "read"
+        },
+        {
+          "live": true,
+          "readiness": "DEGRADED",
+          "alerts": [
+            "BACKGROUND"
+          ],
+          "operation": "read"
+        },
+        {
+          "live": true,
+          "readiness": "READY",
+          "alerts": [
+            "OUTBOX_LAG"
+          ],
+          "operation": "read"
+        },
+        {
+          "live": true,
+          "readiness": "READY",
+          "alerts": [],
+          "operation": "read"
+        }
+      ],
+      "status": "PARTIAL",
+      "actual": "При остановке worker со старым Job OK готовность DEGRADED. При возрасте 301 с сигналов 1, при возврате к 0 с 0.",
+      "remaining": "Проверить повторы реальных заданий, backlog, DLQ и получение уведомления.",
+      "independent": "REVIEW_PENDING"
+    },
+    "AT-33-10": {
+      "title": "Журнал и уведомления",
+      "implementation": "work/frappe-adaptation-evidence/pre-stage11-obs.py, SAURES-CRM-frappe/gates/monitoring.py",
+      "test": "e1-b01-acceptance.py / monitoring",
+      "expected": "Просроченная/непроверенная копия явно выделена; повторный алерт управляем.",
+      "measurements": [
+        [],
+        [
+          "BINLOG_MISSING"
+        ],
+        [
+          "BACKUP_MISSING",
+          "BINLOG_MISSING"
+        ],
+        [
+          "BACKUP_MISSING",
+          "BINLOG_MISSING"
+        ],
+        []
+      ],
+      "status": "PARTIAL",
+      "actual": "При свежей копии, просроченном журнале, просроченной паре, отсутствии подтверждения и возврате число сигналов 0, 1, 2, 2, 0.",
+      "remaining": "Проверить журнал запусков, подавление повторов, эскалацию и получение дежурным.",
+      "independent": "REVIEW_PENDING"
+    }
+  },
+  "coverage": {
+    "partial": 46,
+    "not_tested": 87,
+    "includes_prior_evidence": true
+  },
+  "migration": {
+    "strict": false,
+    "role_diffs": [
+      {
+        "event": "role_diff",
+        "time": 1798696468,
+        "before": 58,
+        "after": 58,
+        "assignments_match": true,
+        "contract_match": true,
+        "changed_types": [
+          "Workspace"
+        ],
+        "changed": [
+          "creation",
+          "modified",
+          "name"
+        ]
+      },
+      {
+        "event": "role_diff",
+        "time": 1798696490,
+        "before": 58,
+        "after": 58,
+        "assignments_match": true,
+        "contract_match": true,
+        "changed_types": [
+          "Workspace"
+        ],
+        "changed": [
+          "creation",
+          "modified",
+          "name"
+        ]
+      }
+    ],
+    "source_unchanged": true,
+    "passes": [
+      11.41,
+      10.8
+    ]
+  },
+  "recovery": {
+    "snapshot": 1798696153,
+    "return_s": 10.14,
+    "cutoff": 1798696230,
+    "transactions": 26,
+    "read_back": true,
+    "expiry": 1798697053,
+    "scheduled": false
+  },
+  "window": {
+    "minutes": [
+      {
+        "end": 1798696320,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 78
+      },
+      {
+        "end": 1798696380,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 300
+      },
+      {
+        "end": 1798696440,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 53
+      },
+      {
+        "end": 1798696500,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 101
+      },
+      {
+        "end": 1798696560,
+        "requests": 12,
+        "errors_5xx": 0,
+        "p95_ms": 61
+      }
+    ],
+    "current_at_check": true,
+    "assessment": {
+      "live": true,
+      "readiness": "READY",
+      "alerts": [],
+      "operation": "read"
+    },
+    "operator_notified": false
+  }
+}

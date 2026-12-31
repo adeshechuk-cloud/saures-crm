@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from functools import cache
 import base64
 import fcntl
 from hashlib import sha256
@@ -20,7 +21,7 @@ from threading import Lock
 import time
 from time import monotonic
 
-sys.path[:0] = [str(Path("infra").resolve()), str(Path("gates").resolve())]
+sys.path[:0] = [str(Path("infra").resolve()), str(Path(__file__).resolve().parents[2] / "SAURES-CRM-frappe/gates"), str(Path(__file__).resolve().parent)]
 import b01
 import b01_archive
 import local
@@ -243,7 +244,29 @@ def archive_deadlines(directory, record, *, for_window=False):
     return b01_archive.deadlines(directory, record["image_id"], owner=owner, for_window=for_window)
 
 
-def measure(engine, record, minutes, *, partial=None, progress=None):
+@cache
+def pair_reader():
+    # Keep one implementation throughout the window. Never cache an archive result.
+    return runpy.run_path(str(Path(__file__).with_name("e1-b01-continuity.py")))["inspect_pair"]
+
+
+def generation_pair(directory, record, expected=None):
+    """Only explicit five-minute windows require the same official backup and journal."""
+    keys = ("snapshot", "cutoff", "pair_sha256")
+    image = record["image_id"]
+    require(directory == local.STATE / ("b01-" + image[7:19]), "Wrong B01 directory")
+    if expected is not None:
+        require(isinstance(expected, dict) and set(expected) == set(keys)
+                and all(expected[k] is not None for k in keys), "Incomplete generation")
+    pair = pair_reader()(image, record["project"], **(expected or {}))
+    require(pair["current"] and window_owner(directory, image) == record, "Missing generation or changed owner")
+    selected = {k: pair[k] for k in keys}
+    require(selected == expected if expected is not None else pair["window_ready"],
+            "Changed generation or insufficient reserve")
+    return selected, pair["backup_due"], pair["binlog_due"]
+
+
+def measure(engine, record, minutes, *, partial=None, progress=None, generation=None):
     progress = progress or ProbeProgress()
     progress.enter("inventory")
     try:
@@ -262,6 +285,9 @@ def measure(engine, record, minutes, *, partial=None, progress=None):
         return
     progress.enter("http")
     first = int(time.time()//60)*60 + 60
+    if generation is not None:
+        require(minutes == 5 and generation["snapshot"] + b01_archive.FRESH_SECONDS >= first + 360,
+                "Insufficient generation reserve after warmup")
     samples = []
     totals = []
     errors = 0
@@ -307,7 +333,11 @@ def measure(engine, record, minutes, *, partial=None, progress=None):
     observed = int(time.time())
     require(0 <= observed-checked <= 120,"Stale service probes")
     progress.enter("archives")
-    backup_due, binlog_due = archive_deadlines(engine.directory, record, for_window=True)
+    if generation is None:
+        backup_due, binlog_due = archive_deadlines(engine.directory, record, for_window=True)
+    else:
+        selected, backup_due, binlog_due = generation_pair(engine.directory, record, generation)
+        report["generation"] = selected
     inputs = dict(live=last_status == 200, db=bool(db),
             queue=queue=="PONG" and cache=="PONG",optional=bool(worker and scheduled),
             outbox_seconds=age,backup_due=backup_due,binlog_due=binlog_due, tls_expires=expires)
@@ -382,13 +412,13 @@ def freshness(directory, record):
         raise SystemExit(1)
 
 
-def observe(directory, record, minutes):
+def observe(directory, record, minutes, *, generation=None):
     # A failed preflight or a lost service probe must not leave the last READY
     # window as the only local signal. Never log response bodies or CLI output.
     partial = {}
     progress = ProbeProgress()
     try:
-        return measure(b01.Docker(directory), record, minutes, partial=partial, progress=progress)
+        return measure(b01.Docker(directory), record, minutes, partial=partial, progress=progress, generation=generation)
     except (OSError, http.client.HTTPException, local.Blocked, ValueError) as error:
         assessment = partial.get("assessment", {})
         alerts = assessment.get("alerts", [])
@@ -441,8 +471,11 @@ def window_owner(directory, image):
 
 
 def assess_current(data, owner):
-    require(set(data) == {"image", "project", "owner_sha256", "started", "clock_ns", "window_epoch",
-                          "health_epoch", "inputs", "minutes", "stats"} and
+    fields = {"image", "project", "owner_sha256", "started", "clock_ns", "window_epoch",
+              "health_epoch", "inputs", "minutes", "stats"}
+    if "generation" in data:
+        fields.add("generation")
+    require(set(data) == fields and
             data["image"] == owner["image_id"] and data["project"] == owner["project"] and
             data["owner_sha256"] == sha256(owner["token"].encode()).hexdigest(), "Wrong observation")
     started, clock, observed, checked = (data[k] for k in ("started", "clock_ns", "window_epoch", "health_epoch"))
@@ -463,11 +496,17 @@ def assess_current(data, owner):
     stats_snapshot("\n".join(data["stats"]), owner["project"])
     require(data["inputs"]["binlog_due"] <= data["inputs"]["backup_due"] <= observed + b01_archive.FRESH_SECONDS,
             "Invalid archive deadlines")
+    if "generation" in data:
+        generation = data["generation"]
+        first = observed - observed % 60 - 300
+        require(0 < generation["snapshot"] <= generation["cutoff"] <= first
+                and first + 360 <= data["inputs"]["binlog_due"] == data["inputs"]["backup_due"]
+                == generation["snapshot"] + b01_archive.FRESH_SECONDS, "Unbound generation deadlines")
     return monitoring.evaluate(now=now, operation="read", minutes=[monitoring.Minute(**m) for m in rows],
                                **data["inputs"])
 
 
-def window_status(directory, image, minutes):
+def window_status(directory, image, minutes, *, pin_generation=False):
     """None reads the latest window. An interrupted writer leaves no previous READY to reuse."""
     try:
         writing = minutes is not None
@@ -480,10 +519,18 @@ def window_status(directory, image, minutes):
                 stream.truncate(0)
                 os.fsync(fd)
                 started, clock = int(time.time()), time.monotonic_ns()
-                result = observe(directory, owner, minutes)
+                if pin_generation:
+                    require(minutes == 5, "Expected five minutes")
+                    generation, _, _ = generation_pair(directory, owner)
+                    result = observe(directory, owner, minutes, generation=generation)
+                else:
+                    result = observe(directory, owner, minutes)
                 if minutes == 0:
                     return  # TLS and warm-up only.
                 report, data = result
+                if pin_generation:
+                    require(report["generation"] == generation, "Missing measured generation")
+                    data["generation"] = generation
                 data.update(image=image, project=owner["project"], started=started, clock_ns=clock,
                             owner_sha256=sha256(owner["token"].encode()).hexdigest())
                 require(window_owner(directory, image) == owner, "Owner changed")
@@ -502,6 +549,8 @@ def window_status(directory, image, minutes):
                     # The final sync can outlast a window or an owner change.
                     # Reject and clear the record while we still hold the lock.
                     require(window_owner(directory, image) == owner, "Owner changed")
+                    if pin_generation:
+                        generation_pair(directory, owner, generation)
                     report["assessment"] = assess_current(data, owner)
                     print(json.dumps(report), flush=True)
                 except BaseException:
@@ -509,11 +558,20 @@ def window_status(directory, image, minutes):
                     raise
                 return
             data = bounded_json(stream, published=True)
-            require(window_owner(directory, image) == owner, "Owner changed")
+            require(isinstance(data, dict) and window_owner(directory, image) == owner, "Owner changed")
+            extra = {}
+            if pin_generation or "generation" in data:
+                # A pinned window stays pinned even when read with plain --current.
+                require(isinstance(data.get("generation"), dict), "Unpinned observation")
+                assess_current(data, owner)  # Reject stale windows before reading any archive parts.
+                generation, backup, journal = generation_pair(directory, owner, data["generation"])
+                require((backup, journal) == (data["inputs"]["backup_due"], data["inputs"]["binlog_due"]),
+                        "Changed generation deadlines")
+                extra["generation"] = generation
             assessment = assess_current(data, owner)
             print(json.dumps(dict(current=True, image=image, project=owner["project"], operator_notified=False,
                                   window_epoch=data["window_epoch"], health_epoch=data["health_epoch"],
-                                  assessment=assessment)), flush=True)
+                                  assessment=assessment, **extra)), flush=True)
             if assessment["alerts"]:
                 raise SystemExit(1)
     except (OSError, local.Blocked, ValueError, TypeError, LookupError, RecursionError, EOFError, KeyboardInterrupt) as exc:
@@ -535,7 +593,11 @@ if __name__ == "__main__":
     mode.add_argument("--current", action="store_true", help="Check the latest B01 window without Docker or network")
     mode.add_argument("--freshness", action="store_true",
                       help="Check local backup and binlog deadlines now and require a private QA receipt")
+    parser.add_argument("--pin-generation", action="store_true",
+                        help="Require a single authenticated B01 backup + binlog for five minutes or --current")
     args = parser.parse_args()
+    if args.pin_generation and (args.freshness or args.minutes == 0):
+        parser.error("--pin-generation requires a five-minute window or --current")
     if not re.fullmatch("sha256:[0-9a-f]{64}", args.image):
         parser.error("Exact image required")
     directory = local.STATE/("b01-"+args.image[7:19])
@@ -544,4 +606,4 @@ if __name__ == "__main__":
         require(r["kind"]=="b01" and r["stage"]=="ready" and r["image_id"]==args.image,"Wrong B01")
         freshness(directory, r)
     else:
-        window_status(directory,args.image,None if args.current else args.minutes)
+        window_status(directory, args.image, None if args.current else args.minutes, pin_generation=args.pin_generation)

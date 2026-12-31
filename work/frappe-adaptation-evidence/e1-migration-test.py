@@ -17,6 +17,70 @@ host = runpy.run_path(str(HERE / "e1-migration.py"))
 
 
 class Migration(unittest.TestCase):
+    def test_diagnostic_only_for_workspace_metadata(self):
+        check = host["workspace_only"]
+        left = dict(count=2, assignments="a", protected="p", by_type={"User":1,"Workspace":1},
+                    columns=dict(name=1, creation=1, modified=1, role=1))
+        right = dict(left, by_type={"User":1,"Workspace":2}, columns=dict(name=2,creation=2,modified=2,role=1))
+        before = dict(contract=1, rows={"Has Role":1, "User":1})
+        after = dict(contract=1, rows={"Has Role":2, "User":1})
+        self.assertTrue(check(left, right, before, after))
+        for bad in (dict(count=1), dict(assignments="x"), dict(protected="x"),
+                    dict(by_type={"User":2,"Workspace":2}), dict(columns=dict(right["columns"], role=2))):
+            self.assertFalse(check(left, dict(right, **bad), before, after))
+        self.assertFalse(check(left, right, before, dict(after, contract=2)))
+        self.assertFalse(check(left, right, before, dict(after, rows={"User":2,"Has Role":2})))
+        with self.assertRaises(ValueError):
+            host["compare"](before, after, "strict")
+
+    def test_candidate_scope(self):
+        old, new = ("sha256:" + c * 64 for c in "ab")
+        select = host["candidate_lock"]
+        self.assertIsNone(select(None, old, None))
+        self.assertEqual(select(new, old, "seed"), dict(app_id=new, app_tag=new))
+        for digest, seed in ((new, None), (old, "seed"), ("app:latest", "seed"), ("", "seed")):
+            with self.assertRaises(ValueError):
+                select(digest, old, seed)
+        for mode in ("stage", "replay"):
+            with self.assertRaises(ValueError):
+                host["rehearse"]("seed", {}, "project", candidate={"app_id": new}, **{mode: True})
+
+    def test_candidate_projection(self):
+        original = host["recovery"]["INVENTORY"]
+        for migrated in (True, False):
+            program = host["candidate_inventory"](migrated)
+            compile(program, "<candidate>", "exec")
+            self.assertIn(f"legacy_calls(db, values, {migrated})", program)
+            self.assertEqual("api.interactions" in program, migrated)
+        self.assertEqual(original, host["recovery"]["INVENTORY"])
+        with patch.dict(host["recovery"], INVENTORY=""), self.assertRaises(ValueError):
+            host["candidate_inventory"](True)
+
+    def test_candidate_legacy_calls(self):
+        project = site["legacy_calls"]
+        db = Mock()
+        name = ("name", "varchar", "NO")
+        utc = ("saures_start_utc", "datetime(6)", "YES")
+        db.sql.return_value = [name]
+        self.assertEqual(project(db, (("one",),), False), (("one",),))
+        with self.assertRaises(RuntimeError):
+            project(db, (("one",),), True)
+        db.sql.return_value = [name, utc, ("other",)]
+        db.get_value.return_value = ("Datetime", 1, 1, 1)
+        rows = (("one", None, "kept"),)
+        self.assertEqual(project(db, rows, True), (("one", "kept"),))
+        for values, migrated in ((rows, False), ((), True), ((("one", "changed", "kept"),), True)):
+            with self.assertRaises(RuntimeError):
+                project(db, values, migrated)
+        db.get_value.return_value = ("Datetime", 0, 1, 1)
+        with self.assertRaises(RuntimeError):
+            project(db, rows, True)
+        db.get_value.return_value = ("Datetime", 1, 1, 1)
+        db.sql.return_value = [name, (*utc[:2], "NO")]
+        with self.assertRaises(RuntimeError):
+            project(db, rows, True)
+
+
     def test_seed_and_copy(self):
         owner = "a" * 64
         cfg = dict(saures_b01=1, saures_catalog_test_mode=1, saures_local_owner=owner,

@@ -164,3 +164,21 @@ def migrate_copy():
                               lines=[f.lineno for f in frames])))
         return
     print(json.dumps(dict(completed=True, hooks=calls)))
+
+
+def legacy_calls(db, values, migrated):
+    """Compare every original value, permitting only an empty, nullable UTC field."""
+    columns = db.sql("SHOW COLUMNS FROM `tabCRM Call Log`")
+    field = "saures_start_utc"
+    indexes = [i for i, col in enumerate(columns) if col[0] == field]
+    if not migrated:
+        require(not indexes, "Expected a pre-UTC seed")
+        return values
+    require(len(indexes) == 1, "UTC field missing")
+    i = indexes[0]
+    require(columns[i][1] in ("datetime", "datetime(6)") and columns[i][2] == "YES"
+            and values and all(row[i] is None for row in values), "Unexpected UTC conversion")
+    props = db.get_value("Custom Field", dict(dt="CRM Call Log", fieldname=field),
+                         ["fieldtype", "hidden", "read_only", "no_copy"])
+    require(props and tuple(props) == ("Datetime", 1, 1, 1), "Unexpected UTC metadata")
+    return type(values)(row[:i] + row[i+1:] for row in values)

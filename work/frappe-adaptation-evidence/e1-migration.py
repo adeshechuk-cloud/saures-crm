@@ -146,12 +146,28 @@ except (Exception, SystemExit) as exc:
     return result
 
 
-def inventory(engine, record, lock, clone):
+def candidate_inventory(migrated):
+    # Reuse the exact recovery inventory. Before the migration the new application
+    # cannot render call history, so verify raw tables and files first.
+    source = recovery["INVENTORY"]
+    anchor = '    rows[table] = '
+    boundary = 'from saures_crm import telephony'
+    require(source.count(anchor) == source.count(boundary) == 1, "Inventory contract changed")
+    if not migrated:
+        source = source.split(boundary)[0] + "print(json.dumps(rows, sort_keys=True))"
+    guard = f'    if table == "CRM Call Log":\n        values = legacy_calls(db, values, {migrated!r})\n'
+    return (HERE / "e1-migration-site.py").read_text() + "\n" + source.replace(anchor, guard + anchor)
+
+
+def inventory(engine, record, lock, clone, *, migrated=None):
     inputs = (HERE / "e1-migration-site.py").read_text()
     check = (HERE / "e1-connector-check.py").read_text()
     script = inputs + "\ninspect_copy(" + repr(check) + ", " + repr(clone) + ")\n"
     report = probe(engine, record, lock, script, "contract")
-    rows = probe(engine, record, lock, recovery["INVENTORY"], "inventory")
+    source = recovery["INVENTORY"] if migrated is None else candidate_inventory(migrated)
+    rows = probe(engine, record, lock, source, "inventory")
+    if migrated is False:
+        return dict(rows=rows, contract=report)
     minimum = {"User": 4, "Has Role": 3, "CRM Deal": 2, "CRM Lead": 1, "CRM Task": 1,
                "Saures Counterparty": 2, "Contact": 2, "Communication": 1, "File": 1,
                "private/files": 1, "Saures Messenger Message": 3, "Saures Messenger Dialog": 3,
@@ -159,6 +175,39 @@ def inventory(engine, record, lock, clone):
     for key, count in minimum.items():
         require(rows[key][0] >= count, "Missing fixtures: " + key)
     return dict(rows=rows, contract=report)
+
+
+def role_digest(engine, record, lock):
+    """Compare assignments separately from framework-generated child row metadata."""
+    script = recovery["INVENTORY"].split("rows = {}")[0] + """
+fields = ("parenttype","parentfield","parent","role","docstatus")
+rows = db.sql("SELECT * FROM `tabHas Role`", as_dict=True)
+def digest(keys):
+    return hashlib.sha256(repr(sorted(tuple(str(row[k]) for k in keys) for row in rows)).encode()).hexdigest()
+def by_type(kind):
+    return hashlib.sha256(repr(sorted(tuple(str(row[k]) for k in sorted(row)) for row in rows if row["parenttype"]==kind)).encode()).hexdigest()
+def protected_row(row):
+    mutable = {"name", "creation", "modified"} if row["parenttype"] == "Workspace" else set()
+    return repr(sorted((key,value) for key,value in row.items() if key not in mutable))
+protected = hashlib.sha256(repr(sorted(map(protected_row, rows))).encode()).hexdigest()
+print(json.dumps(dict(count=len(rows), assignments=digest(fields), protected=protected,
+                      by_type={kind:by_type(kind) for kind in set(row["parenttype"] for row in rows)},
+                      columns={k:digest((*fields,k)) for k in rows[0]})))
+"""
+    return probe(engine, record, lock, script, "role_digest")
+
+
+def workspace_only(left, right, baseline, after):
+    # A diagnostic second pass is useful for regenerated Workspace rows. It
+    # cannot waive the final, byte-for-byte comparison with the original seed.
+    changed = {k for k,v in left["columns"].items() if right["columns"].get(k) != v}
+    return (left["count"] == right["count"] and left["assignments"] == right["assignments"]
+            and left["protected"] == right["protected"] and left["columns"].keys() == right["columns"].keys()
+            and left["by_type"].keys() == right["by_type"].keys()
+            and {k for k,v in left["by_type"].items() if right["by_type"][k] != v} == {"Workspace"}
+            and changed == {"name", "creation", "modified"} and baseline["contract"] == after["contract"]
+            and baseline["rows"].keys() == after["rows"].keys()
+            and {k for k,v in baseline["rows"].items() if after["rows"][k] != v} == {"Has Role"})
 
 
 def compare(expected, actual, phase):
@@ -278,8 +327,21 @@ def replay_copy(seed, record, lock, project, baseline, files, db):
     emit("storage_verified", elapsed_s=elapsed, site_opened=False)
 
 
-def rehearse(name, lock, project, *, replay=False, stage=False):
+def candidate_lock(image, original, seed):
+    if image is None:
+        return None
+    require(seed and re.fullmatch("sha256:[a-f0-9]{64}", image) and image != original,
+            "Only --rehearse with a distinct pinned candidate is supported")
+    return dict(app_id=image, app_tag=image)
+
+
+def rehearse(name, lock, project, *, replay=False, stage=False, candidate=None):
+    require(candidate is None or not (replay or stage), "No candidate in recovery mode")
     seed, record = seed_project(name, lock, project)
+    target_lock = candidate or lock
+    if candidate:
+        require(seed.image(candidate["app_id"])["Id"] == candidate["app_id"], "Missing candidate")
+        emit("candidate", image=candidate["app_id"])
     status = local.checked(seed.directory / REPLAY)
     if replay:
         require(local.read_json(status) == dict(local.read_json(seed.directory / MARKER), purpose="RES-02"),
@@ -308,23 +370,47 @@ def rehearse(name, lock, project, *, replay=False, stage=False):
                    '--single-transaction --quick --skip-lock-tables --hex-blob --databases '+db)
         require(0 < len(dump) <= local.MAX_PAYLOAD, "Empty or oversized seed")
         emit("snapshot", bytes=len(dump), sha256=hashlib.sha256(dump).hexdigest())
-        with disposable(lock, "copy", {project, record["project"]}) as (target, dst, ids):
+        with disposable(target_lock, "copy", {project, record["project"]}) as (target, dst, ids):
             sql(target, ids["db"], dump)
-            op(target, dst, lock, recovery["RESTORE"], files)
+            op(target, dst, target_lock, recovery["RESTORE"], files)
             require(check_storage(target, dst) == ids, "Restored storage changed")
             emit("restored")
             sql(target, ids["db"], f"CREATE USER '{db}'@'%' IDENTIFIED BY '{cfg['db_password']}';"
                                    f"GRANT ALL ON `{db}`.* TO '{db}'@'%';")
             del cfg, files, dump
-            compare(baseline, inventory(target, dst, lock, True), "copied")
+            expected = baseline
+            if candidate:
+                derived = {"decoded_audio", "qa_cards", "qa_events"}
+                expected = dict(baseline, rows={k: v for k, v in baseline["rows"].items() if k not in derived})
+            compare(expected, inventory(target, dst, target_lock, True,
+                                        migrated=False if candidate else None), "copied")
+            diagnostic = None
             for number in (1, 2):
                 require(check_storage(target, dst) == ids, "Copy changed")
                 script = (HERE / "e1-migration-site.py").read_text() + "\nmigrate_copy()\n"
                 started = time.monotonic()
-                result = probe(target, dst, lock, script, "migration", timeout=600)
+                result = probe(target, dst, target_lock, script, "migration", timeout=600)
                 emit("migration", number=number, elapsed_s=round(time.monotonic()-started, 2), **result)
                 require(result["completed"] is True, "Migration did not complete")
-                compare(baseline, inventory(target, dst, lock, True), "after_" + str(number))
+                after = inventory(target, dst, target_lock, True, migrated=True if candidate else None)
+                if candidate and baseline["rows"]["Has Role"] != after["rows"]["Has Role"]:
+                    left = role_digest(seed, record, lock)
+                    right = role_digest(target, dst, target_lock)
+                    emit("role_diff", before=left["count"], after=right["count"],
+                         assignments_match=left["assignments"] == right["assignments"],
+                         contract_match=baseline["contract"] == after["contract"],
+                         changed_types=sorted(k for k,v in left["by_type"].items() if right["by_type"].get(k) != v),
+                         changed=sorted(k for k,v in left["columns"].items() if right["columns"].get(k) != v))
+                    if number == 1 and workspace_only(left, right, baseline, after):
+                        diagnostic = after
+                        emit("diagnostic_only", number=1, utc_verified=True)
+                        continue
+                if diagnostic is not None:
+                    compare(diagnostic, after, "diagnostic_second_pass")
+                compare(baseline, after, "after_" + str(number))
+                if candidate:
+                    emit("utc_verified", number=number, legacy_calls=after["rows"]["CRM Call Log"][0])
+            require(check_storage(target, dst) == ids, "Copy changed after migration")
         compare(baseline, inventory(seed, record, lock, False), "fallback_seed")
     finally:
         local.stop(seed, record)
@@ -403,6 +489,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
     parser.add_argument("--project", required=True)
+    parser.add_argument("--candidate-image", help="Pinned local UTC build for --rehearse copy only")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--prepare", action="store_true")
     action.add_argument("--rehearse", metavar="SEED")
@@ -413,6 +500,7 @@ def main():
     args = parser.parse_args()
     require(__debug__ and re.fullmatch("sha256:[a-f0-9]{64}", args.image)
             and re.fullmatch("saures-frappe-[0-9a-f]{12}", args.project), "Expected pinned B01")
+    candidate = candidate_lock(args.candidate_image, args.image, args.rehearse)
     os.umask(0o077)
     lock = dict(app_id=args.image, app_tag=args.image)
     # Only B01 inventory reads need its lifecycle lock. Serialize the offline
@@ -434,7 +522,7 @@ def main():
             elif args.replay:
                 rehearse(args.replay, lock, args.project, replay=True)
             else:
-                rehearse(args.rehearse, lock, args.project)
+                rehearse(args.rehearse, lock, args.project, candidate=candidate)
         finally:
             with local.operation_lock():
                 require(active_site(args.image, args.project) == live, "B01 changed during rehearsal")
