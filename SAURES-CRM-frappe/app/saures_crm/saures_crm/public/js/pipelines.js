@@ -162,19 +162,29 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
 
   async function settings() {
     if (!catalog.manage) return list.replaceChildren(errorNode('Доступно системному администратору.'));
-    const panel = el('div',undefined,'sc-stack');
+    const panel = el('div',undefined,'sc-pipe-settings');
     for (const dt of [lead,deal]) {
       const section = el('section',undefined,'sc-panel');
-      section.append(append(el('div',undefined,'sc-title'),el('h2',titles[dt]),
+      section.append(append(el('div',undefined,'sc-admin-head'),el('h2',titles[dt]),
         button('Создать воронку',()=>editPipe(dt), 'sc-primary')));
       for (const p of byType(dt)) {
-        const info = [p.is_default?'По умолчанию':'',p.active?'':'Архив',p.position+' · '+available(p).length+' этапов'].filter(Boolean);
-        section.append(append(el('div',undefined,'sc-event'),button(p.title,()=>editPipe(dt,p)),
-          el('p',info.join(' · ')),el('small','Создана '+p.creation+' · Изменена '+p.modified)));
+        const heading = append(el('div',undefined,'sc-admin-head'),button(p.title,()=>editPipe(dt,p)));
+        if (p.is_default) heading.append(el('span','По умолчанию','sc-category'));
+        if (!p.active) heading.append(el('span','Архив','sc-category'));
+        const stages = el('div',undefined,'sc-stage-tags');
+        for (const stage of available(p)) {
+          const tag = el('span',label(stage));
+          tag.dataset.state = stage.type;
+          stages.append(tag);
+        }
+        section.append(append(el('div',undefined,'sc-pipe-entry'),heading,
+          el('p','Порядок · '+p.position+'   /   Этапов · '+available(p).length),stages,
+          el('small','Создана '+p.creation+' · Изменена '+p.modified)));
       }
       panel.append(section);
     }
-    list.replaceChildren(el('h1','Воронки CRM'),panel);
+    const dictionaries = el('div',undefined,'sc-dictionaries');
+    list.replaceChildren(append(el('div',undefined,'sc-title'),el('h1','Воронки CRM')),panel,dictionaries);
     const dicts = await request(api+'options');
     const names = {'CRM Lead Source':'Источники','CRM Lost Reason':'Причины проигрыша',
                    'Saures Counterparty Category':'Категории контрагентов'};
@@ -190,7 +200,9 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
           await settings();
         } catch (e) {form.append(errorNode(e.message));add.disabled=false;}
       };
-      panel.append(append(el('section',undefined,'sc-panel'),form,el('p',values.join(' · '))));
+      const tags = el('div',undefined,'sc-stage-tags');
+      for (const value of values) tags.append(el('span',value));
+      dictionaries.append(append(el('section',undefined,'sc-panel'),form,tags));
     }
   }
 
@@ -248,31 +260,72 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
 
   async function dashboard() {
     const form = el('form',undefined,'sc-toolbar');
-    const fields = [control('Воронка','pipeline','',[['','Все'],...catalog.pipelines.map(p=>[p.name,titles[p.kind]+' · '+p.title])],false),
+    const pipelineOptions = () => [['','Все'],...catalog.pipelines.map(p=>[p.name,titles[p.kind]+' · '+p.title])];
+    const fields = [control('Воронка','pipeline','',pipelineOptions(),false),
                     control('Ответственный','owner','',null,false)];
     for (const [name,title] of [['start','С'],['end','По']]) {
       const field = control(title,name,'',null,false);
       field.querySelector('input').type='date';
       fields.push(field);
     }
-    form.append(...fields,el('button','Показать'));
-    const body = el('div',undefined,'sc-stack');
-    list.replaceChildren(el('h1','Статистика воронок'),form,el('p','Период создания записей. Конверсия — доля конвертированных лидов. Суммы после скидок по валютам.'),body);
+    form.classList.add('sc-report-filter');
+    form.append(...fields,el('button','Показать','sc-primary'));
+    const body = el('div',undefined,'sc-reports');
+    const heading = append(el('div',undefined,'sc-title'),el('h1','Статистика воронок'),
+      button('Обновить',()=>form.requestSubmit()));
+    const note = el('p','Период учитывает дату создания. Конверсия — доля лидов, преобразованных в сделки. Суммы после скидок показаны по валютам.','sc-report-note');
+    list.replaceChildren(heading,form,body,note);
+    let revision = 0;
     async function load(event) {
       event?.preventDefault();
+      const requestId = ++revision;
       const args = Object.fromEntries(new FormData(form));
+      body.setAttribute('aria-busy','true');
       try {
-        const data = await request(api+'dashboard',args);
+        const [data, latest] = await Promise.all([
+          request(api+'dashboard',args), event ? request(api+'catalog') : catalog
+        ]);
+        if (requestId !== revision) return;
+        if (event) {
+          const select = form.elements.namedItem('pipeline');
+          const selection = select.value;
+          catalog = latest;
+          options(select,pipelineOptions());
+          select.value = selection;
+          if (select.selectedIndex < 0) select.value = '';
+        }
         body.replaceChildren();
         for (const p of catalog.pipelines.filter(p=>!args.pipeline||p.name===args.pipeline)) {
-          const summary = summarizePipeline(p.kind,p,(data[p.kind]||[]).filter(r=>r.custom_saures_pipeline===p.name));
+          if (!Array.isArray(data[p.kind])) continue;
+          const summary = summarizePipeline(p.kind,p,data[p.kind].filter(r=>r.custom_saures_pipeline===p.name));
           const stats = el('div',undefined,'sc-metrics');
           renderMetrics(stats,p.kind,summary);
-          const section = append(el('section',undefined,'sc-panel'),el('h2',titles[p.kind]+' · '+p.title),stats);
-          for (const s of available(p)) section.append(el('div',label(s)+' · '+(summary.byStage.get(s.name)||0)));
-          body.append(section);
+          const title = append(el('div',undefined,'sc-admin-head'),el('h2',titles[p.kind]),
+            el('span',p.title,'sc-category'));
+          const chart = el('ul',undefined,'sc-stage-chart');
+          chart.setAttribute('aria-label',titles[p.kind]+' по этапам');
+          for (const stage of p.stages) {
+            const count = summary.byStage.get(stage.name)||0;
+            if (stage.custom_saures_archived && !count) continue;
+            const share = summary.count ? count / summary.count * 100 : 0;
+            const bar = el('span');
+            bar.style.width = share+'%';
+            const track = append(el('div',undefined,'sc-bar'),bar);
+            track.setAttribute('aria-hidden','true');
+            const row = append(el('li'),el('span',label(stage)+(stage.custom_saures_archived?' · Архив':'')),
+              el('strong',count),el('small',share.toLocaleString('ru-RU',{maximumFractionDigits:1})+' %'),track);
+            row.dataset.state = stage.type;
+            chart.append(row);
+          }
+          body.append(append(el('section',undefined,'sc-panel'),title,stats,
+            el('h3','Распределение по этапам'),chart));
         }
-      } catch (e) {body.replaceChildren(errorNode(e.message));}
+        if (!body.children.length) body.append(el('p','Нет доступных воронок.'));
+      } catch (e) {
+        if (requestId === revision) body.replaceChildren(errorNode(e.message));
+      } finally {
+        if (requestId === revision) body.setAttribute('aria-busy','false');
+      }
     }
     form.onsubmit = load;
     await load();

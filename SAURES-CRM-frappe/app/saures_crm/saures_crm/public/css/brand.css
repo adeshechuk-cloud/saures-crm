@@ -881,3 +881,130 @@ button.saures-deal-chip:focus-visible {
   .saures-call-filters > :has(input),.saures-call-filters > :has(select) {grid-column:1/-1;}
   .saures-call-logs .saures-call-filters input {min-width:0;}
 }
+/* Shared SAURES CRM settings surfaces */
+:where(:root:not([data-theme="dark"])) {
+  .saures-settings-shell{--pref-ink:#193858;--pref-muted:#647b95;--pref-edge:#dbe5f0;min-width:0;overflow:hidden;border:1px solid #d5e0ec;border-radius:18px;background:#fff;box-shadow:0 20px 60px #102e4c24;color:var(--pref-ink)}
+  .saures-settings-sidebar{background:#f5f8fc!important;border-right:1px solid var(--pref-edge);padding:10px 8px}
+  .saures-settings-sidebar>div.sticky{height:auto;flex-shrink:0;line-height:1.35;color:#7a8ea5;letter-spacing:.06em;text-transform:uppercase;font-size:10px}
+  .saures-settings-sidebar [data-page]{min-height:34px;border-radius:8px;transition:background .15s ease,color .15s ease}
+  .saures-settings-sidebar [data-page][aria-current],.saures-settings-sidebar [data-page][data-active="true"]{background:#e5efff!important;color:#125ea9!important;font-weight:650}
+  .saures-settings-content{min-width:0;background:#fff!important;padding:24px 28px}
+  .saures-settings-page{min-width:0;color:var(--pref-ink)}
+  .saures-settings-page>div:first-child{align-items:center;padding-bottom:18px;border-bottom:1px solid #e6edf4}
+  .saures-settings-page h2{color:#193858;font-size:22px;letter-spacing:-.02em}
+  .saures-settings-page button{border-radius:8px}
+  .saures-settings-page .sections{display:grid;gap:14px;margin-top:18px}
+  .saures-settings-page .section{border:1px solid #e0e8f1;border-radius:12px;background:#fbfcfe;padding:16px!important;margin:0!important}
+  .saures-settings-page .section h2,.saures-settings-page .section h3{color:#355776}
+  .saures-settings-page .field{min-width:0}
+  .saures-settings-page input,.saures-settings-page textarea,.saures-settings-page select{border-color:#d6e0eb!important;border-radius:8px!important;background:#fff}
+  .saures-settings-page input:focus,.saures-settings-page textarea:focus,.saures-settings-page select:focus{border-color:#6ea6e8!important;box-shadow:0 0 0 3px #1266c51a}
+  .saures-settings-page [role=tablist]{border-bottom-color:#e1e9f2}
+  .saures-settings-page [role=tab][aria-selected=true]{color:#1266c5}
+  .saures-settings-page .saures-settings-table{overflow:auto;border:1px solid #e0e8f1;border-radius:10px}
+  .saures-settings-shell .saures-settings-content>div{min-width:0}
+  @media(max-width:640px){.saures-settings-shell{height:calc(100vh - 2rem)!important;border-radius:14px}.saures-settings-sidebar{max-height:34vh!important;border-right:0;border-bottom:1px solid var(--pref-edge)}.saures-settings-content{padding:16px}.saures-settings-page .section{padding:12px!important}}
+}
+
+/* Employees and invitations inside the native Settings shell. */
+.saures-staff {
+  min-height: 0;
+  padding: clamp(14px, 2.2vw, 25px);
+  color: var(--ink-gray-9);
+}
+.saures-staff-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.saures-staff-header h2 {
+  --saures-text-size: 21px;
+  margin-bottom: 6px;
+  letter-spacing: -.025em;
+}
+.saures-staff-card {
+  min-width: 0;
+  border: 1px solid var(--saures-edge, var(--outline-gray-1));
+  border-radius: 12px;
+  background: var(--surface-base);
+}
+.saures-staff-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 27%);
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.saures-staff-list { padding-inline: 16px; }
+.saures-staff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, 27%) 34px;
+  align-items: center;
+  gap: 10px;
+  min-height: 59px;
+  border-bottom: 1px solid var(--saures-edge, var(--outline-gray-1));
+}
+.saures-staff-list .saures-staff-row:last-child { border-bottom: 0; }
+.saures-staff-column-labels {
+  --saures-text-size: 12px;
+  min-height: 36px;
+  padding-inline: 16px;
+  color: var(--ink-gray-6);
+  font-weight: 600;
+  background: var(--saures-canvas, var(--surface-gray-1));
+}
+.saures-staff-identity { overflow-wrap: anywhere; }
+.saures-staff-action { justify-self: end; }
+.saures-staff-role {
+  --saures-text-size: 12px;
+  justify-self: start;
+  border-radius: 6px;
+  padding: 3px 8px;
+  color: var(--ink-gray-8);
+  background: var(--surface-gray-2);
+  font-weight: 600;
+}
+.saures-staff-role[data-role="System Manager"] {
+  color: var(--ink-purple-5);
+  background: var(--surface-purple-1);
+}
+.saures-staff-role[data-role="Sales Manager"] {
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+}
+.saures-staff-no-results {
+  padding: 16px 0;
+  color: var(--ink-gray-6);
+}
+.saures-staff-form { padding: clamp(12px, 2vw, 20px); }
+.saures-staff-invite-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+.saures-staff-role-note {
+  border-radius: 8px;
+  background: var(--saures-canvas, var(--surface-gray-1));
+}
+@media (max-width: 600px) {
+  .saures-staff-filters { grid-template-columns: minmax(0, 1fr); }
+  .saures-staff-row { grid-template-columns: minmax(0, 1fr) minmax(76px, 24%) 26px; }
+  .saures-staff-list, .saures-staff-column-labels { padding-inline: 10px; }
+}
+.saures-staff:not(.saures-staff-hierarchy) .saures-staff-filters {
+  grid-template-columns: minmax(0, 1fr);
+}
+.saures-staff-hierarchy-tree {
+  padding: 2px 16px 16px;
+  border-top: 1px solid var(--saures-edge, var(--outline-gray-1));
+}
+.saures-staff-hierarchy-tree .hierarchy-tree-row {
+  min-height: 38px;
+}
+.saures-staff-hierarchy-tree .hierarchy-tree-row .saures-staff-role {
+  flex-shrink: 0;
+}

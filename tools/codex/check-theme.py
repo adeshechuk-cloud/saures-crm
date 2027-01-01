@@ -345,6 +345,66 @@ def check(page):
     assert not errors, errors
 
 
+def check_statistics(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("**/*", serve)
+    leads = dict(PIPE, name="leads", kind="CRM Lead")
+    DATA["catalog"] = {
+        "pipelines": [PIPE, leads],
+        "colors": ["blue", "red", "green"],
+        "manage": False,
+        "can_create": [],
+    }
+    DATA["dashboard"] = {
+        "CRM Deal": [dict(v, custom_saures_pipeline="base") for v in TOTALS],
+        "CRM Lead": [
+            {
+                "custom_saures_pipeline": "leads",
+                "status": "Успех",
+                "count": 1,
+                "converted": 1,
+            }
+        ],
+    }
+    page.goto(SITE + "/saures?tab=dashboard")
+    panels = page.locator(".sc-reports .sc-panel")
+    expect(panels).to_have_count(2)
+    expect(panels.first.locator(".sc-active strong")).to_have_text("248 000 ₽ / 40 €")
+    for width in (390, 768, 1024, 1181, 1440):
+        page.set_viewport_size({"width": width, "height": 950})
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+    select = page.locator("select[name=pipeline]")
+    select.select_option("leads")
+    page.get_by_text("Показать", exact=True).click()
+    expect(panels).to_have_count(1)
+    expect(panels).to_contain_text("100 %")
+    leads["stages"] = STAGES + [{"name": "Новый", "type": "Open"}]
+    DATA["dashboard"]["CRM Lead"].append(
+        {"custom_saures_pipeline": "leads", "status": "Новый", "count": 3}
+    )
+    page.get_by_text("Обновить", exact=True).click()
+    expect(panels.locator("li").last).to_contain_text("75 %")
+    expect(panels.locator(".sc-metric strong").nth(3)).to_have_text("25 %")
+    expect(select).to_have_value("leads")
+    page.goto(SITE + "/saures?tab=pipelines")
+    expect(page.get_by_text("Доступно системному администратору.")).to_be_visible()
+    create = page.get_by_text("Создать воронку", exact=True)
+    expect(create).to_have_count(0)
+    DATA["catalog"]["manage"] = True
+    DATA["options"] = {
+        "CRM Lead Source": ["Сайт"],
+        "CRM Lost Reason": [],
+        "Saures Counterparty Category": [],
+    }
+    page.reload()
+    expect(create).to_have_count(2)
+    expect(page.locator(".sc-dictionaries form")).to_have_count(3)
+    create.first.click()
+    expect(page.locator("input[name=stage_title]")).to_have_count(3)
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
@@ -355,7 +415,8 @@ if __name__ == "__main__":
         )
         check_catalog(browser.new_page())
         check_messengers(browser.new_page())
+        check_statistics(browser.new_page())
         browser.close()
         print(
-            "OK: реестр, лиды, каталог, мессенджеры, навигация, суммы по валютам, канбан и список"
+            "OK: реестр, лиды, каталог, мессенджеры, навигация, суммы по валютам, канбан, список, статистика и настройки воронок"
         )

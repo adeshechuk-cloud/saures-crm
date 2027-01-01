@@ -813,14 +813,14 @@
       }
     }
     select.addEventListener('change',refresh);
-    list.replaceChildren(el('h1','Поля CRM'),append(el('div',undefined,'sc-toolbar'),selector,add),body);
+    list.replaceChildren(append(el('div',undefined,'sc-title'),el('h1','Поля CRM'),add),append(el('div',undefined,'sc-toolbar sc-field-filter'),selector),body);
     detail.hidden=true;
     void refresh();
   }
 
   async function showTaskTransfer(){
     detail.hidden=true;
-    const heading=el('h1','Передача задач');
+    const heading=append(el('div',undefined,'sc-title'),el('h1','Передача задач'));
     if(!$('sc-transfer-link')){
       list.replaceChildren(heading,errorNode('Раздел доступен только системному администратору.'));
       return;

@@ -320,3 +320,45 @@ Incoming Call,Входящий звонок
 Outgoing Call,Исходящий звонок
 Missed Call,Пропущенный
 Call Details,Детали звонка
+Sales Hierarchy,Роли и подчинение
+Restrict visibility of Leads and Deals based on a reporting tree.,Подчинение определяет доступ сотрудников к лидам и сделкам.
+Search users,Поиск сотрудника
+User Configuration,Личные настройки
+SLA Policies,Правила SLA
+Forms,Формы
+Enrichment,Обогащение данных
+Invite By Email,Адреса электронной почты
+Send Invites To,Приглашение сотрудников
+Enable Sales Hierarchy,Включить иерархию отдела продаж
+Restrict visibility using a reporting tree,Учитывать подчинение при проверке доступа
+Disable Sales Hierarchy,Отключить иерархию отдела продаж
+Sales hierarchy disabled,Иерархия отключена
+Sales hierarchy enabled,Иерархия включена
+Users,Сотрудники
+Invite User,Пригласить
+"Update the modified timestamp on new emails, messages & comments for leads & deals",Обновлять дату изменения лида или сделки при поступлении писем и сообщений или добавлении комментариев.
+Mark lead/deal as replied on response,Отмечать получение ответа
+Automatically sets communication status to “Replied” for the lead or deal when a response is received. Applies only when SLA is enabled,При получении ответа менять статус общения на «Получен ответ». Требуется SLA.
+Reopen lead/deal on new communication,Возобновлять общение
+Automatically sets communication status to “Open” for the lead or deal when a new communication is created. Applies only when SLA is enabled,При новом обращении менять статус общения на «Открыто». Требуется SLA.
+Morning digest email,Утренняя сводка
+"Email each sales user their follow-ups, replies, new assignments and tasks at about 8 AM their time. Users can opt out in their profile",Около 8 утра по местному времени отправлять сотрудникам письма с ответами и задачами. Рассылку можно отключить в профиле.
+Timeline timestamp format,Формат времени
+Show timestamps in the activity timeline as relative time (5 mins ago) or an exact date & time,Показывать в истории точную дату и время или сколько времени прошло.
+Timeline sort order,Порядок событий
+"Order of activities, emails, comments and calls in the timeline",Порядок писем и других событий в истории взаимодействий.
+Relative,Относительное
+Exact,Точное
+Oldest First,Сначала старые
+Newest First,Сначала новые
+Manage your profile & login information.,Личные данные и параметры входа
+Account Info & Security,Учётная запись и безопасность
+Availability,Доступность
+Set your availability so your team knows when you're reachable.,Укажите свой статус для коллег.
+Set status,Выбрать статус
+Landing page,Начальная страница
+Choose the page CRM opens to.,Выберите страницу при входе в CRM.
+Select option,Выберите вариант
+Emails & Signature,Почта и подпись
+Manage your account emails and email signature for communication.,Настройте адреса и подпись для писем.
+Configure,Настроить
