@@ -20,6 +20,17 @@ class CandidateTest(unittest.TestCase):
             "RootFS": {"Layers": ["sha256:" + canonical.LAYER]},
         }
 
+    def test_vfs_startup_budget_only_for_container_runs(self):
+        engine = object.__new__(builder.LinuxBuilder)
+        with patch.object(builder.local, "run") as run:
+            for driver, command, expected in (("vfs", "run", 1080), ("vfs", "info", 180),
+                                               ("overlay2", "run", 180)):
+                with self.subTest(driver=driver, command=command):
+                    engine.driver = driver
+                    engine.call(command, timeout=180)
+                    run.assert_called_with(["docker", "--context", "default", command],
+                                           timeout=expected)
+
     def test_remote_context_refused(self):
         for context, endpoint in (("default", "tcp://example.invalid"),
                                   ("other", "unix:///var/run/docker.sock")):

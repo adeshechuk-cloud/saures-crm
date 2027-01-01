@@ -48,6 +48,10 @@ class LinuxBuilder:
                 raise ValueError("Unexpected builder " + key)
 
     def call(self, *args, **kwargs):
+        # VFS deep-copies the entire image before each isolated validation.
+        # Keep each check in a fresh container and budget separately for startup.
+        if args[:1] == ("run",) and self.driver == "vfs":
+            kwargs["timeout"] = kwargs.get("timeout", 120) + 900
         return local.run(["docker", "--context", self.context, *args], **kwargs)
 
     def image(self, name):
