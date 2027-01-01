@@ -116,7 +116,7 @@
 -    route: 'Dashboard',
 -    desktopOnly: true,
 -  },
-+  { label: 'Dashboard', icon: LucideLayoutDashboard, route: 'Dashboard' },
++  { label: 'Dashboard', icon: LucideLayoutDashboard, route: 'Dashboard', desktopOnly: true },
    { label: 'Leads', icon: LeadsIcon, route: 'Leads' },
    { label: 'Deals', icon: DealsIcon, route: 'Deals' },
 -  { label: 'Contacts', icon: ContactsIcon, route: 'Contacts' },
@@ -785,15 +785,29 @@
    return label
 --- a/src/utils/task.js
 +++ b/src/utils/task.js
-@@ -8,6 +8,6 @@
- 
- const FORMATS = {
--  short: { allDay: 'D MMM', timed: 'D MMM, hh:mm a' },
--  long: { allDay: 'ddd, MMM D, YYYY', timed: 'ddd, MMM D, YYYY | hh:mm a' },
+@@ -11,6 +11,11 @@
+   long: { allDay: 'ddd, MMM D, YYYY', timed: 'ddd, MMM D, YYYY | hh:mm a' },
+ }
+
++const RU_FORMATS = {
 +  short: { allDay: 'DD.MM', timed: 'DD.MM, HH:mm' },
 +  long: { allDay: 'DD.MM.YYYY', timed: 'DD.MM.YYYY HH:mm' },
++}
++
+ export function isTaskOverdue(task) {
+   if (!task?.due_date || CLOSED_STATUSES.includes(task.status)) return false
+   if (task.all_day) return dueDay(task) < dayjsLocal().format(DAY)
+@@ -19,7 +24,9 @@
+
+ export function formatTaskDue(task, length = 'short') {
+   if (!task?.due_date) return ''
+-  const format = FORMATS[length]
++  const language = window.lang || document.documentElement.lang
++  const formats = /^ru(?:[-_]|$)/i.test(language) ? RU_FORMATS : FORMATS
++  const format = formats[length]
+   if (task.all_day) return dayjs(dueDay(task)).format(format.allDay)
+   return dayjsLocal(task.due_date).format(format.timed)
  }
- 
 --- a/src/composables/useTimelinePreferences.js
 +++ b/src/composables/useTimelinePreferences.js
 @@ -31,5 +31,5 @@
@@ -9072,3 +9086,463 @@ diff --git a/src/components/Settings/Users.vue b/src/components/Settings/Users.v
  })
 
  const confirmRemove = ref(false)
+--- a/tests/unit/emailIsolation.test.js
++++ b/tests/unit/emailIsolation.test.js
+@@ -1,6 +1,34 @@
+ import { createApp, ref } from 'vue'
+ import { describe, expect, it, vi } from 'vitest'
+-import EmailContent from '@/components/Activities/EmailContent.vue'
++
++// DOMPurify captures Node.prototype.nodeName when the module loads.
++// happy-dom implements it on each subtype and its base getter returns ''.
++async function loadEmailContent() {
++  const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'nodeName')
++  const sample = document.createElement('p')
++  if (descriptor.get.call(sample) === sample.nodeName) {
++    return import('@/components/Activities/EmailContent.vue')
++  }
++  try {
++    Object.defineProperty(Node.prototype, 'nodeName', {
++      ...descriptor,
++      get() {
++        let proto = Object.getPrototypeOf(this)
++        while (proto && proto !== Node.prototype) {
++          const getter = Object.getOwnPropertyDescriptor(proto, 'nodeName')?.get
++          if (getter) return getter.call(this)
++          proto = Object.getPrototypeOf(proto)
++        }
++        return descriptor.get.call(this)
++      },
++    })
++    return await import('@/components/Activities/EmailContent.vue')
++  } finally {
++    Object.defineProperty(Node.prototype, 'nodeName', descriptor)
++  }
++}
++
++const { default: EmailContent } = await loadEmailContent()
+
+ vi.mock('frappe-ui', () => ({
+   useColorScheme: () => ({ resolvedColorScheme: ref('light') }),
+@@ -22,6 +50,9 @@
+       expect(html).toContain("script-src 'none'")
+       expect(html).toContain('Hello')
+       expect(html).not.toContain('noop')
++      const doc = new DOMParser().parseFromString(html, 'text/html')
++      expect(doc.querySelector('script, [onclick]')).toBeNull()
++      expect(doc.querySelector('.email-content p')?.textContent).toBe('Hello')
+       if (quote) expect(html).toContain('Earlier message')
+       app.unmount()
+     },
+--- a/tests/unit/emailReplyThreading.test.js
++++ b/tests/unit/emailReplyThreading.test.js
+@@ -1,179 +1,147 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+-import { createApp, defineComponent, h, nextTick, onMounted, ref } from 'vue'
++import { createApp, nextTick } from 'vue'
++import { call } from 'frappe-ui'
++import Mail from '@/pages/Mail.vue'
+
+-const call = vi.hoisted(() => vi.fn())
++vi.mock('vue-router', () => ({
++  useRoute: () => ({ query: { id: 'COMM-0001' } }),
++  useRouter: () => ({ push: vi.fn() }),
++}))
++vi.mock('@/stores/session', () => ({
++  sessionStore: () => ({ user: 'jane@example.com' }),
++}))
++vi.mock('@/composables/settings', () => ({
++  activeSettingsPage: { value: '' },
++  showSettings: { value: false },
++}))
++vi.mock('@/components/Modals/DoctypeModal.vue', () => ({
++  default: { render: () => null },
++}))
+
++// Keep the real Mail composer. Only replace UI primitives and transport.
+ vi.mock('frappe-ui', async () => {
+-  const { defineComponent } = await import('vue')
+-  const stub = defineComponent({ setup: () => () => null })
++  const { h } = await import('vue')
+   return {
+-    call,
+-    createResource: () => ({ data: '' }),
+-    toast: { promise: vi.fn(), error: vi.fn(), success: vi.fn() },
+-    dayjsLocal: vi.fn(),
+-    Badge: stub,
+-    Dropdown: stub,
++    call: vi.fn(),
++    frappeRequest: vi.fn(),
++    usePageMeta: vi.fn(),
++    Button: ({ label, type }) => h('button', { type: type || 'button' }, label),
++    FormControl: {
++      props: ['label', 'modelValue'],
++      emits: ['update:modelValue'],
++      setup: (props, { emit }) => () => h('input', {
++        'aria-label': props.label,
++        value: props.modelValue,
++        onInput: event => emit('update:modelValue', event.target.value),
++      }),
++    },
++    Dialog: {
++      props: ['open'],
++      emits: ['update:open'],
++      setup: (props, { slots, emit }) => () => props.open && h('section', [
++        h('button', { onClick: () => emit('update:open', false) }, 'Close'),
++        slots.default(),
++      ]),
++    },
+   }
+ })
+
+-vi.mock('@framework/ui/telemetry', () => ({
+-  useTelemetry: () => ({ capture: vi.fn() }),
+-}))
++const mailbox = {
++  name: 'sales', title: 'Sales', email: 'jane@example.com',
++  status: 'connected', enabled: true,
++}
++const received = {
++  name: 'COMM-0001', account: mailbox.name, status: 'Received', seen: true,
++  sender: 'lead@example.com', recipients: mailbox.email,
++  subject: 'Your CRM trial', body: 'Can we see a demo?', files: [],
++}
++const draft = 'saures_crm.mail.draft'
++const send = 'saures_crm.mail.send'
++let root, app
+
+-vi.mock('@/components/Activities/TimelineTimestamp.vue', () => ({
+-  default: { render: () => null },
+-}))
+-vi.mock('@/components/Activities/EmailContent.vue', () => ({
+-  default: { render: () => null },
+-}))
+-vi.mock('@/components/AttachmentItem.vue', () => ({
+-  default: { render: () => null },
+-}))
+-vi.mock('@/composables/followUp', () => ({
+-  openFollowUpForm: vi.fn(),
+-  useAddFollowUp: () => ({ addFollowUp: vi.fn(), recordCreated: vi.fn() }),
+-}))
+-vi.mock('@/utils/task', () => ({ followUpPresets: () => [] }))
+-vi.mock('@/utils/dialogs', () => ({ createDialog: vi.fn() }))
+-vi.mock('@/utils', () => ({
+-  isContentEmpty: (html) => !html,
+-  htmlToText: (html) => html,
+-}))
+-vi.mock('@/composables/emailSubject', () => ({
+-  getEmailSubject: () => 'Your CRM trial',
+-  loadUserEmailSubjects: vi.fn(),
+-}))
+-vi.mock('@/stores/users', () => ({
+-  usersStore: () => ({
+-    getUser: () => ({ email: 'jane@example.com', full_name: 'Jane' }),
+-  }),
+-}))
+-vi.mock('@/components/CommentBox.vue', () => ({
+-  default: { render: () => null },
+-}))
+-
+-// Composer state only; the real editor needs tiptap and a session
+-vi.mock('@/components/EmailEditor.vue', async () => {
+-  const { defineComponent, h, ref } = await import('vue')
+-  const chain = new Proxy({}, { get: (_, key) => () => key === 'run' || chain })
+-  const editor = {
+-    commands: { focus: () => {}, setContent: () => {} },
+-    getHTML: () => '',
+-    chain: () => chain,
+-    state: { doc: { forEach: () => {} } },
+-  }
+-  return {
+-    default: defineComponent({
+-      props: { submitButtonProps: Object, discardButtonProps: Object },
+-      emits: ['update:content'],
+-      setup(props, { emit, expose }) {
+-        expose({
+-          editor,
+-          subject: ref(''),
+-          fromEmail: ref(''),
+-          replyAddresses: ref([]),
+-          toEmails: ref(['lead@example.com']),
+-          ccEmails: ref([]),
+-          bccEmails: ref([]),
+-          cc: ref(false),
+-          bcc: ref(false),
+-          inReplyTo: ref(''),
+-          sendBlocked: ref(false),
+-          write: (html) => emit('update:content', html),
+-        })
+-        return () =>
+-          h('div', [
+-            h('button', { onClick: props.submitButtonProps.onClick }, 'Send'),
+-            h(
+-              'button',
+-              { onClick: props.discardButtonProps.onClick },
+-              'Discard',
+-            ),
+-          ])
+-      },
+-    }),
+-  }
+-})
+-
+-const { default: CommunicationArea } = await import(
+-  '@/components/CommunicationArea.vue'
+-)
+-const { default: EmailArea } = await import(
+-  '@/components/Activities/EmailArea.vue'
+-)
+-
+-// Registered globally in the app, so the components do not import it
+-const Button = defineComponent({
+-  props: { tooltip: String, label: String },
+-  setup:
+-    (props, { attrs }) =>
+-    () =>
+-      h('button', { onClick: attrs.onClick }, props.tooltip || props.label),
+-})
+-
+-const receivedEmail = {
+-  name: 'COMM-0001',
+-  data: {
+-    subject: 'Your CRM trial',
+-    sender: 'lead@example.com',
+-    recipients: 'jane@example.com',
+-    content: '<p>Can we see a demo?</p>',
+-  },
+-}
+-
+-let root, app, emailBox
+-
+-function mountTimeline() {
+-  root = document.createElement('div')
+-  document.body.appendChild(root)
+-  app = createApp(
+-    defineComponent({
+-      setup() {
+-        const box = ref(null)
+-        const ready = ref(false)
+-        onMounted(() => {
+-          emailBox = box.value
+-          ready.value = true
+-        })
+-        return () => [
+-          h(CommunicationArea, {
+-            ref: box,
+-            modelValue: { name: 'CRM-LEAD-0001', email: 'lead@example.com' },
+-          }),
+-          ready.value &&
+-            h(EmailArea, { activity: receivedEmail, emailBox: box.value }),
+-        ]
+-      },
+-    }),
++function click(label) {
++  const button = [...root.querySelectorAll('button')].find(
++    item => item.textContent === label,
+   )
+-  app.component('Button', Button)
+-  app.config.globalProperties.__ = __
+-  app.config.warnHandler = () => {}
+-  app.mount(root)
++  expect(button?.disabled).toBe(false)
++  button.click()
+   return nextTick()
+ }
+
+-// The activity renders after the composer, so its Reply is the last one
+-function click(label) {
+-  const buttons = [...root.querySelectorAll('button')]
+-  buttons.findLast((b) => b.textContent === label).click()
++function field(label) {
++  return root.querySelector(`.saures-mail-compose [aria-label="${label}"]`)
+ }
+
+-async function send(html) {
+-  emailBox.editor.write(html)
++function write(label, text) {
++  const input = field(label)
++  input.value = text
++  input.dispatchEvent(new Event('input', { bubbles: true }))
++}
++
++async function submit(body, saveOnly = false) {
++  write('Сообщение', body)
+   await nextTick()
+-  click('Send')
+-  await vi.waitFor(() => expect(call).toHaveBeenCalled())
+-  const [, payload] = call.mock.calls.at(-1)
+-  await nextTick()
++  const previous = call.mock.calls.filter(([method]) => method === draft).length
++  await click(saveOnly ? 'Сохранить черновик' : 'Отправить')
++  await vi.waitFor(() => expect(field('Тема')).toBeNull())
++  const drafts = call.mock.calls.filter(([method]) => method === draft)
++  expect(drafts).toHaveLength(previous + 1)
++  const payload = drafts.at(-1)[1]
++  expect(payload.body).toBe(body)
++  expect(payload.recipients).toBe(received.sender)
++  expect(payload.account).toBe(mailbox.name)
++  const sends = call.mock.calls.filter(([method]) => method === send)
++  expect(sends).toHaveLength(saveOnly ? 0 : 1)
++  if (!saveOnly) {
++    const id = sends[0][1].id
++    expect(call).toHaveBeenCalledWith(
++      'saures_crm.mail.list_mail', expect.objectContaining({ id }),
++    )
++  }
++  return payload
++}
++
++async function newMessage() {
++  await click('Написать письмо')
++  expect(field('Тема').value).toBe('')
++  write('Кому', received.sender)
++  write('Тема', 'New topic')
++  const payload = await submit('New message')
++  expect(payload.subject).toBe('New topic')
+   return payload
+ }
+
+ describe('Email reply threading', () => {
+   beforeEach(async () => {
+-    localStorage.clear()
+-    call.mockReset().mockResolvedValue({})
+-    await mountTimeline()
++    let saved
++    const ids = new Map()
++    call.mockReset().mockImplementation(async (method, args) => {
++      switch (method) {
++        case 'saures_crm.mail_accounts.list_accounts':
++          return [mailbox]
++        case 'saures_crm.mail.list_mail':
++          if (args.id === received.name) return [received]
++          if (args.id !== saved.name) throw new Error('Unexpected message id')
++          return [{ ...saved, body: saved.body + ' (reloaded)' }]
++        case draft:
++          if (!ids.has(args.operation)) ids.set(args.operation, 'DRAFT-' + (ids.size + 1))
++          saved = { ...args, name: ids.get(args.operation), status: 'Draft', files: [] }
++          return saved
++        case send:
++          if (!saved.subject || !saved.recipients || args.id !== saved.name) {
++            throw new Error('Invalid draft')
++          }
++          saved = { ...saved, status: 'Queued' }
++          return saved
++        default:
++          throw new Error('Unexpected request: ' + method)
++      }
++    })
++    root = document.createElement('div')
++    document.body.appendChild(root)
++    app = createApp(Mail)
++    app.mount(root)
++    await vi.waitFor(() => expect(root.querySelector('article')).toBeTruthy())
+   })
+
+   afterEach(() => {
+@@ -182,43 +150,46 @@
+   })
+
+   it('sends a reply with the email it replies to as in_reply_to', async () => {
+-    click('Reply')
+-    const payload = await send('<p>Sure, tomorrow?</p>')
+-
++    await click('Ответить')
++    const payload = await submit('Sure, tomorrow?')
+     expect(payload.subject).toBe('Re: Your CRM trial')
+-    expect(payload.in_reply_to).toBe('COMM-0001')
++    // saures_crm.mail.draft resolves reply_to to Communication.in_reply_to.
++    expect(payload.reply_to).toBe('COMM-0001')
+   })
+
+   it('does not thread the next new email on a sent reply', async () => {
+-    click('Reply')
+-    await send('<p>Sure, tomorrow?</p>')
++    await click('Ответить')
++    const reply = await submit('Sure, tomorrow?')
++    expect(reply.reply_to).toBe('COMM-0001')
+     call.mockClear()
+-
+-    const payload = await send('<p>New topic</p>')
+-
+-    expect(payload.in_reply_to).toBeUndefined()
++    const fresh = await newMessage()
++    expect(fresh.reply_to).toBe('')
++    expect(fresh.operation).not.toBe(reply.operation)
++    expect(call).toHaveBeenCalledWith(send, { id: 'DRAFT-2' })
+   })
+
+   it('drops the reply target when the reply is discarded', async () => {
+-    click('Reply')
+-    await nextTick()
+-    click('Discard')
+-    await vi.waitFor(() => expect(emailBox.editor.inReplyTo).toBe(''))
++    await click('Ответить')
++    expect(field('Тема').value).toBe('Re: Your CRM trial')
++    await click('Close')
++    expect(field('Тема')).toBeNull()
++    expect(call.mock.calls.some(([method]) => method === draft || method === send)).toBe(false)
++    expect((await newMessage()).reply_to).toBe('')
+   })
+
+-  it('keeps the reply target of a restored scheduled reply', async () => {
+-    emailBox.restoreDraft({
+-      subject: 'Re: Your CRM trial',
+-      recipients: 'lead@example.com',
+-      content: '<p>Following up</p>',
+-      sender: 'jane@example.com',
+-      attachments: [],
+-      in_reply_to: 'COMM-0001',
+-    })
+-    await nextTick()
+-    click('Send')
+-    await vi.waitFor(() => expect(call).toHaveBeenCalled())
+-
+-    expect(call.mock.calls.at(-1)[1].in_reply_to).toBe('COMM-0001')
++  it('keeps the reply target of a restored reply draft', async () => {
++    await click('Ответить')
++    const saved = await submit('Following up', true)
++    expect(saved.reply_to).toBe('COMM-0001')
++    expect(call).toHaveBeenLastCalledWith(
++      'saures_crm.mail.list_mail', expect.objectContaining({ id: 'DRAFT-1' }),
++    )
++    await click('Редактировать')
++    expect(field('Сообщение').value).toBe('Following up (reloaded)')
++    expect(field('Тема').value).toBe('Re: Your CRM trial')
++    const restored = await submit('Following up')
++    expect(call).toHaveBeenCalledWith(send, { id: 'DRAFT-1' })
++    expect(restored.operation).toBe(saved.operation)
++    expect(restored.reply_to).toBe('COMM-0001')
+   })
+ })
+--- a/tests/unit/task.test.js
++++ b/tests/unit/task.test.js
+@@ -1,3 +1,4 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+ import { setConfig } from 'frappe-ui'
+ import {
+   followUpPresets,
+@@ -47,6 +48,24 @@
+     expect(formatTaskDue({ due_date: '2026-10-23 19:00:00' })).toBe(
+       '24 Oct, 12:30 am',
+     )
++
++    const html = document.documentElement
++    const originalLang = html.getAttribute('lang')
++    vi.stubGlobal('lang', 'ru-RU')
++    try {
++      expect(formatTaskDue(task)).toBe('24.10')
++      expect(formatTaskDue(task, 'long')).toBe('24.10.2026')
++      const timed = { due_date: '2026-10-23 19:00:00' }
++      expect(formatTaskDue(timed)).toBe('24.10, 00:30')
++      expect(formatTaskDue(timed, 'long')).toBe('24.10.2026 00:30')
++      html.lang = 'ru'
++      vi.stubGlobal('lang', '')
++      expect(formatTaskDue(timed)).toBe('24.10, 00:30')
++    } finally {
++      if (originalLang === null) html.removeAttribute('lang')
++      else html.lang = originalLang
++      vi.unstubAllGlobals()
++    }
+   })
+
+   it('keeps the local day when toggling all day', () => {
