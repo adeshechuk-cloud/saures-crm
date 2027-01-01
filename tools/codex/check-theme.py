@@ -126,6 +126,43 @@ def serve(route):
     return route.abort()
 
 
+def check_catalog(page):
+    page.set_content("<main></main>")
+    page.evaluate("""() => {
+        const main = document.querySelector("main")
+        window.actions = []
+        window.pageStub = {
+            wrapper: { addClass: cls => main.classList.add(cls) },
+            set_title: title => document.title = title,
+            main: { find: selector => main.querySelectorAll(selector), prepend: el => main.prepend(el) },
+            add_inner_button: label => actions.push(label),
+            add_menu_item: label => actions.push(label),
+        }
+        window.frappe = {
+            listview_settings: {'CRM Product': { onload: () => actions.push("native") }},
+            model: {can_read: name => name === "Saures Counterparty" && window.allowed},
+            user: {has_role: role => role === "System Manager" && window.allowed}
+        }
+    }""")
+    page.add_script_tag(path=str(PUBLIC / "js/product_list.js"))
+    load = "frappe.listview_settings['CRM Product'].onload({page: pageStub})"
+    page.evaluate(load)
+    expect(page).to_have_title("Каталог товаров")
+    expect(page.locator("main.saures-catalog")).to_have_count(1)
+    expect(page.locator("nav")).to_have_count(0)
+    assert page.evaluate("actions") == ["native"]
+    page.evaluate("window.allowed = true")
+    page.evaluate(load)
+    assert page.evaluate("actions") == [
+        "native",
+        "native",
+        "Импорт каталога",
+        "Отменить импорт",
+    ]
+    page.evaluate(load)
+    expect(page.locator("nav a")).to_have_attribute("href", "/saures")
+
+
 def check(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
@@ -175,6 +212,50 @@ def check(page):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
             width
         )
+    DATA["catalog"]["pipelines"].append(dict(PIPE, name="main", kind="CRM Lead"))
+    DATA["board"] = {
+        "rows": [
+            {
+                "name": "LEAD-1",
+                "lead_name": "Запрос",
+                "status": "Договор",
+                "source_label": "Сайт",
+            },
+            {
+                "name": "LEAD-2",
+                "lead_name": "Заявка",
+                "status": "Успех",
+                "converted": 1,
+            },
+        ],
+        "totals": [
+            {"status": "Договор", "count": 1},
+            {"status": "Успех", "count": 1, "converted": 1},
+        ],
+        "fields": [
+            {"fieldname": "source_label", "fieldtype": "Data", "label": "Источник"}
+        ],
+    }
+    page.goto(SITE + "/saures?tab=leads")
+    rows = page.locator(".sc-lead-list tbody tr")
+    expect(rows).to_have_count(2)
+    expect(rows.first.locator("a")).to_have_attribute("href", "/crm/leads/LEAD-1")
+    expect(rows.first).to_contain_text("Источник · Сайт")
+    expect(rows.first.locator("button")).to_have_count(1)
+    expect(rows.last.locator("button")).to_have_count(0)
+    expect(page.locator(".sc-metric strong").nth(3)).to_have_text("50 %")
+    DATA["catalog"]["can_create"] = ["CRM Deal"]
+    page.reload()
+    expect(rows.first.locator("button")).to_have_count(2)
+    for width in (390, 768, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 950})
+        for action in rows.first.locator("button").all():
+            box = action.bounding_box()
+            assert box and 0 <= box["x"] <= width - box["width"], (width, box)
+    page.get_by_text("Канбан", exact=True).click()
+    expect(page.locator(".sc-board article")).to_have_count(2)
+    page.get_by_text("Список", exact=True).click()
+    expect(rows).to_have_count(2)
     assert not errors, errors
 
 
@@ -186,5 +267,6 @@ if __name__ == "__main__":
                 viewport={"width": 375, "height": 812}, service_workers="block"
             )
         )
+        check_catalog(browser.new_page())
         browser.close()
-        print("OK: реестр, категории, навигация, суммы по валютам, канбан и список")
+        print("OK: реестр, лиды, каталог, навигация, суммы по валютам, канбан и список")

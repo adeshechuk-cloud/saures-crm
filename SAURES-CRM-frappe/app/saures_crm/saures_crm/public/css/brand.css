@@ -621,3 +621,83 @@ button.saures-deal-chip:focus-visible {
   .saures-deal { padding: 12px; }
   .saures-deal-card { padding: 12px; }
 }
+
+/* Lead-specific accents over the shared record layout. */
+.saures-lead-qualification {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 12px 10px;
+}
+.saures-lead-qualification dt { color: var(--ink-gray-6); }
+.saures-lead-qualification dd { white-space: pre-line; overflow-wrap: anywhere; }
+#app:has(.saures-lead) [data-slot="sidebar-item"] > a[href="/crm/deals"] {
+  color: inherit;
+  background: transparent;
+}
+#app:has(.saures-lead) [data-slot="sidebar-item"] > a[href="/crm/leads"] {
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+  border-radius: 8px;
+}
+
+/* Keep the native mobile record tabs and status controls. */
+@media(max-width:767px) {
+  :root:not([data-theme="dark"]) .mobile-record-header {
+    background:#f6f8fc;
+    padding:10px 12px;
+    border-color:#dce5f2;
+  }
+  :root:not([data-theme="dark"]) .mobile-record-header .status-button {
+    background:#e4efff;
+    color:#075eb6;
+    border-radius:8px;
+  }
+  .mobile-record-tabs [role="tab"][aria-selected="true"] {color:var(--ink-blue-link);}
+}
+
+/* Frappe CRM tasks. ListView retains its own horizontal and vertical scrolling. */
+.saures-tasks-page {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  height:100%;
+  overflow:auto;
+  color:#1d3858;
+  background:#f6f8fc;
+  --task-gap:20px;
+}
+.saures-task-views, .saures-task-controls, .saures-task-list {
+  margin:12px var(--task-gap) 0;
+  flex-shrink:0;
+  border:1px solid #dce5f2;
+  border-radius:12px;
+  background:white;
+}
+.saures-task-views {padding:8px;gap:8px;}
+.saures-task-views button {border-radius:8px;font-weight:600;}
+.saures-task-views button[aria-pressed=true] {background:#e4efff;color:#075eb6;}
+.saures-task-kanban {flex:1;min-height:320px;margin:12px;}
+.saures-task-kanban > div > .flex-col {background:#edf2f8;border:1px solid #e1e9f2;border-radius:12px;}
+.saures-task-list {
+  display:flex;
+  flex-direction:column;
+  min-height:240px;
+  max-height:100%;
+  flex:1 0 240px;
+  margin-bottom:var(--task-gap);
+  overflow:hidden;
+}
+.saures-task-list .grid.bg-surface-gray-2 {background:#f6f9fc;color:#526b88;font-weight:600;margin-top:12px;}
+.saures-task-list .cursor-pointer.flex-col:hover {background:#f1f7ff;}
+.saures-task-dialog {background:#f8fafd;border-bottom:1px solid #e3eaf2;}
+.saures-task-dialog h3 {color:#193858;--saures-text-size:20px;font-weight:700;}
+.saures-task-dialog .sections {display:grid;gap:14px;}
+.saures-task-dialog .section {border:1px solid #dfe7f0;border-radius:11px;background:white;padding:16px;margin:0;}
+.saures-task-dialog :is(input,textarea,select) {border-radius:8px;border-color:#d7e1ec;}
+.saures-task-dialog-footer {background:white;}
+.saures-task-dialog-footer button {min-width:105px;border-radius:8px;}
+@media(max-width:700px) {
+  .saures-tasks-page {--task-gap:10px;}
+  .saures-task-dialog .section {padding:12px;}
+}

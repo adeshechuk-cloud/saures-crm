@@ -307,3 +307,10 @@ SAURES seconds,Длительность в секундах
 SAURES uid,Идентификатор звонка
 SAURES source,Источник
 SAURES received,Дата получения
+Create {0},{0} · Создание
+Edit {0},{0} · Редактирование
+Deal,Сделка
+Lead,Лид
+CRM Deal,Сделка
+CRM Lead,Лид
+Open Deal,Открыть сделку

@@ -986,7 +986,8 @@
        this.actions = [
          {
 @@ -13,6 +15,10 @@ export class CRMTask {
-           label: __('Open {0}', [label]),
+-          label: __('Open {0}', [label]),
++          label: label === 'Deal' ? __('Open Deal') : __('Open {0}', [__(label)]),
            onClick: (close) => {
              if (!this.doc.reference_docname) return
 +            if (this.doc.reference_doctype === 'Saures Counterparty') {
@@ -7707,3 +7708,636 @@ diff --git a/src/pages/Deal.vue b/src/pages/Deal.vue
  function openEmailBox() {
    router.push({
      name: 'Mail',
+diff --git a/src/pages/Lead.vue b/src/pages/Lead.vue
+--- a/src/pages/Lead.vue
++++ b/src/pages/Lead.vue
+@@ -23,6 +23,12 @@
+         @done="onEnriched"
+       />
+       <AssignTo v-model="assignees.data" doctype="CRM Lead" :docname="leadId" />
++      <button v-if="doc.name" type="button" class="saures-deal-chip"
++        :title="__('Copy to Clipboard')" @click="copyToClipboard(leadId)">
++        {{ leadId }}
++      </button>
++      <Button v-if="canWrite" :label="leadLabel('Edit', 'Изменить')" variant="outline"
++        iconLeft="lucide-pencil" @click="changeTabTo('data')" />
+       <Dropdown v-if="doc && document.statuses" :options="statuses" align="end">
+         <template #default="{ open }">
+           <Button
+@@ -31,7 +37,7 @@
+             :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+           >
+             <template #prefix>
+-              <IndicatorIcon :class="getLeadStatus(doc.status).color" />
++              <IndicatorIcon :class="getLeadStatus(doc.status)?.color" />
+             </template>
+           </Button>
+         </template>
+@@ -52,173 +58,272 @@
+       </Tooltip>
+     </template>
+   </LayoutHeader>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+-    <Tabs
+-      v-model="activeTab"
+-      :tabs="tabs"
+-      class="flex flex-1 overflow-hidden flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+-    >
+-      <template #tab-panel>
+-        <Activities
+-          ref="activities"
+-          v-model:reload="reload"
+-          v-model:activeTab="activeTab"
+-          doctype="CRM Lead"
+-          :docname="leadId"
+-          :tabs="tabs"
+-          @beforeSave="beforeStatusChange"
+-          @afterSave="reloadResources"
+-        />
+-      </template>
+-    </Tabs>
+-    <Resizer class="flex flex-col justify-between border-l" side="right">
+-      <div
+-        class="flex h-[45px] cursor-copy items-center border-b px-5 py-2.5 text-lg-medium text-ink-gray-9"
+-        @click="copyToClipboard(leadId)"
+-      >
+-        {{ __(leadId) }}
++  <div v-if="doc.name" class="saures-deal saures-lead">
++    <div class="saures-deal-card saures-deal-stagebar">
++      <ol class="saures-deal-stages" :aria-label="__('Status')">
++        <li v-for="(stage, index) in statuses" :key="stage.value">
++          <span v-if="index" class="lucide-chevron-right size-4" aria-hidden="true" />
++          <button v-if="canWrite && stage.value !== doc.status" type="button"
++            class="saures-deal-chip" @click="stage.onClick()">
++            {{ stage.label }}
++          </button>
++          <span v-else class="saures-deal-chip"
++            :aria-current="stage.value === doc.status ? 'step' : undefined">
++            {{ stage.label }}
++          </span>
++        </li>
++        <li v-if="doc.status && !statuses.some((stage) => stage.value === doc.status)">
++          <span class="saures-deal-chip" aria-current="step">{{ statusLabel(doc.status) }}</span>
++        </li>
++      </ol>
++      <div class="saures-deal-actions">
++        <Button v-if="canCreateLeadTask" :label="leadLabel('Create Task', 'Создать задачу')"
++          variant="outline" iconLeft="lucide-plus" @click="createLeadTask" />
++        <Button :label="leadLabel('Email', 'Почта')" variant="outline"
++          :disabled="!doc.email" @click="openEmailBox">
++          <template #prefix><Email2Icon class="size-4" /></template>
++        </Button>
+       </div>
+-      <FileUploader
+-        :validateFile="validateIsImageFile"
+-        @success="(file) => updateField('image', file.file_url)"
+-      >
+-        <template #default="{ openFileSelector }">
+-          <div class="flex items-center justify-start gap-5 border-b p-5">
+-            <div class="group relative size-12">
+-              <Avatar
+-                size="3xl"
+-                class="size-12"
+-                :label="title"
+-                :image="doc.image || doc.organization_logo"
++    </div>
++    <div class="saures-deal-grid">
++      <aside class="saures-deal-column">
++        <section class="saures-deal-card">
++          <h2>{{ leadLabel('Lead Details', 'Данные лида') }}</h2>
++          <div v-if="leadEstimate" class="saures-deal-total">
++            <span>{{ leadLabel('Estimated Amount', 'Предполагаемая сумма') }}</span>
++            <strong>{{ leadEstimate }}</strong>
++          </div>
++          <dl class="saures-deal-facts">
++            <template v-if="counterpartyUrl || doc.organization">
++              <dt>{{ leadLabel('Organization', 'Контрагент') }}</dt>
++              <dd>
++                <a v-if="counterpartyUrl" :href="counterpartyUrl">
++                  {{ doc.organization || doc.custom_saures_counterparty }}
++                </a>
++                <span v-else>{{ doc.organization }}</span>
++              </dd>
++            </template>
++            <template v-if="doc.lead_owner">
++              <dt>{{ leadLabel('Lead Owner', 'Ответственный') }}</dt>
++              <dd>
++                <Avatar :label="ownerName" :image="getUser(doc.lead_owner).user_image" size="md" />
++                {{ ownerName }}
++              </dd>
++            </template>
++            <template v-if="doc.custom_saures_pipeline">
++              <dt>{{ leadLabel('Pipeline', 'Воронка') }}</dt>
++              <dd>{{ doc.custom_saures_pipeline }}</dd>
++            </template>
++            <template v-if="doc.status">
++              <dt>{{ leadLabel('Stage', 'Этап') }}</dt>
++              <dd><span class="saures-deal-chip" aria-current="step">{{ statusLabel(doc.status) }}</span></dd>
++            </template>
++            <template v-if="doc.source">
++              <dt>{{ leadLabel('Source', 'Источник') }}</dt>
++              <dd>{{ doc.source }}</dd>
++            </template>
++            <template v-if="leadCreationDate">
++              <dt>{{ leadLabel('Created On', 'Создан') }}</dt>
++              <dd>{{ leadCreationDate }}</dd>
++            </template>
++          </dl>
++        </section>
++        <section v-if="doc.lead_name || doc.mobile_no || doc.phone || doc.email"
++          class="saures-deal-card saures-deal-contact">
++          <h2>{{ leadLabel('Contact Person', 'Контактное лицо') }}</h2>
++          <div v-if="doc.lead_name">
++            <Avatar :label="doc.lead_name" :image="doc.image" size="md" />
++            <strong>{{ doc.lead_name }}</strong>
++          </div>
++          <div v-if="doc.mobile_no || doc.phone">
++            <PhoneIcon class="size-4" /> {{ doc.mobile_no || doc.phone }}
++          </div>
++          <a v-if="doc.email" :href="'mailto:' + doc.email">
++            <Email2Icon class="size-4" /> {{ doc.email }}
++          </a>
++        </section>
++        <details class="saures-deal-card saures-deal-extra">
++          <summary>{{ leadLabel('More Details', 'Дополнительные данные') }}</summary>
++          <FileUploader
++            :validateFile="validateIsImageFile"
++            @success="(file) => updateField('image', file.file_url)"
++          >
++            <template #default="{ openFileSelector }">
++              <div class="flex items-center justify-start gap-3 border-b py-3">
++                <div class="group relative size-12">
++                  <Avatar
++                    size="3xl"
++                    class="size-12"
++                    :label="title"
++                    :image="doc.image || doc.organization_logo"
++                  />
++                  <component
++                    :is="doc.image ? Dropdown : 'div'"
++                    v-bind="
++                      doc.image
++                        ? {
++                            options: [
++                              {
++                                icon: 'lucide-upload',
++                                label: doc.image
++                                  ? __('Change Image')
++                                  : __('Upload Image'),
++                                onClick: openFileSelector,
++                              },
++                              {
++                                icon: 'lucide-trash-2',
++                                label: __('Remove Image'),
++                                onClick: () => updateField('image', ''),
++                              },
++                            ],
++                          }
++                        : { onClick: openFileSelector }
++                    "
++                    class="!absolute bottom-0 left-0 right-0"
++                  >
++                    <div
++                      class="z-1 absolute bottom-0.5 left-0 right-0.5 flex h-9 cursor-pointer items-center justify-center rounded-b-full bg-black bg-opacity-40 pt-3 opacity-0 duration-300 ease-in-out group-hover:opacity-100"
++                      style="
++                        -webkit-clip-path: inset(12px 0 0 0);
++                        clip-path: inset(12px 0 0 0);
++                      "
++                    >
++                      <CameraIcon class="size-4 cursor-pointer text-white" />
++                    </div>
++                  </component>
++                </div>
++                <div class="flex min-w-0 flex-col gap-2.5">
++                  <Tooltip :text="doc.lead_name || __('Set First Name')">
++                    <div class="break-words text-3xl-medium text-ink-gray-9">
++                      {{ title }}
++                    </div>
++                  </Tooltip>
++                  <div class="flex flex-wrap gap-1.5">
++                    <Button
++                      v-if="callEnabled"
++                      :tooltip="__('Make a Call')"
++                      :icon="PhoneIcon"
++                      @click="
++                        () =>
++                          doc.mobile_no
++                            ? makeCall(doc.mobile_no)
++                            : toast.error(
++                                __('Please set a mobile number to make calls'),
++                              )
++                      "
++                    />
++
++                    <Button
++                      :tooltip="__('Send an Email')"
++                      :icon="Email2Icon"
++                      @click="
++                        doc.email
++                          ? openEmailBox()
++                          : toast.error(
++                              __('Please set an email address to send emails'),
++                            )
++                      "
++                    />
++                    <Button
++                      :tooltip="__('Go to Website')"
++                      :icon="LinkIcon"
++                      @click="
++                        doc.website
++                          ? openWebsite(doc.website)
++                          : toast.error(__('Please set a website to visit'))
++                      "
++                    />
++
++                    <Button
++                      :tooltip="__('Attach a File')"
++                      :icon="AttachmentIcon"
++                      @click="showFilesUploader = true"
++                    />
++
++                    <FollowUpPopover
++                      doctype="CRM Lead"
++                      :docname="leadId"
++                      :title="followUpTitle"
++                      @created="reloadActivities"
++                    />
++
++                    <Button
++                      v-if="canDelete"
++                      :tooltip="__('Delete')"
++                      variant="subtle"
++                      theme="red"
++                      icon="lucide-trash-2"
++                      @click="deleteLead"
++                    />
++                  </div>
++                  <ErrorMessage :message="__(error)" />
++                </div>
++              </div>
++            </template>
++          </FileUploader>
++          <NextFollowUp
++            :tasks="activities?.all_activities?.data?.tasks"
++            @open="(task) => activities.modalRef.showTask(task)"
++            @change="reloadActivities"
++          />
++          <SLASection
++            v-if="doc.sla_status"
++            v-model="doc"
++            @updateField="updateField"
++          />
++          <div
++            v-if="sections.data"
++            class="flex flex-1 flex-col justify-between overflow-hidden"
++          >
++            <SidePanelLayout
++              :sections="sections.data"
++              doctype="CRM Lead"
++              :docname="leadId"
++              @reload="sections.reload"
++              @beforeFieldChange="beforeStatusChange"
++              @afterFieldChange="reloadResources"
++            />
++          </div>
++        </details>
++      </aside>
++      <div class="saures-deal-column">
++        <section v-if="doc.custom_saures_need || doc.custom_saures_next_step"
++          class="saures-deal-card saures-lead-summary">
++          <h2>{{ leadLabel('Qualification', 'Квалификация') }}</h2>
++          <dl class="saures-lead-qualification">
++            <template v-if="doc.custom_saures_need">
++              <dt>{{ leadLabel('Customer Need', 'Потребность') }}</dt>
++              <dd>{{ doc.custom_saures_need }}</dd>
++            </template>
++            <template v-if="doc.custom_saures_next_step">
++              <dt>{{ leadLabel('Next Step', 'Следующий шаг') }}</dt>
++              <dd>{{ doc.custom_saures_next_step }}</dd>
++            </template>
++          </dl>
++        </section>
++        <section class="saures-deal-card saures-deal-history">
++          <h2>{{ leadLabel('Interaction History', 'История взаимодействий') }}</h2>
++          <Tabs
++            v-model="activeTab"
++            :tabs="tabs"
++            class="flex flex-1 overflow-hidden flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
++          >
++            <template #tab-panel>
++              <Activities
++                ref="activities"
++                v-model:reload="reload"
++                v-model:activeTab="activeTab"
++                doctype="CRM Lead"
++                :docname="leadId"
++                :tabs="tabs"
++                @beforeSave="beforeStatusChange"
++                @afterSave="reloadResources"
+               />
+-              <component
+-                :is="doc.image ? Dropdown : 'div'"
+-                v-bind="
+-                  doc.image
+-                    ? {
+-                        options: [
+-                          {
+-                            icon: 'lucide-upload',
+-                            label: doc.image
+-                              ? __('Change Image')
+-                              : __('Upload Image'),
+-                            onClick: openFileSelector,
+-                          },
+-                          {
+-                            icon: 'lucide-trash-2',
+-                            label: __('Remove Image'),
+-                            onClick: () => updateField('image', ''),
+-                          },
+-                        ],
+-                      }
+-                    : { onClick: openFileSelector }
+-                "
+-                class="!absolute bottom-0 left-0 right-0"
+-              >
+-                <div
+-                  class="z-1 absolute bottom-0.5 left-0 right-0.5 flex h-9 cursor-pointer items-center justify-center rounded-b-full bg-black bg-opacity-40 pt-3 opacity-0 duration-300 ease-in-out group-hover:opacity-100"
+-                  style="
+-                    -webkit-clip-path: inset(12px 0 0 0);
+-                    clip-path: inset(12px 0 0 0);
+-                  "
+-                >
+-                  <CameraIcon class="size-4 cursor-pointer text-white" />
+-                </div>
+-              </component>
+-            </div>
+-            <div class="flex min-w-0 flex-col gap-2.5">
+-              <Tooltip :text="doc.lead_name || __('Set First Name')">
+-                <div class="break-words text-3xl-medium text-ink-gray-9">
+-                  {{ title }}
+-                </div>
+-              </Tooltip>
+-              <div class="flex flex-wrap gap-1.5">
+-                <Button
+-                  v-if="callEnabled"
+-                  :tooltip="__('Make a Call')"
+-                  :icon="PhoneIcon"
+-                  @click="
+-                    () =>
+-                      doc.mobile_no
+-                        ? makeCall(doc.mobile_no)
+-                        : toast.error(
+-                            __('Please set a mobile number to make calls'),
+-                          )
+-                  "
+-                />
+-
+-                <Button
+-                  :tooltip="__('Send an Email')"
+-                  :icon="Email2Icon"
+-                  @click="
+-                    doc.email
+-                      ? openEmailBox()
+-                      : toast.error(
+-                          __('Please set an email address to send emails'),
+-                        )
+-                  "
+-                />
+-                <Button
+-                  :tooltip="__('Go to Website')"
+-                  :icon="LinkIcon"
+-                  @click="
+-                    doc.website
+-                      ? openWebsite(doc.website)
+-                      : toast.error(__('Please set a website to visit'))
+-                  "
+-                />
+-
+-                <Button
+-                  :tooltip="__('Attach a File')"
+-                  :icon="AttachmentIcon"
+-                  @click="showFilesUploader = true"
+-                />
+-
+-                <FollowUpPopover
+-                  doctype="CRM Lead"
+-                  :docname="leadId"
+-                  :title="followUpTitle"
+-                  @created="reloadActivities"
+-                />
+-
+-                <Button
+-                  v-if="canDelete"
+-                  :tooltip="__('Delete')"
+-                  variant="subtle"
+-                  theme="red"
+-                  icon="lucide-trash-2"
+-                  @click="deleteLead"
+-                />
+-              </div>
+-              <ErrorMessage :message="__(error)" />
+-            </div>
+-          </div>
+-        </template>
+-      </FileUploader>
+-      <NextFollowUp
+-        :tasks="activities?.all_activities?.data?.tasks"
+-        @open="(task) => activities.modalRef.showTask(task)"
+-        @change="reloadActivities"
+-      />
+-      <SLASection
+-        v-if="doc.sla_status"
+-        v-model="doc"
+-        @updateField="updateField"
+-      />
+-      <div
+-        v-if="sections.data"
+-        class="flex flex-1 flex-col justify-between overflow-hidden"
+-      >
+-        <SidePanelLayout
+-          :sections="sections.data"
+-          doctype="CRM Lead"
+-          :docname="leadId"
+-          @reload="sections.reload"
+-          @beforeFieldChange="beforeStatusChange"
+-          @afterFieldChange="reloadResources"
+-        />
++            </template>
++          </Tabs>
++        </section>
+       </div>
+-    </Resizer>
++    </div>
+   </div>
+   <ErrorPage
+     v-else-if="errorTitle"
+@@ -260,7 +365,6 @@
+ import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
+ import ErrorPage from '@/components/ErrorPage.vue'
+ import Icon from '@/components/Icon.vue'
+-import Resizer from '@/components/Resizer.vue'
+ import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
+ import EmailIcon from '@/components/Icons/EmailIcon.vue'
+ import Email2Icon from '@/components/Icons/Email2Icon.vue'
+@@ -294,6 +398,8 @@
+   isTranslatable,
+ } from '@/utils'
+ import { getView } from '@/utils/view'
++import { showActivitiesTab } from '@/utils/activitiesTab'
++import { usersStore } from '@/stores/users'
+ import { getSettings } from '@/stores/settings'
+ import { globalStore } from '@/stores/global'
+ import { statusesStore } from '@/stores/statuses'
+@@ -325,6 +431,9 @@
+ const { brand } = getSettings()
+ const { $dialog, $socket, makeCall } = globalStore()
+ const { statusOptions, getLeadStatus } = statusesStore()
++const { getUser } = usersStore()
++const language = (window.lang || window.document.documentElement.lang || 'ru').replaceAll('_', '-')
++const leadLabel = (label, ru) => language.startsWith('ru') ? ru : __(label)
+ const { doctypeMeta } = getMeta('CRM Lead')
+
+ const route = useRoute()
+@@ -355,6 +464,33 @@
+ const canDelete = computed(() => permissions.data?.permissions?.delete || false)
+
+ const doc = computed(() => document.doc || {})
++const canWrite = computed(() => Boolean(permissions.data?.permissions?.write))
++const ownerName = computed(() => getUser(doc.value.lead_owner).full_name || doc.value.lead_owner)
++const taskCreatePermission = createResource({
++  url: 'frappe.client.has_permission',
++  params: { doctype: 'CRM Task', docname: '', perm_type: 'create' },
++  cache: ['CRM Task', 'create-permission'],
++  auto: true,
++})
++const canCreateLeadTask = computed(() => canWrite.value && taskCreatePermission.data?.has_permission)
++const counterpartyUrl = computed(() => {
++  const name = doc.value.custom_saures_counterparty
++  return name ? '/saures?counterparty=' + encodeURIComponent(name) : ''
++})
++const leadCreationDate = computed(() => {
++  const date = new Date(String(doc.value.creation).slice(0, 10) + 'T00:00:00Z')
++  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(language, {
++    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
++  }).format(date)
++})
++const leadEstimate = computed(() => {
++  const estimate = doc.value.custom_saures_estimate
++  if (estimate == null || estimate === '') return ''
++  const currency = doc.value.currency || window.sysdefaults?.currency
++  return new Intl.NumberFormat(language, currency && /^[A-Z]{3}$/.test(currency)
++    ? { style: 'currency', currency, minimumFractionDigits: 0 }
++    : { maximumFractionDigits: 2 }).format(estimate)
++})
+ const isLeadConversionDisabled = computed(
+   () => doc.value.status && getLeadStatus(doc.value.status)?.type === 'Lost',
+ )
+@@ -589,7 +725,7 @@
+     {
+       name: 'Activity',
+       value: 'activity',
+-      label: __('Activity'),
++      label: leadLabel('All Events', 'Все события'),
+       iconLeft: ActivityIcon,
+     },
+     {
+@@ -683,6 +819,12 @@
+
+ function deleteLead() {
+   showDeleteLinkedDocModal.value = true
++}
++
++async function createLeadTask() {
++  if (!canCreateLeadTask.value) return
++  const shown = await showActivitiesTab(() => activities.value, activeTab, 'tasks')
++  shown?.modalRef?.showTask()
+ }
+
+ function openEmailBox() {
+diff --git a/src/pages/Tasks.vue b/src/pages/Tasks.vue
+--- a/src/pages/Tasks.vue
++++ b/src/pages/Tasks.vue
+@@ -1,4 +1,5 @@
+ <template>
++  <div class="saures-tasks-page">
+   <LayoutHeader>
+     <template #left-header>
+       <ViewBreadcrumbs v-model="viewControls" routeName="Tasks" />
+@@ -17,18 +18,19 @@
+       />
+     </template>
+   </LayoutHeader>
+-  <div class="flex items-center gap-2 overflow-x-auto px-3 py-2 sm:px-5">
++  <div class="saures-task-views flex items-center gap-2 overflow-x-auto px-3 py-2 sm:px-5">
+     <Button
+       v-for="(label, key) in { all: 'Все задачи', ...taskViews }"
+       :key="key"
+       :label="label"
++      :aria-pressed="($route.query.sales || 'all') === key"
+       :variant="($route.query.sales || 'all') === key ? 'solid' : 'ghost'"
+       class="shrink-0"
+       @click="router.push({ name: 'Tasks', params: { viewType: 'list' }, query: key === 'all' ? {} : { sales: key } })"
+     />
+   </div>
++  <div v-if="briefReady" class="saures-task-controls">
+   <ViewControls
+-    v-if="briefReady"
+     ref="viewControls"
+     v-model="tasks"
+     v-model:loadMore="loadMore"
+@@ -42,7 +44,9 @@
+     }"
+     @clearFilters="clearBriefFilters"
+   />
++  </div>
+   <KanbanView
++    class="saures-task-kanban"
+     v-if="$route.params.viewType == 'kanban' && rows.length"
+     v-model="tasks"
+     :options="{
+@@ -171,8 +175,8 @@
+       </div>
+     </template>
+   </KanbanView>
++  <div v-else-if="tasks.data && rows.length" class="saures-task-list">
+   <TasksListView
+-    v-else-if="tasks.data && rows.length"
+     ref="tasksListView"
+     v-model="tasks.data.page_length_count"
+     v-model:list="tasks"
+@@ -195,6 +199,7 @@
+       (selections) => viewControls.updateSelections(selections)
+     "
+   />
++  </div>
+   <EmptyState
+     v-else-if="tasks.data && !rows.length"
+     name="Tasks"
+@@ -217,6 +222,7 @@
+     :docname="taskToDelete"
+     :reload="() => tasks.reload()"
+   />
++  </div>
+ </template>
+
+ <script setup>
+diff --git a/src/components/Modals/DoctypeModal.vue b/src/components/Modals/DoctypeModal.vue
+--- a/src/components/Modals/DoctypeModal.vue
++++ b/src/components/Modals/DoctypeModal.vue
+@@ -8,6 +8,7 @@
+     <template #default>
+       <div
+         class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6"
++        :class="{ 'saures-task-dialog': doctype === 'CRM Task' }"
+         @keydown.meta.enter.capture.prevent.stop="submit"
+         @keydown.ctrl.enter.capture.prevent.stop="submit"
+       >
+@@ -58,7 +59,8 @@
+           <ErrorMessage v-if="error" class="mt-4" :message="__(error)" />
+         </div>
+       </div>
+-      <div class="px-4 pb-7 pt-4 sm:px-6">
++      <div class="px-4 pb-7 pt-4 sm:px-6"
++        :class="{ 'saures-task-dialog-footer': doctype === 'CRM Task' }">
+         <div class="flex flex-row-reverse gap-2">
+           <Button
+             variant="solid"

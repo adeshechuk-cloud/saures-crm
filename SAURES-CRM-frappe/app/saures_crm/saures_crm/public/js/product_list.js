@@ -10,6 +10,20 @@
   const onload = settings.onload;
   settings.onload = list => {
     onload?.(list);
+    // Scope the theme to this cached Desk page, including read-only users.
+    const page = list.page;
+    page.wrapper.addClass('saures-catalog');
+    page.set_title('Каталог товаров');
+    if (frappe.model.can_read('Saures Counterparty') && !page.main.find('.saures-catalog-nav').length) {
+      const nav = document.createElement('nav');
+      nav.className = 'saures-catalog-nav';
+      nav.setAttribute('aria-label', 'Навигация каталога');
+      const back = document.createElement('a');
+      back.href = '/saures';
+      back.textContent = '← Вернуться в CRM';
+      nav.append(back);
+      page.main.prepend(nav);
+    }
     if (!frappe.user.has_role('System Manager')) return;
     list.page.add_inner_button('Импорт каталога', () => importCatalog(list));
     list.page.add_menu_item('Отменить импорт', () => {

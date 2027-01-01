@@ -449,3 +449,34 @@ body:has(#saures-counterparties) {
 .sc .sc-pipeline-card>p{margin:2px 0;color:#70839a;font-size:12px}
 @media(max-width:760px){#saures-counterparties.sc .sc-pipeline-toolbar{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px}#saures-counterparties.sc .sc-pipeline-toolbar>button{flex:1 1 40%}#saures-counterparties.sc .sc-pipeline-toolbar label{flex:1 1 42%!important}#saures-counterparties.sc .sc-pipeline-toolbar .sc-pipeline-search{flex:1 1 100%!important}}
 @media(max-width:760px){#saures-counterparties.sc .sc-pipeline-toolbar{display:flex!important;grid-template-columns:none!important;width:100%;min-width:0}#saures-counterparties.sc .sc-pipeline-toolbar>*{min-width:0}}
+
+/* Lead register keeps the same actions and additional fields as the board. */
+.sc .sc-lead-list {background:white;border:1px solid #dce5f2;border-radius:12px;overflow:auto;min-width:0;}
+.sc .sc-lead-list table {min-width:990px;width:100%;}
+.sc .sc-lead-list th {background:#f7f9fc;padding-block:14px;}
+.sc .sc-lead-list td {vertical-align:middle;padding-block:11px;overflow-wrap:anywhere;}
+.sc .sc-lead-list td:first-child {width:23%;}
+.sc .sc-lead-list td:nth-child(5) {white-space:nowrap;}
+.sc .sc-lead-list td:last-child {width:260px;}
+.sc .sc-lead-list a {font-weight:600;text-decoration:none;color:#0066cc;}
+.sc .sc-lead-list a:hover {text-decoration:underline;}
+.sc .sc-lead-list .sc-id {display:block;margin-top:3px;}
+.sc .sc-lead-list .sc-actions {padding:0;margin:0;gap:6px;flex-wrap:wrap;}
+.sc .sc-lead-list button {min-height:32px;padding:5px 8px;--saures-text-size:12px;}
+.sc .sc-lead-list button + button {background:#ecf4ff;color:#075eb6;border-color:#dbeafe;}
+.sc .sc-lead-list [data-state="Won"] {color:#087854;background:#def6ec;}
+.sc .sc-lead-list [data-state="Lost"] {color:#a73540;background:#ffebeb;}
+.sc .sc-lead-list [data-state="Ongoing"] {color:#80530a;background:#fff2d6;}
+.sc .sc-lead-list [data-state="On Hold"] {color:#61449a;background:#f0eafa;}
+@media(max-width:760px){.sc .sc-lead-list button{min-height:40px;}}
+@media(max-width:1100px){
+  .sc .sc-lead-list {border:0;background:transparent;overflow:visible;}
+  .sc .sc-lead-list table {display:block;min-width:0;}
+  .sc .sc-lead-list thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  .sc .sc-lead-list tbody {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px;}
+  .sc .sc-lead-list tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;background:white;border:1px solid #dce5f2;border-radius:12px;padding:14px;}
+  .sc .sc-lead-list tr td:nth-child(n) {width:auto;padding:0;border:0;text-align:left;}
+  .sc .sc-lead-list td:first-child,.sc .sc-lead-list td:last-child {grid-column:1/-1;}
+  .sc .sc-lead-list .sc-actions {padding-top:8px;border-top:1px solid #e8eef6;}
+  .sc .sc-lead-list .sc-actions button {flex:1 1 auto;min-height:40px;}
+}

@@ -100,3 +100,39 @@ textarea.saures-choice-source[hidden] {
 .saures-home details div {
   padding-top: 6px;
 }
+
+/* Frappe Desk CRM Product. Preserve native list sizing, sorting and selection. */
+:root:not([data-theme="dark"]) .saures-catalog {
+  --catalog-border: #dce5f2;
+  --control-bg: #f5f8fc;
+  --text-color: #183153;
+  --heading-color: #183153;
+  --text-muted: #526a91;
+  --btn-primary: #0066cc;
+  --border-color: var(--catalog-border);
+  background: #f5f8fc;
+  color: #183153;
+}
+.saures-catalog .saures-catalog-nav {display:flex;align-items:center;padding:14px 16px 0;gap:12px;}
+.saures-catalog .saures-catalog-nav a {color:var(--ink-blue-link);font-weight:600;}
+.saures-catalog .page-title .title-text {--saures-text-size:21px;font-weight:650;}
+.saures-catalog .btn {border-radius:7px;min-height:32px;}
+.saures-catalog .form-control {border-radius:7px;}
+:root:not([data-theme="dark"]) .saures-catalog .page-head {background:white;border-bottom:1px solid var(--catalog-border);}
+:root:not([data-theme="dark"]) .saures-catalog .btn-primary {background:#0066cc;color:white;}
+:root:not([data-theme="dark"]) .saures-catalog .btn-primary:hover {background:#0054ab;}
+:root:not([data-theme="dark"]) .saures-catalog .btn-default,
+:root:not([data-theme="dark"]) .saures-catalog .form-control {background:white;border:1px solid var(--catalog-border);color:#183153;}
+:root:not([data-theme="dark"]) .saures-catalog .layout-main-section {
+  border-radius:12px;background:white;border:1px solid var(--catalog-border);
+  box-shadow:0 2px 6px #18315306;
+}
+:root:not([data-theme="dark"]) .saures-catalog .list-row-head {background:#f6f9fd;color:#365375;font-weight:600;}
+:root:not([data-theme="dark"]) .saures-catalog .list-row {border-bottom:1px solid #e8eef6;}
+:root:not([data-theme="dark"]) .saures-catalog .list-row:hover {background:#f1f7ff;}
+:root:not([data-theme="dark"]) .saures-catalog .list-row .list-subject a {color:#0066cc;font-weight:600;}
+:root:not([data-theme="dark"]) .saures-catalog .list-row [data-fieldname="custom_saures_category"] .filterable {
+  display:inline-block;max-width:100%;border-radius:6px;padding:3px 7px;
+  color:#145aa8;background:#e6f1ff;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;
+}
+.saures-catalog input[type="checkbox"] {accent-color:#0066cc;}

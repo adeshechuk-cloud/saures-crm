@@ -24,7 +24,7 @@ function summarizePipeline(dt,p,totals) {
   const text = [count+' записей'];
   if (dt===lead) text.push('Конверсия '+(count?money(converted/count*100):'0')+' %');
   else text.push('Проиграно '+lost,...Array.from(amounts,([k,v])=>k+' '+money(v)));
-  return {text:text.join(' · '),byStage,count,lost,won,amounts,wonGroups};
+  return {text:text.join(' · '),byStage,count,lost,won,converted,amounts,wonGroups};
 }
 
 function pipelineUI({request, el, append, button, input, formContainer, nativeLink, errorNode,
@@ -33,7 +33,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   const lead = 'CRM Lead', deal = 'CRM Deal';
   const titles = {[lead]: 'Лиды', [deal]: 'Сделки'};
   const semantic = {Open:'Открыт', Ongoing:'В работе', 'On Hold':'Приостановлен', Won:'Успех', Lost:'Отказ'};
-  const label = s => s.custom_saures_label;
+  const label = s => s.custom_saures_label || s.name;
   const available = p => p.stages.filter(s => !s.custom_saures_archived);
   const opening = p => available(p).filter(s => !['Won','Lost'].includes(s.type));
   const byType = dt => catalog.pipelines.filter(p => p.kind === dt);
@@ -222,12 +222,19 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   }
 
   function renderMetrics(stats,dt,summary) {
-    if (dt !== deal) {
-      stats.textContent = summary.text;
-      return;
-    }
     const metric = (title, value, tone='') =>
       append(el('div',undefined,'sc-metric '+tone),el('span',title),el('strong',value));
+    if (dt === lead) {
+      const rate = summary.count ? 100 * summary.converted / summary.count : 0;
+      stats.replaceChildren(
+        metric('Всего лидов',summary.count),
+        metric('В работе и новые',summary.count-summary.won-summary.lost,'sc-active'),
+        metric('Конвертированы',summary.converted,'sc-won'),
+        metric('Конверсия',rate.toLocaleString('ru-RU',{maximumFractionDigits:2})+' %'),
+        metric('Отказы',summary.lost)
+      );
+      return;
+    }
     const activeCount = Math.max(0,summary.count-summary.lost-summary.won);
     stats.replaceChildren(metric('Активные сделки',activeCount));
     const activeAmounts = Array.from(summary.amounts).filter(([title])=>title.startsWith('Активные сделки'));
@@ -320,6 +327,23 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
       renderMetrics(stats,dt,summary);
       const columns = new Map();
       const layout = el('div',undefined,kanban?'sc-board sc-pipeline-board':'sc-stack sc-pipeline-list');
+      let register;
+      if (dt === lead && !kanban) {
+        layout.className = 'sc-table-wrap sc-lead-list';
+        const header = el('tr');
+        for (const title of ['Лид','Контрагент','Этап','Ответственный','Создан','Действия']) {
+          const cell = el('th',title);
+          cell.scope = 'col';
+          header.append(cell);
+        }
+        register = el('tbody');
+        layout.append(append(el('table'),append(el('thead'),header),register));
+        if (!current.rows.length) {
+          const empty = el('td','Лиды не найдены');
+          empty.colSpan = 6;
+          register.append(append(el('tr'),empty));
+        }
+      }
       if (kanban) {
         for (const s of available(p)) {
           if (val(toolbar,'status') && val(toolbar,'status')!==s.name) continue;
@@ -333,30 +357,44 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         }
       }
       for (const row of current.rows) {
-        const s = p.stages.find(x=>x.name===row.status);
+        const s = p.stages.find(x=>x.name===row.status) || {name:row.status,type:'Unknown'};
         const name = row.lead_name || row.custom_saures_project || row.custom_saures_counterparty || row.name;
-        const item = el('article',undefined,'sc-event sc-pipeline-card');
-        item.append(nativeLink(tab,row.name,name));
         const organization = row.organization_name || row.organization || row.counterparty_name || row.custom_saures_counterparty || row.customer;
-        if (organization && organization !== name) item.append(el('p',organization,'sc-pipeline-org'));
-        if (dt === deal) item.append(el('strong',currencyText(row.net_total,row.currency),'sc-amount'));
         const ownerName = row.lead_owner || row.deal_owner || '';
         const dateText = String(row.creation || '').slice(0,10).split('-').reverse().join('.');
-        const initials = ownerName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
-        item.append(el('p',[row.name,label(s),ownerName].filter(Boolean).join(' · '),'sc-pipeline-meta'));
-        item.append(append(el('div',undefined,'sc-pipeline-card-foot'),el('span',dateText ? 'Создано '+dateText : '', 'sc-pipeline-date'),
-          el('span',initials||'—','sc-pipeline-avatar')));
+        const item = register ? el('tr') : el('article',undefined,'sc-event sc-pipeline-card');
+        const title = nativeLink(tab,row.name,name);
+        let details = item;
+        let commands = item;
+        if (register) {
+          details = append(el('td'),title,el('small',row.name,'sc-id'));
+          commands = el('td');
+          const stage = el('span',label(s),'sc-category');
+          stage.dataset.state = s.type;
+          item.append(details,el('td',organization || '—'),append(el('td'),stage),
+            el('td',ownerName || '—'),el('td',dateText || '—'),commands);
+        } else {
+          item.append(title);
+          if (organization && organization !== name) item.append(el('p',organization,'sc-pipeline-org'));
+          if (dt === deal) item.append(el('strong',currencyText(row.net_total,row.currency),'sc-amount'));
+          const initials = ownerName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
+          item.append(el('p',[row.name,label(s),ownerName].filter(Boolean).join(' · '),'sc-pipeline-meta'));
+          item.append(append(el('div',undefined,'sc-pipeline-card-foot'),el('span',dateText ? 'Создано '+dateText : '', 'sc-pipeline-date'),
+            el('span',initials||'—','sc-pipeline-avatar')));
+        }
         for (const f of current.fields) {
           if (['organization','organization_name','counterparty_name','customer'].includes(f.fieldname)) continue;
           if (row[f.fieldname] != null && row[f.fieldname] !== '' && !['modified','creation','deal_owner','lead_owner','net_total','currency'].includes(f.fieldname))
-            item.append(el('div',f.label+' · '+row[f.fieldname],'sc-pipeline-detail'));
+            details.append(el('div',f.label+' · '+row[f.fieldname],'sc-pipeline-detail'));
         }
-        if (!['Won','Lost'].includes(s.type) && !row.converted) {
+        if (!['Won','Lost','Unknown'].includes(s.type) && !row.converted) {
           const actions=append(el('div',undefined,'sc-actions'),button('Переместить',()=>transfer(dt,p,row,false,done)));
           if (dt===lead && catalog.can_create.includes(deal)) actions.append(button('Конвертировать',()=>transfer(dt,p,row,true,done)));
-          item.append(actions);
+          commands.append(actions);
+        } else if (register) {
+          commands.append(el('small',row.converted ? 'Конвертирован' : s.type === 'Unknown' ? '—' : 'Закрыт'));
         }
-        (columns.get(row.status)||layout).append(item);
+        (register||columns.get(row.status)||layout).append(item);
       }
       const pages = el('div',undefined,'sc-pagination');
       if (page>1) pages.append(button('Назад',()=>{page--;load();}));
