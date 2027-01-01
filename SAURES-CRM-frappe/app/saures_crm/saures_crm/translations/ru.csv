@@ -314,3 +314,9 @@ Lead,Лид
 CRM Deal,Сделка
 CRM Lead,Лид
 Open Deal,Открыть сделку
+Incoming,Входящий
+Outgoing,Исходящий
+Incoming Call,Входящий звонок
+Outgoing Call,Исходящий звонок
+Missed Call,Пропущенный
+Call Details,Детали звонка

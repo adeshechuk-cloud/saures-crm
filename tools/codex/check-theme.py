@@ -126,6 +126,92 @@ def serve(route):
     return route.abort()
 
 
+def check_messengers(page):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(exc))
+    page.route("**/*", serve)
+    accounts = [
+        {
+            "name": "a",
+            "title": "Продажи",
+            "channel": "Telegram",
+            "enabled": 1,
+            "verified": 1,
+        },
+        {"name": "b", "title": "Офис", "channel": "MAX", "enabled": 1, "verified": 0},
+    ]
+    dialogs = [
+        {
+            "name": "one",
+            "title": "Тест 1",
+            "channel": "Telegram",
+            "account": "a",
+            "send_scope": "a" * 64,
+        },
+        {
+            "name": "two",
+            "title": "Тест 2",
+            "channel": "MAX",
+            "account": "b",
+            "unread": 2,
+            "send_scope": "b" * 64,
+        },
+    ]
+    DATA.update(
+        dialogs=dialogs,
+        accounts=accounts,
+        profiles=[],
+        thread=[
+            {
+                "name": "msg",
+                "direction": "in",
+                "external_id": "123",
+                "body": "Вопрос",
+                "status": "Получено",
+            },
+            {
+                "name": "msg2",
+                "direction": "out",
+                "body": "Ответ",
+                "status": "Принято провайдером",
+            },
+        ],
+    )
+    page.goto(SITE + "/saures?tab=messengers")
+    links = page.locator(".sc-dialogs a")
+    expect(links).to_have_count(2)
+    page.locator(".sc-unread input").check()
+    expect(links).to_have_count(1)
+    expect(links).to_contain_text("Тест 2")
+    links.first.click()
+    expect(page.locator(".sc-thread .sc-out")).to_contain_text("Ответ")
+    expect(page.locator(".sc-chat-compose")).to_be_hidden()
+    page.locator('.sc-dialog-filters select[name="channel"]').select_option("Telegram")
+    expect(links).to_have_count(1)
+    links.first.click()
+    expect(page.locator(".sc-chat-compose")).to_be_visible()
+    page.get_by_role("button", name="Ответить", exact=True).click()
+    expect(page.locator(".sc-chat-compose p")).to_contain_text("Вопрос")
+    page.get_by_role("button", name="Отменить", exact=True).click()
+    file = page.locator(".sc-chat-file input")
+    file.set_input_files(
+        {"name": "пример.txt", "mimeType": "text/plain", "buffer": b"test"}
+    )
+    expect(page.locator(".sc-chat-file")).to_contain_text("пример.txt")
+    page.get_by_role("button", name="Убрать вложение").click()
+    assert file.evaluate("el => el.files.length") == 0
+    expect(page.locator(".sc-chat-file")).to_contain_text("Прикрепить файл")
+    for width in (390, 768, 1024, 1100, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+            width
+        )
+        assert page.locator(".sc-messengers > section").evaluate_all(
+            "panels => panels.every(el => el.scrollWidth <= el.clientWidth)"
+        ), width
+    assert not errors, errors
+
+
 def check_catalog(page):
     page.set_content("<main></main>")
     page.evaluate("""() => {
@@ -268,5 +354,8 @@ if __name__ == "__main__":
             )
         )
         check_catalog(browser.new_page())
+        check_messengers(browser.new_page())
         browser.close()
-        print("OK: реестр, лиды, каталог, навигация, суммы по валютам, канбан и список")
+        print(
+            "OK: реестр, лиды, каталог, мессенджеры, навигация, суммы по валютам, канбан и список"
+        )

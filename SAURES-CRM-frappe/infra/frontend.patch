@@ -8341,3 +8341,306 @@ diff --git a/src/components/Modals/DoctypeModal.vue b/src/components/Modals/Doct
          <div class="flex flex-row-reverse gap-2">
            <Button
              variant="solid"
+diff --git a/src/pages/Mail.vue b/src/pages/Mail.vue
+--- a/src/pages/Mail.vue
++++ b/src/pages/Mail.vue
+@@ -1,18 +1,18 @@
+ <template>
+-  <main class="flex min-h-0 flex-1 flex-col text-base text-ink-gray-8" :class="embedded ? 'p-3 sm:px-10' : 'h-full p-4'">
+-    <header class="mb-3 flex flex-wrap items-center gap-2">
++  <main class="flex min-h-0 flex-1 flex-col text-base text-ink-gray-8" :class="embedded ? 'p-3 sm:px-10' : 'saures-mail-page h-full'">
++    <header class="saures-mail-toolbar mb-3 flex flex-wrap items-center gap-2">
+       <h1 v-if="!embedded" class="mr-2 text-2xl-semibold">Почта</h1>
+       <Button v-if="scope.name && !embedded" :label="scope.name" @click="openCard(scope.doctype, scope.name)" />
+       <Button v-if="!embedded && (scope.name || thread || route.query.id)" label="Вся почта" @click="allMail" />
+-      <Button v-if="!embedded" label="Написать письмо" variant="solid" @click="compose()" :disabled="busy || !senders.length" />
+-      <Button label="Обновить" @click="load()" :loading="busy" />
++      <Button v-if="!embedded" label="Написать письмо" icon-left="lucide-plus" variant="solid" @click="compose()" :disabled="busy || !senders.length" />
++      <Button label="Обновить" icon-left="lucide-refresh-cw" @click="load()" :loading="busy" />
+       <Button v-if="admin && !embedded" label="Настройки" @click="settings" />
+     </header>
+     <p v-if="error" class="mb-3 text-ink-red-5" role="alert">{{ error }}</p>
+     <p v-if="notice" class="mb-3" role="status">{{ notice }}</p>
+     <p v-if="!busy && !accounts.length">Нет доступных почтовых ящиков.</p>
+-    <fieldset :disabled="busy" class="grid min-h-0 min-w-0 flex-1 gap-4 overflow-auto" :class="embedded ? '' : 'lg:grid-cols-[12rem_minmax(14rem,1fr)_minmax(0,2fr)]'">
+-      <aside v-if="!embedded" class="space-y-3">
++    <fieldset :disabled="busy" class="grid min-h-0 min-w-0 flex-1 gap-4 overflow-auto" :class="embedded ? '' : 'saures-mail-panes'">
++      <aside v-if="!embedded" class="saures-mail-folders space-y-3">
+         <FormControl v-model="account" label="Почтовый ящик" type="select" :options="accountOptions" @update:model-value="filter" />
+         <Button v-if="admin && selectedAccount?.sync" label="Синхронизировать" @click="sync" />
+         <nav class="flex flex-wrap gap-1 lg:flex-col" aria-label="Папки">
+@@ -21,15 +21,17 @@
+             :key="value"
+             :variant="folder === value && !thread ? 'subtle' : 'ghost'"
+             :label="label"
++            :icon-left="folderIcons[value]"
++            :aria-current="folder === value && !thread ? 'true' : undefined"
+             class="justify-start"
+             @click="folder = value; filter()"
+           />
+         </nav>
+       </aside>
+-      <section class="min-w-0 space-y-2 overflow-y-auto">
+-        <form class="flex items-center gap-2" @submit.prevent="filter">
++      <section class="saures-mail-list min-w-0 space-y-2 overflow-y-auto" aria-label="Список писем">
++        <form class="saures-mail-search flex items-center gap-2" @submit.prevent="filter">
+           <FormControl v-model="search" class="min-w-0 flex-1" placeholder="Поиск писем" aria-label="Поиск писем" />
+-          <Button type="submit" label="Найти" />
++          <Button type="submit" label="Найти" icon-left="lucide-search" />
+         </form>
+         <p v-if="thread">Переписка · {{ thread }}</p>
+         <p v-if="!busy && !messages.length">Писем нет</p>
+@@ -37,38 +39,47 @@
+           v-for="row in messages"
+           :key="row.name"
+           type="button"
+-          class="block w-full rounded-lg border border-outline-gray-2 p-3 text-left hover:bg-surface-gray-2"
++          class="saures-mail-message block w-full rounded-lg border border-outline-gray-2 p-3 text-left hover:bg-surface-gray-2"
+           :class="{ 'bg-surface-gray-2': current?.name === row.name }"
++          :aria-current="current?.name === row.name ? 'true' : undefined"
++          :data-unread="row.status === 'Received' && !row.seen ? 'true' : undefined"
+           @click="select(row)"
+         >
+-          <span class="block truncate" :class="{ 'font-semibold': row.status === 'Received' && !row.seen }">
++          <span class="saures-mail-subject block truncate" :class="{ 'font-semibold': row.status === 'Received' && !row.seen }">
+             {{ row.subject || 'Без темы' }}
+           </span>
+-          <span class="block truncate">{{ row.status === 'Received' ? row.sender : row.recipients }}</span>
+-          <span class="text-sm text-ink-gray-6">{{ row.date }} · {{ statuses[row.status] }}</span>
++          <span class="saures-mail-address block truncate">{{ row.status === 'Received' ? row.sender : row.recipients }}</span>
++          <span class="saures-mail-date text-sm text-ink-gray-6">{{ row.date }} · {{ statuses[row.status] }}</span>
+         </button>
+         <div class="flex gap-2">
+           <Button v-if="offset" label="Назад" @click="load(offset - limit)" />
+           <Button v-if="messages.length === limit" label="Далее" @click="load(offset + limit)" />
+         </div>
+       </section>
+-      <article v-if="current" class="min-w-0 space-y-3 overflow-y-auto break-words">
+-        <h2 class="text-xl-semibold">{{ current.subject || 'Без темы' }}</h2>
+-        <p>{{ current.date }} · {{ statuses[current.status] }}</p>
+-        <p>От {{ current.sender }}</p>
+-        <p>Кому {{ current.recipients }}</p>
+-        <p v-if="current.cc">Копия {{ current.cc }}</p>
+-        <p v-if="current.bcc">Скрытая копия {{ current.bcc }}</p>
++      <article v-if="current" class="saures-mail-reader min-w-0 space-y-3 overflow-y-auto break-words">
++        <header class="saures-mail-reader-header">
++          <h2 class="text-xl-semibold">{{ current.subject || 'Без темы' }}</h2>
++          <p class="saures-mail-message-info">
++            <span class="saures-mail-badge">{{ statuses[current.status] }}</span>
++            <span>{{ current.date }}</span>
++          </p>
++          <dl class="saures-mail-addresses">
++            <dt>От</dt><dd>{{ current.sender }}</dd>
++            <dt>Кому</dt><dd>{{ current.recipients }}</dd>
++            <template v-if="current.cc"><dt>Копия</dt><dd>{{ current.cc }}</dd></template>
++            <template v-if="current.bcc"><dt>Скрытая копия</dt><dd>{{ current.bcc }}</dd></template>
++          </dl>
++        </header>
+         <div class="flex flex-wrap gap-2">
+           <Button v-if="current.status === 'Draft'" label="Редактировать" @click="compose('edit')" />
+           <template v-if="['Received', 'Sent'].includes(current.status) && senders.length">
+-            <Button label="Ответить" @click="compose('reply')" />
+-            <Button label="Ответить всем" @click="compose('all')" />
+-            <Button label="Переслать" @click="compose('forward')" />
++            <Button label="Ответить" icon-left="lucide-reply" @click="compose('reply')" />
++            <Button label="Ответить всем" icon-left="lucide-reply-all" @click="compose('all')" />
++            <Button label="Переслать" icon-left="lucide-forward" @click="compose('forward')" />
+           </template>
+           <Button v-if="current.thread && !thread" label="Вся переписка" @click="showThread" />
+         </div>
+-        <p class="whitespace-pre-wrap border-y border-outline-gray-2 py-4">{{ current.body }}</p>
++        <p class="saures-mail-body whitespace-pre-wrap border-y border-outline-gray-2 py-4">{{ current.body }}</p>
+         <div v-for="file in current.files" :key="file.name">
+           <Button icon-left="lucide-download" :label="file.filename + ' · ' + file.size + ' Б'" @click="download(file)" />
+         </div>
+@@ -98,6 +109,9 @@
+           />
+         </form>
+       </article>
++      <p v-else-if="!embedded && accounts.length" class="saures-mail-empty">
++        Выберите письмо из списка
++      </p>
+     </fieldset>
+     <Dialog v-if="editor" v-model:open="writing" title="Письмо" size="3xl" :dismissible="false">
+       <template #default>
+@@ -200,6 +214,16 @@
+   Unknown: 'Неизвестный результат',
+   Unread: 'Непрочитанные',
+ }
++const folderIcons = {
++  '': 'lucide-mail',
++  Received: 'lucide-inbox',
++  Outgoing: 'lucide-send',
++  Draft: 'lucide-file-pen-line',
++  Queued: 'lucide-clock',
++  Error: 'lucide-circle-alert',
++  Unknown: 'lucide-circle-help',
++  Unread: 'lucide-mail-open',
++}
+ const types = { 'Saures Counterparty': 'Контрагент', 'CRM Lead': 'Лид', 'CRM Deal': 'Сделка' }
+ const typeOptions = Object.entries(types).map(([value, label]) => ({ value, label }))
+ const limit = 50
+diff --git a/src/pages/CallLogs.vue b/src/pages/CallLogs.vue
+--- a/src/pages/CallLogs.vue
++++ b/src/pages/CallLogs.vue
+@@ -1,4 +1,5 @@
+ <template>
++  <div class="saures-call-logs">
+   <LayoutHeader>
+     <template #left-header>
+       <ViewBreadcrumbs v-model="viewControls" routeName="Call Logs" />
+@@ -16,10 +17,10 @@
+       />
+     </template>
+   </LayoutHeader>
+-  <div class="flex flex-wrap gap-2 px-4 py-2">
++  <div class="saures-call-filters flex flex-wrap gap-2 px-4 py-2">
+     <FormControl v-model="category" type="select" :options="categories" aria-label="Категория" />
+     <FormControl v-model="search" placeholder="Номер клиента" aria-label="Номер клиента" />
+-    <Button label="Найти" @click="applySearch" />
++    <Button variant="solid" label="Найти" @click="applySearch" />
+     <Button label="Сбросить" @click="reset" />
+   </div>
+   <ViewControls
+@@ -32,8 +33,8 @@
+     v-model:updatedPageCount="updatedPageCount"
+     doctype="CRM Call Log"
+   />
++  <div v-if="callLogs.data && rows.length" class="saures-call-list">
+   <CallLogsListView
+-    v-if="callLogs.data && rows.length"
+     ref="callLogsListView"
+     v-model="callLogs.data.page_length_count"
+     v-model:list="callLogs"
+@@ -56,6 +57,7 @@
+       (selections) => viewControls.updateSelections(selections)
+     "
+   />
++  </div>
+   <EmptyState
+     v-else-if="callLogs.data && !rows.length"
+     name="Call Logs"
+@@ -70,6 +72,7 @@
+     v-model:callLog="callLog"
+     @afterUpdate="callLogs.reload()"
+   />
++  </div>
+ </template>
+
+ <script setup>
+diff --git a/src/components/ListViews/CallLogsListView.vue b/src/components/ListViews/CallLogsListView.vue
+--- a/src/components/ListViews/CallLogsListView.vue
++++ b/src/components/ListViews/CallLogsListView.vue
+@@ -236,6 +236,7 @@
+ }
+
+ function getLabel(label, column) {
++  if (column.key === 'type') return __(label)
+   if (column.options && isTranslatable(column.options)) return __(label)
+   return label
+ }
+diff --git a/src/components/Modals/CallLogDetailModal.vue b/src/components/Modals/CallLogDetailModal.vue
+--- a/src/components/Modals/CallLogDetailModal.vue
++++ b/src/components/Modals/CallLogDetailModal.vue
+@@ -4,7 +4,7 @@
+     :name="callLog.data.name" @afterUpdate="emit('afterUpdate')" />
+   <Dialog v-else-if="callLog?.data && !callLog.data.saures_uid" v-model:open="show" bare>
+     <template #default>
+-      <div class="bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
++      <div class="saures-call-details bg-surface-elevation-2 px-4 pb-6 pt-5 sm:px-6">
+         <div class="mb-5 flex items-center justify-between">
+           <div>
+             <Dialog.Title as-child>
+@@ -331,7 +331,7 @@
+         class: 'h-3.5 w-3.5',
+       }),
+       name: 'type',
+-      value: data.type.label + ' Call',
++      value: __(data.type.label + ' Call'),
+     },
+     {
+       icon: ContactsIcon,
+@@ -344,7 +344,7 @@
+     {
+       icon: data._lead ? LeadsIcon : Dealsicon,
+       name: 'reference_doc',
+-      value: data._lead ? 'Lead' : 'Deal',
++      value: __(data._lead ? 'Lead' : 'Deal'),
+       link: () => {
+         if (data._lead) {
+           router.push({
+@@ -374,7 +374,7 @@
+     {
+       icon: CheckCircleIcon,
+       name: 'status',
+-      value: data.status.label,
++      value: __(data.status.label),
+       color: data.status.color,
+     },
+     {
+diff --git a/src/components/Modals/ManagedCall.vue b/src/components/Modals/ManagedCall.vue
+--- a/src/components/Modals/ManagedCall.vue
++++ b/src/components/Modals/ManagedCall.vue
+@@ -1,7 +1,7 @@
+ <template>
+   <Dialog v-model:open="show" title="Телефония" size="2xl">
+     <template #default>
+-      <div class="max-h-[75dvh] space-y-4 overflow-y-auto p-4 text-base text-ink-gray-8">
++      <div class="saures-managed-call max-h-[75dvh] space-y-4 overflow-y-auto p-4 text-base text-ink-gray-8">
+         <p role="alert" v-if="error" class="text-ink-red-5">{{ error }}</p>
+         <p v-if="busy" role="status">Выполняется операция…</p>
+         <fieldset v-if="item" :disabled="busy" class="space-y-4">
+diff --git a/src/pages/Mail.vue b/src/pages/Mail.vue
+--- a/src/pages/Mail.vue
++++ b/src/pages/Mail.vue
+@@ -56,7 +56,7 @@
+           <Button v-if="messages.length === limit" label="Далее" @click="load(offset + limit)" />
+         </div>
+       </section>
+-      <article v-if="current" class="saures-mail-reader min-w-0 space-y-3 overflow-y-auto break-words">
++      <article v-if="current" ref="reader" tabindex="-1" class="saures-mail-reader min-w-0 space-y-3 overflow-y-auto break-words">
+         <header class="saures-mail-reader-header">
+           <h2 class="text-xl-semibold">{{ current.subject || 'Без темы' }}</h2>
+           <p class="saures-mail-message-info">
+@@ -115,7 +115,7 @@
+     </fieldset>
+     <Dialog v-if="editor" v-model:open="writing" title="Письмо" size="3xl" :dismissible="false">
+       <template #default>
+-        <form class="max-h-[75dvh] space-y-3 overflow-y-auto p-4" @submit.prevent="save(true)">
++        <form class="saures-mail-compose max-h-[75dvh] space-y-3 overflow-y-auto p-4" @submit.prevent="save(true)">
+           <p v-if="error" role="alert" class="text-ink-red-5">{{ error }}</p>
+           <fieldset class="space-y-3" :disabled="busy">
+             <FormControl v-model="editor.account" type="select" required label="От" :options="senderOptions" :disabled="!!editor.id || !!editor.reply_to" />
+@@ -182,7 +182,7 @@
+
+ <script setup>
+ import { Button, Dialog, FormControl, call, frappeRequest, usePageMeta } from 'frappe-ui'
+-import { computed, ref, watch } from 'vue'
++import { computed, nextTick, ref, watch } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { sessionStore } from '@/stores/session'
+ import { activeSettingsPage, showSettings } from '@/composables/settings'
+@@ -245,6 +245,7 @@
+ const matches = ref([])
+ const editor = ref(null)
+ const templates = ref([])
++const reader = ref(null)
+ const uploads = ref(null)
+ const creation = ref('')
+ const record = ref(null)
+@@ -387,7 +388,14 @@
+ }
+
+ function select(row) {
+-  run(() => open(row))
++  run(async () => {
++    await open(row)
++    await nextTick()
++    if (!embedded && window.matchMedia('(max-width: 1023px)').matches) {
++      reader.value?.focus({ preventScroll: true })
++      reader.value?.scrollIntoView({ block: 'start' })
++    }
++  })
+ }
+
+ function sync() {

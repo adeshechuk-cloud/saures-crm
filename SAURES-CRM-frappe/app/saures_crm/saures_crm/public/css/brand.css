@@ -701,3 +701,183 @@ button.saures-deal-chip:focus-visible {
   .saures-tasks-page {--task-gap:10px;}
   .saures-task-dialog .section {padding:12px;}
 }
+
+
+/* Standalone Mail page */
+.saures-mail-page {
+  padding: 0 25px 24px;
+  background: var(--saures-canvas, var(--surface-gray-1));
+  color: var(--ink-gray-9);
+}
+.saures-mail-page .saures-mail-toolbar {
+  min-height: 67px;
+  margin: 0 -25px 20px;
+  padding: 12px 25px;
+  background: var(--surface-base);
+  border-bottom: 1px solid var(--outline-gray-1);
+}
+#app main.saures-mail-page .saures-mail-toolbar h1 {
+  --saures-text-size: 23px;
+  margin-inline-end: auto;
+  letter-spacing: -.025em;
+}
+.saures-mail-panes {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+.saures-mail-page :is(.saures-mail-folders, .saures-mail-list, .saures-mail-reader, .saures-mail-empty) {
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid var(--saures-edge, var(--outline-gray-1));
+  border-radius: 12px;
+  background: var(--surface-base);
+}
+.saures-mail-folders nav button {
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  min-height: 31px;
+  height: auto;
+  padding-block: 4px;
+  text-align: left;
+}
+.saures-mail-folders nav button > span {
+  min-width: 0;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+.saures-mail-folders nav button svg { flex-shrink: 0; }
+.saures-mail-folders [aria-current="true"] {
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+}
+.saures-mail-search {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--saures-edge, var(--outline-gray-1));
+}
+.saures-mail-page .saures-mail-message {
+  position: relative;
+  padding: 11px 13px;
+  border: 0;
+  border-radius: 8px;
+  line-height: 1.4;
+}
+.saures-mail-message[aria-current="true"] {
+  background: var(--saures-selected, var(--surface-gray-2));
+}
+.saures-mail-message[data-unread="true"] .saures-mail-subject::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--saures-blue);
+  content: "";
+}
+.saures-mail-address,
+.saures-mail-date { color: var(--ink-gray-6); }
+.saures-mail-date { --saures-text-size: 12px; }
+.saures-mail-page .saures-mail-reader { padding: 20px; }
+.saures-mail-reader-header h2 {
+  --saures-text-size: 21px;
+  margin-bottom: 8px;
+  letter-spacing: -.025em;
+}
+.saures-mail-message-info {
+  --saures-text-size: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: var(--ink-gray-6);
+}
+.saures-mail-badge {
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+}
+.saures-mail-addresses {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 12px;
+  margin-top: 13px;
+}
+.saures-mail-addresses dt { color: var(--ink-gray-6); }
+.saures-mail-addresses dd { overflow-wrap: anywhere; }
+.saures-mail-body {
+  line-height: 1.55;
+  border-color: var(--saures-edge, var(--outline-gray-1));
+}
+.saures-mail-empty {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  color: var(--ink-gray-6);
+}
+@media (min-width: 1024px) {
+  .saures-mail-panes {
+    grid-template-columns: minmax(176px, 218px) minmax(235px, 1fr) minmax(0, 1.7fr);
+  }
+  .saures-mail-panes > :is(aside, section, article) { min-height: 0; overflow-y: auto; }
+}
+@media (max-width: 767px) {
+  .saures-mail-page { padding: 0 12px 12px; }
+  .saures-mail-page .saures-mail-toolbar { margin-inline: -12px; padding-inline: 12px; }
+}
+
+@media (min-width:1024px) and (max-width:1200px) {
+  .saures-mail-panes {grid-template-columns:176px minmax(210px,1fr) minmax(0,1.5fr);gap:10px;}
+  .saures-mail-page :is(.saures-mail-folders,.saures-mail-list,.saures-mail-reader) {padding:10px;}
+}
+@media (max-width:1023px) {
+  .saures-mail-panes {grid-auto-rows:max-content;}
+  .saures-mail-list {max-height:36dvh;}
+}
+/* Native call log registry skin for the Vue CRM. */
+.saures-call-logs{--call-ink:#193858;--call-muted:#637a96;--call-edge:#dbe5f0;--call-soft:#f5f8fc;display:flex;flex-direction:column;height:100%;min-height:0;overflow:auto;background:#f8fafd;color:var(--call-ink)}
+.saures-call-logs .saures-call-filters{margin:10px 20px 12px;padding:12px!important;align-items:center;border:1px solid var(--call-edge);border-radius:12px;background:#fff;box-shadow:0 2px 6px #17345108}
+.saures-call-logs .saures-call-filters [role=combobox],.saures-call-logs .saures-call-filters input{min-height:40px;border-color:#dbe5f0;border-radius:8px;background:#fff;color:#294b70}
+.saures-call-logs .saures-call-filters input{min-width:220px;padding-inline:12px}
+.saures-call-logs .saures-call-filters button{min-height:40px;border-radius:8px;font-weight:600}
+.saures-call-logs .saures-call-list{display:flex;flex-direction:column;flex:1 0 240px;min-height:240px;margin:0 20px 20px;overflow:hidden;border:1px solid var(--call-edge);border-radius:12px;background:#fff;box-shadow:0 2px 6px #17345108}
+.saures-call-logs .saures-call-list audio{max-width:100%}
+@media(max-width:700px){.saures-call-logs .saures-call-filters{margin-inline:10px;padding:10px!important}.saures-call-logs .saures-call-filters input{min-width:0;width:100%}.saures-call-logs .saures-call-list{margin-inline:10px}}
+.saures-call-logs .saures-call-filters {
+  display:grid;
+  grid-template-columns:minmax(180px,1fr) minmax(230px,1.5fr) auto auto;
+  margin-top:18px;
+}
+.saures-call-filters :is(input,select) {width:100%;min-width:0;}
+.saures-call-list .grid.bg-surface-gray-2 {background:#f6f9fc;color:#526b88;font-weight:600;margin-top:12px;}
+.saures-call-list .cursor-pointer.flex-col:hover {background:#f1f7ff;}
+.saures-call-details, .saures-managed-call, .saures-mail-compose {
+  background:#f6f8fc;
+  color:#183153;
+  overflow-wrap:anywhere;
+}
+.saures-call-details h3,.saures-managed-call h3 {--saures-text-size:20px;font-weight:600;}
+.saures-call-details > div:nth-child(2),
+.saures-managed-call fieldset > :is(div:first-child,section),
+.saures-mail-compose fieldset {
+  background:#fff;
+  padding:15px;
+  border:1px solid #dce5f2;
+  border-radius:11px;
+  min-width:0;
+}
+.saures-call-details audio,.saures-managed-call audio,.saures-mail-compose input[type=file] {max-width:100%;}
+.saures-mail-compose input::file-selector-button {
+  background:#e4efff;
+  border:0;
+  border-radius:7px;
+  padding:7px 10px;
+  color:#075eb6;
+}
+@media(max-width:900px) {
+  .saures-call-logs .saures-call-filters {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .saures-call-filters > :has(input),.saures-call-filters > :has(select) {grid-column:1/-1;}
+  .saures-call-logs .saures-call-filters input {min-width:0;}
+}

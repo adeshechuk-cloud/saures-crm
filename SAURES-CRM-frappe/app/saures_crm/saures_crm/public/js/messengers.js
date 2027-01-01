@@ -457,10 +457,13 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
 
   async function open(selected,focusMessage){
     const sidebar=panel('Диалоги'),center=panel('Переписка'),side=panel('Связи');
-    const info=el('p','Загрузка…');
+    sidebar.classList.add('sc-inbox');
+    center.classList.add('sc-chat');
+    side.classList.add('sc-links');
+    const info=el('p','Загрузка…','sc-chat-status');
     info.setAttribute('role','status');
     const grid=append(el('div',undefined,'sc-messengers'),sidebar,center,side);
-    list.replaceChildren(el('h1','Мессенджеры'),info,grid);
+    list.replaceChildren(append(el('div',undefined,'sc-title'),el('h1','Мессенджеры'),info),grid);
     let busy=false;
     const run=async (control,action)=>{
       if(busy||control.disabled)return;
@@ -495,6 +498,9 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     const profiles=await telegram('profiles').catch(()=>[]);
     let panelNode;
     if(profiles.length)sidebar.append(panelNode=personalPanel(profiles,accounts,run));
+    search.lastChild.placeholder='Имя или аккаунт';
+    filters.classList.add('sc-dialog-filters');
+    items.classList.add('sc-dialogs');
     sidebar.append(filters,items);
     const filter=()=>{
       items.replaceChildren();
@@ -504,10 +510,18 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
         if(account.lastChild.value&&d.account!==account.lastChild.value)continue;
         if(unread.checked&&!d.unread)continue;
         if(![d.title,d.peer,accountOf(d)?.title].join(' ').toLowerCase().includes(term))continue;
-        const row=link(url(d.name),d.title||d.peer);
+        const title=d.title||d.peer;
+        const row=link(url(d.name),'');
         if(d.name===selected)row.setAttribute('aria-current','page');
-        row.append(el('small',[d.channel,accountOf(d)?.title,d.last,d.unread&&'Новых в CRM · '+d.unread]
-          .filter(Boolean).join(' · ')));
+        const badge=el('span',d.channel,'sc-network');
+        badge.dataset.channel=d.channel;
+        row.append(el('strong',title),badge);
+        row.append(el('small',[accountOf(d)?.title,d.last].filter(Boolean).join(' · ')));
+        if(d.unread){
+          const count=el('span',d.unread,'sc-unread-count');
+          count.setAttribute('aria-label','Новых в CRM · '+d.unread);
+          row.append(count);
+        }
         items.append(row);
       }
       if(!items.children.length)items.append(el('p','Диалогов нет.'));
@@ -517,7 +531,9 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     filter();
     const dialog=dialogs.find(d=>d.name===selected);
     if(!dialog){
-      info.textContent=selected?'Диалог недоступен.':'Выберите диалог.';
+      info.textContent=selected?'Диалог недоступен.':'';
+      center.append(el('p',selected?'Нет доступа к переписке.':'Выберите диалог, чтобы открыть переписку.','sc-chat-empty'));
+      side.append(el('p','Здесь появятся контрагент и связанные документы.'));
       return;
     }
     let detail;
@@ -525,6 +541,9 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     center.replaceChildren(el('h2',dialog.title||dialog.peer),
       el('small',[dialog.channel,accountOf(dialog)?.title,dialog.peer].filter(Boolean).join(' · ')));
     const messages=el('div',undefined,'sc-thread');
+    messages.tabIndex=0;
+    messages.setAttribute('aria-label','История переписки');
+    messages.setAttribute('role','region');
     const reply=el('p');
     const body=el('textarea');
     body.maxLength=4000;
@@ -533,13 +552,18 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     body.setAttribute('aria-label','Текст сообщения');
     const file=el('input');
     file.type='file';
-    const attach=append(el('label','Вложение до 5 МиБ'),file);
+    const filename=el('span','Прикрепить файл · до 5 МиБ');
+    const attach=append(el('label',undefined,'sc-chat-file'),file,filename);
+    function showFile(){
+      remove.hidden=!file.files.length;
+      filename.textContent=file.files[0]?.name||'Прикрепить файл · до 5 МиБ';
+    }
     const remove=button('Убрать вложение',()=>{
       file.value='';
-      remove.hidden=true;
+      showFile();
     });
     remove.hidden=true;
-    file.addEventListener('change',()=>{remove.hidden=!file.files.length;});
+    file.addEventListener('change',showFile);
     let replyTo='',operation='',offset=0;
     const warning=el('div',undefined,'sc-stack');
     warning.setAttribute('role','alert');
@@ -604,7 +628,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
 
     function clearDraft(){
       body.value=file.value='';
-      remove.hidden=true;
+      showFile();
       resetReply();
     }
 
@@ -726,11 +750,12 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     }));
     watch.hidden=true;
     center.append(append(el('div',undefined,'sc-actions'),more,refreshButton,watch),messages);
-    const composer=append(el('div',undefined,'sc-stack'),reply,body,attach,remove,send);
+    const composer=append(el('div',undefined,'sc-stack sc-chat-compose'),reply,body,attach,remove,send);
+    composer.hidden=true;
     const unavailable=el('p','Отправка недоступна. Проверьте состояние аккаунта.');
     center.append(warning,composer,unavailable);
-    const connections=el('div',undefined,'sc-stack');
-    const editor=el('div',undefined,'sc-stack');
+    const connections=el('div',undefined,'sc-stack sc-connections');
+    const editor=el('div',undefined,'sc-stack sc-chat-editor');
     side.append(connections,editor);
     const linked={leads:new Set(),deals:new Set(),tasks:new Set()};
 
