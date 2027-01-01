@@ -1,11 +1,11 @@
 ARG CRM_BASE
 FROM ${CRM_BASE} AS ui
 USER frappe
-WORKDIR /home/frappe/frappe-bench/apps/crm/frontend
 RUN --mount=type=bind,source=frontend.patch,target=/tmp/frontend.patch,ro \
     --mount=type=bind,source=js-patches,target=/patches,ro \
     --mount=type=bind,source=js-patches.lock,target=/patches.lock,ro <<'UI'
 set -eu
+cd /home/frappe/frappe-bench/apps/crm/frontend
 (cd /patches && sha256sum -c /patches.lock)
 for file in /patches/*.tgz; do
     name=$(basename "$file"); name=${name%-[0-9]*}
@@ -19,11 +19,12 @@ yarn --offline build
 UI
 
 FROM ${CRM_BASE}
-WORKDIR /home/frappe/frappe-bench
+# Inherit the pinned bench working directory without another VFS snapshot.
 USER root
 # Only the reviewed runtime files enter the image. Keep build inputs read-only.
 RUN --mount=type=bind,target=/inputs,ro <<'RUNTIME'
 set -eu
+test "$PWD" = /home/frappe/frappe-bench
 export PYTHONDONTWRITEBYTECODE=1
 (cd /inputs/os-patches && sha256sum -c ../os-patches.lock)
 
