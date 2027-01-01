@@ -1,0 +1,28 @@
+{
+  "project": "SAURES CRM",
+  "owner": "Андрей",
+  "repository": "adeshechuk-cloud/saures-crm",
+  "branch": "dev/frappe-crm",
+  "product_directory": "SAURES-CRM-frappe",
+  "application": "saures_crm",
+  "previous_environment": {"id":"f3b46a9589bc8191a11332107fa7b3dd","status":"environment_startup_failed"},
+  "git": {
+    "last_known_origin": "2c8bef2313826d5716140f0032c5cd5e13310794",
+    "last_known_local_head": "f6cfd3ff3f0fa74fa750282b8202f08d30927172",
+    "unpublished_commits": 6,
+    "uncommitted_files": ["docs/GRAPHIFY-PONYTAIL.md","docs/TECH-222.md"]
+  },
+  "runtime": {"frappe_crm":"16.10.0","frappe_framework":"16.67.1+saures.2","python":"3.14.11","pyav":"19.1.0","mariadb":"11.8","redis":"7.2","architecture":"linux/amd64"},
+  "development_tools": {"graphify":"0.9.134","ponytail":"5.4.0","docker":"29.9.2","buildx":"0.31.0","buildkit":"0.34.0"},
+  "docker": {
+    "image_tag":"saures-crm-check:2fa7309ad8a8dd81",
+    "image_id":"sha256:93a96f4a73e64d0731c7c3ef2b34c8fb4c1b18621d2cbe437606e8cb534b4989",
+    "previous_image_id":"sha256:80a934aafdd522df6f80cd77bf1a9d31f872649c7d4c9fb75d742a1d17fabab0",
+    "base_image_id":"sha256:23bff884d503dacde42036fee677c37dd20e6a427b58fa31d03d44bc881249f1",
+    "source_hash":"2fa7309ad8a8dd8147a27c6fcc75975f2434f21262f6c76b8d8c2551391636f9",
+    "build_inputs":231,"tracked_inputs":175,"locked_artifacts":56,"application_files":148,"verified_upstream_files":1264
+  },
+  "historical_test_results":{"server_tests_passed":176,"gateway_tests_passed":9,"build_image_tests_passed":9,"frontend_reference_count":548,"infrastructure_reference_count":33,"independent_builds":2,"browser_smoke_test":"PASS"},
+  "sites":{"synthetic":"saures-test.localhost","qualification":"saures-qualification.localhost","main_port":18800,"candidate_port":18801},
+  "roadmap":{"stage":"0","historically_completed":["00","01","02"],"next_task":"03","status":"REVIEW_PENDING"}
+}

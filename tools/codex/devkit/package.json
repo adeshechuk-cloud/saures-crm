@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@upstash/context7-mcp": "4.9.22",
+    "allure-commandline": "2.46.2",
+    "yarn": "1.22.22"
+  }
+}
