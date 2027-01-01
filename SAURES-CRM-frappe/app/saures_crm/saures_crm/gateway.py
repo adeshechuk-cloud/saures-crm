@@ -31,8 +31,6 @@ def protect_migration():
 
 def guard():
     """Run before Frappe validates bearer credentials or dispatches the request."""
-    if frappe.local.site not in _SITES:
-        return
     request = frappe.local.request
     if re.match(r"\s*bearer(?:\s|$)", request.headers.get("Authorization", ""), re.IGNORECASE):
         raise frappe.PermissionError

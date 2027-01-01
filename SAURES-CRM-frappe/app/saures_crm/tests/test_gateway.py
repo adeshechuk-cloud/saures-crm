@@ -117,8 +117,21 @@ class GatewayPolicy(unittest.TestCase):
         self.frappe.get_installed_apps = lambda: ["frappe"]
         self.assertIsNone(self.gateway.protect_migration())
 
+    def test_request_policy_is_independent_of_site_name(self):
+        for site in (SYNTHETIC_SITE, QUALIFICATION_SITE, "other.invalid"):
+            with self.subTest(site=site):
+                self.frappe.local.site = site
+                self.assertIsNone(self.request("/crm"))
+                self.assertIsNone(self.request("/api/method/ping"))
+                self.assertRaises(PermissionError, self.request, "/api/method/ping", auth="Bearer synthetic")
+                for path in ("/api/v2/mcp", "/.well-known/openid-configuration",
+                             "/api/method/frappe.integrations.oauth2.authorize"):
+                    self.assertRaises(PermissionError, self.request, path)
+
     def test_site_scope(self):
         self.frappe.local.site = "other.invalid"
+        self.frappe.get_installed_apps = lambda: ["frappe", "crm", "saures_crm"]
+        self.frappe.get_hooks = lambda name, app_name: ["crm.api.connector.ensure_gateway_client"]
         self.assertRaises(PermissionError, self.request, "/api/v2/mcp", auth="Bearer synthetic")
         self.assertRaises(PermissionError, self.gateway.reject_gateway_client, {"name": "mcp-gateway"})
         self.assertRaises(RuntimeError, self.gateway.protect_migration)
