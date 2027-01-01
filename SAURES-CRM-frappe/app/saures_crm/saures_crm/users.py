@@ -1,4 +1,4 @@
-"""Administrator defaults for new SAURES CRM staff."""
+"""Least-privilege defaults for new SAURES CRM staff."""
 import frappe
 
 from .counterparty.install import synthetic_site
@@ -9,8 +9,13 @@ def set_invitation_role(doc, method=None):
     # the complete role set when the recipient accepts the invitation.
     if not synthetic_site(frappe.local.site, frappe.conf):
         frappe.throw("Invitations require the synthetic site", frappe.PermissionError)
-    if not frappe.db.exists("User", doc.email):
-        doc.role = "System Manager"
+    doc.role = "Sales User"
+
+
+def check_invitation_role(doc, method=None):
+    # Old pending invitations may still carry the previous administrator default.
+    if doc.status == "Accepted" and doc.role != "Sales User" and doc.has_value_changed("status"):
+        frappe.throw("Отзовите старое приглашение и пригласите сотрудника заново.", frappe.PermissionError)
 
 
 def set_staff_roles(doc, method=None):
@@ -19,7 +24,7 @@ def set_staff_roles(doc, method=None):
     # Public registration and guest acceptance must never grant roles directly.
     if not synthetic_site(frappe.local.site, frappe.conf) or "System Manager" not in frappe.get_roles():
         return
-    doc.append_roles("System Manager", "Sales Manager", "Sales User")
+    doc.append_roles("Sales User")
     doc.flags.saures_new_staff = True
 
 
@@ -35,5 +40,5 @@ def check_staff_roles(doc, method=None):
         return
     if doc.is_new() and doc.flags.get("saures_new_staff"):
         roles = {row.role for row in doc.roles}
-        if not {"System Manager", "Sales Manager", "Sales User"} <= roles:
-            frappe.throw("Профиль ролей нового сотрудника должен включать System Manager, Sales Manager и Sales User.")
+        if "Sales User" not in roles or roles & {"System Manager", "Sales Manager"}:
+            frappe.throw("Новому сотруднику нужна роль Sales User. Повышенные права назначаются отдельно.")

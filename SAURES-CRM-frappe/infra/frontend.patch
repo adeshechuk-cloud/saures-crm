@@ -3919,7 +3919,7 @@ new file mode 100644
            {{
              __(
 -              'Add or invite users and choose their role to control what they can see and do.',
-+              'Новые сотрудники получают права администратора CRM.',
++              'Новые сотрудники начинают с роли менеджера по продажам.',
              )
            }}
          </p>
@@ -4104,7 +4104,7 @@ new file mode 100644
            {{
              __(
 -              'Invite users to access CRM. Specify their roles to control access and permissions.',
-+              'Приглашённые сотрудники получат права администратора CRM.',
++              'Приглашённые сотрудники получат роль менеджера по продажам.',
              )
            }}
          </p>
@@ -4181,7 +4181,7 @@ new file mode 100644
      return {
        emails: convertArrayToString(invitees.value),
 -      role: role.value,
-+      role: 'System Manager',
++      role: 'Sales User',
      }
    },
    onSuccess(data) {
@@ -4205,7 +4205,7 @@ new file mode 100644
            {{
              __(
 -              'Add existing system users to this CRM. Assign them a role to grant access with their current credentials.',
-+              'При добавлении в CRM выбранные пользователи получат права администратора.',
++              'Выбранным пользователям добавится роль менеджера по продажам.',
              )
            }}
          </p>
@@ -4263,7 +4263,7 @@ new file mode 100644
    makeParams: () => ({
      users: JSON.stringify(newUsers.value),
 -    role: role.value,
-+    role: 'System Manager',
++    role: 'Sales User',
    }),
    onSuccess: () => {
      toast.success(__('Users Added Successfully'))
@@ -4274,7 +4274,7 @@ new file mode 100644
      </h1>
      <p class="mt-2 text-p-base text-ink-gray-6">
 -      {{ __('The CRM works best when your whole sales team is in it.') }}
-+      {{ __('Приглашённые сотрудники получат права администратора CRM.') }}
++      {{ __('Приглашённые сотрудники получат роль менеджера по продажам.') }}
      </p>
 
      <p class="mt-3 text-p-sm text-ink-gray-6">
@@ -4289,7 +4289,7 @@ new file mode 100644
 -      default-role="Sales User"
 +      v-else
 +      :roles="[]"
-+      default-role="System Manager"
++      default-role="Sales User"
        :send="send"
        :labels="labels"
        @invitees="showInPreview"

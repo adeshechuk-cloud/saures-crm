@@ -1,5 +1,6 @@
 """No site, DB or actual invitations. Exercise registered hooks and RPC entry points."""
-from importlib.util import find_spec
+from importlib.util import find_spec, module_from_spec, spec_from_file_location
+from pathlib import Path
 from unittest import SkipTest, TestCase
 from unittest.mock import Mock, patch
 
@@ -73,17 +74,42 @@ class BoundaryTest(TestCase):
             doc.roles = []
             users.check_staff_roles(doc)
 
+
+class StaffDefaultsTest(TestCase):
     def test_synthetic_staff(self):
-        from saures_crm import users
-        with patch.object(users, "frappe") as f:
+        spec = spec_from_file_location("saures_crm.users", Path(__file__).parents[1] / "saures_crm/users.py")
+        users = module_from_spec(spec)
+        f = Mock()
+        with patch.dict("sys.modules", frappe=f):
+            spec.loader.exec_module(users)
             f.local.site, f.conf = SYNTHETIC_SITE, MODE
-            f.db.exists.return_value = False
             doc = Mock(user_type="System User")
             users.set_invitation_role(doc)
-            self.assertEqual(doc.role, "System Manager")
+            self.assertEqual(doc.role, "Sales User")
             f.get_roles.return_value = ["Sales User"]
             users.set_staff_roles(doc)
             doc.append_roles.assert_not_called()
             f.get_roles.return_value = ["System Manager"]
             users.set_staff_roles(doc)
-            doc.append_roles.assert_called_once_with("System Manager", "Sales Manager", "Sales User")
+            doc.append_roles.assert_called_once_with("Sales User")
+            doc.roles = [Mock(role="Sales User")]
+            doc.is_new.return_value = True
+            users.check_staff_roles(doc)
+            f.throw.assert_not_called()
+            f.throw.side_effect = PermissionError
+            for role in ("System Manager", "Sales Manager"):
+                with self.subTest(role=role), self.assertRaises(PermissionError):
+                    doc.roles = [Mock(role="Sales User"), Mock(role=role)]
+                    users.check_staff_roles(doc)
+            doc.is_new.return_value = False
+            users.check_staff_roles(doc)
+            doc.status = "Accepted"
+            users.check_invitation_role(doc)
+            doc.role = "System Manager"
+            doc.has_value_changed.return_value = True
+            with self.assertRaises(PermissionError):
+                users.check_invitation_role(doc)
+            doc.has_value_changed.return_value = False
+            users.check_invitation_role(doc)
+            doc.status = "Cancelled"
+            users.check_invitation_role(doc)

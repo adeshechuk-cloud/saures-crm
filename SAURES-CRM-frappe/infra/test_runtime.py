@@ -48,6 +48,19 @@ class JsonTests(unittest.TestCase):
             codec.dumps({}, option=128)
 
 
+class StaffInvitations(unittest.TestCase):
+    def test_invite_forms_default_to_sales_user(self):
+        patch_text = (Path(__file__).parent / "frontend.patch").read_text()
+        self.assertNotIn("права администратора", "\n".join(
+            line for line in patch_text.splitlines() if line.startswith("+")))
+        for component in ("Settings/InviteUserPage", "Modals/AddExistingUserModal", "Setup/SetupInvite"):
+            with self.subTest(component=component):
+                section = patch_text.split("+++ b/src/components/" + component + ".vue\n", 1)[1].split("\n--- ", 1)[0]
+                additions = "\n".join(line for line in section.splitlines() if line.startswith("+"))
+                self.assertIn("Sales User", additions)
+                self.assertNotIn("System Manager", additions)
+
+
 class GatewayIsolation(unittest.TestCase):
     target = "crm.api.connector.ensure_gateway_client"
 

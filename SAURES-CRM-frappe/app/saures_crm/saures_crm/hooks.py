@@ -65,7 +65,10 @@ override_whitelisted_methods = {
 doc_events = {
     "OAuth Client": {"validate": "saures_crm.gateway.reject_gateway_client"},
     "Version": {"before_insert": "saures_crm.integration_log.redact_version"},
-    "CRM Invitation": {"before_insert": "saures_crm.users.set_invitation_role"},
+    "CRM Invitation": {
+        "before_insert": "saures_crm.users.set_invitation_role",
+        "validate": "saures_crm.users.check_invitation_role",
+    },
     "User": {
         "before_insert": "saures_crm.users.set_staff_roles",
         "validate": "saures_crm.users.check_staff_roles",
