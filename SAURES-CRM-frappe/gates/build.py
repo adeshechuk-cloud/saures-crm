@@ -1,15 +1,15 @@
 """Build and test an isolated candidate without touching the installed image lock or a site."""
 import argparse
 import hashlib
-import os
 import json
+import os
 import re
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-from check import ROOT, PROFILE, checkout, collect, git, require
+from check import PROFILE, ROOT, checkout, collect, git, require
 
 sys.path.insert(0, str(PROFILE / "infra"))
 import local
@@ -86,8 +86,8 @@ def local_builder():
             "External builder overrides refused")
     engine = local.Docker()
     info = engine.call("buildx", "inspect", engine.context)
-    require(re.findall(r"^Driver:\s+(\S+)", info, re.M) == ["docker"] and
-            re.findall(r"^Endpoint:\s+(\S+)", info, re.M) == [engine.context],
+    require(re.findall(r"^Driver:\s+(\S+)", info, re.MULTILINE) == ["docker"] and
+            re.findall(r"^Endpoint:\s+(\S+)", info, re.MULTILINE) == [engine.context],
             "Unexpected build driver or endpoint")
     return engine
 
@@ -129,8 +129,10 @@ def build(revision, *, stage_only=False):
         require(local.source_hash() == source, "Source drift during staging")
         if stage_only:
             require(checkout(revision) == evidence["tree"], "Checkout changed during staging")
-            evidence["staging"] = dict(source_sha256=source, image_built=False, site_started=False,
-                                       files=sum(p.is_file() for p in folder.rglob("*")))
+            evidence["staging"] = {
+                "source_sha256": source, "image_built": False, "site_started": False,
+                "files": sum(p.is_file() for p in folder.rglob("*")),
+            }
             return evidence
         engine = local_builder()
         engine.image(BASE)
@@ -138,6 +140,10 @@ def build(revision, *, stage_only=False):
         engine.call("build", "--builder", engine.context, "--platform", "linux/amd64", "--network", "none", "--pull=false",
                     "--build-arg", "CRM_BASE=" + BASE, "--iidfile", str(iidfile), str(folder), timeout=4200)
         image = iidfile.read_text().strip()
+    return verify_candidate(engine, image, BASE, revision, source, evidence)
+
+
+def verify_candidate(engine, image, base, revision, source, evidence):
     require(re.fullmatch(r"sha256:[0-9a-f]{64}", image), "Invalid image ID")
     run = ("run", "--rm", "--network", "none", "--pull", "never", "--platform", "linux/amd64",
            "--user", "frappe", "--entrypoint", PYTHON, image, "-B")
@@ -147,8 +153,11 @@ def build(revision, *, stage_only=False):
     engine.call(*run, "-I", "-c", PIP_CHECK, timeout=180)
     results = json.loads(engine.call(*run, "-c", TESTS, timeout=1200))
     require(checkout(revision) == evidence["tree"] and local.source_hash() == source, "Source drift")
-    evidence["local_build"] = dict(image=image, base=BASE, source_sha256=source, versions=versions,
-                                   tests=results, pip_check=True, site_started=False, platform="linux/amd64", network="none")
+    evidence["local_build"] = {
+        "image": image, "base": base, "source_sha256": source, "versions": versions,
+        "tests": results, "pip_check": True, "site_started": False,
+        "platform": "linux/amd64", "network": "none",
+    }
     return evidence
 
 

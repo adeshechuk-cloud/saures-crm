@@ -12,6 +12,7 @@ test -f "$app/saures_crm/gateway.py"
 export PYTHONPATH=$PWD/$app
 python3 -B -m unittest discover -s "$app/tests" -p test_gateway.py -v
 python3 -B -m unittest discover -s "$infra" -v
+python3 -B -m unittest discover -s tools/codex -p test_inputs.py -v
 if [[ ! -f "$infra/test_build_image.py" ]]; then
     echo "BLOCKED: отсутствует test_build_image.py" >&2
     exit 2
