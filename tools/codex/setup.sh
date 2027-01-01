@@ -41,6 +41,7 @@ if [[ ${1:-} == --full ]]; then
     if ! sha256sum --quiet -c "$kit/bin.sha256"; then bash "$kit/binaries.sh"; fi
     sha256sum -c "$kit/bin.sha256"
     bash "$kit/nginx.sh"
+    SAURES_DEVKIT="$d" bash "$kit/quality.sh"
     test -f wiremock.jar || curl -fsSLo wiremock.jar https://repo.maven.apache.org/maven2/org/wiremock/wiremock-standalone/3.13.1/wiremock-standalone-3.13.1.jar
     echo 'bdf4c705e7fd61c778e59a19f75396eac4520efeabfac97643a53979bd4d5716  wiremock.jar' | sha256sum -c -
 fi

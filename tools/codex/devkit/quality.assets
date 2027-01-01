@@ -1,0 +1,10 @@
+https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-x86_64-unknown-linux-gnu.zip d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1
+https://github.com/Wilfred/difftastic/releases/download/0.72.0/difft-0.72.0-x86_64-unknown-linux-gnu.tar.gz 33ea1f003081e9f2422299a434e6040c89085bd9f102b08f3fe30393720d5d4a
+https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+https://github.com/hadolint/hadolint/releases/download/v2.20.0/hadolint-linux-x86_64 dd80566ef40c34262073b2a01cef83e1d7c7aabafcc389723cc8e2d8a1688c3a
+https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_amd64 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9
+https://deb.debian.org/debian/pool/main/s/skopeo/skopeo_1.18.0+ds1-1+b5_amd64.deb 7ca44a3f31f3cddca9d9dc858029dd08c30faf6e93456753825509e6a59192e2
+https://deb.debian.org/debian/pool/main/s/shellcheck/shellcheck_0.10.0-1_amd64.deb 8b207f7d4421a46cec9e377c74d450e1717092b58ae3e7151cd5f85f639065cd
+https://deb.debian.org/debian/pool/main/g/gpgme1.0/libgpgme11t64_1.24.2-3_amd64.deb 6650203af59ccf73b22cd6904fb179a799cb70d62885b19ae725c0655c04241c
+https://repo.maven.apache.org/maven2/com/icegreen/greenmail-standalone/2.1.19/greenmail-standalone-2.1.19.jar 0c605452f271d1c4e5a8f063f289b52703440f09fc53f9a835819175c15b5be8
