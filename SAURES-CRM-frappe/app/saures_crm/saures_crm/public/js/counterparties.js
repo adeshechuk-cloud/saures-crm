@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const tab = new URLSearchParams(location.search).get('tab');
   for (const link of root.querySelectorAll('.sc-header nav a')) {
-    if (link.pathname === location.pathname && new URL(link.href).searchParams.get('tab') === tab) {
+    if (!link.hash && link.pathname === location.pathname && new URL(link.href).searchParams.get('tab') === tab) {
       link.setAttribute('aria-current', 'page');
       const group = link.closest('details');
       if (group) group.open = true;
@@ -35,10 +35,72 @@
   const search = $('sc-search');
   const filters = ()=> {
     const [sort,direction]=$('sc-sort').value.split(':');
-    return {q:$('sc-q').value.trim(),kind:$('sc-kind').value,category:$('sc-category').value,sort,direction};
+    return {q:$('sc-q').value.trim(),kind:$('sc-kind').value,category:$('sc-category').value,responsible:$('sc-owner').value||undefined,sort,direction};
   };
   let active = filters();
   const {el,append,button,link}=sauresElements();
+  const icons = {
+    search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+    bell:'M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4z M10 21h4',
+    home:'M3 10l9-8 9 8v11h-7v-8h-4v8H3z',
+    company:'M6 21V3h12v18M2 21h20M9 7h1m4 0h1M9 11h1m4 0h1M10 21v-6h4v6',
+    users:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21v-2q0-4 7-4t7 4v2M17 5q6 3 0 6M18 15q4 1 4 6',
+    deal:'M2 7l5-3 5 2 5-2 5 3-2 9-3-1-5 5-8-4z M12 6l-4 5 2 1 3-2 5 5',
+    task:'M20 12v8H4V4h12M8 11l4 4 10-11',
+    box:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M8 5l9 4',
+    mail:'M2 5h20v14H2zM2 6l10 7L22 6',
+    chat:'M3 4h15v11H8l-5 4zM21 9v12l-4-3h-5',
+    phone:'M3 3h5l2 6-3 2q2 4 6 6l2-3 6 2v5Q5 21 3 3z',
+    chart:'M3 3v18h18M8 16v-4m5 4V6m5 10V9',
+    settings:'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 1v3m0 16v3M1 12h3m16 0h3',
+    filter:'M3 6h18M6 12h12m-9 6h6',
+    columns:'M3 4h18v16H3zM9 4v16M15 4v16',
+    plus:'M4 12h16M12 4v16',
+    edit:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',
+  };
+  function decorate(node,key){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',icons[key]);
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    svg.classList.add('sc-icon');
+    svg.append(path);
+    node.prepend(svg);
+    return node;
+  }
+  function initials(text){
+    return el('span',text.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase(),'sc-avatar');
+  }
+  for(const node of root.querySelectorAll('[data-icon]'))decorate(node,node.dataset.icon);
+  const viewer=root.querySelector('.sc-viewer');
+  if(viewer)viewer.prepend(initials(viewer.textContent));
+  const headings=root.querySelectorAll('.sc-register th');
+  const menu=$('sc-columns-menu');
+  const columnChecks=[];
+  function syncColumns(){
+    for(const row of rows.closest('table').rows){
+      columnChecks.forEach((box,i)=>{row.cells[i+1].hidden=!box.checked;});
+    }
+  }
+  for(const title of [...headings].slice(1)){
+    const check=el('input');
+    check.type='checkbox';
+    check.defaultChecked=true;
+    check.addEventListener('change',syncColumns);
+    columnChecks.push(check);
+    menu.append(append(el('label'),check,title.textContent));
+  }
+  root.addEventListener('keydown',event=>{
+    if(event.key!=='Escape')return;
+    const pop=event.target.closest('.sc-pop');
+    if(pop){pop.open=false;pop.querySelector('summary').focus();}
+  });
+  document.addEventListener('click',event=>{
+    for(const pop of search.querySelectorAll('.sc-pop[open]')){
+      if(!pop.contains(event.target))pop.open=false;
+    }
+  });
   const nativeLink = (type,id,text) => {
     const desk = {leads:'crm-lead',deals:'crm-deal',organizations:'crm-organization',contacts:'contact',tasks:'crm-task'};
     const base = canCRM && type!=='tasks' ? '/crm/'+type : '/desk/'+desk[type];
@@ -131,6 +193,13 @@
       const selected=category.value;
       category.replaceChildren(...options(choices.categories,'Все категории').map(([value,text])=>new Option(text,value)));
       category.value=selected;
+      const owner=$('sc-owner');
+      owner.replaceChildren(new Option('Все ответственные',''),
+        ...choices.users.map(u=>new Option(u.full_name||u.name,u.name)));
+      if(active.responsible){
+        if(!choices.users.some(u=>u.name===active.responsible))owner.add(new Option(active.responsible,active.responsible));
+        owner.value=active.responsible;
+      }
       nextPage=response.next_page;
       if(canCreate && params.get('create')==='1'){
         params.delete('create');
@@ -144,14 +213,18 @@
         const tr=el('tr');
         const open=button(row.display_name,()=>openDetail(row.name));
         const cell=append(el('td'),open,el('small',row.name,'sc-id'));
-        const contact=[row.phone,row.email].filter(Boolean).join(' · ');
         const categoryBadge = el('span',showValue(row.category),'sc-category');
         categoryBadge.dataset.category = row.category || '';
+        const name=userName(choices.users,row.responsible);
+        const manager=el('td');
+        if(name)manager.append(append(el('span',undefined,'sc-person'),initials(name),name));
+        else manager.textContent='—';
         append(tr,cell,el('td',kindLabel(row.kind)),append(el('td'),categoryBadge),
-          el('td',showValue(userName(choices.users,row.responsible))),el('td',showValue(row.inn)),
-          el('td',showValue(row.city)),el('td',showValue(contact)));
+          el('td',showValue(row.city)),el('td',showValue(row.phone)),el('td',showValue(row.email)),
+          manager,el('td',showValue(row.inn)));
         rows.append(tr);
       }
+      syncColumns();
       status.className='';
       status.textContent=response.rows.length?`Записей на странице: ${response.rows.length}`:'Нет доступных записей по текущему фильтру.';
     }catch(e){if(!a.signal.aborted)readFailure(status,e,loadList);}
@@ -161,6 +234,7 @@
   $('sc-back').addEventListener('click',showRegistry);
   search.addEventListener('submit',e=>{
     e.preventDefault();
+    for(const pop of search.querySelectorAll("details"))pop.open=false;
     active=filters();
     page=1;
     void loadList();
@@ -207,23 +281,28 @@
     card.replaceChildren();
     const head=cardShell(cp),actions=el('div',undefined,'sc-actions');
     const meta=head.querySelector('.sc-meta');
-    meta.append(el('span','Ответственный · '+showValue(userName(d.users,cp.responsible))));
-    if(d.can_write===true)actions.append(button('Изменить',()=>editCounterparty(cp,d),'sc-primary'));
-    const addAction=(allowed,label,type)=>{
-      if(allowed===true)actions.append(button(label,()=>linkedForm(d,type)));
+    meta.replaceChildren(el('span',cp.name,'sc-pill'));
+    const addAction=(allowed,label,type,icon)=>{
+      if(allowed===true)actions.append(decorate(button(label,()=>linkedForm(d,type),type==='deal'?'sc-primary':''),icon));
     };
-    addAction(d.can_create_lead,'Создать лид','lead');
-    addAction(d.can_create_deal,'Создать сделку','deal');
-    addAction(d.can_create_task,'Создать задачу','task');
-    addAction(d.can_create_contact,'Добавить контакт','contact');
-    addAction(d.can_comment,'Добавить комментарий','comment');
-    actions.append(button('Почта',()=>location.assign('/crm/mail?doctype=Saures%20Counterparty&name='+encodeURIComponent(cp.name))));
-    actions.append(button('Обновить',()=>openDetail(cp.name)));
+    addAction(d.can_create_lead,'Создать лид','lead','plus');
+    addAction(d.can_create_deal,'Создать сделку','deal','plus');
+    addAction(d.can_create_task,'Создать задачу','task','task');
+    addAction(d.can_create_contact,'Добавить контакт','contact','users');
+    addAction(d.can_comment,'Комментарий','comment','chat');
+    actions.append(decorate(button('Почта',()=>location.assign('/crm/mail?doctype=Saures%20Counterparty&name='+encodeURIComponent(cp.name))),'mail'));
+    const controls=el('div',undefined,'sc-tools');
+    if(d.can_write===true)controls.append(decorate(button('Изменить',()=>editCounterparty(cp,d)),'edit'));
+    controls.append(button('Обновить',()=>openDetail(cp.name)));
+    head.append(controls);
     head.append(actions);
 
     const left=el('div',undefined,'sc-stack'),right=el('div',undefined,'sc-stack');
-    const main=['phone','email','website','city','source','description','creation','owner','modified'];
-    const info=dataPanel('Общая информация',main.filter(k=>cp[k]).map(k=>[labels[k],k==='owner'?userName(d.users,cp[k]):cp[k]]));
+    const main=['phone','email','city','source','website','description','creation','owner','modified'];
+    const info=dataPanel('Общая информация',[
+      ['Тип',kindLabel(cp.kind)],['Категория',showValue(cp.category)],
+      ['Ответственный',userName(d.users,cp.responsible)],
+      ...main.filter(k=>cp[k]).map(k=>[labels[k],k==='owner'?userName(d.users,cp[k]):cp[k]])]);
     if(d.can_open_organization&&cp.native_organization)info.append(append(el('p'),nativeLink('organizations',cp.native_organization,'Карточка организации · '+cp.native_organization)));
     if(d.can_open_contact&&cp.native_contact)info.append(append(el('p'),nativeLink('contacts',cp.native_contact,'Карточка контакта · '+cp.native_contact)));
     const organization=cp.kind==='Организация';
@@ -247,7 +326,9 @@
     left.append(relationPanel('Контактные лица',d.contacts,'contacts',contactName,r=>[
       r.name===(cp.primary_contact||cp.native_contact)?'Основной контакт':'',r.designation,r.mobile_no,r.phone,r.email_id
     ].filter(Boolean).join(' · ')));
-    right.append(messengers.historyPanel('Saures Counterparty',cp.name,d.users));
+    right.append(messengers.historyPanel('Saures Counterparty',cp.name,d.users,(item,type)=>{
+      decorate(item,({task:'task',mail:'mail',call:'phone',comment:'chat',message:'chat'})[type]||'edit');
+    }));
     if(d.calls?.length){
       const calls=append(el('section',undefined,'sc-panel'),el('h2','Телефония'));
       for(const row of d.calls){
@@ -259,17 +340,29 @@
       }
       right.append(calls);
     }
-    right.append(
-      relationPanel('Лиды',d.leads,'leads',r=>r.lead_name,r=>relationStatus(r,r.custom_saures_contact)),
-      relationPanel('Сделки',d.deals,'deals',r=>r.custom_saures_project||r.name,r=>[
-        relationStatus(r,r.contact),r.net_total!=null?Number(r.net_total).toLocaleString('ru-RU')+' '+(r.currency||''):''
-      ].filter(Boolean).join(' · ')),
-      relationPanel('Задачи',d.tasks,'tasks',r=>r.title,r=>[
-        ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
-        userName(d.users,r.assigned_to),r.due_date
-      ].filter(Boolean).join(' · ')),
-      changeLog(d)
-    );
+    const related=append(el('section',undefined,'sc-panel sc-related'),el('h2','Связанные документы'));
+    const table=el('table');
+    const titles=el('tr');
+    for(const label of ['Тип','Название','Этап','Сумма'])titles.append(el('th',label));
+    const body=el('tbody');
+    table.append(append(el('thead'),titles),body);
+    function addRow(row,type,title,description,status,amount){
+      const name=title||row.name;
+      const link=append(el('td'),nativeLink(type,row.name,name));
+      if(name!==row.name)link.append(el('small',row.name,'sc-id'));
+      const stage=el('span',showValue(status),'sc-pill');
+      stage.dataset.type=type;
+      body.append(append(el('tr'),el('td',description),link,append(el('td'),stage),el('td',amount||'—')));
+    }
+    for(const r of d.deals)addRow(r,'deals',r.custom_saures_project,'Сделка',relationStatus(r,r.contact),
+      r.net_total!=null?Number(r.net_total).toLocaleString('ru-RU')+' '+(r.currency||''):'');
+    for(const r of d.leads)addRow(r,'leads',r.lead_name,'Лид',relationStatus(r,r.custom_saures_contact));
+    for(const r of d.tasks)addRow(r,'tasks',r.title,'Задача',[
+      ({Todo:'К выполнению','In Progress':'В работе',Done:'Выполнено',Canceled:'Отменено'})[r.status]||r.status,
+      userName(d.users,r.assigned_to),r.due_date
+    ].filter(Boolean).join(' · '));
+    related.append(body.rows.length?append(el('div',undefined,'sc-table-wrap'),table):el('p','Нет доступных связанных записей.'));
+    right.append(related,changeLog(d));
     append(card,head,append(el('div',undefined,'sc-columns'),left,right));
     if([d.contacts,d.leads,d.deals,d.tasks].some(items=>items.length===d.limit)){
       card.append(el('p','Показано до '+d.limit+' записей каждого типа.','sc-note'));

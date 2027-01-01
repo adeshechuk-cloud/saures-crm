@@ -17,6 +17,7 @@ def get_context(context):
         frappe.throw("Нет доступа к реестру контрагентов.", frappe.PermissionError)
     context.no_cache = 1
     context.title = "Контрагенты — SAURES CRM"
+    context.viewer_name = frappe.get_cached_value("User", frappe.session.user, "full_name") or frappe.session.user
     context.csrf = get_csrf_token()
     context.can_manage = "System Manager" in frappe.get_roles()
     context.can_crm = bool(check_app_permission())

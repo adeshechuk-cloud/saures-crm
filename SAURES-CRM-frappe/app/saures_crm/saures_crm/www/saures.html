@@ -6,22 +6,46 @@
 {% block page_content %}
 <section id="saures-counterparties" class="sc" lang="ru" data-csrf="{{ csrf | e }}" data-create="{{ '1' if can_create else '0' }}" data-crm="{{ '1' if can_crm else '0' }}">
   <header class="sc-header">
-    <div class="sc-brand"><img src="/assets/saures_crm/images/saures.svg" alt="SAURES CRM" width="142" height="24"><div><small>Отдел продаж</small></div></div>
+    <div class="sc-brand"><img src="/assets/saures_crm/images/saures.svg" alt="SAURES CRM" width="134" height="23"></div>
     <nav aria-label="Разделы CRM">
-      <a href="/saures">Контрагенты</a>
-      <a href="/saures?tab=leads">Лиды</a>
-      <a href="/saures?tab=deals">Сделки</a>
-      <a href="/saures?tab=messengers">Мессенджеры</a>
-      <a href="/saures?tab=dashboard">Статистика</a>
-      {% if can_manage %}<details><summary>Настройки</summary><a href="/saures?tab=pipelines">Воронки CRM</a> · <a href="/saures?tab=fields">Поля CRM</a>{% if can_transfer %} · <a id="sc-transfer-link" href="/saures?tab=transfer">Передача задач</a>{% endif %}</details>{% endif %}{% if can_crm %}<a href="/crm">Рабочее пространство CRM</a>{% else %}<a href="/desk">Рабочее пространство Desk</a>{% endif %}{% if can_catalog %}<a href="/desk/crm-product">Каталог товаров</a>{% endif %}</nav>
+      <a href="/saures#sc-q" data-icon="search">Поиск</a>
+      {% if can_crm %}<a href="/crm/notifications" data-icon="bell">Уведомления</a>{% endif %}
+      <hr>
+      {% if can_crm %}<a href="/crm" data-icon="home">Главная</a>
+      {% else %}<a href="/desk" data-icon="home">Рабочее пространство Desk</a>{% endif %}
+      <a href="/saures" data-icon="company">Контрагенты</a>
+      <a href="/saures?tab=leads" data-icon="users">Лиды</a>
+      <a href="/saures?tab=deals" data-icon="deal">Сделки</a>
+      {% if can_crm %}<a href="/crm/tasks/view/list" data-icon="task">Задачи</a>{% endif %}
+      {% if can_catalog %}<a href="/desk/crm-product" data-icon="box">Каталог</a>{% endif %}
+      <hr>
+      {% if can_crm %}<a href="/crm/mail" data-icon="mail">Почта</a>{% endif %}
+      <a href="/saures?tab=messengers" data-icon="chat">Мессенджеры</a>
+      {% if can_crm %}<a href="/crm/call-logs/view/list" data-icon="phone">Телефония</a>{% endif %}
+      <a href="/saures?tab=dashboard" data-icon="chart">Статистика</a>
+      {% if can_manage %}
+      <details class="sc-settings">
+        <summary data-icon="settings">Настройки</summary>
+        <a href="/saures?tab=pipelines">Воронки CRM</a>
+        <a href="/saures?tab=fields">Поля CRM</a>
+        {% if can_transfer %}<a id="sc-transfer-link" href="/saures?tab=transfer">Передача задач</a>{% endif %}
+      </details>
+      {% endif %}
+    </nav>
+    {% if viewer_name %}<div class="sc-viewer">{{ viewer_name | e }}</div>{% endif %}
   </header>
   <div id="sc-list" class="sc-region">
-    <div class="sc-title"><div><h1>Контрагенты</h1><p>Единый реестр физических лиц, ИП и организаций</p></div><button id="sc-new" class="sc-primary" type="button" hidden>Создать контрагента</button></div>
+    <div class="sc-title">
+      <h1>Контрагенты</h1>
+      <button id="sc-new" class="sc-primary" data-icon="plus" type="button" hidden>Создать контрагента</button>
+    </div>
     <form id="sc-search" class="sc-toolbar" role="search">
-      <label>Поиск<input id="sc-q" maxlength="100" placeholder="Название, ФИО, телефон, email, ИНН, город или ID" type="search"></label>
-      <label>Тип контрагента<select id="sc-kind"><option value="">Все типы</option><option value="Физлицо">Физическое лицо</option><option value="ИП">ИП</option><option value="Организация">Организация</option></select></label>
-      <label>Категория<select id="sc-category"><option value="">Все категории</option></select></label>
-      <label>Сортировка<select id="sc-sort">
+      <label data-icon="search"><input id="sc-q" maxlength="100" aria-label="Поиск по названию, ФИО, телефону, email, ИНН, городу или ID" placeholder="Поиск по названию, ИНН или телефону" type="search"></label>
+      <label><select aria-label="Тип контрагента" id="sc-kind"><option value="">Все типы</option><option value="Физлицо">Физическое лицо</option><option value="ИП">ИП</option><option value="Организация">Организация</option></select></label>
+      <label><select aria-label="Категория" id="sc-category"><option value="">Все категории</option></select></label>
+      <label><select aria-label="Ответственный" id="sc-owner"><option value="">Все ответственные</option></select></label>
+      <details class="sc-pop"><summary data-icon="filter">Фильтры</summary>
+      <div><label>Сортировка<select id="sc-sort">
         <option value="modified:desc">Сначала изменённые</option>
         <option value="modified:asc">Сначала давние</option>
         <option value="display_name:asc">Название А–Я</option>
@@ -29,11 +53,20 @@
         <option value="name:asc">ID по возрастанию</option>
         <option value="name:desc">ID по убыванию</option>
       </select></label>
-      <button type="submit">Найти</button><button type="button" id="sc-reset">Сбросить</button>
+      <button type="button" id="sc-reset">Сбросить</button></div></details>
+      <details class="sc-pop"><summary data-icon="columns">Колонки</summary><div id="sc-columns-menu"></div></details>
+      <button type="submit">Найти</button>
     </form>
-    <p id="sc-list-status" aria-live="polite">Загрузка реестра…</p>
-    <div class="sc-table-wrap"><table aria-label="Реестр контрагентов"><thead><tr><th>Название / ID</th><th>Тип</th><th>Категория</th><th>Ответственный</th><th>ИНН</th><th>Город</th><th>Телефон / почта</th></tr></thead><tbody id="sc-rows"></tbody></table></div>
-    <div class="sc-pagination"><button type="button" id="sc-prev" disabled>Назад</button><span id="sc-page">Страница 1</span><button type="button" id="sc-next" disabled>Далее</button></div>
+    <div class="sc-register">
+      <div class="sc-table-wrap"><table aria-label="Реестр контрагентов"><thead><tr>
+        <th>Контрагент</th><th>Тип</th><th>Категория</th><th>Город</th>
+        <th>Телефон</th><th>Электронная почта</th><th>Ответственный</th><th>ИНН</th>
+      </tr></thead><tbody id="sc-rows"></tbody></table></div>
+      <div class="sc-pagination">
+        <p id="sc-list-status" aria-live="polite">Загрузка реестра…</p>
+        <button type="button" id="sc-prev" disabled>Назад</button><span id="sc-page">Страница 1</span><button type="button" id="sc-next" disabled>Далее</button>
+      </div>
+    </div>
   </div>
   <div id="sc-detail" class="sc-region" hidden>
     <button id="sc-back" type="button" class="sc-back">← К реестру контрагентов</button>
@@ -46,5 +79,5 @@
 <script src="/assets/saures_crm/js/pipelines.js" defer></script>
 <script src="/assets/saures_crm/js/messengers.js" defer></script>
 <script src="/assets/saures_crm/js/timeline.js" defer></script>
-<script src="/assets/saures_crm/js/counterparties.js?v=fb72df042782" defer></script>
+<script src="/assets/saures_crm/js/counterparties.js?v=b3a41dea9a70" defer></script>
 {% endblock %}

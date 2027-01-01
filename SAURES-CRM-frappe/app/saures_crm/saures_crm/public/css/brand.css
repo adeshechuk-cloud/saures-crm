@@ -483,3 +483,141 @@ html:root:not([data-theme="dark"]) {
   margin-top: 4px;
 }
 [data-slot="sidebar"][data-state="expanded"] .saures-mail-link { border-radius: 0; }
+
+/* CRM Deal record */
+.saures-deal {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 21px 25px 28px;
+  background: var(--saures-canvas, var(--surface-gray-1));
+  color: var(--ink-gray-9);
+}
+.saures-deal-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 37.5fr) minmax(0, 62.5fr);
+  gap: 16px;
+  align-items: start;
+}
+.saures-deal-column {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.saures-deal-card {
+  min-width: 0;
+  padding: 15px 20px;
+  background: var(--surface-base);
+  border: 1px solid var(--saures-edge, var(--outline-gray-1));
+  border-radius: 12px;
+}
+.saures-deal-card h2 {
+  --saures-text-size: 16px;
+  margin-bottom: 12px;
+  letter-spacing: -.025em;
+}
+.saures-deal-stagebar {
+  display: flex;
+  min-height: 65px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-bottom: 14px;
+}
+.saures-deal-actions,
+.saures-deal-stages,
+.saures-deal-stages li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.saures-deal-chip {
+  --saures-text-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 3px 9px;
+  background: var(--surface-gray-2);
+  color: var(--ink-gray-6);
+  line-height: 17px;
+  font-weight: 500;
+}
+.saures-deal-chip[aria-current="step"],
+button.saures-deal-chip:hover,
+button.saures-deal-chip:focus-visible {
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+}
+.saures-deal-total {
+  display: grid;
+  gap: 4px;
+  padding: 11px 16px;
+  border-radius: 8px;
+  color: #fff;
+  background: #1255a4;
+}
+.saures-deal-total span { --saures-text-size: 13px; }
+.saures-deal-total strong { --saures-text-size: 25px; line-height: 1.15; }
+.saures-deal-facts {
+  display: grid;
+  grid-template-columns: minmax(105px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 11px 7px;
+  margin-top: 17px;
+  margin-bottom: 7px;
+}
+.saures-deal-facts dt { color: var(--ink-gray-6); }
+.saures-deal-facts dd { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.saures-deal-facts a, .saures-deal-contact a:hover { color: var(--ink-blue-link); }
+.saures-deal-contact > :is(a, div) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 11px;
+  overflow-wrap: anywhere;
+}
+.saures-deal-extra > summary { cursor: pointer; font-weight: 600; }
+.saures-deal-table { overflow-x: auto; }
+.saures-deal-table table { width: 100%; text-align: left; }
+.saures-deal-table th, .saures-deal-table td {
+  --saures-text-size: 13px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--saures-edge, var(--outline-gray-1));
+}
+.saures-deal-table thead th { color: var(--ink-gray-6); background: var(--saures-canvas, var(--surface-gray-1)); }
+.saures-deal-table tbody th { font-weight: 600; }
+.saures-deal-table-total { margin-top: 14px; text-align: right; }
+.saures-deal-table-total strong { --saures-text-size: 16px; margin-inline-start: 5px; }
+.saures-deal-empty { color: var(--ink-gray-6); }
+.saures-deal-history { min-height: 350px; }
+.saures-deal-history [data-slot="tab-list"] { padding-inline: 0; gap: 7px; }
+.saures-deal-history [role="tab"] {
+  --saures-text-size: 12px;
+  border-radius: 6px;
+  padding-inline: 8px;
+}
+.saures-deal-history [data-slot="tab-panel"] > div:first-child {
+  margin-inline: 0;
+  margin-block: 8px;
+}
+.saures-deal-history [data-slot="tab-panel"] > div:first-child > .text-2xl-semibold {
+  display: none;
+}
+.saures-deal-history [data-slot="tab-panel"] > div:first-child { justify-content: flex-end; }
+.saures-deal-history .activity { padding-inline: 0; }
+#app:has(.saures-deal) #app-header header { min-height: 66px; }
+#app:has(.saures-deal) #app-header header > div:first-child { --saures-text-size: 19px; }
+#app:has(.saures-deal) [data-slot="sidebar-item"] > a[href="/crm/deals"] {
+  color: var(--ink-blue-link);
+  background: var(--saures-selected, var(--surface-gray-2));
+  border-radius: 8px;
+}
+@media (max-width: 980px) {
+  .saures-deal-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .saures-deal { padding: 12px; }
+  .saures-deal-card { padding: 12px; }
+}

@@ -216,7 +216,8 @@ def re_fullmatch_page(s):
 
 @frappe.whitelist(methods=["GET", "POST"])
 def list_counterparties(q: str | None = None, kind: str | None = None, page: int = 1,
-                        category: str | None = None, sort: str = "name", direction: str = "asc"):
+                        category: str | None = None, sort: str = "name", direction: str = "asc",
+                        responsible: str | None = None):
     from ..fields import list_fields
 
     site_gate(); require_permission(CP,"read")
@@ -228,6 +229,8 @@ def list_counterparties(q: str | None = None, kind: str | None = None, page: int
     if sort not in {"name", "modified", "display_name", *sortable} or direction not in ("asc", "desc"):
         frappe.throw("Invalid sort order", frappe.ValidationError)
     filters = {"kind":kind} if kind else {}
+    if responsible:
+        filters["responsible"] = parse(clean, responsible, "responsible", mandatory=True, maximum=140)
     if category:
         filters["category"] = parse(clean, category, "category", mandatory=True)
     literal = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

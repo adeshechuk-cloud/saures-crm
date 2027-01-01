@@ -6,7 +6,7 @@ from uuid import uuid4
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-from .counterparty.api import SauresConflict, internal_write, parse, require_permission, site_gate
+from .counterparty.api import CP, SauresConflict, internal_write, parse, require_permission, site_gate
 from .counterparty.validation import clean, multiline
 
 PIPE = "Saures Pipeline"
@@ -377,7 +377,7 @@ def board(doctype: str, pipeline: str, status: str = "", q: str = "", owner: str
     lead = doctype == "CRM Lead"
     title = "lead_name" if lead else "custom_saures_project"
     responsible = "lead_owner" if lead else "deal_owner"
-    fields = ["name", "modified", title, "custom_saures_counterparty", "status", responsible]
+    fields = ["name", "modified", "creation", title, "custom_saures_counterparty", "status", responsible]
     fields += ["converted"] if lead else ["net_total", "currency"]
     allowed = {"name", "modified", "creation", title, responsible}
     if not lead:
@@ -414,7 +414,15 @@ def board(doctype: str, pipeline: str, status: str = "", q: str = "", owner: str
     records = frappe.get_list(doctype, fields=[*fields, *extra], filters=filters, or_filters=search,
                               order_by=f"{sort} {direction}, name asc", start=(page - 1) * 50,
                               limit_page_length=50)
+    # Resolve only links from the current page, respecting counterparty list permissions.
+    links = {row.get("custom_saures_counterparty") for row in records} - {None, ""}
+    names = {}
+    if links and frappe.has_permission(CP, "read"):
+        visible = frappe.get_list(CP, filters={"name": ["in", sorted(links)]},
+                                  fields=["name", "display_name"], limit_page_length=len(links))
+        names = {cp.name: cp.display_name for cp in visible}
     for row in records:
+        row["counterparty_name"] = names.get(row.get("custom_saures_counterparty"))
         for name, spec in extra.items():
             if spec["fieldtype"] == "MultiSelect":
                 row[name] = json.loads(row.get(name) or "[]")

@@ -6997,3 +6997,713 @@ new file mode 100644
 +        icon: link.route === 'Dashboard' ? HomeIcon : link.icon,
          key: link.route,
          to: { name: link.route },
+diff --git a/src/pages/Deal.vue b/src/pages/Deal.vue
+--- a/src/pages/Deal.vue
++++ b/src/pages/Deal.vue
+@@ -23,6 +23,12 @@
+         @done="onEnriched"
+       />
+       <AssignTo v-model="assignees.data" doctype="CRM Deal" :docname="dealId" />
++      <button v-if="doc.name" type="button" class="saures-deal-chip"
++        :title="__('Copy to Clipboard')" @click="copyToClipboard(dealId)">
++        {{ dealId }}
++      </button>
++      <Button v-if="canWrite" :label="dealLabel('Edit', 'Изменить')" variant="outline" iconLeft="lucide-pencil"
++        @click="changeTabTo('data')" />
+       <Dropdown v-if="doc && document.statuses" :options="statuses" align="end">
+         <template #default="{ open }">
+           <Button
+@@ -31,257 +37,360 @@
+             :iconRight="open ? 'lucide-chevron-up' : 'lucide-chevron-down'"
+           >
+             <template #prefix>
+-              <IndicatorIcon :class="getDealStatus(doc.status).color" />
++              <IndicatorIcon :class="getDealStatus(doc.status)?.color" />
+             </template>
+           </Button>
+         </template>
+       </Dropdown>
+     </template>
+   </LayoutHeader>
+-  <div v-if="doc.name" class="flex h-full overflow-hidden">
+-    <Tabs
+-      ref="dealTabsRef"
+-      v-model="activeTab"
+-      as="div"
+-      :tabs="tabs"
+-      class="flex flex-1 overflow-hidden flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
+-    >
+-      <template #tab-panel>
+-        <Activities
+-          ref="activities"
+-          v-model:reload="reload"
+-          v-model:activeTab="activeTab"
+-          doctype="CRM Deal"
+-          :docname="dealId"
+-          :tabs="tabs"
+-          @beforeSave="beforeStatusChange"
+-          @afterSave="reloadResources"
+-        />
+-      </template>
+-    </Tabs>
+-    <Resizer side="right" class="flex flex-col justify-between border-l">
+-      <div
+-        class="flex h-[45px] cursor-copy items-center border-b px-5 py-2.5 text-lg-medium text-ink-gray-9"
+-        @click="copyToClipboard(dealId)"
+-      >
+-        {{ __(dealId) }}
++  <div v-if="doc.name" class="saures-deal">
++    <div class="saures-deal-card saures-deal-stagebar">
++      <ol class="saures-deal-stages" :aria-label="__('Status')">
++        <li v-for="(stage, index) in statuses" :key="stage.value">
++          <span v-if="index" class="lucide-chevron-right size-4" aria-hidden="true" />
++          <button v-if="canWrite && stage.value !== doc.status" type="button"
++            class="saures-deal-chip" @click="stage.onClick()">
++            {{ stage.label }}
++          </button>
++          <span v-else class="saures-deal-chip"
++            :aria-current="stage.value === doc.status ? 'step' : undefined">
++            {{ stage.label }}
++          </span>
++        </li>
++        <li v-if="doc.status && !statuses.some((stage) => stage.value === doc.status)">
++          <span class="saures-deal-chip" aria-current="step">{{ statusLabel(doc.status) }}</span>
++        </li>
++      </ol>
++      <div class="saures-deal-actions">
++        <Button v-if="canCreateDealTask" :label="dealLabel('Create Task', 'Создать задачу')" variant="outline" iconLeft="lucide-plus"
++          @click="createDealTask" />
++        <Button :label="dealLabel('Email', 'Почта')" variant="outline" :disabled="!doc.email" @click="openEmailBox">
++          <template #prefix><Email2Icon class="size-4" /></template>
++        </Button>
+       </div>
+-      <div class="flex items-center justify-start gap-5 border-b p-5">
+-        <Tooltip :text="__('Organization Logo')">
+-          <div class="group relative size-12">
+-            <Avatar
+-              size="3xl"
+-              class="size-12"
+-              :label="title"
+-              :image="doc.organization_logo || organization?.organization_logo"
+-            />
++    </div>
++    <div class="saures-deal-grid">
++      <aside class="saures-deal-column">
++        <section class="saures-deal-card">
++          <h2>{{ dealLabel('Deal Details', 'Данные сделки') }}</h2>
++          <div v-if="doc.net_total != null" class="saures-deal-total">
++            <span>{{ dealLabel('Deal Amount', 'Сумма сделки') }}</span>
++            <strong>{{ dealMoney(doc.net_total) }}</strong>
+           </div>
+-        </Tooltip>
+-        <div class="flex min-w-0 flex-col gap-2.5 text-ink-gray-9">
+-          <Tooltip :text="title">
+-            <div class="break-words text-3xl-medium">
+-              {{ title }}
++          <dl class="saures-deal-facts">
++            <template v-if="counterpartyUrl || doc.organization">
++              <dt>{{ dealLabel('Organization', 'Контрагент') }}</dt>
++              <dd>
++                <a v-if="counterpartyUrl" :href="counterpartyUrl">{{ counterpartyName }}</a>
++                <span v-else>{{ counterpartyName }}</span>
++              </dd>
++            </template>
++            <template v-if="doc.deal_owner">
++              <dt>{{ dealLabel('Deal Owner', 'Ответственный') }}</dt>
++              <dd><Avatar :label="ownerName" :image="getUser(doc.deal_owner).user_image" size="md" /> {{ ownerName }}</dd>
++            </template>
++            <template v-if="doc.custom_saures_pipeline">
++              <dt>{{ dealLabel('Pipeline', 'Воронка') }}</dt>
++              <dd>{{ doc.custom_saures_pipeline }}</dd>
++            </template>
++            <template v-if="doc.status">
++              <dt>{{ dealLabel('Stage', 'Этап') }}</dt>
++              <dd><span class="saures-deal-chip" aria-current="step">{{ statusLabel(doc.status) }}</span></dd>
++            </template>
++            <template v-if="doc.lead">
++              <dt>{{ dealLabel('Lead', 'Исходный лид') }}</dt>
++              <dd><router-link :to="{ name: 'Lead', params: { leadId: doc.lead } }">{{ doc.lead_name || doc.lead }}</router-link></dd>
++            </template>
++            <template v-if="doc.creation">
++              <dt>{{ dealLabel('Created On', 'Создана') }}</dt>
++              <dd>{{ dealCreationDate }}</dd>
++            </template>
++          </dl>
++        </section>
++        <section v-if="primaryDealContact" class="saures-deal-card saures-deal-contact">
++          <h2>{{ dealLabel('Contact Person', 'Контактное лицо') }}</h2>
++          <router-link :to="{ name: 'Contact', params: { contactId: primaryDealContact.name } }">
++            <Avatar :label="primaryDealContact.full_name" :image="primaryDealContact.image" size="md" />
++            <strong>{{ primaryDealContact.full_name }}</strong>
++          </router-link>
++          <div v-if="primaryDealPhone">
++            <PhoneIcon class="size-4" /> {{ primaryDealPhone }}
++          </div>
++          <a v-if="primaryDealContact.email" :href="'mailto:' + primaryDealContact.email">
++            <Email2Icon class="size-4" /> {{ primaryDealContact.email }}
++          </a>
++        </section>
++        <details class="saures-deal-card saures-deal-extra">
++          <summary>{{ dealLabel('More Details', 'Дополнительные данные') }}</summary>
++          <div class="flex items-center justify-start gap-3 border-b py-3">
++            <Tooltip :text="__('Organization Logo')">
++              <div class="group relative size-12">
++                <Avatar
++                  size="3xl"
++                  class="size-12"
++                  :label="title"
++                  :image="doc.organization_logo || organization?.organization_logo"
++                />
++              </div>
++            </Tooltip>
++            <div class="flex min-w-0 flex-col gap-2.5 text-ink-gray-9">
++              <Tooltip :text="title">
++                <div class="break-words text-3xl-medium">
++                  {{ title }}
++                </div>
++              </Tooltip>
++              <div class="flex flex-wrap gap-1.5">
++                <Button
++                  v-if="callEnabled"
++                  :tooltip="__('Make a Call')"
++                  :icon="PhoneIcon"
++                  @click="triggerCall"
++                />
++
++                <Button
++                  :tooltip="__('Send an Email')"
++                  :icon="Email2Icon"
++                  @click="
++                    doc.email
++                      ? openEmailBox()
++                      : toast.error(
++                          __('Please set an email address to send emails'),
++                        )
++                  "
++                />
++
++                <Button
++                  :tooltip="__('Go to Website')"
++                  :icon="LinkIcon"
++                  @click="
++                    doc.website
++                      ? openWebsite(doc.website)
++                      : toast.error(__('Please set a website to visit'))
++                  "
++                />
++
++                <Button
++                  :tooltip="__('Attach a File')"
++                  :icon="AttachmentIcon"
++                  @click="showFilesUploader = true"
++                />
++
++                <FollowUpPopover
++                  doctype="CRM Deal"
++                  :docname="dealId"
++                  :title="followUpTitle"
++                  @created="reloadActivities"
++                />
++
++                <Button
++                  v-if="canDelete"
++                  :tooltip="__('Delete')"
++                  variant="subtle"
++                  icon="lucide-trash-2"
++                  theme="red"
++                  @click="deleteDeal"
++                />
++              </div>
+             </div>
+-          </Tooltip>
+-          <div class="flex flex-wrap gap-1.5">
+-            <Button
+-              v-if="callEnabled"
+-              :tooltip="__('Make a Call')"
+-              :icon="PhoneIcon"
+-              @click="triggerCall"
+-            />
+-
+-            <Button
+-              :tooltip="__('Send an Email')"
+-              :icon="Email2Icon"
+-              @click="
+-                doc.email
+-                  ? openEmailBox()
+-                  : toast.error(
+-                      __('Please set an email address to send emails'),
+-                    )
+-              "
+-            />
+-
+-            <Button
+-              :tooltip="__('Go to Website')"
+-              :icon="LinkIcon"
+-              @click="
+-                doc.website
+-                  ? openWebsite(doc.website)
+-                  : toast.error(__('Please set a website to visit'))
+-              "
+-            />
+-
+-            <Button
+-              :tooltip="__('Attach a File')"
+-              :icon="AttachmentIcon"
+-              @click="showFilesUploader = true"
+-            />
+-
+-            <FollowUpPopover
++          </div>
++          <NextFollowUp
++            :tasks="activities?.all_activities?.data?.tasks"
++            @open="(task) => activities.modalRef.showTask(task)"
++            @change="reloadActivities"
++          />
++          <SLASection
++            v-if="doc.sla_status"
++            v-model="doc"
++            @updateField="updateField"
++          />
++          <div
++            v-if="sections.data"
++            class="flex flex-1 flex-col justify-between overflow-hidden"
++          >
++            <SidePanelLayout
++              :sections="sections.data"
++              :addContact="addContact"
+               doctype="CRM Deal"
+               :docname="dealId"
+-              :title="followUpTitle"
+-              @created="reloadActivities"
+-            />
+-
+-            <Button
+-              v-if="canDelete"
+-              :tooltip="__('Delete')"
+-              variant="subtle"
+-              icon="lucide-trash-2"
+-              theme="red"
+-              @click="deleteDeal"
+-            />
++              @reload="sections.reload"
++              @beforeFieldChange="beforeStatusChange"
++              @afterFieldChange="reloadResources"
++            >
++              <template #actions="{ section }">
++                <div v-if="section.name == 'contacts_section'" class="pr-2">
++                  <Link
++                    value=""
++                    doctype="Contact"
++                    :onCreate="
++                      (value, close) => {
++                        _contact = {
++                          first_name: value,
++                          company_name: doc.organization,
++                        }
++                        showContactModal = true
++                        close()
++                      }
++                    "
++                    @change="(e) => addContact(e)"
++                  >
++                    <template #target="{ togglePopover }">
++                      <Button
++                        class="h-7 px-3"
++                        variant="ghost"
++                        icon="lucide-plus"
++                        @click="togglePopover()"
++                      />
++                    </template>
++                  </Link>
++                </div>
++              </template>
++              <template #default="{ section }">
++                <div
++                  v-if="section.name == 'contacts_section'"
++                  class="contacts-area"
++                >
++                  <div
++                    v-if="dealContacts?.loading && dealContacts?.data?.length == 0"
++                    class="flex min-h-20 flex-1 items-center justify-center gap-3 text-base text-ink-gray-4"
++                  >
++                    <LoadingIndicator class="h-4 w-4" />
++                    <span>{{ __('Loading...') }}</span>
++                  </div>
++                  <div
++                    v-for="(contact, i) in dealContacts.data"
++                    v-else-if="dealContacts?.data?.length"
++                    :key="contact.name"
++                  >
++                    <div class="px-2 pb-2.5" :class="[i == 0 ? 'pt-5' : 'pt-2.5']">
++                      <Section :opened="contact.opened">
++                        <template #header="{ opened, toggle }">
++                          <div
++                            class="flex flex-wrap cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
++                          >
++                            <div
++                              class="flex min-h-7 min-w-[180px] flex-1 items-center gap-2"
++                              @click="toggle()"
++                            >
++                              <Avatar
++                                :label="contact.full_name"
++                                :image="contact.image"
++                                size="md"
++                              />
++                              <div class="min-w-0 break-words">
++                                {{ contact.full_name }}
++                              </div>
++                              <Badge
++                                v-if="contact.is_primary"
++                                class="shrink-0"
++                                variant="outline"
++                                :label="__('Primary')"
++                                theme="green"
++                              />
++                            </div>
++                            <div class="flex items-center">
++                              <Dropdown :options="contactOptions(contact)">
++                                <Button
++                                  icon="lucide-more-horizontal"
++                                  class="text-ink-gray-5"
++                                  variant="ghost"
++                                />
++                              </Dropdown>
++                              <Button
++                                variant="ghost"
++                                :tooltip="__('View Contact')"
++                                :icon="ArrowUpRightIcon"
++                                @click="
++                                  router.push({
++                                    name: 'Contact',
++                                    params: { contactId: contact.name },
++                                  })
++                                "
++                              />
++                              <Button
++                                variant="ghost"
++                                class="transition-all duration-300 ease-in-out"
++                                :class="{ 'rotate-90': opened }"
++                                icon="lucide-chevron-right"
++                                @click="toggle()"
++                              />
++                            </div>
++                          </div>
++                        </template>
++                        <DealContactDetails
++                          :contact="contact"
++                          :reload="reloadContactDetails"
++                        />
++                      </Section>
++                    </div>
++                    <div
++                      v-if="i != dealContacts.data.length - 1"
++                      class="mx-2 h-px border-t border-outline-elevation-2"
++                    />
++                  </div>
++                  <div
++                    v-else
++                    class="flex h-20 items-center justify-center text-base text-ink-gray-5"
++                  >
++                    {{ __('No Contacts Added') }}
++                  </div>
++                </div>
++              </template>
++            </SidePanelLayout>
+           </div>
+-        </div>
++        </details>
++      </aside>
++      <div class="saures-deal-column">
++        <section v-if="Array.isArray(doc.products)" class="saures-deal-card">
++          <h2>{{ dealLabel('Products', 'Товары') }}</h2>
++          <div v-if="doc.products.length" class="saures-deal-table">
++            <table>
++              <thead><tr>
++                <th scope="col">{{ dealLabel('Item Name', 'Наименование') }}</th>
++                <th scope="col">{{ dealLabel('Quantity', 'Кол-во') }}</th>
++                <th scope="col">{{ dealLabel('Price', 'Цена') }}</th>
++                <th scope="col">{{ dealLabel('Amount', 'Сумма') }}</th>
++              </tr></thead>
++              <tbody>
++                <tr v-for="product in doc.products" :key="product.name || product.idx">
++                  <th scope="row">{{ product.product_name || product.product_code || '—' }}</th>
++                  <td>{{ product.qty ?? '—' }} {{ product.uom }}</td>
++                  <td>{{ dealMoney(product.rate) }}</td>
++                  <td>{{ dealMoney(product.net_amount ?? product.amount) }}</td>
++                </tr>
++              </tbody>
++            </table>
++          </div>
++          <p v-else class="saures-deal-empty">{{ dealLabel('No Products', 'Товары не добавлены') }}</p>
++          <p v-if="doc.products.length && doc.net_total != null" class="saures-deal-table-total">
++            {{ dealLabel('Total', 'Итого') }} <strong>{{ dealMoney(doc.net_total) }}</strong>
++          </p>
++        </section>
++        <section class="saures-deal-card saures-deal-history">
++          <h2>{{ dealLabel('Interaction History', 'История взаимодействий') }}</h2>
++          <Tabs
++            ref="dealTabsRef"
++            v-model="activeTab"
++            as="div"
++            :tabs="tabs"
++            class="flex flex-1 overflow-hidden flex-col [&_[role='tab']]:px-1 [&_[role='tab']]:shrink-0 [&_[role='tablist']]:px-5 [&_[role='tablist']::-webkit-scrollbar]:h-0 [&_[role='tablist']]:min-h-[45px] [&_[role='tablist']]:gap-[22px] [&>[role='tabpanel']:not([hidden])]:flex [&>[role='tabpanel']:not([hidden])]:grow [&>[data-slot=tab-list]]:overflow-x-auto [&_[data-slot=tab-indicator]]:translate-y-0 [&>[data-slot=tab-panel]]:min-h-0 [&>[data-slot=tab-panel]]:flex-col [&>[data-slot=tab-panel]]:overflow-auto"
++          >
++            <template #tab-panel>
++              <Activities
++                ref="activities"
++                v-model:reload="reload"
++                v-model:activeTab="activeTab"
++                doctype="CRM Deal"
++                :docname="dealId"
++                :tabs="tabs"
++                @beforeSave="beforeStatusChange"
++                @afterSave="reloadResources"
++              />
++            </template>
++          </Tabs>
++        </section>
+       </div>
+-      <NextFollowUp
+-        :tasks="activities?.all_activities?.data?.tasks"
+-        @open="(task) => activities.modalRef.showTask(task)"
+-        @change="reloadActivities"
+-      />
+-      <SLASection
+-        v-if="doc.sla_status"
+-        v-model="doc"
+-        @updateField="updateField"
+-      />
+-      <div
+-        v-if="sections.data"
+-        class="flex flex-1 flex-col justify-between overflow-hidden"
+-      >
+-        <SidePanelLayout
+-          :sections="sections.data"
+-          :addContact="addContact"
+-          doctype="CRM Deal"
+-          :docname="dealId"
+-          @reload="sections.reload"
+-          @beforeFieldChange="beforeStatusChange"
+-          @afterFieldChange="reloadResources"
+-        >
+-          <template #actions="{ section }">
+-            <div v-if="section.name == 'contacts_section'" class="pr-2">
+-              <Link
+-                value=""
+-                doctype="Contact"
+-                :onCreate="
+-                  (value, close) => {
+-                    _contact = {
+-                      first_name: value,
+-                      company_name: doc.organization,
+-                    }
+-                    showContactModal = true
+-                    close()
+-                  }
+-                "
+-                @change="(e) => addContact(e)"
+-              >
+-                <template #target="{ togglePopover }">
+-                  <Button
+-                    class="h-7 px-3"
+-                    variant="ghost"
+-                    icon="lucide-plus"
+-                    @click="togglePopover()"
+-                  />
+-                </template>
+-              </Link>
+-            </div>
+-          </template>
+-          <template #default="{ section }">
+-            <div
+-              v-if="section.name == 'contacts_section'"
+-              class="contacts-area"
+-            >
+-              <div
+-                v-if="dealContacts?.loading && dealContacts?.data?.length == 0"
+-                class="flex min-h-20 flex-1 items-center justify-center gap-3 text-base text-ink-gray-4"
+-              >
+-                <LoadingIndicator class="h-4 w-4" />
+-                <span>{{ __('Loading...') }}</span>
+-              </div>
+-              <div
+-                v-for="(contact, i) in dealContacts.data"
+-                v-else-if="dealContacts?.data?.length"
+-                :key="contact.name"
+-              >
+-                <div class="px-2 pb-2.5" :class="[i == 0 ? 'pt-5' : 'pt-2.5']">
+-                  <Section :opened="contact.opened">
+-                    <template #header="{ opened, toggle }">
+-                      <div
+-                        class="flex flex-wrap cursor-pointer items-center justify-between gap-2 pr-1 text-base leading-5 text-ink-gray-7"
+-                      >
+-                        <div
+-                          class="flex min-h-7 min-w-[180px] flex-1 items-center gap-2"
+-                          @click="toggle()"
+-                        >
+-                          <Avatar
+-                            :label="contact.full_name"
+-                            :image="contact.image"
+-                            size="md"
+-                          />
+-                          <div class="min-w-0 break-words">
+-                            {{ contact.full_name }}
+-                          </div>
+-                          <Badge
+-                            v-if="contact.is_primary"
+-                            class="shrink-0"
+-                            variant="outline"
+-                            :label="__('Primary')"
+-                            theme="green"
+-                          />
+-                        </div>
+-                        <div class="flex items-center">
+-                          <Dropdown :options="contactOptions(contact)">
+-                            <Button
+-                              icon="lucide-more-horizontal"
+-                              class="text-ink-gray-5"
+-                              variant="ghost"
+-                            />
+-                          </Dropdown>
+-                          <Button
+-                            variant="ghost"
+-                            :tooltip="__('View Contact')"
+-                            :icon="ArrowUpRightIcon"
+-                            @click="
+-                              router.push({
+-                                name: 'Contact',
+-                                params: { contactId: contact.name },
+-                              })
+-                            "
+-                          />
+-                          <Button
+-                            variant="ghost"
+-                            class="transition-all duration-300 ease-in-out"
+-                            :class="{ 'rotate-90': opened }"
+-                            icon="lucide-chevron-right"
+-                            @click="toggle()"
+-                          />
+-                        </div>
+-                      </div>
+-                    </template>
+-                    <DealContactDetails
+-                      :contact="contact"
+-                      :reload="reloadContactDetails"
+-                    />
+-                  </Section>
+-                </div>
+-                <div
+-                  v-if="i != dealContacts.data.length - 1"
+-                  class="mx-2 h-px border-t border-outline-elevation-2"
+-                />
+-              </div>
+-              <div
+-                v-else
+-                class="flex h-20 items-center justify-center text-base text-ink-gray-5"
+-              >
+-                {{ __('No Contacts Added') }}
+-              </div>
+-            </div>
+-          </template>
+-        </SidePanelLayout>
+-      </div>
+-    </Resizer>
++    </div>
+   </div>
+   <ErrorPage
+     v-else-if="errorTitle"
+@@ -336,7 +445,6 @@
+ import DeleteLinkedDocModal from '@/components/DeleteLinkedDocModal.vue'
+ import ErrorPage from '@/components/ErrorPage.vue'
+ import Icon from '@/components/Icon.vue'
+-import Resizer from '@/components/Resizer.vue'
+ import LoadingIndicator from '@/components/Icons/LoadingIndicator.vue'
+ import ActivityIcon from '@/components/Icons/ActivityIcon.vue'
+ import EmailIcon from '@/components/Icons/EmailIcon.vue'
+@@ -376,8 +484,10 @@
+   isTranslatable,
+ } from '@/utils'
+ import { getView } from '@/utils/view'
++import { showActivitiesTab } from '@/utils/activitiesTab'
+ import { withRecipientConfirmation } from '@/utils/whatsappRecipient'
+ import { getSettings } from '@/stores/settings'
++import { usersStore } from '@/stores/users'
+ import { globalStore } from '@/stores/global'
+ import { statusesStore } from '@/stores/statuses'
+ import { getMeta } from '@/stores/meta'
+@@ -418,6 +528,9 @@
+ const { brand } = getSettings()
+ const { $dialog, $socket, makeCall } = globalStore()
+ const { statusOptions, getDealStatus } = statusesStore()
++const { getUser } = usersStore()
++const windowLanguage = window.lang || window.document.documentElement.lang || 'ru'
++const dealLabel = (label, ru) => windowLanguage.startsWith('ru') ? ru : __(label)
+ const { doctypeMeta } = getMeta('CRM Deal')
+
+ const route = useRoute()
+@@ -442,6 +555,43 @@
+ } = useDocument('CRM Deal', props.dealId)
+
+ const canDelete = computed(() => permissions.data?.permissions?.delete || false)
++const canWrite = computed(() => Boolean(permissions.data?.permissions?.write))
++const taskCreatePermission = createResource({
++  url: 'frappe.client.has_permission',
++  params: { doctype: 'CRM Task', docname: '', perm_type: 'create' },
++  cache: ['CRM Task', 'create-permission'],
++  auto: true,
++})
++const canCreateDealTask = computed(() => canWrite.value && taskCreatePermission.data?.has_permission)
++const counterpartyUrl = computed(() => {
++  const name = doc.value.custom_saures_counterparty
++  return name ? '/saures?counterparty=' + encodeURIComponent(name) : ''
++})
++const counterpartyName = computed(() =>
++  organization.value.organization_name || doc.value.organization || doc.value.custom_saures_counterparty,
++)
++const ownerName = computed(() => getUser(doc.value.deal_owner).full_name || doc.value.deal_owner)
++const dealCreationDate = computed(() => {
++  const date = new Date(String(doc.value.creation).slice(0, 10) + 'T00:00:00Z')
++  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(windowLanguage, {
++    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
++  }).format(date)
++})
++const primaryDealContact = computed(() =>
++  dealContacts.data?.find((contact) => contact.is_primary) || dealContacts.data?.[0],
++)
++const primaryDealPhone = computed(() => {
++  const contact = primaryDealContact.value
++  return contact?.mobile_no || contact?.phone_nos?.find((row) => row.phone)?.phone
++})
++
++function dealMoney(value) {
++  if (value == null || value === '') return '—'
++  const currency = doc.value.currency
++  return new Intl.NumberFormat(windowLanguage, currency && /^[A-Z]{3}$/.test(currency)
++    ? { style: 'currency', currency, minimumFractionDigits: 0 }
++    : { maximumFractionDigits: 2 }).format(value)
++}
+
+ const doc = computed(() => document.doc || {})
+
+@@ -754,7 +904,7 @@
+     {
+       name: 'Activity',
+       value: 'activity',
+-      label: __('Activity'),
++      label: dealLabel('All Events', 'Все события'),
+       iconLeft: ActivityIcon,
+     },
+     {
+@@ -1004,6 +1154,12 @@
+
+ const activities = ref(null)
+
++async function createDealTask() {
++  if (!canCreateDealTask.value) return
++  const shown = await showActivitiesTab(() => activities.value, activeTab, 'tasks')
++  shown?.modalRef?.showTask()
++}
++
+ function openEmailBox() {
+   router.push({
+     name: 'Mail',

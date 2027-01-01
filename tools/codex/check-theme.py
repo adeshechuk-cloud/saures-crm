@@ -72,6 +72,7 @@ DATA = {
             {
                 "status": "Договор",
                 "name": "DEAL-137",
+                "creation": "2026-12-29 10:00:00",
                 "custom_saures_project": "Поставка",
                 "net_total": 248000,
                 "currency": "RUB",
@@ -79,6 +80,22 @@ DATA = {
         ],
     },
 }
+
+
+DATA["get_counterparty"] = {
+    "counterparty": CLIENT,
+    "users": [],
+    "categories": [],
+    "sources": [],
+    "leads": [],
+    "tasks": [],
+    "deals": DATA["board"]["rows"],
+    "comments": [],
+    "history": [],
+    "contacts": [],
+    "limit": 50,
+}
+DATA["interactions"] = {"events": []}
 
 
 def serve(route):
@@ -117,20 +134,47 @@ def check(page):
     expect(page.locator("#sc-rows .sc-category")).to_have_text("Партнёр")
     expect(page.locator("#sc-new")).to_be_hidden()
     assert page.locator("#sc-rows button").bounding_box()["height"] >= 40
+    page.get_by_text("Колонки", exact=True).click()
+    column = page.locator("#sc-columns-menu input").last
+    column.uncheck()
+    expect(page.locator("#sc-rows td:last-child")).to_be_hidden()
+    column.check()
+    page.get_by_text("Колонки", exact=True).click()
+    page.locator("#sc-rows button").click()
+    expect(page.locator(".sc-related a").first).to_have_attribute(
+        "href", "/crm/deals/DEAL-137"
+    )
+    expect(page.locator(".sc-quick")).to_be_visible()
+    page.locator('.sc-quick [data-kind="task"]').click()
+    expect(page.locator('.sc-timeline select[name="event_type"]')).to_have_value("task")
+    page.locator("#sc-back").click()
     page.goto(SITE + "/saures?tab=deals")
     expect(page.locator("nav a[aria-current]")).to_have_text("Сделки")
-    expect(page.locator(".sc-active")).to_have_count(2)
-    expect(page.locator(".sc-won strong")).to_have_text("82 000")
-    expect(page.locator(".sc-active strong")).to_have_text(["248 000", "40"])
+    expect(page.locator(".sc-won strong")).to_have_text("82 000 ₽")
+    expect(page.locator(".sc-active strong")).to_have_text("248 000 ₽ / 40 €")
     expect(page.locator(".sc-metric strong").last).to_have_text("1")
-    page.get_by_text("Канбан", exact=True).click()
     expect(page.locator(".sc-board article a")).to_have_attribute(
         "href", "/crm/deals/DEAL-137"
     )
-    expect(page.locator(".sc-board .sc-amount")).to_have_text("248 000 RUB")
+    expect(page.locator(".sc-board .sc-amount")).to_have_text("248 000 ₽")
+    expect(page.locator(".sc-board .sc-pipeline-date")).to_have_text(
+        "Создано 29.12.2026"
+    )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     page.get_by_text("Список", exact=True).click()
-    expect(page.locator(".sc-stack .sc-amount")).to_have_text("248 000 RUB")
+    expect(page.locator(".sc-stack .sc-amount")).to_have_text("248 000 ₽")
+    page.get_by_text("Канбан", exact=True).click()
+    expect(page.locator(".sc-board article")).to_be_visible()
+    page.locator(".sc-pipeline-toolbar").get_by_text("Фильтры", exact=True).click()
+    expect(page.locator(".sc-pipeline-advanced")).to_be_visible()
+    for width in (375, 681, 700, 768, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 950})
+        assert page.locator(".sc-pipeline-toolbar").evaluate(
+            "el => el.scrollWidth <= el.clientWidth"
+        ), width
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+            width
+        )
     assert not errors, errors
 
 

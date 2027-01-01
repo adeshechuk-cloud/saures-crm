@@ -203,7 +203,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
   }
 
   // Shared with CRM Activities. Only the server can resolve relationships and permissions.
-  function historyPanel(doctype,name,users=[]){
+  function historyPanel(doctype,name,users=[],decorateEvent=null){
     const section=panel('История взаимодействий');
     section.classList.add('sc-timeline');
     const summary=el('dl',undefined,'sc-fields');
@@ -238,7 +238,7 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     }
     field('Поиск по истории','search','search');
     field('Канал','channel',null,channels);
-    field('Тип события','event_type',null,types);
+    const eventType=field('Тип события','event_type',null,types);
     field('Сотрудник','employee','text').placeholder='Email или ID';
     const from=field('С даты','from_date','date');
     const to=field('По дату','to_date','date');
@@ -246,7 +246,25 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
     const apply=el('button','Найти','sc-primary');
     apply.type='submit';
     form.append(apply,button('Сбросить',()=>{form.reset();to.min='';form.requestSubmit();}));
-    append(section,summary,form,feedback,events,pages);
+    if(doctype==='Saures Counterparty'){
+      const bar=el('div',undefined,'sc-quick');
+      const filters=append(el('details'),el('summary','Фильтры'),form);
+      const choices=[['','Все события'],['task','Задачи'],['mail','Письма'],['call','Звонки'],['comment','Комментарии']];
+      for(const [key,title] of choices){
+        const toggle=button(title,()=>{
+          eventType.value=key;
+          form.requestSubmit();
+        });
+        toggle.dataset.kind=key;
+        bar.append(toggle);
+      }
+      function highlight(){
+        for(const toggle of bar.children)toggle.setAttribute('aria-pressed',String(toggle.dataset.kind===eventType.value));
+      }
+      form.addEventListener('submit',highlight);
+      highlight();
+      append(section,bar,filters,summary,feedback,events,pages);
+    }else append(section,summary,form,feedback,events,pages);
 
     function renderSummary({last_contact:last,next_task:next}){
       const contact=last?text(date(last.stamp),channels[last.channel],staff(last.employee)):'Нет контактов';
@@ -262,6 +280,8 @@ function messengerUI({request,nativeLink,errorNode,requestId,input,list,api,canC
       const info=text(date(event.stamp),staff(employee),Object.hasOwn(statuses,status)?statuses[status]:status,event.due_date&&'Срок '+date(event.due_date));
       const item=append(el('article',undefined,'sc-event'),el('strong',title),el('small',info,'sc-id'));
       item.dataset.event=event.id;
+      item.dataset.kind=type;
+      if(decorateEvent)decorateEvent(item,type);
       if(event.summary)item.append(el('p',event.summary));
       const actions=el('div',undefined,'sc-actions');
       const id=encodeURIComponent(name);
