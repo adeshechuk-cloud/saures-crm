@@ -298,11 +298,16 @@
     head.append(actions);
 
     const left=el('div',undefined,'sc-stack'),right=el('div',undefined,'sc-stack');
+    const timestamp = value => String(value).replace(
+      /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$/,
+      (_,year,month,day,time)=>day+'.'+month+'.'+year+(time?' · '+time:'')
+    );
     const main=['phone','email','city','source','website','description','creation','owner','modified'];
     const info=dataPanel('Общая информация',[
       ['Тип',kindLabel(cp.kind)],['Категория',showValue(cp.category)],
       ['Ответственный',userName(d.users,cp.responsible)],
-      ...main.filter(k=>cp[k]).map(k=>[labels[k],k==='owner'?userName(d.users,cp[k]):cp[k]])]);
+      ...main.filter(k=>cp[k]).map(k=>[labels[k],k==='owner'?userName(d.users,cp[k]):
+        ['creation','modified'].includes(k)?timestamp(cp[k]):cp[k]])]);
     if(d.can_open_organization&&cp.native_organization)info.append(append(el('p'),nativeLink('organizations',cp.native_organization,'Карточка организации · '+cp.native_organization)));
     if(d.can_open_contact&&cp.native_contact)info.append(append(el('p'),nativeLink('contacts',cp.native_contact,'Карточка контакта · '+cp.native_contact)));
     const organization=cp.kind==='Организация';
@@ -466,7 +471,8 @@
       notice.className='';
       notice.textContent='Сохранение…';
       try{
-        const conflict=await submit(values,confirmDuplicates);
+        const confirmed=()=>{if(formState===state)formState=null;};
+        const conflict=await submit(values,confirmDuplicates,confirmed);
         if(!conflict)return;
         state.dirty=true;
         notice.className='sc-warning';
@@ -590,8 +596,16 @@
         return;
       }
       formState=null;
-      card.replaceChildren(el('p','Запись создана.'),nativeLink(type+'s',saved.name,'Открыть штатную карточку'),
-        button('Вернуться к контрагенту',()=>openDetail(cp.name,true)));
+      const captions={lead:'Лид создан',deal:'Сделка создана',task:'Задача создана',contact:'Контакт добавлен'};
+      const open=nativeLink(type+'s',saved.name,'Открыть карточку');
+      open.className='sc-open-record';
+      const actions=append(el('div',undefined,'sc-actions'),open);
+      if(type==='lead'||type==='deal'){
+        actions.append(link('/saures?tab='+type+'s',type==='lead'?'К списку лидов':'К сделкам'));
+      }
+      actions.append(button('Вернуться к контрагенту',()=>openDetail(cp.name,true)));
+      card.replaceChildren(append(el('section',undefined,'sc-panel sc-created'),
+        el('h1',captions[type]),el('p',cp.display_name+' · '+saved.name),actions));
     };
     const build=(grid,submitButton)=>{
       grid.append(append(el('div',undefined,'sc-wide'),el('strong',cp.display_name),el('small',' · '+cp.name)));

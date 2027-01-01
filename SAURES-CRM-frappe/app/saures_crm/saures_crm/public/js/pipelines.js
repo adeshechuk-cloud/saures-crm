@@ -33,7 +33,16 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   const lead = 'CRM Lead', deal = 'CRM Deal';
   const titles = {[lead]: 'Лиды', [deal]: 'Сделки'};
   const semantic = {Open:'Открыт', Ongoing:'В работе', 'On Hold':'Приостановлен', Won:'Успех', Lost:'Отказ'};
-  const label = s => s.custom_saures_label || s.name;
+  // The standalone /saures view has no Vue translator. Keep IDs and edited labels intact.
+  const stageNames = new Map(Object.entries({
+    New:'Новый', Contacted:'Связались', Nurture:'В работе', Qualified:'Квалифицирован',
+    Converted:'Конвертирован', Unqualified:'Нецелевой', Junk:'Спам',
+    Qualification:'Квалификация', 'Demo/Making':'Демонстрация',
+    'Proposal/Quotation':'Коммерческое предложение', Negotiation:'Переговоры',
+    'Ready to Close':'Готова к закрытию', Won:'Успешная сделка', Lost:'Проигранная сделка'
+  }));
+  const label = s => s.custom_saures_label && s.custom_saures_label !== s.name
+    ? s.custom_saures_label : stageNames.get(s.name) || s.name;
   const available = p => p.stages.filter(s => !s.custom_saures_archived);
   const opening = p => available(p).filter(s => !['Won','Lost'].includes(s.type));
   const byType = dt => catalog.pipelines.filter(p => p.kind === dt);
@@ -90,7 +99,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   function stageEditor(dt, item) {
     const block = el('fieldset',undefined,'sc-stage');
     const types = {...semantic, Won: dt === lead ? 'Конвертирован' : 'Выиграна'};
-    const name = control('Название','stage_title',label(item));
+    const name = control('Название','stage_title',item.custom_saures_label || item.name);
     const type = control('Семантика','type',item.type,Object.entries(types));
     type.querySelector('select').disabled = Boolean(item.name);
     const color = control('Цвет','color',item.color,catalog.colors.map(c => [c,c]));
@@ -123,12 +132,13 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
       probability:i === 1 ? 100 : 0
     }));
     const stages = el('div',undefined,'sc-stack sc-wide');
-    const save = async v => {
+    const save = async (v, _duplicates, confirmed) => {
       const data = {kind:dt,name:p?.name,modified:p?.modified,title:v.title,description:v.description,
                     position:Number(v.order),active:Number(v.active),is_default:Number(v.is_default),
                     target_pipeline:v.target_pipeline,target_status:v.target_status,
                     stages:Array.from(stages.children,s => s.read())};
       await request(api+'save_pipeline',{data},true);
+      confirmed();
       await refresh();
     };
     const form = formContainer(p ? p.title : 'Новая воронка',settings,save,grid => {
@@ -207,25 +217,36 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
   }
 
   function transfer(dt,p,row,convert,done) {
-    const dest = convert ? active(deal).find(x=>x.name===p.target_pipeline) || selected(deal) : p;
-    const save = async v => {
+    const candidates = convert ? active(deal).filter(d=>opening(d).length) : [];
+    const dest = convert ? candidates.find(d=>d.name===p.target_pipeline) ||
+      candidates.find(d=>d===selected(deal)) || candidates[0] : p;
+    const save = async (v, _duplicates, confirmed) => {
       if (convert) {
         const name = await request('crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal',
           {lead:row.name,deal:{status:v.status},pipeline:v.pipeline,extra_values:v.extra_values,
            if_converted:'Return Existing'},true);
+        if (typeof name !== 'string' || !name.trim()) throw new Error('Создание сделки не подтверждено.');
+        confirmed();
         sessionStorage.setItem(key(deal),v.pipeline);
         location.assign('/crm/deals/'+encodeURIComponent(name));
       } else {
-        await request(api+'move',{doctype:dt,name:row.name,modified:row.modified,
+        const moved = await request(api+'move',{doctype:dt,name:row.name,modified:row.modified,
           pipeline:v.pipeline,status:v.status},true);
-        done();
+        if (moved?.name !== row.name) throw new Error('Перемещение не подтверждено.');
+        confirmed();
+        sessionStorage.setItem(key(dt),v.pipeline);
+        done(row.name);
       }
     };
     const form = formContainer(convert?'Конвертировать лид':'Переместить запись',done,save,(grid,submit)=>{
-      grid.append(el('p',row.name+' · '+p.title,'sc-wide'));
+      const title = row.lead_name || row.custom_saures_project || row.name;
+      const stage = p.stages.find(s=>s.name===row.status);
+      grid.append(append(el('div',undefined,'sc-wide sc-transfer-summary'),
+        el('strong',title),el('span',[row.name,p.title,stage && label(stage)].filter(Boolean).join(' · '))));
       const allowed = item => convert || item !== p ? opening(item) :
         available(item).filter(s=>dt === deal || s.type !== 'Won');
-      const status = convert ? p.target_status || opening(dest)[0].name : row.status;
+      const target = convert && opening(dest).find(s=>s.name===p.target_status);
+      const status = convert ? target?.name || opening(dest)[0]?.name : row.status;
       pick(grid,convert?deal:dt,dest.name,status,allowed);
       if (convert) appendExtraFields(grid,submit,deal);
       if (!convert && dt === deal) grid.append(el('p','При проигрыше укажите причину в карточке сделки.','sc-wide'));
@@ -331,7 +352,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     await load();
   }
 
-  async function board(dt) {
+  async function board(dt, movedName) {
     const p = selected(dt);
     if (!p) return list.replaceChildren(errorNode('Нет доступных воронок.'));
     const toolbar = el('form',undefined,'sc-toolbar');
@@ -373,7 +394,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     toolbar.append(view, pipeline, owner, search, advancedToggle, advanced, el('button','Показать'));
     search.classList.add('sc-pipeline-search');
     list.replaceChildren(heading,toolbar,stats,body);
-    const done = () => board(dt);
+    const done = name => board(dt,name);
     function render() {
       if (!current) return;
       const summary = summarizePipeline(dt,p,current.totals);
@@ -409,6 +430,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
           layout.append(col);
         }
       }
+      let movedCard;
       for (const row of current.rows) {
         const s = p.stages.find(x=>x.name===row.status) || {name:row.status,type:'Unknown'};
         const name = row.lead_name || row.custom_saures_project || row.custom_saures_counterparty || row.name;
@@ -417,6 +439,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         const dateText = String(row.creation || '').slice(0,10).split('-').reverse().join('.');
         const item = register ? el('tr') : el('article',undefined,'sc-event sc-pipeline-card');
         const title = nativeLink(tab,row.name,name);
+        if (row.name === movedName) movedCard = title;
         let details = item;
         let commands = item;
         if (register) {
@@ -429,7 +452,14 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         } else {
           item.append(title);
           if (organization && organization !== name) item.append(el('p',organization,'sc-pipeline-org'));
-          if (dt === deal) item.append(el('strong',currencyText(row.net_total,row.currency),'sc-amount'));
+          if (dt === deal) {
+            item.append(el('strong',currencyText(row.net_total,row.currency),'sc-amount'));
+            if (s.type==='Won' || s.type==='Lost') {
+              const result = el('span',s.type==='Won'?'Успешно закрыта':'Проиграна','sc-deal-result');
+              result.dataset.state = s.type;
+              item.append(result);
+            }
+          }
           const initials = ownerName.trim().split(/\s+/).slice(0,2).map(part=>part[0]||'').join('').toUpperCase();
           item.append(el('p',[row.name,label(s),ownerName].filter(Boolean).join(' · '),'sc-pipeline-meta'));
           item.append(append(el('div',undefined,'sc-pipeline-card-foot'),el('span',dateText ? 'Создано '+dateText : '', 'sc-pipeline-date'),
@@ -442,7 +472,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         }
         if (!['Won','Lost','Unknown'].includes(s.type) && !row.converted) {
           const actions=append(el('div',undefined,'sc-actions'),button('Переместить',()=>transfer(dt,p,row,false,done)));
-          if (dt===lead && catalog.can_create.includes(deal)) actions.append(button('Конвертировать',()=>transfer(dt,p,row,true,done)));
+          if (dt===lead && catalog.can_create.includes(deal) && active(deal).some(d=>opening(d).length)) actions.append(button('Конвертировать',()=>transfer(dt,p,row,true,done)));
           commands.append(actions);
         } else if (register) {
           commands.append(el('small',row.converted ? 'Конвертирован' : s.type === 'Unknown' ? '—' : 'Закрыт'));
@@ -453,6 +483,11 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
       if (page>1) pages.append(button('Назад',()=>{page--;load();}));
       if (page*50<summary.count) pages.append(button('Далее',()=>{page++;load();}));
       body.replaceChildren(layout,pages);
+      if (movedCard) {
+        movedCard.focus({preventScroll:true});
+        movedCard.scrollIntoView({block:'nearest',inline:'center'});
+        movedName = undefined;
+      }
     }
     filter.querySelector('select').onchange = event => {
       extra.replaceChildren();

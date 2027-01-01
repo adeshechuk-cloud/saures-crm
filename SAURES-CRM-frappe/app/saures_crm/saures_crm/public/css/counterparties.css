@@ -703,3 +703,38 @@ body:has(#saures-counterparties) {
   .sc .sc-reports .sc-metric:last-child {grid-column:1/-1;min-height:40px;flex-direction:row;align-items:center;}
   .sc .sc-report-filter label:first-child,.sc .sc-report-filter label:nth-child(2) {flex-basis:100%;}
 }
+
+.sc .sc-created,.sc .sc-transfer-summary {
+  display:grid;
+  gap:10px;
+  overflow-wrap:anywhere;
+}
+.sc .sc-created p,.sc .sc-transfer-summary span {margin:0;color:#526a91}
+.sc .sc-created .sc-actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sc .sc-created .sc-open-record {
+  display:inline-flex;
+  align-items:center;
+  min-height:36px;
+  padding:0 14px;
+  border-radius:7px;
+  color:white;
+  background:#0066cc;
+  text-decoration:none;
+}
+.sc .sc-created .sc-open-record:hover {background:#0054ab}
+.sc .sc-transfer-summary {
+  background:#f6f8fc;
+  padding:12px 16px;
+  border-radius:8px;
+  gap:4px;
+}
+.sc .sc-deal-result {
+  align-self:flex-start;
+  font-size:12px;
+  font-weight:600;
+  padding:4px 8px;
+  border-radius:6px;
+  background:#e2f6ee;
+  color:#096742;
+}
+.sc .sc-deal-result[data-state="Lost"] {background:#ffebe7;color:#a52b23}

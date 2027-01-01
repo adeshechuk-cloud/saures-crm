@@ -405,7 +405,231 @@ def check_statistics(page):
     assert not errors, errors
 
 
+def check_sale(page, out):
+    """Drive real controls with a stateful, synthetic RPC fixture."""
+    from urllib.parse import parse_qs
+
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("dialog", lambda d: (errors.append(d.message), d.dismiss()))
+    page.set_default_timeout(12000)
+    lead, deal = "CRM Lead", "CRM Deal"
+    cp = DATA["get_counterparty"]
+    cp["can_create_lead"] = True
+    cp["deals"] = []
+    cp["leads"] = []
+    client = cp["counterparty"]
+    client["creation"] = "2027-01-08 10:11:12.345678"
+    DATA["list_counterparties"]["rows"] = []
+    DATA["list_fields"] = []
+
+    def pipe(kind, labels):
+        return dict(
+            PIPE,
+            kind=kind,
+            name=kind,
+            stages=[
+                {"name": n, "type": t, "custom_saures_label": n, "color": "blue"}
+                for n, t in zip(labels, ["Open", "Ongoing", "Won", "Lost"], strict=True)
+            ],
+        )
+
+    DATA["catalog"] = {
+        "pipelines": [
+            pipe(lead, ["New", "Квалификация", "Конвертирован", "Отказ"]),
+            pipe(deal, ["Предложение", "Договор", "Успех", "Отказ"]),
+        ],
+        "can_create": [lead, deal],
+    }
+    records = {}
+    writes = []
+
+    def fixture(route):
+        req = route.request
+        u = urlsplit(req.url)
+        if u.hostname != "preview.invalid":
+            return route.abort()
+        if u.path == "/saures":
+            source = (APP / "www/saures.html").read_text().split("\n", 1)[1]
+            html = Template(source).render(
+                can_crm=True,
+                can_create=True,
+                can_catalog=True,
+                viewer_name="Анна Орлова",
+                csrf="synthetic",
+            )
+            return route.fulfill(
+                content_type="text/html",
+                body='<!doctype html><html lang="ru"><meta charset="utf-8"><link rel="stylesheet" href="/assets/saures_crm/css/brand.css">'
+                + html
+                + "</html>",
+            )
+        if u.path == "/crm/deals/D-1":
+            return route.fulfill(status=200, body="")
+        key = u.path.split(".")[-1]
+        if req.method == "POST" and key != "interactions":
+            a = req.post_data_json
+            writes.append(key)
+            assert req.headers["x-frappe-csrf-token"] == "synthetic"
+            if key == "create_counterparty":
+                assert a["data"]["display_name"] == "Аквапроект" and a["request_id"]
+                client.update(a["data"])
+                DATA["list_counterparties"]["rows"] = [client]
+                result = client
+            elif key == "create_lead":
+                assert (
+                    a["counterparty"] == client["name"]
+                    and a["request_id"]
+                    and a["pipeline"] == lead
+                    and a["status"] == "New"
+                )
+                result = records[lead] = {
+                    "name": "L-1",
+                    "lead_name": a["first_name"],
+                    "custom_saures_counterparty": client["name"],
+                    "organization_name": client["display_name"],
+                    "status": a["status"],
+                    "modified": "v1",
+                }
+            elif key == "move":
+                row = records[a["doctype"]]
+                assert (
+                    a["name"] == row["name"]
+                    and a["modified"] == row["modified"]
+                    and a["pipeline"] == a["doctype"]
+                )
+                row.update(status=a["status"], modified=row["modified"] + "x")
+                result = row
+            elif key == "convert_to_deal":
+                assert (
+                    a["lead"] == records[lead]["name"]
+                    and records[lead]["status"] == "Квалификация"
+                )
+                assert (
+                    a["if_converted"] == "Return Existing"
+                    and a["pipeline"] == deal
+                    and a["deal"]["status"] == "Предложение"
+                )
+                records[lead].update(converted=1, status="Конвертирован")
+                records[deal] = {
+                    "name": "D-1",
+                    "lead": a["lead"],
+                    "custom_saures_project": records[lead]["lead_name"],
+                    "organization_name": client["display_name"],
+                    "custom_saures_counterparty": client["name"],
+                    "status": a["deal"]["status"],
+                    "modified": "v1",
+                    "currency": "RUB",
+                    "net_total": 0,
+                }
+                result = "D-1"
+            else:
+                raise AssertionError(key)
+            return route.fulfill(json={"message": result})
+        if key == "board":
+            row = records[parse_qs(u.query)["doctype"][0]]
+            DATA["board"] = {
+                "fields": [],
+                "rows": [row],
+                "totals": [
+                    {
+                        "status": row["status"],
+                        "count": 1,
+                        "currency": "RUB",
+                        "amount": 0,
+                        "converted": row.get("converted", 0),
+                    }
+                ],
+            }
+        return serve(route)
+
+    page.route("**/*", fixture)
+
+    def snap(name):
+        for width in (390, 768, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 950})
+            assert page.evaluate("document.documentElement.scrollWidth") <= width, (
+                name,
+                width,
+            )
+        if out:
+            page.evaluate("document.fonts.ready")
+            page.screenshot(path=out / (name + ".png"), full_page=True)
+
+    def click(text):
+        page.get_by_role("button", name=text, exact=True).click()
+
+    def save():
+        page.locator(".sc-form button[type=submit]").click()
+
+    def move(status):
+        click("Переместить")
+        page.locator(".sc-form select[name=status]").select_option(status)
+        snap("move-" + status)
+        save()
+        expect(page.locator(".sc-form")).to_have_count(0)
+
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+    page.goto(SITE + "/saures")
+    click("Создать контрагента")
+    page.fill("input[name=display_name]", "Аквапроект")
+    page.fill("input[name=legal_name]", "ООО «Аквапроект»")
+    page.fill("input[name=email]", "sales@example.invalid")
+    snap("company")
+    save()
+    expect(page.get_by_role("button", name="Создать лид", exact=True)).to_be_visible()
+    expect(page.locator("#sc-card")).to_contain_text("08.01.2027 · 10:11")
+    snap("client")
+    click("Создать лид")
+    page.fill("input[name=first_name]", "Оснащение жилого комплекса")
+    expect(page.locator(".sc-form select[name=status]")).to_have_value("New")
+    expect(page.locator(".sc-form select[name=status] option:checked")).to_have_text(
+        "Новый"
+    )
+    snap("lead")
+    save()
+    expect(page.locator('#sc-card a[href="/crm/leads/L-1"]')).to_be_visible()
+    snap("created")
+    page.get_by_role("link", name="К списку лидов", exact=True).click()
+    move("Квалификация")
+    expect(page.locator(".sc-lead-list tbody")).to_contain_text("Квалификация")
+    snap("qualified")
+    click("Конвертировать")
+    snap("convert")
+    save()
+    page.wait_for_url(SITE + "/crm/deals/D-1")
+    page.goto(SITE + "/saures?tab=leads")
+    expect(page.locator(".sc-lead-list tbody")).to_contain_text("Конвертирован")
+    expect(page.get_by_role("button", name="Конвертировать")).to_have_count(0)
+    page.locator('nav a[href="/saures?tab=deals"]').click()
+    move("Договор")
+    move("Успех")
+    expect(page.locator(".sc-board .sc-deal-result")).to_be_in_viewport()
+    expect(page.locator('.sc-board a[href="/crm/deals/D-1"]')).to_be_focused()
+    page.reload()
+    card = page.locator('.sc-board article:has(a[href="/crm/deals/D-1"])')
+    expect(card.locator(".sc-deal-result")).to_have_text("Успешно закрыта")
+    expect(card.locator("button")).to_have_count(0)
+    expect(page.locator(".sc-metric strong").nth(2)).to_have_text("1")
+    snap("won")
+    assert writes == [
+        "create_counterparty",
+        "create_lead",
+        "move",
+        "convert_to_deal",
+        "move",
+        "move",
+    ], writes
+    assert not errors, errors
+
+
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--screenshots", type=Path)
+    args = parser.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
         check(
@@ -416,7 +640,10 @@ if __name__ == "__main__":
         check_catalog(browser.new_page())
         check_messengers(browser.new_page())
         check_statistics(browser.new_page())
+        check_sale(
+            browser.new_page(locale="ru-RU", service_workers="block"), args.screenshots
+        )
         browser.close()
         print(
-            "OK: реестр, лиды, каталог, мессенджеры, навигация, суммы по валютам, канбан, список, статистика и настройки воронок"
+            "OK: реестр, лиды, каталог, мессенджеры, навигация, суммы по валютам, канбан, список, статистика, настройки воронок и путь продажи на имитаторе"
         )
