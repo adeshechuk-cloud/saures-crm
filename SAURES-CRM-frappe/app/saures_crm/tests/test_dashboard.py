@@ -20,6 +20,17 @@ def deal(name, status, **fields):
 
 
 class DashboardTests(TestCase):
+    def test_chart_follows_stage_order_without_losing_unknown_or_duplicate_labels(self):
+        chart = dashboard._chart("deal_stages", {"Договор": 3, "Предложение": 1, "Архив": 2},
+                                 order=["Предложение", "Оплата", "Договор", "Договор"])
+        self.assertEqual([row["label"] for row in chart["data"]], ["Предложение", "Договор", "Архив"])
+        self.assertEqual([row["Количество"] for row in chart["data"]], [1, 3, 2])
+
+    def test_daily_chart_keeps_iso_dates_and_chronological_order(self):
+        chart = dashboard._chart("lead_trend", {"2027-01-01": 1, "2026-12-31": 3}, trend=True)
+        self.assertEqual([row["label"] for row in chart["data"]], ["2026-12-31", "2027-01-01"])
+        self.assertEqual(chart["series"][0]["type"], "line")
+
     def setUp(self):
         self.today = date(2026, 12, 26)
         self.start = date(2026, 12, 1)

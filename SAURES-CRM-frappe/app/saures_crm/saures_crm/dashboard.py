@@ -131,18 +131,25 @@ def _closing_day(deal):
     return None
 
 
-def _chart(key, counts, trend=False):
-    rows = [{"label": label, "Количество": count} for label, count in sorted(counts.items())]
-    text_style = {"fontFamily": "Montserrat, Arial, sans-serif", "fontSize": 14}
+def _chart(key, counts, trend=False, order=()):
+    # Follow the configured funnel, keeping any unknown labels and the original totals.
+    labels = sorted(counts) if trend else dict.fromkeys([*order, *counts])
+    rows = [{"label": label, "Количество": counts[label]} for label in labels if label in counts]
+    text_style = {"fontFamily": "InterVar, Arial, sans-serif", "fontSize": 10}
     axis_style = {"axisLabel": text_style}
     return {
         "title": CHARTS[key],
         "data": rows,
-        "xAxis": {"key": "label", "type": "category", "echartOptions": axis_style},
-        "yAxis": {"echartOptions": axis_style},
+        "xAxis": {"key": "label", "type": "category", "echartOptions": {
+            "axisLabel": {**text_style, "rotate": 0, **({"interval": 0} if len(rows) <= 8 else {})}
+        }},
+        "yAxis": {"echartOptions": {**axis_style, "minInterval": 1, "splitNumber": 4,
+                                    "splitLine": {"lineStyle": {"type": "solid", "color": "#e6edf6"}}}},
         "echartOptions": {"textStyle": text_style},
         "series": [{"name": "Количество", "type": "line" if trend else "bar",
-                    "showDataPoints": True, "color": "#0066BF"}],
+                    "showDataPoints": True, "color": "#1873cf",
+                    "echartOptions": ({"areaStyle": {"opacity": 0.09}, "symbolSize": 6}
+                                      if trend else {"barMaxWidth": 36})}],
     }
 
 
@@ -181,9 +188,11 @@ def _metrics(leads, deals, tasks, lead_types, deal_types, products, start, end, 
     data = {key: {"title": CARDS[key], "value": value, "tooltip": tooltip}
             for key, (value, tooltip) in numbers.items()}
     data["lead_stages"] = _chart("lead_stages", Counter(
-        labels.get(("CRM Lead", row.status), row.status) for row in new))
+        labels.get(("CRM Lead", row.status), row.status) for row in new),
+        order=[label for (kind, _), label in labels.items() if kind == "CRM Lead"])
     data["deal_stages"] = _chart("deal_stages", Counter(
-        labels.get(("CRM Deal", row.status), row.status) for row in active + won + closed["Lost"]))
+        labels.get(("CRM Deal", row.status), row.status) for row in active + won + closed["Lost"]),
+        order=[label for (kind, _), label in labels.items() if kind == "CRM Deal"])
     daily = Counter(row.creation.date() for row in new)
     for key, dates in (("lead_trend", daily), ("sales_trend", sales)):
         fmt = "%Y-%m" if (end - start).days > 90 else "%Y-%m-%d"

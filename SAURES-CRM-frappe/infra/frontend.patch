@@ -6724,3 +6724,276 @@ new file mode 100644
 +.tab-arrow:enabled:active { background: #eaf4ff; }
 +.tab-arrow:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 +</style>
+--- a/src/pages/Dashboard.vue
++++ b/src/pages/Dashboard.vue
+@@ -17,5 +17,5 @@
+
+     <div class="saures-dashboard min-h-0 overflow-y-auto">
+-    <div class="p-4 pb-2 flex flex-wrap items-center gap-2">
++    <div class="saures-toolbar flex flex-wrap items-center gap-2">
+       <Dropdown
+         v-if="!showDatePicker"
+@@ -103,4 +103,16 @@
+         </option>
+       </select>
++      <div v-if="report && !dashboardItems.loading && !dashboardItems.error"
++        class="saures-actions flex flex-wrap items-center gap-2">
++        <Button v-if="report.permissions['Saures Counterparty'].read" label="Контрагенты"
++          iconLeft="lucide-building-2" @click="openRegistry" />
++        <Button v-if="report.permissions['CRM Lead'].create" label="Создать лид"
++          iconLeft="lucide-plus" class="saures-primary" variant="solid" @click="lead = true" />
++        <Button v-if="report.permissions['CRM Deal'].create" label="Создать сделку" @click="deal = true" />
++        <Button v-if="report.permissions['CRM Task'].create" label="Создать задачу" @click="task()" />
++        <Dropdown v-if="extraActions.length" :options="extraActions">
++          <Button icon="lucide-ellipsis" aria-label="Ещё" title="Ещё" />
++        </Dropdown>
++      </div>
+     </div>
+
+@@ -111,16 +123,26 @@
+     <div v-else-if="dashboardItems.loading" role="status" class="p-4">Загрузка показателей…</div>
+     <div v-else-if="report">
+-      <div class="saures-actions flex flex-wrap items-center gap-2 px-4 py-2">
+-        <Button v-if="report.permissions['Saures Counterparty'].create" label="Создать контрагента" @click="openCounterparty" />
+-        <Button v-if="report.permissions['CRM Lead'].create" label="Создать лид" class="saures-primary" variant="solid" @click="lead = true" />
+-        <Button v-if="report.permissions['CRM Deal'].create" label="Создать сделку" @click="deal = true" />
+-        <Button v-if="report.permissions['CRM Task'].create" label="Создать задачу" @click="task()" />
+-        <Button v-if="report.permissions['CRM Product'].read" label="Каталог" @click="openCatalog" />
+-        <Button v-if="report.permissions['CRM Deal'].read" label="Активные сделки" @click="openList(true)" />
+-        <Button v-if="report.pipelines?.length" label="Аналитика воронок" @click="openPipelines" />
+-        <Button v-if="report.permissions['CRM Task'].read" label="Просроченные задачи" @click="openList(false)" />
+-      </div>
+-      <div class="grid gap-4 px-5 pt-2 sm:grid-cols-2 text-sm text-ink-gray-8">
+-        <section v-if="report.telephony">
++      <div class="saures-summary grid gap-4 sm:grid-cols-2 text-sm text-ink-gray-8">
++        <section v-if="report.upcoming_tasks?.length">
++          <h3 class="font-medium mb-2">Ближайшие задачи</h3>
++          <button v-for="item in report.upcoming_tasks" :key="item.name"
++            class="flex w-full items-center gap-2 text-left py-1 hover:underline" @click="task(item.name)">
++            <Icon icon="lucide-square" class="size-4 shrink-0" />
++            <span class="truncate" :title="item.title">{{ item.title }}</span>
++            <time class="saures-due" :class="{ 'saures-next': item === report.upcoming_tasks[0] && item.due_date?.slice(0, 10) === report.today }" :title="dateTime(item.due_date)">{{ shortDate(item.due_date) }}</time>
++          </button>
++        </section>
++        <section v-if="report.interactions?.length">
++          <h3 class="font-medium mb-2">Последние взаимодействия</h3>
++          <div v-for="(item, index) in report.interactions" :key="index" class="flex items-center gap-2 py-1">
++            <span :title="__(item.communication_medium)" class="flex shrink-0">
++              <Icon :icon="mediumIcon(item.communication_medium)" class="size-4" />
++              <span class="sr-only">{{ __(item.communication_medium) }}</span>
++            </span>
++            <span class="truncate" :title="item.reference_name">{{ item.reference_name }}</span>
++            <time :title="dateTime(item.communication_date)">{{ shortDate(item.communication_date) }}</time>
++          </div>
++        </section>
++        <section v-if="report.telephony" class="sm:col-span-2">
+           <router-link :to="{ name: 'Call Logs' }" class="font-medium text-ink-blue-5">Телефония</router-link>
+           <p>Входящие · {{ report.telephony.incoming }} · Исходящие · {{ report.telephony.outgoing }}</p>
+@@ -130,27 +152,11 @@
+           <p v-for="(count, name) in report.telephony.employees" :key="name">{{ name }} · {{ count }}</p>
+         </section>
+-        <section v-if="report.upcoming_tasks?.length">
+-          <h3 class="font-medium mb-2">Ближайшие задачи</h3>
+-          <button v-for="item in report.upcoming_tasks" :key="item.name"
+-            class="flex w-full items-center gap-2 text-left py-1 hover:underline" @click="task(item.name)">
+-            <span class="shrink-0">{{ dateTime(item.due_date) }}</span>
+-            <span class="truncate">{{ item.title }}</span>
+-          </button>
+-        </section>
+-        <section v-if="report.interactions?.length">
+-          <h3 class="font-medium mb-2">Последние взаимодействия</h3>
+-          <div v-for="(item, index) in report.interactions" :key="index" class="py-1 break-words">
+-            {{ dateTime(item.communication_date) }} · {{ __(item.communication_medium) }} · {{ item.reference_name }}
+-          </div>
+-        </section>
+       </div>
+       <p v-if="!dashboardItems.data?.length" class="p-4">За выбранный период нет данных</p>
+
+-      <DashboardGrid
+-        v-if="!dashboardItems.loading && dashboardItems.data"
+-        v-model="dashboardItems.data"
+-        class="pt-1"
+-        :editing="false"
+-      />
++      <div v-if="dashboardItems.data" class="saures-grid">
++        <DashboardItem v-for="(item, index) in dashboardItems.data" :key="item.name"
++          :item="item" :index="index" :class="item.type === 'number_chart' ? 'saures-value' : 'saures-plot'" />
++      </div>
+     </div>
+     <LeadModal v-if="lead" v-model="lead" />
+@@ -165,5 +171,6 @@
+
+
+-import DashboardGrid from '@/components/Dashboard/DashboardGrid.vue'
++import DashboardItem from '@/components/Dashboard/DashboardItem.vue'
++import Icon from '@/components/Icon.vue'
+ import InsightsDashboard from '@/components/Dashboard/InsightsDashboard.vue'
+ import LeadModal from '@/components/Modals/LeadModal.vue'
+@@ -209,4 +216,30 @@
+     callbacks: { afterInsert: refresh, afterUpdate: refresh },
+   })
++}
++
++function openRegistry() {
++  window.location.assign('/saures')
++}
++
++const extraActions = computed(() => {
++  const { permissions, pipelines } = report.value
++  const actions = []
++  if (permissions['Saures Counterparty'].create) actions.push({ label: 'Создать контрагента', onClick: openCounterparty })
++  if (permissions['CRM Product'].read) actions.push({ label: 'Каталог', onClick: openCatalog })
++  if (permissions['CRM Deal'].read) actions.push({ label: 'Активные сделки', onClick: () => openList(true) })
++  if (pipelines?.length) actions.push({ label: 'Аналитика воронок', onClick: openPipelines })
++  if (permissions['CRM Task'].read) actions.push({ label: 'Просроченные задачи', onClick: () => openList(false) })
++  return actions
++})
++
++function shortDate(value: string) {
++  return value && value.slice(0, 10) === report.value.today && value.length >= 16
++    ? value.slice(11, 16) : dateTime(value)
++}
++
++function mediumIcon(medium: string) {
++  if (['Email', 'Письмо'].includes(medium)) return 'lucide-mail'
++  if (['Phone', 'Call', 'Звонок'].includes(medium)) return 'lucide-phone'
++  return 'lucide-message-square'
+ }
+
+@@ -326,4 +359,9 @@
+     report.value = summary
+     allowedUsers.value = users
++    for (const item of layout || []) {
++      if (!['lead_trend', 'sales_trend'].includes(item.name)) continue
++      const axis = item.data?.xAxis?.echartOptions?.axisLabel
++      if (axis) axis.formatter = (date: string) => date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2')
++    }
+     return layout
+   },
+--- a/src/components/Layouts/AppSidebar.vue
++++ b/src/components/Layouts/AppSidebar.vue
+@@ -13,5 +13,5 @@
+       v-model:collapsed="isSidebarCollapsed"
+       :collapsible="!mobile"
+-      :width="mobile ? '260px' : undefined"
++      :width="mobile ? '260px' : '218px'"
+       class="peer/sidebar border-r border-outline-gray-1"
+     >
+@@ -40,5 +40,5 @@
+               <span
+                 v-if="!mobile"
+-                class="mr-2 rounded-1 bg-surface-gray-2 px-1 py-0.5"
++                class="sr-only"
+               >
+                 <KeyboardShortcut combo="Mod+K" />
+@@ -90,5 +90,5 @@
+               <span
+                 v-if="!mobile"
+-                class="mr-2 rounded-1 bg-surface-gray-2 px-1 py-0.5"
++                class="sr-only"
+               >
+                 <KeyboardShortcut combo="Mod+I" />
+@@ -123,14 +123,36 @@
+             </template>
+             <nav class="flex flex-col gap-1">
+-              <SidebarItem v-if="section.hideLabel" label="Контрагенты" @click="openPage('/saures')">
+-                <template #prefix><Icon icon="lucide-users" class="size-4" /></template>
++              <template v-for="(group, index) in viewGroups(section)" :key="index">
++                <SidebarItem
++                  v-for="link in group"
++                  :key="link.key"
++                  :route="link.to"
++                  :label="__(link.label)"
++                  :active="activeItem === link.key"
++                  @click="selectItem($event, link.key)"
++                >
++                  <template #prefix>
++                    <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
++                  </template>
++                  <Tooltip
++                    :text="__(link.label)"
++                    side="right"
++                    :hoverDelay="1500"
++                    :disabled="isCollapsed"
++                  >
++                    <span class="truncate text-sm">{{ __(link.label) }}</span>
++                  </Tooltip>
++                </SidebarItem>
++              <SidebarItem v-if="section.hideLabel && index === 0" label="Контрагенты" @click="openPage('/saures')">
++                <template #prefix><BuildingIcon class="size-4" /></template>
+                 <span v-if="!isCollapsed">Контрагенты</span>
+               </SidebarItem>
+-              <SidebarItem v-if="section.hideLabel" label="Мессенджеры" @click="openPage('/saures?tab=messengers')">
+-                <template #prefix><Icon icon="lucide-messages-square" class="size-4" /></template>
+-                <span v-if="!isCollapsed">Мессенджеры</span>
++              <SidebarItem v-if="section.hideLabel && index === 1" label="Каталог" @click="openPage('/desk/crm-product')">
++                <template #prefix><Icon icon="lucide-package" class="size-4" /></template>
++                <span v-if="!isCollapsed">Каталог</span>
+               </SidebarItem>
+               <SidebarItem
+-                v-if="section.hideLabel"
++                v-if="section.hideLabel && index === 1"
++                class="saures-mail-link"
+                 label="Почта"
+                 :route="{ name: 'Mail' }"
+@@ -141,28 +163,9 @@
+                 <span v-if="!isCollapsed">Почта</span>
+               </SidebarItem>
+-              <SidebarItem
+-                v-for="link in section.views"
+-                :key="link.key"
+-                :route="link.to"
+-                :label="__(link.label)"
+-                :active="activeItem === link.key"
+-                @click="selectItem($event, link.key)"
+-              >
+-                <template #prefix>
+-                  <Icon :icon="link.icon" class="size-4 text-ink-gray-7" />
+-                </template>
+-                <Tooltip
+-                  :text="__(link.label)"
+-                  side="right"
+-                  :hoverDelay="1500"
+-                  :disabled="isCollapsed"
+-                >
+-                  <span class="truncate text-sm">{{ __(link.label) }}</span>
+-                </Tooltip>
++              <SidebarItem v-if="section.hideLabel && index === 1" label="Мессенджеры" @click="openPage('/saures?tab=messengers')">
++                <template #prefix><Icon icon="lucide-messages-square" class="size-4" /></template>
++                <span v-if="!isCollapsed">Мессенджеры</span>
+               </SidebarItem>
+-              <SidebarItem v-if="section.hideLabel" label="Каталог" @click="openPage('/desk/crm-product')">
+-                <template #prefix><Icon icon="lucide-package" class="size-4" /></template>
+-                <span v-if="!isCollapsed">Каталог</span>
+-              </SidebarItem>
++              </template>
+             </nav>
+           </CollapsibleSection>
+@@ -202,4 +205,6 @@
+ import CollapsibleSection from '@/components/CollapsibleSection.vue'
+ import Icon from '@/components/Icon.vue'
++import BuildingIcon from '~icons/lucide/building-2'
++import HomeIcon from '~icons/lucide/house'
+ import PinIcon from '@/components/Icons/PinIcon.vue'
+ import UserDropdown from '@/components/UserDropdown.vue'
+@@ -265,4 +270,13 @@
+ const showFlow = hasFlowLauncher()
+
++function viewGroups(section) {
++  if (!section.hideLabel) return [section.views]
++  return [
++    section.views.filter(link => link.key === 'Dashboard'),
++    section.views.filter(link => !['Dashboard', 'Call Logs'].includes(link.key)),
++    section.views.filter(link => link.key === 'Call Logs'),
++  ]
++}
++
+ const allViews = computed(() => {
+   let _views = [
+@@ -273,5 +287,5 @@
+       views: links.map((link) => ({
+         label: link.label,
+-        icon: link.icon,
++        icon: link.route === 'Dashboard' ? HomeIcon : link.icon,
+         key: link.route,
+         to: { name: link.route },
