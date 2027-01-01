@@ -4,6 +4,7 @@ function summarizePipeline(dt,p,totals) {
   const money = amount => Number(amount).toLocaleString('ru-RU',{maximumFractionDigits:2});
   const byStage = new Map();
   const amounts = new Map();
+  const wonGroups = new Set();
   let count=0, converted=0, lost=0;
   for (const row of totals) {
     const stage = p.stages.find(s=>s.name===row.status);
@@ -15,13 +16,14 @@ function summarizePipeline(dt,p,totals) {
     byStage.set(row.status,(byStage.get(row.status)||0)+n);
     if (dt===deal && stage.type!=='Lost') {
       const group = (stage.type==='Won'?'Успешные':'Активные')+' · '+(row.currency||'—');
+      if (stage.type==='Won') wonGroups.add(group);
       amounts.set(group,(amounts.get(group)||0)+Number(row.amount||0));
     }
   }
   const text = [count+' записей'];
   if (dt===lead) text.push('Конверсия '+(count?money(converted/count*100):'0')+' %');
   else text.push('Проиграно '+lost,...Array.from(amounts,([k,v])=>k+' '+money(v)));
-  return {text:text.join(' · '),byStage,count};
+  return {text:text.join(' · '),byStage,count,lost,amounts,wonGroups};
 }
 
 function pipelineUI({request, el, append, button, input, formContainer, nativeLink, errorNode,
@@ -213,6 +215,20 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     list.replaceChildren(form);
   }
 
+  function renderMetrics(stats,dt,summary) {
+    if (dt !== deal) {
+      stats.textContent = summary.text;
+      return;
+    }
+    const metric = (title, value, tone='') =>
+      append(el('div',undefined,'sc-metric '+tone),el('span',title),el('strong',value));
+    stats.replaceChildren(metric('Записей',summary.count));
+    for (const [label, amount] of summary.amounts) {
+      stats.append(metric(label,money(amount),summary.wonGroups.has(label)?'sc-won':'sc-active'));
+    }
+    stats.append(metric('Проиграно',summary.lost));
+  }
+
   async function dashboard() {
     const form = el('form',undefined,'sc-toolbar');
     const fields = [control('Воронка','pipeline','',[['','Все'],...catalog.pipelines.map(p=>[p.name,titles[p.kind]+' · '+p.title])],false),
@@ -233,7 +249,9 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         body.replaceChildren();
         for (const p of catalog.pipelines.filter(p=>!args.pipeline||p.name===args.pipeline)) {
           const summary = summarizePipeline(p.kind,p,(data[p.kind]||[]).filter(r=>r.custom_saures_pipeline===p.name));
-          const section = append(el('section',undefined,'sc-panel'),el('h2',titles[p.kind]+' · '+p.title),el('p',summary.text));
+          const stats = el('div',undefined,'sc-metrics');
+          renderMetrics(stats,p.kind,summary);
+          const section = append(el('section',undefined,'sc-panel'),el('h2',titles[p.kind]+' · '+p.title),stats);
           for (const s of available(p)) section.append(el('div',label(s)+' · '+(summary.byStage.get(s.name)||0)));
           body.append(section);
         }
@@ -258,7 +276,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     const filter = control('Поле','field','',[['','Все поля']],false);
     const extra = el('div',undefined,'sc-actions');
     const body = el('div');
-    const stats = el('p');
+    const stats = el('div',undefined,'sc-metrics');
     let page = 1, kanban = sessionStorage.getItem(key(dt)+'-view') === 'kanban';
     let current, pending, definitions;
     const view = button(kanban?'Список':'Канбан',()=>{
@@ -278,7 +296,7 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
     function render() {
       if (!current) return;
       const summary = summarizePipeline(dt,p,current.totals);
-      stats.textContent = summary.text;
+      renderMetrics(stats,dt,summary);
       const columns = new Map();
       const layout = el('div',undefined,kanban?'sc-board':'sc-stack');
       if (kanban) {
@@ -294,8 +312,8 @@ function pipelineUI({request, el, append, button, input, formContainer, nativeLi
         const s = p.stages.find(x=>x.name===row.status);
         const name = row.lead_name || row.custom_saures_project || row.name;
         const item = append(el('article',undefined,'sc-event'),nativeLink(tab,row.name,name),
-          el('p',[row.name,label(s),row.lead_owner||row.deal_owner,
-            dt===deal?money(row.net_total)+' '+row.currency:''].filter(Boolean).join(' · ')));
+          el('p',[row.name,label(s),row.lead_owner||row.deal_owner].filter(Boolean).join(' · ')));
+        if (dt === deal) item.append(el('strong',money(row.net_total)+' '+row.currency,'sc-amount'));
         for (const f of current.fields) {
           if (row[f.fieldname] != null && row[f.fieldname] !== '')
             item.append(el('div',f.label+' · '+row[f.fieldname]));

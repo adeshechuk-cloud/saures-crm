@@ -54,3 +54,142 @@
 /* Frappe's website footer on /saures uses negative gutters at tablet widths. */
 .web-footer .row{margin-inline:0}
 .web-footer .footer-powered,.web-footer .footer-powered .text-muted{color:#526574!important}
+
+/* SAURES workspace. The same navigation and permission checks serve both sizes. */
+body:has(#saures-counterparties) {
+  background: var(--saures-canvas, #f4f7fc);
+}
+
+#saures-counterparties.sc {
+  --sc-ink: #193454;
+  --sc-muted: #526984;
+  --sc-edge: #dde6f1;
+  --sc-soft: #f4f7fc;
+  --sc-accent: #0066cc;
+  --saures-text-size: 13px;
+  max-width: 1540px;
+}
+
+.sc .sc-header a {
+  text-decoration: none;
+  padding: 8px 10px;
+  border-radius: 7px;
+  color: var(--sc-ink);
+}
+
+.sc .sc-header a:is([aria-current], :hover) {
+  background: #e2eeff;
+  color: #0054ab;
+}
+
+.sc .sc-header a[aria-current] { font-weight: 600; }
+.sc .sc-header nav { gap: 5px; }
+.sc .sc-region { min-width: 0; }
+.sc h1 { --saures-text-size: 21px; letter-spacing: -.025em; }
+.sc h2 { --saures-text-size: 16px; }
+.sc .sc-toolbar, .sc .sc-card-head, .sc .sc-panel,
+.sc .sc-table-wrap, .sc .sc-timeline {
+  background: white;
+  box-shadow: var(--saures-shadow);
+  border-radius: 11px;
+  border-top-width: 1px;
+}
+
+.sc button, .sc label :is(input, select, textarea) {
+  border-color: #ccd9ea;
+  padding: 7px 10px;
+}
+
+.sc button { min-height: 35px; }
+.sc button:not(:disabled, .sc-primary):hover { color: var(--sc-accent); border-color: currentColor; }
+.sc .sc-toolbar label { flex: 1 1 130px; }
+.sc .sc-toolbar label select { max-width: 100%; }
+.sc .sc-toolbar label:first-child { flex: 2 1 215px; min-width: 0; }
+.sc .sc-toolbar .sc-actions:empty { display: none; }
+.sc :is(td, th) { padding: 7px 11px; vertical-align: middle; }
+.sc td:first-child { width: 21%; }
+.sc tbody tr:hover { background: #f5faff; }
+#sc-rows button {
+  background: transparent;
+  border: none;
+  min-height: 26px;
+  padding: 0;
+  text-align: left;
+  color: var(--sc-accent);
+  overflow-wrap: anywhere;
+}
+#sc-rows button:hover { text-decoration: underline; }
+.sc .sc-id, .sc th, .sc .sc-fields dt { --saures-text-size: 12px; }
+.sc .sc-id { margin-top: 0; }
+.sc .sc-category, .sc .sc-pill {
+  display: inline-block;
+  --saures-text-size: 12px;
+  background: #e5f0ff;
+  color: #075eb6;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-weight: 500;
+}
+.sc [data-category="Клиент"] { background: #def6ec; color: #087654; }
+.sc [data-category="Монтажник"] { background: #fff2d6; color: #885508; }
+.sc [data-category="Дилер"] { background: #efeaff; color: #6942ae; }
+.sc .sc-fields div, .sc .sc-linked li { padding-block: 7px; }
+.sc .sc-board section { background: #eaf0f8; padding: 12px; }
+.sc .sc-board article, .sc .sc-stack > article.sc-event {
+  border: 1px solid var(--sc-edge);
+  border-radius: 10px;
+  padding: 14px;
+  background: white;
+}
+.sc .sc-event > a { font-weight: 600; }
+.sc .sc-messengers a[aria-current] { background: #e2eeff; }
+
+@media (min-width: 1100px) {
+  #saures-counterparties.sc {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    gap: 20px;
+    padding: 0 16px 0 0;
+  }
+  .sc .sc-header {
+    display: block;
+    padding: 23px 12px;
+    background: #fafcff;
+    border-right: 1px solid var(--sc-edge);
+    min-height: 90vh;
+  }
+  .sc .sc-brand { display: grid; padding: 0 9px 16px; }
+  .sc .sc-header nav { flex-direction: column; }
+  .sc .sc-header summary { padding: 8px 10px; }
+  .sc .sc-columns { grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
+}
+
+.sc .sc-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 16px;
+}
+.sc .sc-metric {
+  flex: 1 1 165px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 14px 16px;
+  border-radius: 11px;
+  border: 1px solid var(--sc-edge);
+  background: white;
+}
+.sc .sc-metric strong {
+  display: block;
+  margin-top: 5px;
+  --saures-text-size: 22px;
+  letter-spacing: -.025em;
+}
+.sc .sc-active { background: #1255a4; color: white; }
+.sc .sc-won { background: #def6ec; color: #087654; }
+.sc .sc-amount { --saures-text-size: 17px; }
+
+@media (max-width: 850px), (pointer: coarse) {
+  #sc-rows button { min-height: 40px; }
+  .sc button { min-height: 40px; }
+}

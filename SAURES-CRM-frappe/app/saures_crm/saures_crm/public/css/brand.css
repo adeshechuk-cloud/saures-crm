@@ -24,9 +24,9 @@
 }
 
 :root {
-  --saures-blue: #0066bf;
-  --saures-hover: #00559f;
-  --saures-font: Montserrat, Arial, sans-serif;
+  --saures-blue: #0066cc;
+  --saures-hover: #0054ab;
+  --saures-font: InterVar, Inter, Montserrat, Arial, sans-serif;
   --saures-text-size: 14px;
   --ink-blue-link: var(--saures-blue);
   --primary: var(--saures-blue);
@@ -65,10 +65,10 @@ body :is(input, textarea, select) {
 }
 
 html[data-theme="light"] {
-  --surface-sidebar: #fff;
-  --outline-gray-1: #e4e9ef;
-  --outline-gray-2: #d7dfe8;
-  --ink-gray-9: #172f46;
+  --surface-sidebar: #fafcff;
+  --outline-gray-1: #dde6f1;
+  --outline-gray-2: #d9e3ef;
+  --ink-gray-9: #193454;
   --ink-gray-8: #263d52;
   --ink-gray-5: #53687d;
 }
@@ -81,7 +81,7 @@ html[data-theme="light"] {
 [data-slot="sidebar"] [aria-current="page"],
 [data-slot="sidebar"] [data-active="true"] {
   color: var(--saures-blue);
-  background: #eaf4ff;
+  background: #e2eeff;
   font-weight: 600;
 }
 
@@ -162,4 +162,194 @@ html[data-theme="light"] {
     max-width: 100%;
     padding-inline: 9px;
   }
+}
+
+/* Shared light surfaces for the CRM shell, Desk and website views. */
+html:root:not([data-theme="dark"]) {
+  --saures-canvas: #f4f7fc;
+  --saures-edge: #dde6f1;
+  --saures-ink: #193454;
+  --saures-muted: #526984;
+  --saures-selected: #e2eeff;
+  --saures-shadow: 0 2px 4px #1d417305;
+  --surface-gray-1: #f7f9fc;
+  --surface-gray-2: #eef3fa;
+  --bg-color: var(--saures-canvas);
+  --text-color: var(--saures-ink);
+  --border-color: var(--saures-edge);
+  --heading-color: var(--saures-ink);
+  --control-bg: #f1f5fa;
+  --border-radius: 7px;
+  --border-radius-lg: 11px;
+}
+
+:root:not([data-theme="dark"]) [data-slot="sidebar"] {
+  background: #fafcff;
+  border-color: var(--saures-edge);
+}
+
+[data-slot="sidebar"] [aria-current="page"] {
+  border-radius: 8px;
+}
+
+#app-header header > div:first-child, #app main > header h1 {
+  --saures-text-size: 18px;
+  letter-spacing: -.025em;
+}
+
+#app [data-slot="list-header"] {
+  --saures-text-size: 13px;
+  background: var(--surface-gray-1);
+  color: var(--ink-gray-6);
+}
+
+#app [data-slot="list-cell"] {
+  --saures-text-size: 13px;
+}
+
+#app [data-slot="list-row"][data-state="inactive"]:not([data-selected]):hover {
+  background-color: var(--surface-gray-1);
+}
+
+#app [data-column] [data-name],
+#app main > fieldset > section > button {
+  border-radius: 10px;
+  box-shadow: var(--saures-shadow);
+}
+
+:root:not([data-theme="dark"]) #app .rounded-6:has(> div > [data-column]) {
+  background: #eaf0f8;
+}
+
+#app main:has(> fieldset nav[aria-label="Папки"]) {
+  background: var(--saures-canvas);
+}
+
+#app main > fieldset:has(nav[aria-label="Папки"]) > :is(aside, section, article),
+.saures-dashboard .grid > section {
+  min-width: 0;
+  background: var(--surface-base);
+  border: 1px solid var(--outline-gray-1);
+  border-radius: 11px;
+  box-shadow: var(--saures-shadow);
+  padding: 14px 16px;
+}
+
+.saures-dashboard {
+  background: var(--saures-canvas);
+}
+
+.saures-dashboard .saures-actions {
+  --saures-text-size: 13px;
+  padding-inline: 20px;
+}
+
+.saures-dashboard .saures-actions button {
+  padding-inline: 9px;
+  border-radius: 7px;
+}
+
+.saures-dashboard .grid {
+  padding-bottom: 10px;
+}
+
+.saures-dashboard h3 {
+  --saures-text-size: 16px;
+  letter-spacing: -.02em;
+}
+
+.saures-dashboard .grid > section > .py-1 {
+  --saures-text-size: 13px;
+  padding-block: 7px;
+}
+
+.saures-dashboard .grid > section > .py-1 + .py-1 {
+  border-top: 1px solid var(--outline-gray-1);
+}
+
+/* Use the report key. Positions change when the grid reflows. */
+:root:not([data-theme="dark"]) [data-saures-metric="active_amount"] {
+  --metric-bg: #1255a4;
+  --metric-ink: white;
+}
+
+:root:not([data-theme="dark"]) [data-saures-metric="won_amount"] {
+  --metric-bg: #def6ec;
+  --metric-ink: #087654;
+}
+
+:root:not([data-theme="dark"]) [data-saures-metric="overdue_tasks"] {
+  --metric-bg: #ffebe7;
+  --metric-ink: #b83928;
+}
+
+.saures-dashboard [data-saures-metric] > .border {
+  --saures-text-size: 13px;
+  container-type: inline-size;
+  background: var(--metric-bg, var(--surface-base));
+  border-color: var(--metric-bg, var(--outline-gray-1));
+  border-radius: 11px;
+}
+
+.saures-dashboard [data-saures-metric] span {
+  color: var(--metric-ink, var(--ink-gray-9));
+}
+
+.saures-dashboard [data-saures-metric] .tabular-nums {
+  --saures-text-size: clamp(16px, 13cqi, 24px);
+  line-height: 1.15;
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+/* Frappe UI solid neutral actions. Preserve danger and disabled variants. */
+:root:not([data-theme="dark"]) button.bg-surface-gray-10.text-ink-base:enabled {
+  background: var(--saures-blue);
+  color: white;
+  border-radius: 7px;
+}
+
+:root:not([data-theme="dark"]) button.bg-surface-gray-10.text-ink-base:enabled:hover {
+  background: var(--saures-hover);
+}
+
+:root:not([data-theme="dark"]) #app [data-slot="tab-trigger"][aria-selected="true"],
+:root:not([data-theme="dark"]) #app [data-slot="list-row"][data-state="active"] {
+  color: var(--saures-blue);
+  background-color: var(--saures-selected);
+}
+
+@media (max-width: 767px) {
+  #app-header header > div:first-child { --saures-text-size: 14px; }
+  .saures-dashboard .grid > section { padding: 10px; }
+  .saures-dashboard .saures-actions { padding-inline: 12px; }
+}
+
+/* Common record and activity panes of CRM Deal, Lead and Contact. */
+#app .border-l:has(> .cursor-copy) > .cursor-copy {
+  background: var(--saures-canvas);
+  color: var(--ink-gray-6);
+  --saures-text-size: 13px;
+}
+
+#app .border-l .text-3xl-medium {
+  --saures-text-size: 19px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+#app [data-slot="tab-list"] {
+  border-color: var(--saures-edge);
+}
+
+#app .sc-timeline {
+  background: var(--saures-canvas);
+}
+
+#app .sc-timeline article {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--outline-gray-1);
+  border-radius: 10px;
+  background: var(--surface-base);
 }

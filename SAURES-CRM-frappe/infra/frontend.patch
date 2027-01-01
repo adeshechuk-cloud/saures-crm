@@ -723,11 +723,12 @@
        :margin="[0, 0]"
 --- a/src/components/Dashboard/DashboardItem.vue
 +++ b/src/components/Dashboard/DashboardItem.vue
-@@ -3,11 +3,11 @@
+@@ -3,11 +3,12 @@
      <div
        v-if="item.type == 'number_chart'"
 -      class="flex h-full w-full overflow-hidden cursor-pointer"
 +      class="flex h-full w-full overflow-hidden"
++      :data-saures-metric="item.name"
      >
 -      <Tooltip :text="__(item.data.tooltip)">
 +      <Tooltip :text="item.data?.tooltip || null">

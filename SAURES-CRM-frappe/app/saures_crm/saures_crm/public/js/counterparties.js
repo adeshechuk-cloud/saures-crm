@@ -4,6 +4,14 @@
   const root = document.getElementById('saures-counterparties');
   if (!root) return;
   const $ = (id) => document.getElementById(id);
+  const tab = new URLSearchParams(location.search).get('tab');
+  for (const link of root.querySelectorAll('.sc-header nav a')) {
+    if (link.pathname === location.pathname && new URL(link.href).searchParams.get('tab') === tab) {
+      link.setAttribute('aria-current', 'page');
+      const group = link.closest('details');
+      if (group) group.open = true;
+    }
+  }
   const api = 'saures_crm.counterparty.api.';
   const csrf = root.dataset.csrf;
   // Keep the session token out of subsequent DOM rendering and all URLs.
@@ -137,7 +145,9 @@
         const open=button(row.display_name,()=>openDetail(row.name));
         const cell=append(el('td'),open,el('small',row.name,'sc-id'));
         const contact=[row.phone,row.email].filter(Boolean).join(' · ');
-        append(tr,cell,el('td',kindLabel(row.kind)),el('td',showValue(row.category)),
+        const categoryBadge = el('span',showValue(row.category),'sc-category');
+        categoryBadge.dataset.category = row.category || '';
+        append(tr,cell,el('td',kindLabel(row.kind)),append(el('td'),categoryBadge),
           el('td',showValue(userName(choices.users,row.responsible))),el('td',showValue(row.inn)),
           el('td',showValue(row.city)),el('td',showValue(contact)));
         rows.append(tr);
