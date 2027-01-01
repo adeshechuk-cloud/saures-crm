@@ -927,3 +927,36 @@ tools/codex/verify.sh прошли 9 + 36 + 5 тестов. test_counterparty_co
 - tools/codex/check-theme.py с --screenshots и check-settings.py с --build-root прошли. Проверены размеры 390–1440 для форм продаж, списки, статистика, настройки и три роли. Независимая QA-проверка охватила главную, карточки лида и сделки, задачи, почту и телефонию. Обзор из 28 снимков включает также мессенджеры, каталог, сотрудников и настройки. Эти проверки использовали имитации API и компонентов Desk. Реальных писем, звонков, сообщений и внешних подключений не было.
 - tools/codex/verify.sh — 50 из 50. Ruff, node --check и git diff --check прошли. В контейнере env/bin/python -B -m unittest discover -s apps/saures_crm/tests запустил 161 тест. 10 отрицательных результатов и 2 ошибки в test_messenger_files. Декодер недоступен, кешированный wheel PyAV 19.1.0 имеет SHA-256 с началом 80dfa325 вместо 517919fa. Подмена исключена. Нужен исходный проверенный артефакт и повтор тестов вложений.
 - Полный набор Vue в этом проходе не запускался. Для неизменённой сборки ранее оставались 8 падений из 534. Общая приёмка и промышленное развёртывание не проводились.
+
+## 2027-01-01 · PyAV 19.1.0 и вложения · REVIEW_PENDING
+
+База `61b2c68b50429d908c2da9c964e2386fd9083f72`, Linux amd64. В PyAV порядок обхода `generated/av` попадал в список объектов для линковки. На исходном рецепте замена временной файловой системы меняла `_bundle.so` и `RECORD`. Исходного wheel для прямого сравнения нет. Теперь после проверки исходного архива рецепт сортирует каталоги и имена файлов в `setup.py`, проверяет SHA-256 изменённого файла и фиксирует `PYTHONHASHSEED` только на этапе сборки. Четыре входных SHA-256 сохранены.
+
+Для повтора подготовить инструменты и исходники по [BUILD-02](BUILD-02.md). Образ инструментов в проверенной среде `sha256:d2ee582628b29fe860646776c799c92de355cd7d16d00119b5bf0f42a0759197`. Из каталога `SAURES-CRM-frappe/infra` выполнить последовательно для двух новых каталогов вывода. Переменная `src` указывает на каталог с четырьмя проверенными входами из `prepare_media.SOURCES`, `out` на новый приватный каталог вне Git.
+
+```bash
+set -eu
+for n in 1 2; do
+    docker build --network none --no-cache --pull=false --platform linux/amd64 \
+        -f media.Dockerfile --output "type=local,dest=$out/$n" "$src"
+    python3 -B - "$out/$n" <<'PY'
+from pathlib import Path
+import sys
+from prepare_media import stage
+root = Path(sys.argv[1])
+if stage(root, root.with_name(root.name + "-files")) != sorted(Path("media.lock").read_text().splitlines()):
+    raise SystemExit("Media mismatch")
+PY
+done
+```
+
+Контрольный вариант с tmpfs для `/build/tree` также проверен. Манифест из 10 файлов совпал. Новый SHA-256 wheel `df2864d103c4efd5c5c271cb5225ad2385aac778390d8340e4530261b12a51e2`. У семи библиотек и двух файлов лицензий прежние SHA-256. В wheel проверены 73 записи, BSD-3-Clause, LICENSE.txt и AUTHORS.rst. В изолированном контейнере сверены загрузка библиотек из `/opt/saures/ffmpeg/lib`, LGPL 2.1+, отключённые GPL, nonfree и сеть, отсутствие x264, x265 и av.libs. При независимом ревью исправлены права родительских каталогов временного стенда до 0755, повторены аудит и матрица.
+
+Независимый ревьюер подтвердил совпадение 10/10 файлов отдельной чистой сборки и разрешил замену только SHA wheel. После обновления `media.lock` штатный `python3 -B prepare_media.py` создал рабочий кеш. Проверены все 10 SHA, wheel переустановлен с `--require-hashes` из нового кеша. В одноразовом контейнере без сети под пользователем frappe, CRM 16.10.0, Framework 16.67.1+saures.2 и Python 3.14.11 прошли проверки:
+
+- `verify_upstream.py` сверил 1264 файла, `env/bin/pip check` не выявил конфликтов.
+- `env/bin/python -B -m unittest discover -s apps/saures_crm/tests -v` — 161/161, без пропусков. Остались предупреждения об устаревших API backoff и python-telegram-bot.
+- `work/frappe-adaptation-evidence/stage8-formats-qa.py --media-stdin` с `stage8-media-samples.json` — 139 сценариев × 2 пути, 278/278, без пропусков. Включены 11 контрольных образцов.
+- `bash tools/codex/verify.sh` — 50/50. Тесты, прикладная логика и лимиты декодера не изменялись.
+
+Квалификация ограничена медиакомплектом. Полный образ, запуск сайта, внешние интеграции и приёмка владельцем остаются отдельными проверками.

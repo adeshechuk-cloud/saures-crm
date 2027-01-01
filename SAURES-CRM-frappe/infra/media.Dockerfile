@@ -20,7 +20,12 @@ ENV PKG_CONFIG_PATH=/opt/saures/ffmpeg/lib/pkgconfig
 ENV CFLAGS="-O0 -g0"
 ENV LDFLAGS="-Wl,-rpath,/opt/saures/ffmpeg/lib"
 ENV SOURCE_DATE_EPOCH=1798329600
-RUN python -m pip wheel --no-build-isolation --no-index --no-deps -w /build/dist av-19.1.0.tar.gz
+# PyAV links its Cython modules in os.walk order. Sort both levels before
+# generating the extension list so the filesystem cannot change link order.
+RUN mkdir -p tree && tar -xzf av-19.1.0.tar.gz -C tree --strip-components=1 \
+    && sed -i '/^for dirname, dirnames, filenames in os.walk/a\    dirnames.sort()\n    filenames.sort()' tree/setup.py \
+    && echo '8b6954ae4ebfda7b6b6d55aa9082c7f111d283e909f253a4396beb4a61609456  tree/setup.py' | sha256sum -c - \
+    && PYTHONHASHSEED=0 python -m pip wheel --no-build-isolation --no-index --no-deps -w /build/dist ./tree
 FROM scratch AS output
 COPY --from=pyav /build/dist/ /
 COPY --from=ffmpeg /opt/saures/ffmpeg/lib/*.so.* /lib/
